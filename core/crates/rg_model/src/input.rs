@@ -1,4 +1,4 @@
-//! Parsing of values typed into small pickers.
+//! Parsing and formatting of values typed into small pickers.
 
 use crate::date::PartialDate;
 use crate::error::ParseError;
@@ -57,6 +57,23 @@ pub fn parse_date(input: &str, today: PartialDate) -> Result<DateInput, ParseErr
         _ => return Err(unrecognized()),
     };
     Ok(DateInput::Date(PartialDate { year, month }))
+}
+
+/// A phone number as it is printed on a resume: international format with the country code and
+/// the national grouping ("+4915123456789" becomes "+49 1512 3456789").
+///
+/// The number is stored as E.164. Text that is not a number the `phonenumber` crate can parse
+/// comes back unchanged, so a typo never makes the page lose the contact.
+pub fn format_phone_international(e164: &str) -> String {
+    phonenumber::parse(None, e164).map_or_else(
+        |_| e164.to_owned(),
+        |number| {
+            number
+                .format()
+                .mode(phonenumber::Mode::International)
+                .to_string()
+        },
+    )
 }
 
 fn is_digits(s: &str) -> bool {
@@ -176,6 +193,25 @@ mod tests {
         ];
         for (input, expected) in cases {
             assert_eq!(parse_date(input, TODAY), Err(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn phone_numbers_print_in_international_format() {
+        let cases = [
+            ("+4915123456789", "+49 1512 3456789"),
+            ("+16502530000", "+1 650-253-0000"),
+            ("+442079460958", "+44 20 7946 0958"),
+        ];
+        for (e164, expected) in cases {
+            assert_eq!(format_phone_international(e164), expected, "{e164}");
+        }
+    }
+
+    #[test]
+    fn text_that_is_not_a_phone_number_is_printed_as_it_is() {
+        for text in ["", "call me", "12345"] {
+            assert_eq!(format_phone_international(text), text);
         }
     }
 }

@@ -18,7 +18,7 @@ pub use item::{
     EllipseItem, FontId, Glyph, Item, LineItem, LinkItem, RectItem, SourceTarget, Stroke, TextRun,
     TextSource, ValueKind,
 };
-pub use structure::{ItemRef, Role, StructNode};
+pub use structure::{ItemRef, Role, StructChild, StructNode};
 pub use validate::{SceneError, validate};
 
 use serde::{Deserialize, Serialize};

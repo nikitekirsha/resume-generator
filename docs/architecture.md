@@ -58,17 +58,40 @@ Screen and PDF use one layout so they cannot drift.
 1. **Resolve.** `rg_model` turns (document, version, language) into a `ResolvedResume`: included
    sections and entries in order, version overrides applied, the language chosen, and for every
    text a `FieldRef` (stable node id + field kind) and a flag for missing translations.
-2. **Lay out.** `rg_layout` takes the resolved resume, a `Theme` and a `PageSetup` (A4 or US
-   Letter) and produces a `Layout`:
-   - `Scene` per page: a display list of `GlyphRun` (font id, size, color, glyph ids with
-     positions, source text range), `Rect` (fill, stroke, radius), `Line`, `Ellipse`, `Link`
-     (rect + URL);
-   - `StructureTree`: headings, paragraphs, lists and list items referencing scene items, used for
-     PDF tags and reading order;
-   - `HitMap`: for every `FieldRef`, its glyph clusters with positions, so the UI can map a point
-     to a text offset and an offset to a caret rectangle and selection rectangles.
-   Text is shaped and broken into lines with `parley` over bundled font files; glyph outlines and
-   metrics come from `skrifa`. Units are PDF points; the origin is the page's top-left corner.
+2. **Lay out.** `rg_layout::Layouter::layout(resume, theme, page, options)` returns an
+   `rg_scene::Document` and a `LayoutReport` (pages, words, fit result, fields wider than their
+   line). Units are PDF points, the origin is the page's top-left corner. The `Document` holds:
+   - pages: display lists of `Text` runs (font id, size, color, glyph ids at absolute positions,
+     clusters as byte ranges of the run text, ascent and descent of the line box, and a
+     `TextSource` naming the field or value and the byte range it shows, `generated` for default
+     titles and formatted dates), `Rect`, `Line`, `Ellipse` (a stroke has an optional dash
+     pattern of on and off lengths) and `Link` (paints nothing);
+   - the structure tree: `Section` per block (header: H1, headline P, contacts P; sections: H2,
+     entries as Sections with H3, P, List, P; prose, skills and languages as P or List). A node's
+     `children` are `StructChild::Item` and `StructChild::Node` interleaved in reading order, so
+     a node can show its own text between its child nodes. The contacts P and the languages P
+     alternate a `Span` per item with the `Artifact` of the separator between two items; an
+     entry's H3 reads title run, separator artifact, organization run, then a `Span` with the
+     dates, in every section and for dates at the right or in the left column. Every decoration
+     (rules, fills, chips, cards, timeline, separators, vector bullets) is an `Artifact`, a
+     separator at its reading position. `rg_scene::hit` maps points to text offsets and back from
+     the runs alone.
+
+   Text is shaped and broken into lines by `parley` over the bundled fonts only: every file is
+   registered under its own family name, characters a file lacks are set in its `rg_fonts`
+   fallback, ligatures are off (also in PT Sans, which has them), there is no hyphenation. A word
+   gap keeps the font's own width: tight letter spacing and kerning pairs with a space do not
+   narrow it, because geometry-based extractors read a gap under about a fifth of an em as no
+   space. Blocks are built as a flow of pieces
+   (one per line of text, the header as one), then paginated: a heading never ends a page, an
+   entry's head stays with its first line, bullets move individually, a paragraph splits with at
+   least two lines on each side when it can; cards and timelines are cut at page breaks. Contacts
+   and languages wrap only between items, the separator staying at the end of the line. Page two
+   and later have no header. With `fit_to_one_page`, layout binary-searches the spacing scale and
+   then the font scale (bounds in `Theme::fit`) and reports `fit: Some(false)` with the smallest
+   layout when the content still does not fit. A `Layouter` keeps the font context between calls;
+   laying out the sample resume takes about 0.4 ms in release. `rg_raster` renders a page with
+   `tiny-skia` for library thumbnails and for comparing layout with the design in tests.
 3. **Paint.** `rg_page` draws a `Scene` with a `CustomPainter`. Glyph outlines are requested from
    the core once per (font, glyph id) and cached as `ui.Path`; each page is recorded into a
    `ui.Picture` and re-recorded only when its scene changes. At 100% zoom one point is 4/3 logical
@@ -83,6 +106,76 @@ over item kinds has no wildcard arm.
 Layout is incremental per section: an edit re-lays out the changed section and repaginates from
 there. Target: under 8 ms per keystroke for a two-page resume on a mid-range laptop.
 
+### Export
+
+`rg_export` has two entry points over a laid-out `rg_scene::Document`: `pdf(&document,
+&PdfOptions { clickable_links, embed_structured_data })` and `plain_text(&document)`.
+
+- **Glyphs.** `krilla` is driven at glyph level: the scene's glyph ids, absolute positions and
+  clusters go in unchanged (nothing is shaped again), and the cluster text of every glyph feeds
+  the font's `ToUnicode` map. Fonts are the bundled files, embedded as subsets (CID TrueType; no
+  Type 3). Rectangles with radius, lines and ellipses are paths.
+- **Order.** On each page the shapes are drawn first, in scene order, then all text runs in
+  structure order, then the links. Text under an artifact node (separators, bullets) is written
+  too, as `/Artifact` marked content, at its place between the items it separates. The content
+  stream therefore reads in structure order even where the layout draws something out of reading
+  order (dates left of the title). A shape that must paint over text is not supported. A glyph
+  pair whose distance differs from the font's advance by a tenth of an em or more (strong
+  kerning) is written as two text objects, each at its exact position, because `pypdf` takes
+  such a number inside a `TJ` array for a word gap ("T erraform").
+- **Tags.** The structure tree becomes tagged PDF: `Document`, `Sect`, `H1`-`H3` (with titles), `P`,
+  `L`/`LI`/`Lbl`/`LBody`, `Span`, and `Link` for a link annotation with the text it covers.
+  Artifact nodes and shapes the structure does not mention are marked as artifacts and left out
+  of the tree. Bookmarks come from H1 and H2. Title, author and language are in the info
+  dictionary, the catalog and, with `embed_structured_data`, the XMP packet. That option also
+  turns on the PDF/UA-1 declaration and krilla's PDF/UA-1 validation, which the writer satisfies for any valid scene
+  (krilla requires a title, an outline, tagged annotations and XMP; the writer supplies them).
+  Nothing else is embedded: research found no evidence that a parser reads more than the text
+  layer, so there is no JSON Resume attachment and no hidden fields.
+- **Plain text.** The text follows the "What a parser receives" dialog: one line per block;
+  runs that a separator artifact divides (title and organization) are joined with `", "` and the
+  spans after them (the dates of an entry) with `" | "`; the contacts are two lines, location,
+  email and phone, then the links (runs whose value is a link), each joined with `" | "`; the
+  en dash of a date range is a hyphen; bullets as `- `; a blank line before each section
+  heading; artifact nodes skipped. Heading case is the case of the run text; nothing is
+  upper-cased again, so a theme that draws headings in capitals gets capitals.
+
+Extraction checks, all on hand-built scenes (no dependency on `rg_layout`):
+
+1. `rg_export/tests/pdf.rs` reads the written file back with `lopdf` and asserts: every font has
+   a `ToUnicode` map, is embedded and is not Type 3; extracted text has no U+FFFD, private-use or
+   ligature code points; extracted text order equals the plain-text order; glyph positions in
+   the content stream equal the scene's; the file is tagged (`MarkInfo`, `StructTreeRoot`,
+   `Lang`); metadata, links and size.
+2. `tools/ats-check` runs pdftotext (`-layout`, `-raw`), pdfminer.six, pdfplumber, PyMuPDF and pypdf
+   and checks name on the first line, email, phone and LinkedIn as clean tokens, headings as whole
+   words, headings and entries in order, dates between their title and the next entry, clean
+   characters, and `pdffonts` (`uni=yes`). It runs from the ignored `rg_export` test
+   `ats_check`, which writes variants of a risky design to `target/ats/`.
+
+What the extractors showed (writer: krilla 0.8.2, fixture in `rg_export/tests/common`):
+
+- A letter-spaced uppercase heading (1.2 pt at 11.6 pt, 0.1 em) is read correctly by every
+  extractor except `pdfminer.six`, which returns "S U M M A R Y". pdfminer inserts a space once
+  the gap exceeds about 10% of the glyph width: 1.15 pt passes, 1.2 pt fails. A theme with
+  heading letter spacing up to about 0.095 em is safe; the design's maximum is 0.08 em. Wrapping the heading in marked content with
+  `/ActualText` does not help: pdfminer ignores it, and `pdftotext -layout` then moves the
+  headings to the end of the page, so it is not used.
+- A date column drawn left of the title on the title's own line is read in stream order by
+  `pdftotext -raw` and PyMuPDF, and in visual order (dates, then title, on one line) by
+  `pdftotext -layout`, pdfminer.six and pdfplumber; pypdf glues them ("LogisticsMar 2021").
+  With the dates in the left column on the line below the title (the `left_below_title` rule)
+  every extractor but `pdfminer.six` reads title then dates. pdfminer orders text boxes by
+  their corner coordinates and puts the box in the left column first, however the writer
+  orders the stream; the dates-left theme is therefore a known risk for that extractor.
+- Word gaps and glyphs: `pdftotext -raw` reads a gap narrower than about a fifth of an em as no
+  space ("AlexMorgan", "Berlin,Germany"), so layout keeps word gaps at the font's width;
+  `pypdf` drops the second letter of a ligature glyph ("Airfow"), so ligatures are off in the
+  shaper (`parley` reads the CSS syntax `"liga" 0`; `liga=0` is silently ignored).
+- Contacts on one line with a "  ·  " separator, white text on a dark filled rectangle, and
+  timeline dots and rails as vector paths pass in every extractor.
+- Ligature glyphs (`fi`, `fl`) extract as letters; no extractor returns U+FB01.
+
 ### Themes
 
 A theme is data (`rg_theme`): `Theme { id, name, tokens, layout }`. Layout reads it and has no
@@ -96,7 +189,7 @@ design constants of its own.
   paddings, radii, timeline dot, dates column, bullet indent).
 - **Layout switches**: heading style (`rule`, `plain`, `bar`, `chip`, `centered`), letter case of
   headings, name and headline, header layout (`left`, `centered`, `block` on a filled block), header
-  rule (`none`, `bottom`, `left`), dates (`right` or in a `left` column), entry style (`plain`,
+  rule (`none`, `bottom`, `left`), dates (`right`, or `left_below_title`: a column on the left whose first line shares the baseline of the entry's second line, so the title line has nothing before it), entry style (`plain`,
   `timeline`, `card`), bullet glyph, and the separators between contacts, languages, skills and
   skill labels.
 - **Built-in themes** (14) are generated from the design file's "Resume theme" variables and

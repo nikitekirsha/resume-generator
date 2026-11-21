@@ -4,8 +4,12 @@ use rg_fonts::find;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ThemeError;
+use crate::fit::FitBounds;
 use crate::layout::LayoutSwitches;
 use crate::tokens::Tokens;
+
+/// The widest letter spacing a theme may use, in ems.
+pub const MAX_LETTER_SPACING_EM: f32 = 0.08;
 
 /// A resume theme: tokens plus layout switches.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -19,6 +23,9 @@ pub struct Theme {
     pub tokens: Tokens,
     /// How the page is built.
     pub layout: LayoutSwitches,
+    /// How far "fit to one page" may shrink spacing and type; files without it use the default.
+    #[serde(default)]
+    pub fit: FitBounds,
 }
 
 impl Theme {
@@ -39,7 +46,9 @@ impl Theme {
         self.check_numbers()?;
         self.check_colors()?;
         self.check_fonts()?;
-        self.check_separators()
+        self.check_letter_spacing()?;
+        self.check_separators()?;
+        self.check_fit()
     }
 
     fn fail(&self, field: &str, reason: &str) -> ThemeError {
@@ -201,6 +210,49 @@ impl Theme {
         ] {
             if separator.is_empty() {
                 return Err(self.fail(field, "must not be empty"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Letter spacing above this many ems makes text extractors split words into letters.
+    fn check_letter_spacing(&self) -> Result<(), ThemeError> {
+        let t = &self.tokens;
+        for (field, spacing, size) in [
+            (
+                "tokens.letter_spacing.name",
+                t.letter_spacing.name,
+                t.sizes.name,
+            ),
+            (
+                "tokens.letter_spacing.headline",
+                t.letter_spacing.headline,
+                t.sizes.headline,
+            ),
+            (
+                "tokens.letter_spacing.heading",
+                t.letter_spacing.heading,
+                t.sizes.heading,
+            ),
+        ] {
+            if spacing > MAX_LETTER_SPACING_EM * size + 1e-4 {
+                return Err(self.fail(
+                    field,
+                    "must not exceed 0.08 em: wider spacing splits words for text extractors",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_fit(&self) -> Result<(), ThemeError> {
+        let fit = &self.fit;
+        for (field, value) in [
+            ("fit.min_spacing_scale", fit.min_spacing_scale),
+            ("fit.min_font_scale", fit.min_font_scale),
+        ] {
+            if !(value.is_finite() && value > 0.0 && value <= 1.0) {
+                return Err(self.fail(field, "must be a number above 0 and at most 1"));
             }
         }
         Ok(())

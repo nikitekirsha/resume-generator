@@ -1,0 +1,25 @@
+[package]
+name = "rg_export"
+version = "0.1.0"
+description = "PDF and plain-text output of a laid-out resume."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+krilla.workspace = true
+rg_fonts = { path = "../rg_fonts" }
+rg_scene = { path = "../rg_scene" }
+thiserror.workspace = true
+
+[dev-dependencies]
+lopdf.workspace = true
+rg_layout = { path = "../rg_layout" }
+rg_model = { path = "../rg_model", features = ["fixtures"] }
+rg_theme = { path = "../rg_theme" }
+pretty_assertions.workspace = true
+serde_json.workspace = true
+skrifa.workspace = true
+
+[lints]
+workspace = true

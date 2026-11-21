@@ -9,16 +9,39 @@ that describe that behavior; they do not add tests named after a defect.
 - Unit tests next to the code (`#[cfg(test)]`), integration tests in `crates/*/tests/`.
 - `rg_model`: every op applies, validates and inverts; applying an op and its inverse restores the
   document (property tests with `proptest`).
-- `rg_layout`: scene snapshots (`insta`) for fixture resumes × built-in themes × page sizes;
-  pagination and "fit to one page" bounds.
+- `rg_layout`: structure and reading-order snapshots (plain text files under `tests/snapshots`,
+  regenerate with `RG_UPDATE_SNAPSHOTS=1`) for the fixture × built-in themes × page sizes ×
+  languages; pagination, "fit to one page" bounds, hit testing; renders compared with the design
+  (`cargo test -p rg_layout --test visual -- --ignored`).
 - `rg_export`: the PDF written for a scene contains the same glyph positions and text as the
-  scene; links and tags are present; plain text follows reading order.
+  scene; links and tags are present; plain text follows reading order. Extraction by external
+  tools: see "ATS check" below.
 - `rg_import`: fixture files with expected drafts and doubts (snapshots).
 - `rg_store`: atomic writes, migrations, history retention, conflict detection, using a temporary
   directory.
 
 Run: `cargo test --workspace` in `core/`. Lints: `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo fmt --check`.
+
+### ATS check
+
+`tools/ats-check` reads PDFs with pdftotext, pdfminer.six, pdfplumber, PyMuPDF and pypdf and
+checks what a screening system would receive (see "Export" in the architecture document). It
+needs poppler (`pdftotext`, `pdffonts`; on macOS `brew install poppler`) and creates its own
+Python virtual environment in `tools/ats-check/.venv` from the system Python on first use
+(`ATS_CHECK_PYTHON` overrides the interpreter; dependencies are pinned in `requirements.txt`).
+
+- Any PDF: `tools/ats-check/run.sh file.pdf` with `file.json` beside it (name, email, phone,
+  LinkedIn, headings, entries with dates, reading order). Prints a table per PDF and the
+  extracted text of every failure; exits non-zero on any failure.
+- The `rg_export` fixtures: `cargo test -p rg_export --test ats_check -- --ignored --nocapture`
+  in `core/`. It writes the variants to `core/target/ats/` and requires the plain, contacts,
+  letter-spaced (0.08 em, the design's maximum), dates-left (dates on the line below the title),
+  dark-header and timeline variants to pass; the combination of all of them is reported only.
+- Every built-in theme: `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`
+  lays out the sample resume in English and German in each theme, writes the PDFs to
+  `core/target/ats/themes/` and checks them with the expectations read from the layout's
+  structure.
 
 ## Dart
 

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use thiserror::Error;
 
 use crate::Document;
-use crate::item::Item;
+use crate::item::{Item, Stroke};
 use crate::structure::{ItemRef, Role};
 
 /// A broken invariant of a [`Document`].
@@ -94,9 +94,14 @@ fn check_item(item: &Item, item_ref: ItemRef) -> Result<(), SceneError> {
                 run.descent,
             ]) && run.glyphs.iter().all(|g| finite(&[g.x, g.dy, g.advance]))
         }
-        Item::Rect(rect) => rect.rect.is_valid() && finite(&[rect.radius]),
-        Item::Line(line) => finite(&[line.from.x, line.from.y, line.to.x, line.to.y]),
-        Item::Ellipse(ellipse) => ellipse.rect.is_valid(),
+        Item::Rect(rect) => {
+            rect.rect.is_valid() && finite(&[rect.radius]) && stroke_ok(rect.stroke)
+        }
+        Item::Line(line) => {
+            finite(&[line.from.x, line.from.y, line.to.x, line.to.y])
+                && stroke_ok(Some(line.stroke))
+        }
+        Item::Ellipse(ellipse) => ellipse.rect.is_valid() && stroke_ok(ellipse.stroke),
         Item::Link(link) => link.rect.is_valid(),
     };
     if geometry_ok {
@@ -106,6 +111,75 @@ fn check_item(item: &Item, item_ref: ItemRef) -> Result<(), SceneError> {
     }
 }
 
+/// A dash pattern needs a positive, finite dash and gap, or the stroke would not paint.
+fn stroke_ok(stroke: Option<Stroke>) -> bool {
+    stroke.is_none_or(|stroke| {
+        stroke
+            .dash
+            .is_none_or(|[on, off]| on.is_finite() && off.is_finite() && on > 0.0 && off > 0.0)
+    })
+}
+
 fn index(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::{Color, Point, Size};
+    use crate::item::LineItem;
+    use crate::structure::StructNode;
+    use crate::{Page, Stroke};
+
+    fn document_with_line(dash: Option<[f32; 2]>) -> Document {
+        let line = Item::Line(LineItem {
+            from: Point::new(0.0, 0.0),
+            to: Point::new(10.0, 0.0),
+            stroke: Stroke {
+                dash,
+                ..Stroke::solid(1.0, Color::BLACK)
+            },
+        });
+        let mut structure = StructNode::new(Role::Document);
+        structure.push_node(StructNode::with_items(
+            Role::Artifact,
+            [ItemRef { page: 0, item: 0 }],
+        ));
+        Document {
+            pages: vec![Page {
+                size: Size::A4,
+                items: vec![line],
+            }],
+            structure,
+            lang: "en".to_owned(),
+            title: String::new(),
+            author: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_dash_pattern_needs_a_positive_dash_and_gap() {
+        assert_eq!(validate(&document_with_line(None)), Ok(()));
+        assert_eq!(validate(&document_with_line(Some([3.0, 2.0]))), Ok(()));
+        for bad in [[0.0, 2.0], [3.0, -1.0], [f32::NAN, 2.0]] {
+            assert_eq!(
+                validate(&document_with_line(Some(bad))),
+                Err(SceneError::InvalidGeometry(ItemRef { page: 0, item: 0 }))
+            );
+        }
+    }
+
+    #[test]
+    fn an_item_named_twice_in_the_structure_is_refused() {
+        let mut document = document_with_line(None);
+        document.structure.push_node(StructNode::with_items(
+            Role::Artifact,
+            [ItemRef { page: 0, item: 0 }],
+        ));
+        assert_eq!(
+            validate(&document),
+            Err(SceneError::DuplicateRef(ItemRef { page: 0, item: 0 }))
+        );
+    }
 }

@@ -16,6 +16,7 @@ mod color;
 mod customize;
 mod error;
 mod file;
+mod fit;
 mod layout;
 mod theme;
 mod tokens;
@@ -27,11 +28,12 @@ pub use customize::{
 };
 pub use error::{ThemeError, ThemeFileError};
 pub use file::FILE_FORMAT_VERSION;
+pub use fit::FitBounds;
 pub use layout::{
     BulletGlyph, DatesPosition, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, LayoutSwitches,
     TextCase,
 };
-pub use theme::Theme;
+pub use theme::{MAX_LETTER_SPACING_EM, Theme};
 pub use tokens::{
     AccentRole, ColorToken, Colors, EntryTokens, Fonts, HeaderTokens, HeadingTokens, LetterSpacing,
     LineHeights, Sizes, Spacing, Tokens,

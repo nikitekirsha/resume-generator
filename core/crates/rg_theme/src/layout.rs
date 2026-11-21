@@ -60,8 +60,11 @@ pub enum HeaderRule {
 pub enum DatesPosition {
     /// At the right edge of the title line.
     Right,
-    /// In a column to the left of the entry.
-    Left,
+    /// In a column to the left of the entry, starting on the entry's second line: the dates'
+    /// first line shares the baseline of the line below the title (the place, or the next line
+    /// of the entry), and the title line has nothing to its left. Extractors read same-line text
+    /// left to right, so dates beside the title would come before it.
+    LeftBelowTitle,
 }
 
 /// How an entry is set apart.

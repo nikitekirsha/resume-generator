@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::fit::FitBounds;
 use crate::layout::LayoutSwitches;
 use crate::theme::Theme;
 use crate::tokens::Tokens;
@@ -18,6 +19,8 @@ struct GeneratedFile {
     name: String,
     tokens: Tokens,
     layout: LayoutSwitches,
+    #[serde(default)]
+    fit: FitBounds,
 }
 
 macro_rules! theme_files {
@@ -55,6 +58,7 @@ fn parse_all() -> Vec<Theme> {
                 name: file.name,
                 tokens: file.tokens,
                 layout: file.layout,
+                fit: file.fit,
             }
         })
         .collect()

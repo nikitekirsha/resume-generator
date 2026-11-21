@@ -186,7 +186,7 @@ pub struct LinkItem {
     pub url: String,
 }
 
-/// Line width and color.
+/// Line width, color and optional dash pattern.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stroke {
@@ -194,6 +194,21 @@ pub struct Stroke {
     pub width: f32,
     /// Color.
     pub color: Color,
+    /// Dash pattern as the lengths of a dash and of the gap after it, in points; `None` for a
+    /// solid stroke. The pattern starts at the start of the path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dash: Option<[f32; 2]>,
+}
+
+impl Stroke {
+    /// A solid stroke.
+    pub fn solid(width: f32, color: Color) -> Self {
+        Self {
+            width,
+            color,
+            dash: None,
+        }
+    }
 }
 
 #[cfg(test)]

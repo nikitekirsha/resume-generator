@@ -135,7 +135,7 @@
       "heading_inner_gap": 6.0,
       "header_gap": 2.25,
       "entry_separation": 3.0,
-      "entry_inner_gap": 15.0,
+      "entry_inner_gap": 2.25,
       "bullets_top": 2.25,
       "bullet_gap": 1.5
     },
@@ -177,7 +177,7 @@
     "headline_case": "as_written",
     "header_layout": "left",
     "header_rule": "bottom",
-    "dates": "left",
+    "dates": "left_below_title",
     "entry_style": "plain",
     "bullet": "dot",
     "contact_separator": "  ·  ",

@@ -135,7 +135,7 @@ editorial  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/
 portfolio  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Block/None dates=Right entries=Plain
 chips      heading=Chip/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Plain
 ruled      heading=Rule/Upper name=Upper headline=Upper header=Left/Bottom dates=Right entries=Plain
-dates-left heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Left entries=Plain
+dates-left heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=LeftBelowTitle entries=Plain
 cards      heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Card"
     );
 }
@@ -171,5 +171,24 @@ fn bullet_markers_exist_in_every_bundled_family() {
                 family.name()
             );
         }
+    }
+}
+
+#[test]
+fn letter_spacing_wider_than_eight_hundredths_of_an_em_is_refused() {
+    let mut theme = builtin_by_id("standard").unwrap().clone();
+    theme.tokens.letter_spacing.heading = theme.tokens.sizes.heading * 0.09;
+    let error = theme.validate().unwrap_err();
+    assert_eq!(error.field, "tokens.letter_spacing.heading");
+    theme.tokens.letter_spacing.heading = theme.tokens.sizes.heading * 0.08;
+    assert!(theme.validate().is_ok());
+}
+
+#[test]
+fn every_built_in_theme_has_the_default_fit_bounds() {
+    for theme in builtin() {
+        assert_eq!(theme.fit, rg_theme::FitBounds::default(), "{}", theme.id);
+        assert_eq!(theme.fit.min_spacing_scale, 0.6);
+        assert_eq!(theme.fit.min_font_scale, 0.9);
     }
 }

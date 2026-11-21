@@ -1,0 +1,733 @@
+//! Building the flow of a resume: text styles, paragraphs and the blocks.
+//!
+//! The builder reads a resolved resume and a theme and fills a [`Flow`]; it contains no design
+//! constants, every distance, size and color comes from the theme.
+
+mod entry;
+mod header;
+mod section;
+
+use std::collections::HashMap;
+use std::ops::Range;
+
+use rg_fonts::{FontId, match_face, metrics};
+use rg_model::{FieldRef, ResolvedResume};
+use rg_scene::{
+    Color, EllipseItem, Glyph, Item, LinkItem, Point, Rect, RectItem, Role, SourceTarget, TextRun,
+    TextSource,
+};
+use rg_theme::{TextCase, Theme};
+
+use crate::flow::{DraftId, Flow, Layer, NodeIdx, Piece};
+use crate::locale::Language;
+use crate::shaper::{LineHeight, Origin, Seg, Shaped, Shaper};
+
+/// The text roles of a theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Face {
+    Name,
+    Headline,
+    Heading,
+    Contacts,
+    Body,
+    Bullet,
+    EntryTitle,
+    Dates,
+    Place,
+}
+
+/// The look of one text role.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TextStyle {
+    pub font: FontId,
+    pub size: f32,
+    pub color: Color,
+    pub letter_spacing: f32,
+    pub line_height: LineHeight,
+}
+
+/// Horizontal alignment inside the available width.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Align {
+    Left,
+    Center,
+}
+
+/// A paragraph under construction: segments with the structure node each belongs to and the
+/// link, if any, that covers it.
+#[derive(Debug, Default)]
+pub(crate) struct Rich {
+    pub segs: Vec<Seg>,
+    pub nodes: Vec<NodeIdx>,
+    pub links: Vec<Option<String>>,
+    /// Decoration glyphs the font lacks, drawn as dots: (segment, byte offset of the stand-in).
+    pub dots: Vec<(usize, usize)>,
+}
+
+impl Rich {
+    pub fn push(&mut self, seg: Seg, node: NodeIdx) -> usize {
+        self.segs.push(seg);
+        self.nodes.push(node);
+        self.links.push(None);
+        self.segs.len() - 1
+    }
+
+    pub fn push_linked(&mut self, seg: Seg, node: NodeIdx, url: String) {
+        let index = self.push(seg, node);
+        self.links[index] = Some(url);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.segs.iter().all(|s| s.text.is_empty())
+    }
+}
+
+/// One shaped line turned into drafts, ready to become a piece or part of one.
+#[derive(Debug, Clone)]
+pub(crate) struct LineDraft {
+    pub height: f32,
+    /// Distance from the line top to the baseline.
+    pub ascent: f32,
+    pub width: f32,
+    pub drafts: Vec<DraftId>,
+}
+
+/// How the lines of a paragraph become pieces.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Stacking {
+    /// Space above the first line.
+    pub gap: f32,
+    /// The last line stays with the next piece.
+    pub keep_next: bool,
+    /// Every line stays with the next (headings, entry heads): no page break inside.
+    pub keep_together: bool,
+}
+
+pub(crate) struct Builder<'a> {
+    pub theme: &'a Theme,
+    pub language: Language,
+    pub shaper: &'a mut Shaper,
+    pub phones: &'a mut HashMap<String, String>,
+    pub flow: Flow,
+    /// Width between the page margins.
+    pub width: f32,
+    pub overflowing: Vec<FieldRef>,
+}
+
+impl<'a> Builder<'a> {
+    pub fn new(
+        theme: &'a Theme,
+        language: Language,
+        page_width: f32,
+        shaper: &'a mut Shaper,
+        phones: &'a mut HashMap<String, String>,
+    ) -> Self {
+        Self {
+            theme,
+            language,
+            shaper,
+            phones,
+            flow: Flow::default(),
+            width: page_width - 2.0 * theme.tokens.spacing.page_x,
+            overflowing: Vec::new(),
+        }
+    }
+
+    /// Builds the whole flow for `resume`.
+    pub fn build(mut self, resume: &ResolvedResume) -> (Flow, Vec<FieldRef>) {
+        let root = self.flow.node(Role::Document, None);
+        self.header(root, resume);
+        for section in &resume.sections {
+            self.section(root, section);
+        }
+        (self.flow, self.overflowing)
+    }
+
+    pub fn left(&self) -> f32 {
+        self.theme.tokens.spacing.page_x
+    }
+
+    pub fn style(&self, face: Face) -> TextStyle {
+        let t = &self.theme.tokens;
+        let pick = |face: &rg_fonts::Face| match_face(face.family, face.weight, face.italic);
+        let font_of = &t.fonts;
+        let (font, size, color, letter_spacing, line_height) = match face {
+            Face::Name => (
+                pick(&font_of.name),
+                t.sizes.name,
+                t.colors.name,
+                t.letter_spacing.name,
+                LineHeight::Font,
+            ),
+            Face::Headline => (
+                pick(&font_of.headline),
+                t.sizes.headline,
+                t.colors.headline,
+                t.letter_spacing.headline,
+                LineHeight::Font,
+            ),
+            Face::Heading => (
+                pick(&font_of.heading),
+                t.sizes.heading,
+                t.colors.heading,
+                t.letter_spacing.heading,
+                LineHeight::Font,
+            ),
+            Face::Contacts => (
+                pick(&font_of.contacts),
+                t.sizes.contacts,
+                t.colors.contacts,
+                0.0,
+                LineHeight::Font,
+            ),
+            Face::Body => (
+                pick(&font_of.body),
+                t.sizes.body,
+                t.colors.ink,
+                0.0,
+                LineHeight::Multiple(t.line_heights.body),
+            ),
+            Face::Bullet => (
+                pick(&font_of.body),
+                t.sizes.body,
+                t.colors.ink,
+                0.0,
+                LineHeight::Multiple(t.line_heights.bullets),
+            ),
+            Face::EntryTitle => (
+                pick(&font_of.entry_title),
+                t.sizes.entry_title,
+                t.colors.ink,
+                0.0,
+                LineHeight::Font,
+            ),
+            Face::Dates => (
+                pick(&font_of.meta),
+                t.sizes.meta,
+                t.colors.period,
+                0.0,
+                LineHeight::Font,
+            ),
+            Face::Place => (
+                pick(&font_of.place),
+                t.sizes.meta,
+                t.colors.muted,
+                0.0,
+                LineHeight::Font,
+            ),
+        };
+        TextStyle {
+            font,
+            size,
+            color: scene_color(color),
+            letter_spacing,
+            line_height,
+        }
+    }
+
+    /// A segment of text that the user edits, shown in `case`.
+    pub fn field_seg(
+        &self,
+        face: Face,
+        text: &rg_model::resolve::ResolvedText,
+        case: TextCase,
+    ) -> Seg {
+        self.seg(
+            face,
+            apply_case(&text.text, case),
+            Origin::Source {
+                target: SourceTarget::Field {
+                    field: text.field.clone(),
+                },
+                text: text.text.clone(),
+                generated: false,
+            },
+        )
+    }
+
+    pub fn seg(&self, face: Face, text: String, origin: Origin) -> Seg {
+        let style = self.style(face);
+        Seg {
+            text,
+            font: style.font,
+            size: style.size,
+            color: style.color,
+            letter_spacing: style.letter_spacing,
+            line_height: style.line_height,
+            origin,
+        }
+    }
+
+    /// Text that is part of the content but not of a field: ": ", ", ", parentheses.
+    pub fn glue(&self, face: Face, text: &str) -> Seg {
+        self.seg(face, text.to_owned(), Origin::Plain)
+    }
+
+    /// A decoration made of `glyph` (a separator, a bullet), possibly with spaces around it.
+    /// When the font has no glyph for it the glyph is replaced by a space and recorded in
+    /// `rich.dots`, so a vector dot is drawn in its place.
+    pub fn decor(&self, rich: &mut Rich, face: Face, text: &str, glyph: char, node: NodeIdx) {
+        let mut seg = self.seg(face, text.to_owned(), Origin::Plain);
+        if !Shaper::has_glyph(seg.font, glyph)
+            && let Some(offset) = text.find(glyph)
+        {
+            seg.text = text.replacen(glyph, " ", 1);
+            let index = rich.push(seg, node);
+            rich.dots.push((index, offset));
+        } else {
+            rich.push(seg, node);
+        }
+    }
+
+    /// Shapes a paragraph and turns its lines into drafts at `x`; `width` limits the lines.
+    pub fn lines(
+        &mut self,
+        rich: &Rich,
+        x: f32,
+        width: Option<f32>,
+        align: Align,
+    ) -> Vec<LineDraft> {
+        let shaped = self.shaper.shape(&rich.segs, width);
+        self.emit(rich, &shaped, x, width, align)
+    }
+
+    /// Turns shaped lines into drafts: text runs, link areas and vector dots.
+    pub fn emit(
+        &mut self,
+        rich: &Rich,
+        shaped: &Shaped,
+        x: f32,
+        width: Option<f32>,
+        align: Align,
+    ) -> Vec<LineDraft> {
+        let mut out = Vec::with_capacity(shaped.lines.len());
+        for line in &shaped.lines {
+            let available = width.unwrap_or(line.width);
+            let dx = match align {
+                Align::Left => 0.0,
+                Align::Center => ((available - line.width) / 2.0).max(0.0),
+            };
+            let ascent = line.baseline - line.top;
+            let descent = line.height - ascent;
+            let mut drafts = Vec::new();
+            if width.is_some() && line.width > available + OVERFLOW_TOLERANCE {
+                for run in &line.runs {
+                    if let Origin::Source {
+                        target: SourceTarget::Field { field },
+                        ..
+                    } = &rich.segs[run.seg].origin
+                        && !self.overflowing.contains(field)
+                    {
+                        self.overflowing.push(field.clone());
+                    }
+                }
+            }
+            for run in &line.runs {
+                let seg = &rich.segs[run.seg];
+                let origin_x = x + dx + run.x;
+                let glyphs: Vec<Glyph> = run
+                    .glyphs
+                    .iter()
+                    .map(|g| Glyph {
+                        id: g.id,
+                        x: x + dx + g.x,
+                        dy: g.dy,
+                        advance: g.advance,
+                        cluster: to_u32(g.cluster.start - run.text.start)
+                            ..to_u32(g.cluster.end - run.text.start),
+                    })
+                    .collect();
+                let run_width = glyphs
+                    .iter()
+                    .map(|g| g.x + g.advance)
+                    .fold(origin_x, f32::max)
+                    - origin_x;
+                let item = Item::Text(TextRun {
+                    font: run.font,
+                    size: seg.size,
+                    color: seg.color,
+                    origin: Point::new(origin_x, ascent),
+                    ascent,
+                    descent,
+                    text: seg.text[run.text.clone()].to_owned(),
+                    glyphs,
+                    source: text_source(seg, &run.text),
+                });
+                drafts.push(self.flow.draft(item, Layer::Front, rich.nodes[run.seg]));
+                if let Some(url) = &rich.links[run.seg] {
+                    let link = Item::Link(LinkItem {
+                        rect: Rect::new(origin_x, 0.0, run_width, line.height),
+                        url: url.clone(),
+                    });
+                    drafts.push(self.flow.draft(link, Layer::Front, rich.nodes[run.seg]));
+                }
+                for &(dot_seg, offset) in &rich.dots {
+                    if dot_seg != run.seg || !run.text.contains(&offset) {
+                        continue;
+                    }
+                    let Some(glyph) = run.glyphs.iter().find(|g| g.cluster.start == offset) else {
+                        continue;
+                    };
+                    let dot = vector_dot(seg, x + dx + glyph.x, glyph.advance, ascent);
+                    drafts.push(self.flow.draft(dot, Layer::Back, rich.nodes[run.seg]));
+                }
+            }
+            out.push(LineDraft {
+                height: line.height,
+                ascent,
+                width: line.width,
+                drafts,
+            });
+        }
+        out
+    }
+
+    /// One piece per line. Lines stay together as `stacking` says; otherwise a paragraph of four
+    /// or more lines may split with at least two lines on each side.
+    pub fn stack(
+        &mut self,
+        lines: Vec<LineDraft>,
+        stacking: Stacking,
+        group: Option<usize>,
+    ) -> Range<usize> {
+        let first = self.flow.pieces.len();
+        let count = lines.len();
+        for (index, line) in lines.into_iter().enumerate() {
+            let last = index + 1 == count;
+            let keep_next = if last {
+                stacking.keep_next
+            } else {
+                stacking.keep_together || index == 0 || index + 2 == count
+            };
+            self.flow.pieces.push(Piece {
+                gap: if index == 0 { stacking.gap } else { 0.0 },
+                content_height: line.height,
+                keep_next,
+                group,
+                drafts: line.drafts,
+                ..Piece::default()
+            });
+        }
+        first..self.flow.pieces.len()
+    }
+
+    /// A paragraph of one node: shaped, wrapped to `width` and stacked.
+    pub fn paragraph(
+        &mut self,
+        rich: &Rich,
+        x: f32,
+        width: f32,
+        stacking: Stacking,
+    ) -> Range<usize> {
+        if rich.is_empty() {
+            return 0..0;
+        }
+        let lines = self.lines(rich, x, Some(width), Align::Left);
+        self.stack(lines, stacking, None)
+    }
+
+    /// Items one after another on lines that break only between items; `separator` follows every
+    /// item but the last, and stays at the end of a line when the next item goes to the next.
+    /// The separator after item `i` is drawn into `separator_nodes[i]`, so that it sits between
+    /// the two items in the structure.
+    #[allow(clippy::too_many_arguments)]
+    pub fn flow_units(
+        &mut self,
+        units: &[Rich],
+        separator: &Rich,
+        trimmed_separator: &Rich,
+        separator_nodes: &[NodeIdx],
+        x: f32,
+        width: f32,
+        align: Align,
+    ) -> Vec<LineDraft> {
+        if units.is_empty() {
+            return Vec::new();
+        }
+        let mut combined = Rich::default();
+        let mut shaped_lines: Vec<crate::shaper::ShapedLine> = Vec::new();
+        let mut current: Option<crate::shaper::ShapedLine> = None;
+        let widths: Vec<f32> = units
+            .iter()
+            .map(|unit| self.shaper.shape(&unit.segs, None).width())
+            .collect();
+        let separator_width = self.shaper.shape(&separator.segs, None).width();
+        for (index, unit) in units.iter().enumerate() {
+            let mut line = current.take().unwrap_or_else(empty_line);
+            let offset = line.width;
+            append(&mut combined, &mut line, unit, self.shaper, offset, None);
+            if index + 1 == units.len() {
+                shaped_lines.push(line);
+                break;
+            }
+            let next_fits = line.width + separator_width + widths[index + 1] <= width;
+            let sep = if next_fits {
+                separator
+            } else {
+                trimmed_separator
+            };
+            let offset = line.width;
+            let node = Some(separator_nodes[index]);
+            append(&mut combined, &mut line, sep, self.shaper, offset, node);
+            if next_fits {
+                current = Some(line);
+            } else {
+                shaped_lines.push(line);
+            }
+        }
+        // Lines have their own tops: stack them.
+        let mut top = 0.0;
+        for line in &mut shaped_lines {
+            line.top = top;
+            line.baseline += top;
+            top += line.height;
+        }
+        let shaped = Shaped {
+            lines: shaped_lines,
+        };
+        self.emit(&combined, &shaped, x, Some(width), align)
+    }
+
+    /// Puts every line's drafts into one piece one below the other from `y`; returns the end y.
+    pub fn put_lines(&mut self, piece: &mut Piece, lines: &[LineDraft], mut y: f32) -> f32 {
+        for line in lines {
+            for &id in &line.drafts {
+                self.flow.shift(id, y);
+                piece.drafts.push(id);
+            }
+            y += line.height;
+        }
+        y
+    }
+
+    /// A filled rectangle attached as an artifact under `parent`, placed in `piece`.
+    pub fn artifact_rect(
+        &mut self,
+        piece: &mut Piece,
+        parent: NodeIdx,
+        rect: Rect,
+        radius: f32,
+        fill: Color,
+    ) {
+        if fill.is_transparent() || rect.width <= 0.0 || rect.height <= 0.0 {
+            return;
+        }
+        let node = self.flow.node(Role::Artifact, Some(parent));
+        let id = self.flow.draft(
+            Item::Rect(RectItem {
+                rect,
+                radius,
+                fill: Some(fill),
+                stroke: None,
+            }),
+            Layer::Back,
+            node,
+        );
+        piece.drafts.push(id);
+    }
+}
+
+/// How far a line may exceed its width before the fields on it count as overflowing, in points.
+const OVERFLOW_TOLERANCE: f32 = 0.5;
+
+fn empty_line() -> crate::shaper::ShapedLine {
+    crate::shaper::ShapedLine {
+        top: 0.0,
+        height: 0.0,
+        baseline: 0.0,
+        width: 0.0,
+        runs: Vec::new(),
+    }
+}
+
+/// Appends the single line of `unit` to `line` at `offset`, adding its segments to `combined`,
+/// under `node` when given and under the unit's own nodes otherwise.
+fn append(
+    combined: &mut Rich,
+    line: &mut crate::shaper::ShapedLine,
+    unit: &Rich,
+    text_engine: &mut Shaper,
+    offset: f32,
+    node: Option<NodeIdx>,
+) {
+    let shaped = text_engine.shape(&unit.segs, None);
+    let base = combined.segs.len();
+    for (index, seg) in unit.segs.iter().enumerate() {
+        combined.segs.push(seg.clone());
+        combined.nodes.push(node.unwrap_or(unit.nodes[index]));
+        combined.links.push(unit.links[index].clone());
+    }
+    for (seg, offset_in_seg) in &unit.dots {
+        combined.dots.push((base + seg, *offset_in_seg));
+    }
+    let Some(shaped_line) = shaped.lines.into_iter().next() else {
+        return;
+    };
+    for mut run in shaped_line.runs {
+        run.seg += base;
+        run.x += offset;
+        for glyph in &mut run.glyphs {
+            glyph.x += offset;
+        }
+        line.runs.push(run);
+    }
+    // All items of one line share a baseline: the largest ascent wins.
+    let ascent = shaped_line.baseline - shaped_line.top;
+    let descent = shaped_line.height - ascent;
+    let current_ascent = line.baseline;
+    let current_descent = line.height - line.baseline;
+    line.baseline = current_ascent.max(ascent);
+    line.height = line.baseline + current_descent.max(descent);
+    line.width = offset + shaped_line.width;
+}
+
+/// A decoration dot in place of a glyph the font lacks: centered on the stand-in's advance at
+/// half the font's x-height, a third of it wide.
+fn vector_dot(seg: &Seg, glyph_x: f32, advance: f32, baseline: f32) -> Item {
+    let font = metrics(seg.font);
+    let units = f32::from(font.units_per_em).max(1.0);
+    let x_height = font.x_height.unwrap_or(units / 2.0) / units * seg.size;
+    let diameter = x_height / 3.0;
+    Item::Ellipse(EllipseItem {
+        rect: Rect::new(
+            glyph_x + (advance - diameter) / 2.0,
+            baseline - x_height / 2.0 - diameter / 2.0,
+            diameter,
+            diameter,
+        ),
+        fill: Some(seg.color),
+        stroke: None,
+    })
+}
+
+/// The source of a run: the bytes of the segment's source text that `range` of the shown text
+/// stands for. Case transforms that change byte lengths ("ß" becomes "SS") map the range
+/// proportionally and snap it to character boundaries of the source; hit positions inside such a
+/// run are approximate. Generated text has no stored source, its range is in the shown text.
+fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
+    let Origin::Source {
+        target,
+        text,
+        generated,
+    } = &seg.origin
+    else {
+        return None;
+    };
+    let range = if *generated || text.len() == seg.text.len() || seg.text.is_empty() {
+        to_u32(range.start)..to_u32(range.end)
+    } else {
+        let scale = |offset: usize| {
+            let scaled = (offset * text.len() + seg.text.len() / 2) / seg.text.len();
+            let mut at = scaled.min(text.len());
+            while !text.is_char_boundary(at) {
+                at -= 1;
+            }
+            to_u32(at)
+        };
+        scale(range.start)..scale(range.end)
+    };
+    Some(TextSource {
+        target: target.clone(),
+        range,
+        generated: *generated,
+    })
+}
+
+fn to_u32(value: usize) -> u32 {
+    u32::try_from(value).unwrap_or(u32::MAX)
+}
+
+pub(crate) fn scene_color(color: rg_theme::Color) -> Color {
+    Color {
+        r: color.r,
+        g: color.g,
+        b: color.b,
+        a: color.a,
+    }
+}
+
+/// `text` in `case`.
+pub(crate) fn apply_case(text: &str, case: TextCase) -> String {
+    match case {
+        TextCase::AsWritten => text.to_owned(),
+        TextCase::Upper => text.to_uppercase(),
+        TextCase::Lower => text.to_lowercase(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rg_fonts::{Family, find};
+    use rg_scene::ValueKind;
+
+    use super::*;
+
+    fn arimo() -> FontId {
+        find(rg_fonts::Face {
+            family: Family::Arimo,
+            weight: 400,
+            italic: false,
+        })
+        .unwrap()
+    }
+
+    fn seg(shown: &str, source: &str, generated: bool) -> Seg {
+        Seg {
+            text: shown.to_owned(),
+            font: arimo(),
+            size: 10.0,
+            color: Color::BLACK,
+            letter_spacing: 0.0,
+            line_height: LineHeight::Font,
+            origin: Origin::Source {
+                target: SourceTarget::Value {
+                    node: rg_model::NodeId::header(),
+                    value: ValueKind::Dates,
+                },
+                text: source.to_owned(),
+                generated,
+            },
+        }
+    }
+
+    #[test]
+    fn a_case_transform_that_changes_byte_lengths_maps_the_source_range_proportionally() {
+        // "straße" has 7 bytes and "STRASSE" has 7 bytes but 7 characters against 6.
+        let seg = seg_of("STRASSE", "straße");
+        let source = text_source(&seg, &(0..7)).unwrap();
+        assert_eq!(source.range, 0..7);
+        let half = text_source(&seg, &(0..4)).unwrap();
+        // A range that ends inside "ß" is snapped back to a character boundary.
+        assert!("straße".is_char_boundary(half.range.end as usize));
+        assert_eq!(half.range.start, 0);
+    }
+
+    fn seg_of(shown: &str, source: &str) -> Seg {
+        seg(shown, source, false)
+    }
+
+    #[test]
+    fn generated_text_has_its_range_in_the_shown_text() {
+        let seg = seg("Mar 2021", "ignored", true);
+        let source = text_source(&seg, &(4..8)).unwrap();
+        assert_eq!(source.range, 4..8);
+        assert!(source.generated);
+    }
+
+    #[test]
+    fn a_decoration_glyph_the_font_lacks_becomes_a_space_and_a_dot_to_draw() {
+        let mut flow = Flow::default();
+        let node = flow.node(Role::Artifact, None);
+        let theme = rg_theme::builtin_by_id("standard").unwrap();
+        let mut shaper = Shaper::new();
+        let mut phones = HashMap::new();
+        let builder = Builder::new(theme, Language::En, 595.0, &mut shaper, &mut phones);
+        let mut rich = Rich::default();
+        // A private-use character no bundled font has, and one every font has.
+        builder.decor(&mut rich, Face::Body, " \u{E000} ", '\u{E000}', node);
+        builder.decor(&mut rich, Face::Body, " \u{00B7} ", '\u{00B7}', node);
+        assert_eq!(rich.segs[0].text, "   ");
+        assert_eq!(rich.dots, vec![(0, 1)]);
+        assert_eq!(rich.segs[1].text, " \u{00B7} ");
+    }
+}

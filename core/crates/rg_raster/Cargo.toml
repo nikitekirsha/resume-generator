@@ -1,0 +1,15 @@
+[package]
+name = "rg_raster"
+version = "0.1.0"
+description = "Software rasterizer for scene pages: library thumbnails and layout previews in tests."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rg_fonts = { path = "../rg_fonts" }
+rg_scene = { path = "../rg_scene" }
+tiny-skia.workspace = true
+
+[lints]
+workspace = true

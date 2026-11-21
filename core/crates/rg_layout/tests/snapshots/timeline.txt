@@ -1,0 +1,182 @@
+== en
+Document
+  Section
+    H1 ["Alex Morgan"]
+    P ["Senior Data Engineer"]
+    P
+      Span ["Berlin, Germany"]
+      Artifact ["  ·  "]
+      Span ["alex.morgan@example.com"] links=1
+      Artifact ["  ·  "]
+      Span ["+49 1512 3456789"] links=1
+      Artifact ["  ·  "]
+      Span ["linkedin.com/in/alexmorgan"] links=1
+      Artifact ["  ·  "]
+      Span ["github.com/amorgan"] links=1
+    Artifact x1
+  Section
+    H2 ["Summary"]
+    P ["Data engineer with 8 years of experience building batch and streaming pipelines for logistics and healthcare. Comfortable ", "owning a platform end to end: ingestion, modelling, orchestration, cost and on-call."]
+  Section
+    H2 ["Experience"]
+    Section
+      H3
+        - ["Senior Data Engineer"]
+        Artifact [" · "]
+        - ["Northwind Logistics"]
+        Span ["Mar 2021 – Present"]
+      P ["Berlin, Germany"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Designed the shipment-tracking warehouse used by operations and billing; cut daily load time from 4 h to 35 min."]
+        ListItem
+          Label ["•"]
+          ListBody ["Moved 40 nightly jobs to dbt with data contracts; late-data incidents fell by 70%."]
+        ListItem
+          Label ["•"]
+          ListBody ["Led a team of four; introduced code review and an on-call rotation for the data platform."]
+      Artifact x1
+      Artifact x1
+    Section
+      H3
+        - ["Data Engineer"]
+        Artifact [" · "]
+        - ["Clinic Labs"]
+        Span ["Jun 2018 – Feb 2021"]
+      P ["Remote"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Built a streaming ingest for clinic events (Kafka, Flink) that replaced three batch exports."]
+        ListItem
+          Label ["•"]
+          ListBody ["Reduced warehouse spend by 28% through partitioning and storage tiering."]
+      Artifact x1
+      Artifact x1
+    Section
+      H3
+        - ["Junior Data Analyst"]
+        Artifact [" · "]
+        - ["Brightpath"]
+        Span ["Sep 2016 – May 2018"]
+      P ["Hamburg, Germany"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Automated weekly reporting in Python, saving about 12 analyst hours per week."]
+      Artifact x1
+      Artifact x1
+  Section
+    H2 ["Skills"]
+    P ["Languages", ":  ", "Python", ", ", "SQL", ", ", "Scala", ", ", "Go"]
+    P ["Data", ":  ", "Spark", ", ", "Flink", ", ", "Kafka", ", ", "dbt", ", ", "Airflow", ", ", "Snowflake", ", ", "BigQuery"]
+    P ["Cloud", ":  ", "AWS", ", ", "GCP", ", ", "Terraform", ", ", "Docker", ", ", "Kubernetes"]
+  Section
+    H2 ["Education"]
+    Section
+      H3
+        - ["BSc Computer Science"]
+        Artifact [" · "]
+        - ["Technical University of Berlin"]
+        Span ["2012 – 2016"]
+  Section
+    H2 ["Languages"]
+    P
+      Span ["English", " (", "fluent", ")"]
+      Artifact ["  ·  "]
+      Span ["German", " (", "native", ")"]
+      Artifact ["  ·  "]
+      Span ["Russian", " (", "intermediate", ")"]
+
+== de
+Document
+  Section
+    H1 ["Alex Morgan"]
+    P ["Senior Data Engineer"]
+    P
+      Span ["Berlin, Deutschland"]
+      Artifact ["  ·  "]
+      Span ["alex.morgan@example.com"] links=1
+      Artifact ["  ·  "]
+      Span ["+49 1512 3456789"] links=1
+      Artifact ["  ·  "]
+      Span ["linkedin.com/in/alexmorgan"] links=1
+      Artifact ["  ·"]
+      Span ["github.com/amorgan"] links=1
+    Artifact x1
+  Section
+    H2 ["Profil"]
+    P ["Data engineer with 8 years of experience building batch and streaming pipelines for logistics and healthcare. Comfortable ", "owning a platform end to end: ingestion, modelling, orchestration, cost and on-call."]
+  Section
+    H2 ["Berufserfahrung"]
+    Section
+      H3
+        - ["Senior Data Engineer"]
+        Artifact [" · "]
+        - ["Northwind Logistics"]
+        Span ["Mär 2021 – heute"]
+      P ["Berlin, Deutschland"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Data-Warehouse für die Sendungsverfolgung entworfen, das von Betrieb und Abrechnung genutzt wird; die tägliche ", "Ladezeit von 4 h auf 35 min gesenkt."]
+        ListItem
+          Label ["•"]
+          ListBody ["40 nächtliche Jobs mit Datenverträgen auf dbt umgestellt; Vorfälle durch verspätete Daten sanken um 70 %."]
+        ListItem
+          Label ["•"]
+          ListBody ["Ein Team von vier Personen geleitet; Code-Reviews und eine Rufbereitschaft für die Datenplattform eingeführt."]
+      Artifact x1
+      Artifact x1
+    Section
+      H3
+        - ["Data Engineer"]
+        Artifact [" · "]
+        - ["Clinic Labs"]
+        Span ["Jun 2018 – Feb 2021"]
+      P ["Remote"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Eine Streaming-Erfassung für Klinikereignisse (Kafka, Flink) gebaut, die drei Batch-Exporte ersetzte."]
+        ListItem
+          Label ["•"]
+          ListBody ["Warehouse-Kosten durch Partitionierung und Speicher-Tiering um 28 % gesenkt."]
+      Artifact x1
+      Artifact x1
+    Section
+      H3
+        - ["Junior Data Analyst"]
+        Artifact [" · "]
+        - ["Brightpath"]
+        Span ["Sep 2016 – Mai 2018"]
+      P ["Hamburg, Deutschland"]
+      List
+        ListItem
+          Label ["•"]
+          ListBody ["Wöchentliches Reporting in Python automatisiert und dadurch etwa 12 Analystenstunden pro Woche gespart."]
+      Artifact x1
+      Artifact x1
+  Section
+    H2 ["Skills"]
+    P ["Sprachen", ":  ", "Python", ", ", "SQL", ", ", "Scala", ", ", "Go"]
+    P ["Daten", ":  ", "Spark", ", ", "Flink", ", ", "Kafka", ", ", "dbt", ", ", "Airflow", ", ", "Snowflake", ", ", "BigQuery"]
+    P ["Cloud", ":  ", "AWS", ", ", "GCP", ", ", "Terraform", ", ", "Docker", ", ", "Kubernetes"]
+  Section
+    H2 ["Ausbildung"]
+    Section
+      H3
+        - ["BSc Informatik"]
+        Artifact [" · "]
+        - ["Technische Universität Berlin"]
+        Span ["2012 – 2016"]
+  Section
+    H2 ["Sprachen"]
+    P
+      Span ["Englisch", " (", "fließend", ")"]
+      Artifact ["  ·  "]
+      Span ["Deutsch", " (", "Muttersprache", ")"]
+      Artifact ["  ·  "]
+      Span ["Russisch", " (", "Mittelstufe", ")"]
+

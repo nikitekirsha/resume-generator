@@ -1,0 +1,272 @@
+//! Page layout: a resolved resume and a theme become the pages of an `rg_scene::Document`.
+//!
+//! Text is shaped and broken into lines with `parley` over the bundled fonts only; ligatures are
+//! off and there is no hyphenation. Blocks (header, headings, entries, skills, languages) follow
+//! the theme's tokens and switches; every distance is a theme token, scaled only by "fit to one
+//! page". Pagination keeps headings with what follows and splits paragraphs with at least two
+//! lines on each side where possible. The result is deterministic: the same input gives the same
+//! document.
+//!
+//! [`Layouter`] keeps the font context between calls (the registration of the fonts is the
+//! expensive part); [`layout`] is the one-shot form.
+//!
+//! The structure tree (`Document` → `Section` per block → `H1`/`H2`/`H3`/`P`/`List`/…) interleaves
+//! items and child nodes in reading order; every decoration is an `Artifact`, including the
+//! separators, which sit between the items they separate. Contacts are one `P` with a `Span` and
+//! a separator artifact alternating; an entry's `H3` reads title, separator, organization, dates
+//! (a `Span`). Link areas are items of the structure node that holds the text they cover.
+
+mod build;
+mod fit;
+mod flow;
+mod locale;
+mod shaper;
+
+use std::collections::HashMap;
+
+use rg_model::{FieldRef, PageSize, ResolvedResume};
+use rg_scene::{Document, Item, Role, Size};
+use rg_theme::Theme;
+
+pub use locale::Language;
+
+use build::{Builder, scene_color};
+use flow::{Frame, assemble};
+use shaper::Shaper;
+
+/// What layout needs besides the resume, the theme and the page.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LayoutOptions {
+    /// The language of the strings layout writes itself: default section titles, month names,
+    /// "Present". Unknown languages are English.
+    pub language: Language,
+    /// Shrink spacing, then type, within the theme's bounds until the content fits one page.
+    pub fit_to_one_page: bool,
+    /// Whether the version shows its photo. Photos are not drawn yet: layout ignores the flag
+    /// (the place where a photo box will be reserved is marked in the header builder).
+    pub show_photo: bool,
+}
+
+impl LayoutOptions {
+    /// The options a resolved resume asks for: its language and its version's design settings.
+    pub fn for_resume(resume: &ResolvedResume) -> Self {
+        Self {
+            language: Language::from_tag(&resume.lang),
+            fit_to_one_page: resume.design.fit_to_one_page,
+            show_photo: resume.design.photo_visible,
+        }
+    }
+}
+
+/// Facts about a layout that the interface shows or acts on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LayoutReport {
+    /// Number of pages.
+    pub pages: usize,
+    /// Words of the content in reading order (decorations do not count): "1 page · 412 words".
+    pub words: usize,
+    /// Whether "fit to one page" succeeded; `None` when it was not asked for.
+    pub fit: Option<bool>,
+    /// Fields with a word or an unbreakable contact wider than its line.
+    pub overflowing_fields: Vec<FieldRef>,
+}
+
+/// A laid-out resume and the facts about it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Layout {
+    /// The pages and the structure.
+    pub document: Document,
+    /// Page and word counts, fit result, overflowing fields.
+    pub report: LayoutReport,
+}
+
+/// Lays out `resume` once. Use a [`Layouter`] to lay out repeatedly.
+pub fn layout(
+    resume: &ResolvedResume,
+    theme: &Theme,
+    page: PageSize,
+    options: &LayoutOptions,
+) -> Document {
+    Layouter::new()
+        .layout(resume, theme, page, options)
+        .document
+}
+
+/// Lays out resumes, keeping the registered fonts and shaping buffers between calls.
+pub struct Layouter {
+    shaper: Shaper,
+    phones: HashMap<String, String>,
+}
+
+impl Default for Layouter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Steps of the binary search for a scale; the bounds are within 0.5, so the result is within
+/// 0.002 of the best scale.
+const FIT_STEPS: u32 = 8;
+
+impl Layouter {
+    /// A layouter with the bundled fonts registered.
+    pub fn new() -> Self {
+        Self {
+            shaper: Shaper::new(),
+            phones: HashMap::new(),
+        }
+    }
+
+    /// Lays out `resume` with `theme` on `page`.
+    pub fn layout(
+        &mut self,
+        resume: &ResolvedResume,
+        theme: &Theme,
+        page: PageSize,
+        options: &LayoutOptions,
+    ) -> Layout {
+        let size = page_size(page);
+        let (document, overflowing, fit) = if options.fit_to_one_page {
+            self.fit(resume, theme, size, options)
+        } else {
+            let (document, overflowing) = self.build(resume, theme, size, options, 1.0, 1.0);
+            (document, overflowing, None)
+        };
+        let report = LayoutReport {
+            pages: document.pages.len(),
+            words: count_words(&document),
+            fit,
+            overflowing_fields: overflowing,
+        };
+        Layout { document, report }
+    }
+
+    /// The largest scales that make the content fit one page within the theme's bounds: first
+    /// spacing is shrunk, then, if that is not enough, the type with spacing at its minimum.
+    fn fit(
+        &mut self,
+        resume: &ResolvedResume,
+        theme: &Theme,
+        size: Size,
+        options: &LayoutOptions,
+    ) -> (Document, Vec<FieldRef>, Option<bool>) {
+        let bounds = theme.fit;
+        let attempt = |layouter: &mut Self, spacing: f32, font: f32| {
+            layouter.build(resume, theme, size, options, spacing, font)
+        };
+        let fits = |document: &Document| document.pages.len() <= 1;
+
+        let natural = attempt(self, 1.0, 1.0);
+        if fits(&natural.0) {
+            return (natural.0, natural.1, Some(true));
+        }
+        let tightest_spacing = attempt(self, bounds.min_spacing_scale, 1.0);
+        let (best, spacing_axis) = if fits(&tightest_spacing.0) {
+            (tightest_spacing, true)
+        } else {
+            let smallest = attempt(self, bounds.min_spacing_scale, bounds.min_font_scale);
+            if !fits(&smallest.0) {
+                return (smallest.0, smallest.1, Some(false));
+            }
+            (smallest, false)
+        };
+        // `low` fits, `high` does not.
+        let (mut low, mut high) = if spacing_axis {
+            (bounds.min_spacing_scale, 1.0)
+        } else {
+            (bounds.min_font_scale, 1.0)
+        };
+        let mut best = best;
+        for _ in 0..FIT_STEPS {
+            let middle = f32::midpoint(low, high);
+            let result = if spacing_axis {
+                attempt(self, middle, 1.0)
+            } else {
+                attempt(self, bounds.min_spacing_scale, middle)
+            };
+            if fits(&result.0) {
+                low = middle;
+                best = result;
+            } else {
+                high = middle;
+            }
+        }
+        (best.0, best.1, Some(true))
+    }
+
+    fn build(
+        &mut self,
+        resume: &ResolvedResume,
+        theme: &Theme,
+        size: Size,
+        options: &LayoutOptions,
+        spacing: f32,
+        font: f32,
+    ) -> (Document, Vec<FieldRef>) {
+        let scaled = fit::scaled(theme, spacing, font);
+        let builder = Builder::new(
+            &scaled,
+            options.language,
+            size.width,
+            &mut self.shaper,
+            &mut self.phones,
+        );
+        let (flow, overflowing) = builder.build(resume);
+        let t = &scaled.tokens;
+        let frame = Frame {
+            size,
+            top: t.spacing.page_top,
+            bottom: t.spacing.page_bottom,
+            paper: scene_color(t.colors.paper),
+        };
+        let name = &resume.header.name.text;
+        let headline = &resume.header.headline.text;
+        let title = if headline.is_empty() {
+            name.clone()
+        } else {
+            format!("{name} \u{2013} {headline}")
+        };
+        let document = assemble(flow, &frame, resume.lang.as_str(), title, name.clone());
+        (document, overflowing)
+    }
+}
+
+fn page_size(page: PageSize) -> Size {
+    match page {
+        PageSize::A4 => Size::A4,
+        PageSize::UsLetter => Size::US_LETTER,
+    }
+}
+
+/// Words of the content text in structure order; decoration is skipped. Runs that continue each
+/// other in the source (a line break at a space, a font change inside a word) are one text.
+fn count_words(document: &Document) -> usize {
+    let mut words = 0;
+    let mut pending = String::new();
+    let mut previous: Option<(&rg_scene::SourceTarget, u32)> = None;
+    document.structure.walk_items(&mut |node, item| {
+        if node.role == Role::Artifact {
+            return;
+        }
+        let Some(Item::Text(run)) = document
+            .pages
+            .get(item.page as usize)
+            .and_then(|page| page.items.get(item.item as usize))
+        else {
+            return;
+        };
+        let continues = match (&run.source, previous) {
+            (Some(source), Some((target, end))) => {
+                &source.target == target && source.range.start == end
+            }
+            _ => false,
+        };
+        if !continues {
+            words += pending.split_whitespace().count();
+            pending.clear();
+        }
+        pending.push_str(&run.text);
+        previous = run.source.as_ref().map(|s| (&s.target, s.range.end));
+    });
+    words + pending.split_whitespace().count()
+}

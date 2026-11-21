@@ -93,6 +93,13 @@ pub fn glyph_id(id: FontId, ch: char) -> Option<GlyphId> {
     (glyph.to_u32() != 0).then(|| glyph.to_u32())
 }
 
+/// The horizontal advance of a glyph in font units; `None` for a glyph id the font does not have.
+pub fn advance(id: FontId, glyph: GlyphId) -> Option<f32> {
+    parse(id)?
+        .glyph_metrics(Size::unscaled(), LocationRef::default())
+        .advance_width(skrifa::GlyphId::new(glyph))
+}
+
 struct Commands(Vec<PathCommand>);
 
 impl OutlinePen for Commands {

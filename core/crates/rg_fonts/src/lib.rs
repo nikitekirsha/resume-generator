@@ -16,5 +16,5 @@ pub use fallback::fallback_for;
 pub use family::{Face, Family, FamilyClass};
 pub use matching::match_face;
 pub use outline::FontMetrics;
-pub use outline::{GlyphId, PathCommand, glyph_id, metrics, outline, units_per_em};
+pub use outline::{GlyphId, PathCommand, advance, glyph_id, metrics, outline, units_per_em};
 pub use registry::{FontData, FontId, UnknownFontId, find, font, fonts};

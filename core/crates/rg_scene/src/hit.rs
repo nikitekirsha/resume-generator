@@ -185,9 +185,10 @@ mod tests {
             }),
         };
         let mut structure = StructNode::new(Role::Document);
-        let mut name = StructNode::new(Role::H1);
-        name.content = vec![ItemRef { page: 0, item: 0 }, ItemRef { page: 0, item: 1 }];
-        structure.children.push(name);
+        structure.push_node(StructNode::with_items(
+            Role::H1,
+            [ItemRef { page: 0, item: 0 }, ItemRef { page: 0, item: 1 }],
+        ));
         Document {
             pages: vec![Page {
                 size: Size::A4,

@@ -1,0 +1,16 @@
+# Extractors used by check.py. Pinned to versions that install on Python 3.9
+# (/Library/Developer/CommandLineTools/usr/bin/python3). Poppler (pdftotext, pdffonts) is a
+# system tool, not a Python package.
+PyMuPDF==1.26.5
+pdfminer.six==20251107
+pdfplumber==0.11.8
+pypdf==6.21.4
+
+# Transitive dependencies, pinned for reproducible installs.
+Pillow==11.3.0
+cffi==2.0.0
+charset-normalizer==3.5.2
+cryptography==50.0.2
+pycparser==2.23
+pypdfium2==5.15.2
+typing_extensions==4.16.0

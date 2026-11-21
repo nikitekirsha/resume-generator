@@ -7,7 +7,9 @@
 
 # Dart / Flutter
 .dart_tool/
-build/
+/build/
+/apps/*/build/
+/packages/*/build/
 .flutter-plugins
 .flutter-plugins-dependencies
 pubspec_overrides.yaml
@@ -19,3 +21,4 @@ coverage/
 .idea/
 .vscode/
 *.iml
+.venv/

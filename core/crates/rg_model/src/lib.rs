@@ -34,7 +34,7 @@ pub use error::{OpError, ParseError};
 pub use field::{FieldKind, FieldRef};
 pub use history::{CoalesceKey, History};
 pub use id::{CONTACTS_ID, HEADER_ID, IdSource, NodeId, RandomIds, SeededIds};
-pub use input::{DateInput, parse_date};
+pub use input::{DateInput, format_phone_international, parse_date};
 pub use lang::{LangTag, Languages};
 pub use node::{NodeData, NodeKind, ParentRef};
 pub use op::{NodeValue, Op, TextScope, apply, apply_all};

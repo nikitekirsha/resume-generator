@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the external text extractors over PDFs and checks what a screening system would receive.
+#
+#   tools/ats-check/run.sh target/ats/resume.pdf [more.pdf ...]
+#
+# Every PDF needs a <name>.json next to it with the expected content (written by the rg_export
+# `ats_check` test). Creates tools/ats-check/.venv from the system Python on first use.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+venv="$here/.venv"
+python="${ATS_CHECK_PYTHON:-/Library/Developer/CommandLineTools/usr/bin/python3}"
+
+if [ ! -x "$venv/bin/python" ]; then
+    "$python" -m venv "$venv"
+    "$venv/bin/python" -m pip install --quiet --upgrade pip
+    "$venv/bin/python" -m pip install --quiet -r "$here/requirements.txt"
+fi
+
+exec "$venv/bin/python" "$here/check.py" "$@"

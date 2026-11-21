@@ -67,11 +67,11 @@ fn rule_and_chip_keep_the_themes_letter_case() {
 #[test]
 fn dates_and_bullet_choices_are_applied() {
     let custom = standard().customized(&ThemeCustomization {
-        dates: Some(DatesPosition::Left),
+        dates: Some(DatesPosition::LeftBelowTitle),
         bullet: Some(BulletGlyph::Dash),
         ..Default::default()
     });
-    assert_eq!(custom.layout.dates, DatesPosition::Left);
+    assert_eq!(custom.layout.dates, DatesPosition::LeftBelowTitle);
     assert_eq!(custom.layout.bullet, BulletGlyph::Dash);
     assert_eq!(custom.tokens, standard().tokens);
 }
@@ -289,7 +289,7 @@ fn a_customized_theme_saved_under_a_new_name_round_trips() {
     let custom = standard()
         .customized(&ThemeCustomization {
             heading: Some(HeadingChoice::Caps),
-            dates: Some(DatesPosition::Left),
+            dates: Some(DatesPosition::LeftBelowTitle),
             section_gap: Some(14.0),
             ..Default::default()
         })
