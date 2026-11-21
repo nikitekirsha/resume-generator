@@ -1,0 +1,10 @@
+name: resume_generator_workspace
+description: Pub workspace of the Resume Generator Flutter packages and apps.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - packages/rg_ui
+  - apps/gallery
