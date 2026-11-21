@@ -1,0 +1,21 @@
+# Local design workspace (exported from the design file, never versioned)
+/design/
+
+# Rust
+/core/target/
+**/target/
+
+# Dart / Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec_overrides.yaml
+**/failures/
+coverage/
+
+# Tooling
+.DS_Store
+.idea/
+.vscode/
+*.iml

@@ -1,0 +1,90 @@
+# Product
+
+Resume Generator is a desktop application for writing a resume once, keeping a version of it for
+every job and language, and exporting a PDF that people and screening software both read correctly.
+All data stays on the user's computer.
+
+Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
+
+## Product model
+
+- **Resume**: one person's facts. Header (name, headline), contacts, sections (summary,
+  experience, education, skills, languages, projects and others). Sections hold entries with
+  dates, place, description, bullets and keywords. Any text can exist in several languages.
+- **Version**: a view of the resume for one job. It selects which sections and entries are
+  included and has its own title, theme and accent. Text is shared between versions; a version can
+  override a text for itself ("own text"). Hiding something in a version never deletes it.
+- **Language**: a translation of the same resume. The title bar chip switches the editing
+  language. Untranslated texts are listed in a banner and in the check.
+- **History**: snapshots taken before exports, agent edits, restores and on request (⌘S).
+  Retention 90 days.
+- **Storage**: each resume is one JSON file with localized text; versions are stored as filters and
+  overrides over shared content.
+
+## Exports
+
+- PDF of a version (A4 or US Letter), single column, selectable text, working links, tagged.
+- ZIP with every version in every enabled language.
+- Plain text in reading order ("What a parser receives").
+- JSON copy for moving or backup.
+
+## Features
+
+### Editing on the page
+- Content is edited in place on the sheet; there are no content forms. The outline on the left
+  jumps to, reorders and hides sections.
+- Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
+  empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
+- Small values use pickers: skills, tools, places and languages are tag inputs with suggestions;
+  dates accept "mar 21", "3/2021", "now"; phone numbers are formatted while typing.
+
+### Import
+- Sources: PDF with a text layer, DOCX, pasted or dropped plain text, a LinkedIn data export ZIP
+  (Profile, Positions, Education, Skills), a JSON backup.
+- A review step lists what was found, marks uncertain items (dates, grouped skills, unmatched
+  lines) and asks for confirmation before a resume is created.
+- PDF parsing is best effort: words with positions → lines and columns → headings, dates and
+  contacts → schema. Scanned PDFs without text are not supported in v1; the app says so and offers
+  pasting text.
+
+### Versions and screening
+- A new version starts from everything, from another version or from a blank page, with an
+  optional job post. "What's included" is a tree of sections and entries. "Fit to the job" unticks
+  bullets without the job's keywords.
+- The screening check scores a version 0–100 from content, keyword, date and structure rules,
+  lists hints, and blocks export only for real errors (no name, no sections, invalid links).
+- A pasted job post shows which of its keywords the version lacks, which exist in other versions,
+  and whether the title matches.
+
+### Fill a form
+A small always-on-top window lists every field (name, contacts, each job, each school) in the order
+employer forms ask for them. Clicking a value copies it; "Copy all as text" copies the plain text.
+
+### Agents (MCP)
+- A local MCP server lets tools on the same computer read and edit resumes. Off by default,
+  listens on 127.0.0.1 only. Modes: ask first (default), apply automatically, read-only.
+- Tools: `list_resumes`, `get_resume`, `search_vocabulary`, `propose_changes` (typed ops:
+  `set_field`, `add_entry`, `move`, `hide_in_version`, `create_version`, `set_theme`),
+  `check_screening`, `export_pdf` (returns a path), `import_text`.
+- Agents never write to the document directly. A proposal appears as an inline diff on the page;
+  each change is accepted or rejected, or all at once. Accepting is one undo step and one history
+  snapshot. Proposals are validated against the same schema as the editor and rejected with a
+  readable reason.
+
+### Themes
+- 14 built-in themes: Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono,
+  Editorial, Portfolio, Chips, Ruled, Dates left, Cards.
+- A theme is a set of tokens (fonts, sizes, colors, spacing) and layout switches (heading style:
+  rule, caps, bar or chip; dates right or in a left column; header left, centered or on a tinted
+  block; entries plain, on a timeline or on cards).
+- The Customize panel edits tokens with a live page. A customized theme can be saved to a file and
+  imported again. A free-form template designer is out of scope.
+- "Fit to one page" searches spacing and size within bounds.
+
+### Desktop conventions
+Command palette, native title bar, status bar, shortcuts shown inline, no Save button (everything is
+saved continuously and has history).
+
+## Out of scope for v1
+OCR, a free-form template designer, job search, cloud sync or accounts, a light theme, mobile and
+tablet layouts, interface languages other than English, a browser autofill extension.
