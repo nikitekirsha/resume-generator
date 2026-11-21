@@ -1,0 +1,525 @@
+# Vocabulary of skills, tools and terms for keyword matching and tag suggestions.
+# One term per line: category|Canonical|alias;alias;...
+# A name or alias that starts with "=" must appear with exactly that letter case (short names that
+# are also ordinary words or letters). Matching ignores punctuation and plural endings.
+language|Python|py;python3
+language|Java|jdk
+language|JavaScript|js;ecmascript;es6
+language|TypeScript|ts
+language|=Go|golang
+language|Rust|
+language|C++|cpp
+language|=C|
+language|C#|csharp;c sharp
+language|F#|fsharp
+language|Kotlin|
+language|=Swift|
+language|Objective-C|objc
+language|Scala|
+language|Ruby|
+language|PHP|
+language|Perl|
+language|=R|
+language|Julia|
+language|MATLAB|
+language|Haskell|
+language|Elixir|
+language|Erlang|
+language|Clojure|
+language|Dart|
+language|Lua|
+language|Bash|shell scripting;shell
+language|PowerShell|
+language|SQL|
+language|PL/SQL|plsql
+language|T-SQL|tsql;transact sql
+language|COBOL|
+language|Fortran|
+language|Groovy|
+language|VBA|visual basic for applications
+language|Solidity|
+language|Assembly|assembler
+language|HTML|html5
+language|CSS|css3
+language|SASS|scss
+language|GraphQL|
+language|Protobuf|protocol buffers
+web|React|react.js;reactjs
+web|Next.js|nextjs
+web|Vue|vue.js;vuejs
+web|Nuxt|nuxt.js
+web|Angular|angularjs
+web|Svelte|sveltekit
+web|jQuery|
+web|Redux|
+web|Node.js|nodejs;=Node
+web|=Express|express.js;expressjs
+web|NestJS|nest.js
+web|Django|
+web|Flask|
+web|FastAPI|
+web|=Spring|spring framework
+web|Spring Boot|springboot
+web|Hibernate|
+web|Ruby on Rails|rails;ror
+web|Laravel|
+web|Symfony|
+web|ASP.NET|aspnet
+web|=.NET|dotnet
+web|Tailwind CSS|tailwind
+web|Bootstrap|
+web|Webpack|
+web|Vite|
+web|REST API|rest;restful;rest apis;restful api
+web|gRPC|
+web|WebSocket|websockets
+web|WebAssembly|wasm
+web|Responsive Design|responsive web design
+web|Accessibility|wcag;a11y
+web|SEO|search engine optimization
+web|WordPress|
+web|Shopify|
+web|Webflow|
+web|Magento|
+web|Strapi|
+web|Storybook|
+mobile|Android|
+mobile|iOS|
+mobile|React Native|
+mobile|Flutter|
+mobile|SwiftUI|
+mobile|Jetpack Compose|
+mobile|Xamarin|
+mobile|Ionic|
+mobile|=Unity|
+mobile|Unreal Engine|unreal
+database|PostgreSQL|postgres;psql
+database|MySQL|
+database|MariaDB|
+database|SQLite|
+database|Oracle Database|oracle db;oracle
+database|SQL Server|mssql;microsoft sql server
+database|MongoDB|mongo
+database|Redis|
+database|Cassandra|
+database|DynamoDB|
+database|Elasticsearch|elastic search;elk;opensearch
+database|Neo4j|
+database|ClickHouse|
+database|CockroachDB|
+database|Couchbase|
+database|InfluxDB|
+database|Snowflake|
+database|BigQuery|
+database|Redshift|
+database|Databricks|
+database|Synapse|azure synapse
+database|Trino|presto
+database|DuckDB|
+database|Pinecone|
+database|Data Warehouse|data warehousing;dwh
+database|Data Lake|data lakehouse;lakehouse
+data|Apache Spark|spark;pyspark
+data|Apache Kafka|kafka
+data|Apache Flink|flink
+data|Apache Airflow|airflow
+data|Apache Beam|
+data|Apache Hadoop|hadoop;hdfs
+data|Apache Hive|
+data|Apache Iceberg|iceberg
+data|Delta Lake|
+data|Apache Parquet|parquet
+data|Apache Avro|avro
+data|Apache NiFi|nifi
+data|dbt|data build tool
+data|Dagster|
+data|Prefect|
+data|Fivetran|
+data|Airbyte|
+data|Great Expectations|
+data|Kafka Streams|
+data|RabbitMQ|
+data|Pandas|
+data|NumPy|
+data|SciPy|
+data|Polars|
+data|Jupyter|jupyter notebook
+data|ETL|elt;etl pipeline
+data|Data Pipeline|data pipelines
+data|Batch Processing|batch;batch jobs
+data|Stream Processing|streaming;real-time streaming;realtime streaming
+data|Data Modeling|data modelling;dimensional modeling;dimensional modelling
+data|Data Quality|
+data|Data Governance|
+data|Data Engineering|
+data|Data Analysis|data analytics
+data|Data Science|
+data|Data Visualization|data visualisation
+data|Data Contracts|data contract
+data|Data Mesh|
+data|Data Catalog|
+data|Feature Store|
+data|Business Intelligence|=BI
+data|Tableau|
+data|Power BI|powerbi
+data|Looker|
+data|Metabase|
+data|Superset|apache superset
+data|Qlik|qlik sense;qlikview
+data|Excel|microsoft excel;ms excel
+data|Google Sheets|
+data|Google Analytics|ga4
+data|Amplitude|
+data|Mixpanel|
+data|SAS|
+data|SPSS|
+data|Statistics|statistical analysis;statistical modeling
+data|A/B Testing|ab testing;split testing;experimentation
+data|Forecasting|time series
+data|Web Scraping|
+ai|Machine Learning|=ML
+ai|Deep Learning|
+ai|Artificial Intelligence|=AI
+ai|Natural Language Processing|nlp
+ai|Computer Vision|
+ai|Reinforcement Learning|
+ai|Generative AI|genai;gen ai
+ai|Large Language Models|llm;llms
+ai|RAG|retrieval augmented generation
+ai|Prompt Engineering|
+ai|TensorFlow|
+ai|PyTorch|
+ai|Keras|
+ai|scikit-learn|sklearn;scikit learn
+ai|XGBoost|
+ai|LightGBM|
+ai|Hugging Face|huggingface
+ai|LangChain|
+ai|OpenAI API|openai
+ai|MLOps|
+ai|MLflow|
+ai|Kubeflow|
+ai|OpenCV|
+ai|spaCy|
+ai|Recommender Systems|recommendation systems;recommendation engine
+ai|Model Deployment|
+ai|Feature Engineering|
+cloud|AWS|amazon web services
+cloud|Amazon S3|s3
+cloud|Amazon EC2|ec2
+cloud|AWS Lambda|lambda
+cloud|Amazon EMR|emr
+cloud|AWS Glue|
+cloud|Amazon Athena|athena
+cloud|Amazon Kinesis|kinesis
+cloud|Amazon SQS|sqs
+cloud|Amazon SNS|sns
+cloud|Amazon ECS|ecs
+cloud|Amazon EKS|eks
+cloud|CloudFormation|
+cloud|Azure|microsoft azure
+cloud|Azure Data Factory|adf
+cloud|Azure DevOps|
+cloud|GCP|google cloud;google cloud platform
+cloud|Google Cloud Pub/Sub|pubsub;pub/sub
+cloud|Dataflow|google dataflow
+cloud|Dataproc|
+cloud|Cloud Functions|
+cloud|Cloudflare|
+cloud|Heroku|
+cloud|Vercel|
+cloud|Netlify|
+cloud|DigitalOcean|
+cloud|Serverless|
+cloud|Microservices|microservice;micro-services
+cloud|Cloud Architecture|cloud infrastructure
+cloud|Multi-Cloud|multicloud
+cloud|FinOps|cloud cost optimization;cost optimization
+devops|Docker|containers;containerization
+devops|Kubernetes|k8s;kube
+devops|Helm|
+devops|Terraform|
+devops|Pulumi|
+devops|Ansible|
+devops|=Chef|
+devops|Puppet|
+devops|Jenkins|
+devops|GitHub Actions|
+devops|GitLab CI|gitlab ci/cd;gitlab
+devops|CircleCI|
+devops|ArgoCD|argo cd;argo
+devops|CI/CD|continuous integration;continuous delivery;continuous deployment;ci cd
+devops|Infrastructure as Code|iac
+devops|GitOps|
+devops|Git|
+devops|GitHub|
+devops|Bitbucket|
+devops|Linux|unix
+devops|Nginx|
+devops|Apache HTTP Server|apache httpd
+devops|Prometheus|
+devops|Grafana|
+devops|Datadog|
+devops|New Relic|
+devops|Splunk|
+devops|=Sentry|
+devops|OpenTelemetry|otel
+devops|Observability|
+devops|Site Reliability Engineering|sre
+devops|On-Call|oncall;on call
+devops|Incident Management|incident response
+devops|Load Balancing|
+devops|Service Mesh|istio
+devops|=Vault|hashicorp vault
+devops|=Consul|
+devops|DNS|
+devops|Bazel|
+devops|Maven|
+devops|Gradle|
+devops|npm|
+devops|Nix|
+security|Cybersecurity|cyber security;information security;infosec
+security|Penetration Testing|pentest;pen testing
+security|OWASP|
+security|OAuth|oauth2;oauth 2.0
+security|OpenID Connect|oidc
+security|SAML|
+security|SSO|single sign-on;single sign on
+security|IAM|identity and access management
+security|Encryption|cryptography
+security|TLS|ssl
+security|SIEM|
+security|SOC 2|soc2
+security|ISO 27001|iso27001
+security|GDPR|dsgvo
+security|HIPAA|
+security|PCI DSS|pci-dss;pci
+security|Zero Trust|
+security|Vulnerability Management|vulnerability scanning
+security|Threat Modeling|threat modelling
+security|Compliance|regulatory compliance
+security|Risk Management|risk assessment
+method|Agile|
+method|Scrum|
+method|Kanban|
+method|Waterfall|
+method|SAFe|scaled agile
+method|DevOps|
+method|TDD|test driven development;test-driven development
+method|BDD|behavior driven development
+method|Domain-Driven Design|ddd
+method|Event-Driven Architecture|event driven architecture;event sourcing
+method|System Design|systems design
+method|Software Architecture|solution architecture
+method|API Design|
+method|Design Patterns|
+method|Code Review|code reviews;peer review
+method|Pair Programming|
+method|Unit Testing|unit tests
+method|Integration Testing|integration tests
+method|End-to-End Testing|e2e testing;e2e
+method|Test Automation|automated testing
+method|Performance Optimization|performance tuning
+method|Refactoring|
+method|Technical Debt|tech debt
+method|Technical Documentation|
+method|Project Management|project manager
+method|Program Management|
+method|Six Sigma|
+method|PRD|product requirements document
+method|OKRs|okr;objectives and key results
+method|KPIs|kpi;key performance indicators
+method|Process Improvement|process optimization;continuous improvement
+tool|Jira|
+tool|Confluence|
+tool|Trello|
+tool|Asana|
+tool|Notion|
+tool|Monday.com|
+tool|Slack|
+tool|Microsoft Teams|ms teams
+tool|Postman|
+tool|Swagger|openapi
+tool|Selenium|
+tool|Cypress|
+tool|Playwright|
+tool|Jest|
+tool|JUnit|
+tool|pytest|
+tool|=Mocha|
+tool|SonarQube|
+tool|Zapier|
+tool|Airtable|
+tool|Microsoft Office|ms office;office 365;microsoft 365
+tool|PowerPoint|
+tool|SharePoint|
+tool|Visual Studio|
+tool|IntelliJ|
+tool|Vim|
+design|Figma|
+design|=Sketch|
+design|Adobe XD|xd
+design|Adobe Photoshop|photoshop
+design|Adobe Illustrator|illustrator
+design|Adobe InDesign|indesign
+design|Adobe After Effects|after effects
+design|Adobe Premiere|premiere pro
+design|Blender|
+design|Canva|
+design|InVision|
+design|Framer|
+design|Miro|
+design|UX Design|ux;user experience
+design|UI Design|ui;user interface
+design|User Research|ux research;user interviews
+design|Usability Testing|user testing
+design|Wireframing|wireframes;wireframe
+design|Prototyping|prototypes;prototype
+design|Design Systems|design system
+design|Interaction Design|
+design|Visual Design|
+design|Information Architecture|
+design|Typography|
+design|Branding|brand identity
+design|Motion Design|motion graphics
+design|Graphic Design|
+design|Illustration|
+design|Video Editing|
+design|Service Design|
+design|Design Thinking|
+design|Journey Mapping|customer journey mapping;user journey
+design|Personas|user personas
+design|Art Direction|
+product|Product Management|product manager
+product|Product Strategy|
+product|Product Roadmap|roadmapping;roadmap
+product|Product Discovery|
+product|Product Analytics|
+product|User Stories|
+product|Backlog Grooming|backlog refinement
+product|Go-to-Market|go to market;gtm
+product|Market Research|
+product|Competitive Analysis|competitor analysis
+product|Customer Discovery|
+product|Stakeholder Management|stakeholders
+product|Roadmap Prioritization|prioritization
+product|MVP|minimum viable product
+product|Product Launch|
+product|Pricing Strategy|pricing
+product|Customer Success|
+product|Customer Support|
+product|Onboarding|user onboarding
+product|Funnel Optimization|conversion funnel
+marketing|Digital Marketing|
+marketing|Content Marketing|
+marketing|Content Strategy|
+marketing|Copywriting|copywriter
+marketing|Social Media|social media marketing;smm
+marketing|Email Marketing|
+marketing|Marketing Automation|
+marketing|HubSpot|
+marketing|Marketo|
+marketing|Mailchimp|
+marketing|Salesforce|sfdc
+marketing|Google Ads|adwords
+marketing|Facebook Ads|meta ads
+marketing|LinkedIn Ads|
+marketing|PPC|pay per click;paid search
+marketing|SEM|search engine marketing
+marketing|Performance Marketing|
+marketing|Brand Management|brand strategy
+marketing|Public Relations|=PR
+marketing|Influencer Marketing|
+marketing|Community Management|community building
+marketing|Event Marketing|
+marketing|Lead Generation|lead gen;demand generation
+marketing|CRM|customer relationship management
+marketing|Conversion Rate Optimization|cro
+marketing|Marketing Analytics|
+marketing|Affiliate Marketing|
+marketing|Account Management|key account management
+marketing|Sales|
+marketing|B2B|
+marketing|B2C|
+marketing|SaaS|
+marketing|Cold Outreach|cold calling;outbound sales
+marketing|Negotiation|
+marketing|Partnerships|partnership management
+finance|Financial Analysis|financial analyst
+finance|Financial Modeling|financial modelling
+finance|Financial Reporting|
+finance|Budgeting|budget management;budget
+finance|Accounting|
+finance|Bookkeeping|
+finance|Accounts Payable|
+finance|Accounts Receivable|
+finance|Auditing|audit
+finance|Taxation|tax
+finance|Treasury|
+finance|Valuation|
+finance|Due Diligence|
+finance|Mergers and Acquisitions|m&a
+finance|Investment Banking|
+finance|Private Equity|
+finance|Venture Capital|
+finance|Equity Research|
+finance|Portfolio Management|
+finance|Credit Risk|
+finance|Cash Flow|cash flow management
+finance|Variance Analysis|
+finance|Cost Accounting|
+finance|Payroll|
+finance|IFRS|
+finance|GAAP|us gaap
+finance|SAP|sap erp
+finance|QuickBooks|
+finance|Xero|
+finance|NetSuite|
+finance|Bloomberg|bloomberg terminal
+finance|FP&A|fpa;financial planning and analysis
+finance|Procurement|purchasing
+finance|Revenue Operations|revops
+finance|Fintech|
+finance|Payments|payment processing
+finance|Stripe|
+finance|Anti-Money Laundering|aml
+finance|KYC|know your customer
+business|Leadership|team leadership
+business|People Management|team management;line management
+business|Mentoring|coaching
+business|Hiring|recruiting;recruitment;talent acquisition
+business|Team Building|
+business|Cross-Functional Collaboration|cross functional;cross-functional
+business|Communication|communication skills
+business|Presentation Skills|public speaking;presentations
+business|Problem Solving|
+business|Critical Thinking|
+business|Strategic Planning|strategy;strategic thinking
+business|Business Development|bizdev
+business|Business Analysis|business analyst
+business|Change Management|
+
+business|Supply Chain|supply chain management;scm
+business|Logistics|
+business|Warehouse Management|wms
+business|Inventory Management|
+business|Vendor Management|supplier management
+business|Contract Management|contracts
+business|Stakeholder Communication|
+business|Time Management|
+business|Customer Service|client service
+business|Consulting|
+business|Facilitation|workshop facilitation
+business|Technical Writing|
+business|Localization|l10n;internationalization;i18n
+business|Quality Assurance|=QA;quality control
+business|Manufacturing|
+business|Clinical Research|
+business|Project Planning|
+business|Risk Analysis|
+business|Data Entry|
+business|ERP|enterprise resource planning
+business|Human Resources|=HR
+business|Employer Branding|
+business|Performance Reviews|
+business|Budget Ownership|p&l;profit and loss

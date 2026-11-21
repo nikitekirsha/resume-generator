@@ -221,6 +221,34 @@ Cyrillic in Gelasio is set in PT Serif), glyph outlines and line metrics via `sk
 Font sizes come from the theme. "Fit to one page" searches spacing and font scale within bounds
 set by the theme.
 
+### Screening check
+
+`rg_check` reads a `Resume`, a version and a language and never changes them; changes come back
+as ops. It depends on `rg_model` only (layout facts are passed in as plain values).
+
+- `check(resume, version, lang)` returns a `CheckReport { score, ready, errors, hints, passes }`
+  of `Finding { rule, title, detail, targets }`; a target is a `FieldRef` or a `NodeId` that the
+  "Open" button jumps to. `check_at` takes the date, for tests. Errors block the PDF: no name, no
+  sections in the version, an invalid email, phone (not parseable by `phonenumber`) or link.
+  Hints never block: no email, phone without country code, no LinkedIn, no headline, bullets
+  without numbers, skills that no bullet backs, missing, mixed or future dates, entries not newest
+  first, overlapping jobs, empty sections, untranslated texts, a photo, very long bullets. Every
+  rule's reason is documented on `Rule`; the weights are `Rule::weight`.
+- Score: 100 minus the hints' weights (at most 35), capped at `60 - 3 * errors` when there are
+  errors; passes add nothing (`score_for`).
+- `check_layout(&mut report, &LayoutFacts { pages, overflowing_fields })` adds the page-count and
+  overflow hints from `rg_layout::LayoutReport` and rescores; the facts are two fields, so the
+  check does not link the layout crate.
+- `match_job(job_text, resume, version, lang)` extracts keywords from the embedded vocabulary
+  (`data/vocabulary.txt`: terms with category and aliases; case, punctuation and plural endings
+  ignored; short names such as "Go" need their exact case) and sorts them into in the version,
+  only in hidden content (with the entry's name), missing and ignored (`job.ignored_keywords`),
+  plus which words of the job title the headline lacks. `fit_to_job(resume, version, &match)`
+  returns `SetIncluded { included: false }` ops for bullets without a keyword and keeps at least
+  one bullet per entry; the caller applies them as one undo group.
+  `search_vocabulary(prefix, limit)` serves tag suggestions and the MCP tool of that name.
+- The plain text "What a parser receives" stays in `rg_export`.
+
 ## Editing model
 
 - The core holds one `Session` per open resume: the document, the undo stack, the current version

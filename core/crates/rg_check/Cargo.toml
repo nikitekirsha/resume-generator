@@ -1,0 +1,21 @@
+[package]
+name = "rg_check"
+version = "0.1.0"
+description = "Screening check of a resume version: score, hints, keyword match against a job post."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+phonenumber.workspace = true
+rg_model = { path = "../rg_model" }
+serde.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+rg_model = { path = "../rg_model", features = ["fixtures"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true
