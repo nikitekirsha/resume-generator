@@ -5,94 +5,120 @@ target of every op (editor, import, agents).
 
 ## Identifiers
 
-Every addressable node (section, entry, bullet, skill group, skill, language item, contact,
-version) has a `NodeId`: a short random string, unique within the document and stable for its
-lifetime. Ids are never reused after deletion. Agents and history refer to nodes by id.
+Every addressable node has a `NodeId`: 10 characters from the base32 alphabet
+`abcdefghijkmnpqrstuvwxyz23456789`, unique within the document and stable for its lifetime. Two ids
+are fixed: `header` and `contacts` (the contact block). Ids come from an `IdSource`: random in the
+application, seeded in tests.
 
-A text field is addressed by `FieldRef { node: NodeId, field: FieldKind }`, for example
-`(entry_7f3k, Title)` or `(bullet_q2m9, Text)`.
+A text field is addressed by `FieldRef { node, field }`, written as `"<node>.<field>"`, for example
+`"k3m9x2pq7a.title"`. Field kinds: name, headline, section_title, prose, title, organization,
+place, description, bullet, keyword, group_label, skill, language, level, item, location,
+keywords_label.
 
 ## Localized text
 
-`Text` maps language tags (BCP 47, e.g. `en`, `de`) to strings. A missing language means
-"not translated"; layout falls back to the primary language and marks the field for the
-untranslated banner and the check.
+`Text` maps language tags (`en`, `de`, `pt-BR`) to strings; an empty string counts as missing.
+Names of companies, tools and places are texts like any other: a language without them is
+untranslated.
 
 ## Document
 
 ```
 Resume
-  schema_version
-  id, name                       name is the library title ("Data engineer")
-  languages                      primary, others, which ones are exported
-  header                         name: Text, headline: Text, photo: optional image
-  contacts[]                     kind (location, email, phone, link: linkedin | github | website | other), value
-  sections[]                     order is shared by all versions
-    id, kind, title: Text?       title defaults to the localized name of the kind
-    body:
-      Text                       summary and other prose sections
-      Entries[]                  experience, education, projects, custom lists
-        title, organization, place, description: Text
-        dates: DateRange         start and end as year or year-month; end can be "present"
-        bullets[]: { id, text: Text }
-        keywords[]               tags
-        link?
-      SkillGroups[]              { id, label: Text, items[]: tag }, display: in a row | as bullets,
-                                 label shown before the items or not
-      Languages[]                { id, language: Text, level: Text }
+  schema_version (1), id, name                  name is the library title ("Data engineer")
+  languages        primary, others, exported
+  header           name, headline: Text; photo: embedded JPEG, PNG or WebP (optional)
+  contacts[]       location (Text) | email | phone (E.164 number, region) | link (kind, url)
+  sections[]       order is shared by all versions
+    id, kind, title: Text?                       no title: the localized name of the kind
+    settings       items: in a row | as bullets; keywords_label: Text?
+    body           one variant per kind:
+      prose        summary, text block
+      entries      experience, education, projects, certifications, publications,
+                   volunteering, awards
+                   entry: title, organization, place, description: Text; dates; link;
+                          bullets[] { id, text }, keywords[] { id, text }
+      skill_groups skills: groups[] { id, label, skills[] { id, name } }
+      languages    languages: items[] { id, language, level }
+      items        list of items: items[] { id, text }
   versions[]
   created, modified
 ```
+
+Dates: `start` is a year or year-month or empty; `end` is empty, a date or "present"; start must
+not be after end.
 
 ## Versions
 
 ```
 Version
-  id, name                       "Senior", "Platform · Stripe"
-  excluded: set of NodeId        sections, entries, bullets, groups, contacts hidden in this version
-  overrides: FieldRef → Text     "own text" of this version
-  headline override              each version can have its own title
-  design: theme id or custom theme, accent, page size (A4 | US Letter), density, font,
-          fit to one page, photo visible
-  job: optional job post text, ignored keywords
+  id, name                 "Senior", "Platform · Stripe"
+  excluded                 ids hidden in this version: sections, entries, bullets, skill groups,
+                           contacts and the contact block
+  overrides                FieldRef → Text, the version's own texts (its headline is an override
+                           of header.headline)
+  design                   theme, accent (theme default | violet | blue | teal | orange | custom
+                           hex), page (A4 | US Letter), density (regular | compact), font
+                           (theme default | family), fit to one page, photo visible
+  job                      optional job post text and ignored keywords
 ```
 
-- Content is shared; a version only filters and overrides.
-- A new version starts from everything (nothing excluded), from another version (its exclusions,
-  overrides and design copied) or blank (everything excluded).
-- New content created while a version is active is included in that version and excluded from the
-  other versions, so tailored versions do not change unexpectedly.
-- Removing an override returns the field to the shared text.
+- Content is shared; a version filters and overrides it.
+- A new version starts from everything, from another version (exclusions, overrides and design
+  copied) or blank (everything excluded).
+- Content added while a version is open is included in that version only (`ops::insert_in_version`
+  adds the node and excludes it from the other versions).
+
+## Resolving a version
+
+`resolve(resume, version, lang)` returns the included content in order. Each text is looked up as:
+the version's own text in `lang`, the shared text in `lang`, then the same two in the primary
+language; only the last case is marked as a fallback (untranslated). Overrides do not carry across
+languages. `untranslated_fields` lists the fields that fell back.
 
 ## Ops
 
-All changes are ops. Each op validates against the current document, applies, and returns its
-inverse.
+All changes are ops. `apply(resume, op)` validates, applies and returns the inverse op, or returns
+an error and leaves the document unchanged.
 
 | Op | Effect |
 |---|---|
-| `SetText { field, lang, scope }` | set shared text or a version's own text |
-| `SetValue { node, value }` | dates, contact values, tags, levels, photo |
-| `Insert { parent, index, node }` | add a section, entry, bullet, group, item or contact |
-| `Remove { node }` | delete a node and its children |
+| `SetText { field, lang, scope, value }` | shared text or a version's own text; `None` removes it |
+| `SetValue { node, value }` | dates, entry link, contact values, photo, items display, resume name, exported languages |
+| `Insert { parent, index, node }` | add a section, entry, bullet, keyword, group, skill, language item, item or contact |
+| `Remove { node }` | delete a node with its children and its references in versions |
 | `Move { node, parent, index }` | reorder |
 | `SetIncluded { version, node, included }` | hide or show in a version |
-| `SetVersion { version, patch }` | name, headline, design settings, job |
+| `SetVersion { version, patch }` | name and design settings, job |
 | `CreateVersion`, `RemoveVersion` | version lifecycle |
-| `AddLanguage`, `RemoveLanguage`, `SetPrimaryLanguage` | languages |
+| `AddLanguage { index }`, `RemoveLanguage`, `SetPrimaryLanguage` | languages; removing a language drops its strings |
+| `Sequence { ops }` | several ops applied all or nothing; inverses of compound changes use it |
+
+Ops do not change `modified`; the store stamps it when writing.
+
+`History` groups ops into undo steps: a group applies all or nothing, consecutive groups with the
+same coalesce key (typing in one field) form one step, a new group clears redo.
 
 Agents' `propose_changes` maps its typed operations (`set_field`, `add_entry`, `move`,
-`hide_in_version`, `create_version`, `set_theme`) to these ops. A proposal item carries a short
-title and reason shown in the review popover.
+`hide_in_version`, `create_version`, `set_theme`) to these ops.
 
 ## Validation
 
-Hard errors (block export): no name, no sections in the version, invalid links. Values that cannot
-be stored (a date that is not a date) stay in the editor as an unsaved draft and set the save
-status to "Unsaved changes"; they never reach the document.
+`validate` checks structure: unique ids, body matching the section kind, version references and
+overrides pointing at existing nodes and fields, date order, language lists, accent colors.
+Content rules that block export (no name, no sections in the version, invalid links) belong to the
+screening check.
+
+## Input parsing
+
+`parse_date` accepts "mar 21", "Mar 2021", "march 2021", "3/21", "3/2021", "03.2021", "2021-03",
+"2021", and "now", "present" or "today" for an ongoing end. A two-digit year up to five years after
+the current one is in the 2000s, otherwise in the 1900s.
 
 ## File format
 
-One JSON file per resume, UTF-8, keys in a stable order so files diff cleanly. `schema_version`
-starts at 1; each change to the format adds a migration from the previous version, tested on
-fixture files.
+One JSON file per resume, UTF-8, pretty-printed with a stable key order. `schema_version` starts at
+1; each format change adds a migration from the previous version, tested on fixture files.
+
+The sample resume (`core/fixtures/alex-morgan.json`) is generated from `rg_model::fixtures` and is
+shared by the Rust and Dart tests.

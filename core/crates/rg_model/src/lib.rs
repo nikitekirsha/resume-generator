@@ -1,0 +1,52 @@
+//! The document model of the resume generator: schema, ids, localized text, versions, ops with
+//! undo, resolving a version in a language, and validation.
+//!
+//! Every change to a [`Resume`] is an [`Op`]; [`apply`] validates it, applies it and returns the
+//! inverse, and [`History`] groups ops into undo steps. [`resolve()`] produces the
+//! [`ResolvedResume`] that layout consumes.
+
+pub mod date;
+pub mod error;
+pub mod field;
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
+pub mod history;
+pub mod id;
+pub mod input;
+pub mod lang;
+pub mod node;
+pub mod op;
+pub mod ops;
+pub mod resolve;
+pub mod resume;
+pub mod section;
+pub mod text;
+pub mod validate;
+pub mod version;
+
+#[cfg(test)]
+mod properties;
+#[cfg(test)]
+mod testing;
+
+pub use date::{DateEnd, DateError, DateRange, PartialDate};
+pub use error::{OpError, ParseError};
+pub use field::{FieldKind, FieldRef};
+pub use history::{CoalesceKey, History};
+pub use id::{CONTACTS_ID, HEADER_ID, IdSource, NodeId, RandomIds, SeededIds};
+pub use input::{DateInput, parse_date};
+pub use lang::{LangTag, Languages};
+pub use node::{NodeData, NodeKind, ParentRef};
+pub use op::{NodeValue, Op, TextScope, apply, apply_all};
+pub use resolve::{ResolvedResume, resolve, untranslated_fields};
+pub use resume::{Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION};
+pub use section::{
+    BodyKind, Bullet, Entry, Item, ItemsDisplay, Keyword, LanguageItem, Section, SectionBody,
+    SectionKind, SectionSettings, Skill, SkillGroup,
+};
+pub use text::Text;
+pub use validate::{Issue, validate};
+pub use version::{
+    Accent, AccentName, Density, FontChoice, JobChange, JobTarget, PageSize, ThemeRef, Version,
+    VersionDesign, VersionPatch,
+};

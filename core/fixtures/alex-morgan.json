@@ -1,0 +1,630 @@
+{
+  "schema_version": 1,
+  "id": "csipw6qgjq",
+  "name": "Data engineer",
+  "languages": {
+    "primary": "en",
+    "others": [
+      "de"
+    ],
+    "exported": [
+      "de",
+      "en"
+    ]
+  },
+  "header": {
+    "name": {
+      "de": "Alex Morgan",
+      "en": "Alex Morgan"
+    },
+    "headline": {
+      "de": "Senior Data Engineer",
+      "en": "Senior Data Engineer"
+    }
+  },
+  "contacts": [
+    {
+      "type": "location",
+      "id": "bnjd3ymw5w",
+      "text": {
+        "de": "Berlin, Deutschland",
+        "en": "Berlin, Germany"
+      }
+    },
+    {
+      "type": "email",
+      "id": "6pibtqnvyw",
+      "address": "alex.morgan@example.com"
+    },
+    {
+      "type": "phone",
+      "id": "p9x6dpuq82",
+      "number": "+4915123456789",
+      "region": "DE"
+    },
+    {
+      "type": "link",
+      "id": "bizmg7batp",
+      "kind": "linkedin",
+      "url": "linkedin.com/in/alexmorgan"
+    },
+    {
+      "type": "link",
+      "id": "jfgfwyb2dp",
+      "kind": "github",
+      "url": "github.com/amorgan"
+    }
+  ],
+  "sections": [
+    {
+      "id": "zek5kfeheb",
+      "kind": "summary",
+      "title": {
+        "de": "Profil",
+        "en": "Summary"
+      },
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "prose",
+        "content": {
+          "en": "Data engineer with 8 years of experience building batch and streaming pipelines for logistics and healthcare. Comfortable owning a platform end to end: ingestion, modelling, orchestration, cost and on-call."
+        }
+      }
+    },
+    {
+      "id": "ynceve4ynj",
+      "kind": "experience",
+      "title": {
+        "de": "Berufserfahrung",
+        "en": "Experience"
+      },
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "92zcfndxcb",
+            "title": {
+              "de": "Senior Data Engineer",
+              "en": "Senior Data Engineer"
+            },
+            "organization": {
+              "en": "Northwind Logistics"
+            },
+            "place": {
+              "de": "Berlin, Deutschland",
+              "en": "Berlin, Germany"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2021,
+                "month": 3
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "v7aj7vgiab",
+                "text": {
+                  "de": "Data-Warehouse für die Sendungsverfolgung entworfen, das von Betrieb und Abrechnung genutzt wird; die tägliche Ladezeit von 4 h auf 35 min gesenkt.",
+                  "en": "Designed the shipment-tracking warehouse used by operations and billing; cut daily load time from 4 h to 35 min."
+                }
+              },
+              {
+                "id": "fr87en278t",
+                "text": {
+                  "de": "40 nächtliche Jobs mit Datenverträgen auf dbt umgestellt; Vorfälle durch verspätete Daten sanken um 70 %.",
+                  "en": "Moved 40 nightly jobs to dbt with data contracts; late-data incidents fell by 70%."
+                }
+              },
+              {
+                "id": "cyv2rzzihy",
+                "text": {
+                  "de": "Ein Team von vier Personen geleitet; Code-Reviews und eine Rufbereitschaft für die Datenplattform eingeführt.",
+                  "en": "Led a team of four; introduced code review and an on-call rotation for the data platform."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "i4ssmwj9ce",
+            "title": {
+              "de": "Data Engineer",
+              "en": "Data Engineer"
+            },
+            "organization": {
+              "de": "Clinic Labs",
+              "en": "Clinic Labs"
+            },
+            "place": {
+              "de": "Remote",
+              "en": "Remote"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2018,
+                "month": 6
+              },
+              "end": {
+                "type": "date",
+                "year": 2021,
+                "month": 2
+              }
+            },
+            "bullets": [
+              {
+                "id": "y539sfpymm",
+                "text": {
+                  "de": "Eine Streaming-Erfassung für Klinikereignisse (Kafka, Flink) gebaut, die drei Batch-Exporte ersetzte.",
+                  "en": "Built a streaming ingest for clinic events (Kafka, Flink) that replaced three batch exports."
+                }
+              },
+              {
+                "id": "fh6rccccxk",
+                "text": {
+                  "de": "Warehouse-Kosten durch Partitionierung und Speicher-Tiering um 28 % gesenkt.",
+                  "en": "Reduced warehouse spend by 28% through partitioning and storage tiering."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "v4a6g4e6d5",
+            "title": {
+              "de": "Junior Data Analyst",
+              "en": "Junior Data Analyst"
+            },
+            "organization": {
+              "de": "Brightpath",
+              "en": "Brightpath"
+            },
+            "place": {
+              "de": "Hamburg, Deutschland",
+              "en": "Hamburg, Germany"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2016,
+                "month": 9
+              },
+              "end": {
+                "type": "date",
+                "year": 2018,
+                "month": 5
+              }
+            },
+            "bullets": [
+              {
+                "id": "irmm45qxf4",
+                "text": {
+                  "de": "Wöchentliches Reporting in Python automatisiert und dadurch etwa 12 Analystenstunden pro Woche gespart.",
+                  "en": "Automated weekly reporting in Python, saving about 12 analyst hours per week."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "zujav7gqid",
+      "kind": "skills",
+      "title": {
+        "en": "Skills"
+      },
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "skill_groups",
+        "content": [
+          {
+            "id": "xxnych9nta",
+            "label": {
+              "de": "Sprachen",
+              "en": "Languages"
+            },
+            "skills": [
+              {
+                "id": "d8zqgcn2b4",
+                "name": {
+                  "de": "Python",
+                  "en": "Python"
+                }
+              },
+              {
+                "id": "6ukdw9xdgr",
+                "name": {
+                  "de": "SQL",
+                  "en": "SQL"
+                }
+              },
+              {
+                "id": "47qat2rf7t",
+                "name": {
+                  "de": "Scala",
+                  "en": "Scala"
+                }
+              },
+              {
+                "id": "gxw57bwjyf",
+                "name": {
+                  "de": "Go",
+                  "en": "Go"
+                }
+              }
+            ]
+          },
+          {
+            "id": "x7jp9ajwtz",
+            "label": {
+              "de": "Daten",
+              "en": "Data"
+            },
+            "skills": [
+              {
+                "id": "294cuu9y28",
+                "name": {
+                  "de": "Spark",
+                  "en": "Spark"
+                }
+              },
+              {
+                "id": "by9w6xajaq",
+                "name": {
+                  "de": "Flink",
+                  "en": "Flink"
+                }
+              },
+              {
+                "id": "88yx7eapxw",
+                "name": {
+                  "de": "Kafka",
+                  "en": "Kafka"
+                }
+              },
+              {
+                "id": "897g6gsjes",
+                "name": {
+                  "de": "dbt",
+                  "en": "dbt"
+                }
+              },
+              {
+                "id": "na23kd4mgx",
+                "name": {
+                  "de": "Airflow",
+                  "en": "Airflow"
+                }
+              },
+              {
+                "id": "ic5pd5bqe4",
+                "name": {
+                  "de": "Snowflake",
+                  "en": "Snowflake"
+                }
+              },
+              {
+                "id": "mcai54as6x",
+                "name": {
+                  "de": "BigQuery",
+                  "en": "BigQuery"
+                }
+              }
+            ]
+          },
+          {
+            "id": "b373dt8749",
+            "label": {
+              "de": "Cloud",
+              "en": "Cloud"
+            },
+            "skills": [
+              {
+                "id": "9vxta5ay3p",
+                "name": {
+                  "de": "AWS",
+                  "en": "AWS"
+                }
+              },
+              {
+                "id": "fz9vfuaabe",
+                "name": {
+                  "de": "GCP",
+                  "en": "GCP"
+                }
+              },
+              {
+                "id": "mtqwqapi9m",
+                "name": {
+                  "de": "Terraform",
+                  "en": "Terraform"
+                }
+              },
+              {
+                "id": "ks34d2488f",
+                "name": {
+                  "de": "Docker",
+                  "en": "Docker"
+                }
+              },
+              {
+                "id": "vuxdx5yfq5",
+                "name": {
+                  "de": "Kubernetes",
+                  "en": "Kubernetes"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "t56ve2pe38",
+      "kind": "education",
+      "title": {
+        "de": "Ausbildung",
+        "en": "Education"
+      },
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "4w5fk6v9rb",
+            "title": {
+              "de": "BSc Informatik",
+              "en": "BSc Computer Science"
+            },
+            "organization": {
+              "de": "Technische Universität Berlin",
+              "en": "Technical University of Berlin"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2012
+              },
+              "end": {
+                "type": "date",
+                "year": 2016
+              }
+            },
+            "bullets": [],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "msiwvnqtju",
+      "kind": "languages",
+      "title": {
+        "de": "Sprachen",
+        "en": "Languages"
+      },
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "languages",
+        "content": [
+          {
+            "id": "w9iwfucpdu",
+            "language": {
+              "de": "Englisch",
+              "en": "English"
+            },
+            "level": {
+              "de": "fließend",
+              "en": "fluent"
+            }
+          },
+          {
+            "id": "mqwad5j6x5",
+            "language": {
+              "de": "Deutsch",
+              "en": "German"
+            },
+            "level": {
+              "de": "Muttersprache",
+              "en": "native"
+            }
+          },
+          {
+            "id": "da4jysth2c",
+            "language": {
+              "de": "Russisch",
+              "en": "Russian"
+            },
+            "level": {
+              "de": "Mittelstufe",
+              "en": "intermediate"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ziuude576d",
+      "kind": "projects",
+      "title": {
+        "de": "Projekte",
+        "en": "Projects"
+      },
+      "settings": {
+        "items": "in_row",
+        "keywords_label": {
+          "de": "Stack",
+          "en": "Stack"
+        }
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "gyj24je8hy",
+            "title": {
+              "de": "dbt-contracts",
+              "en": "dbt-contracts"
+            },
+            "organization": {
+              "de": "Open Source",
+              "en": "Open source"
+            },
+            "place": {},
+            "description": {
+              "de": "Ein Linter, der Datenverträge in dbt-Projekten prüft.",
+              "en": "A linter that checks data contracts in dbt projects."
+            },
+            "dates": {
+              "start": {
+                "year": 2022
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "n722hvkuwt",
+                "text": {
+                  "de": "Von 200 Teams genutzt, um fehlerhafte Schemaänderungen vor der Produktion zu finden.",
+                  "en": "Used by 200 teams to catch breaking schema changes before they reach production."
+                }
+              }
+            ],
+            "keywords": [
+              {
+                "id": "np823wzvsx",
+                "text": {
+                  "de": "dbt",
+                  "en": "dbt"
+                }
+              },
+              {
+                "id": "r44xy8dzra",
+                "text": {
+                  "de": "Python",
+                  "en": "Python"
+                }
+              }
+            ],
+            "link": "github.com/amorgan/dbt-contracts"
+          }
+        ]
+      }
+    }
+  ],
+  "versions": [
+    {
+      "id": "3r2u7k27ms",
+      "name": "Senior",
+      "excluded": [
+        "v4a6g4e6d5",
+        "ziuude576d"
+      ],
+      "overrides": {},
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "standard"
+        },
+        "accent": {
+          "type": "theme_default"
+        },
+        "page": "a4",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": false,
+        "photo_visible": false
+      }
+    },
+    {
+      "id": "6zdez932k8",
+      "name": "Platform · Stripe",
+      "excluded": [
+        "msiwvnqtju",
+        "v4a6g4e6d5"
+      ],
+      "overrides": {
+        "header.headline": {
+          "en": "Data Platform Engineer"
+        },
+        "zek5kfeheb.prose": {
+          "en": "Platform-minded data engineer who owns ingestion, orchestration and cost of large batch and streaming systems, with a record of reliable on-call."
+        }
+      },
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "classic"
+        },
+        "accent": {
+          "type": "named",
+          "value": "blue"
+        },
+        "page": "us_letter",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": false,
+        "photo_visible": false
+      },
+      "job": {
+        "text": "Data Platform Engineer, Stripe. Build and operate the batch and streaming infrastructure behind financial reporting.",
+        "ignored_keywords": [
+          "scala"
+        ]
+      }
+    },
+    {
+      "id": "u9u9azpw8d",
+      "name": "Startup",
+      "excluded": [
+        "cyv2rzzihy",
+        "t56ve2pe38",
+        "v4a6g4e6d5"
+      ],
+      "overrides": {},
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "compact"
+        },
+        "accent": {
+          "type": "custom",
+          "value": "#0F766E"
+        },
+        "page": "a4",
+        "density": "compact",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": true,
+        "photo_visible": false
+      }
+    }
+  ],
+  "created": "2026-11-01T09:00:00Z",
+  "modified": "2026-11-20T18:30:00Z"
+}

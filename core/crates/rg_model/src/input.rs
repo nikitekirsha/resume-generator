@@ -1,0 +1,181 @@
+//! Parsing of values typed into small pickers.
+
+use crate::date::PartialDate;
+use crate::error::ParseError;
+
+/// What a typed date means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateInput {
+    /// A year, with a month when one was typed.
+    Date(PartialDate),
+    /// "now", "present" or "today": a range that has not ended.
+    Present,
+}
+
+const MONTHS: [&str; 12] = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+];
+
+/// Parses a typed date. Accepted forms, in any letter case:
+/// `mar 21`, `Mar 2021`, `march 2021`, `3/21`, `3/2021`, `03.2021`, `2021-03`, `2021`, and
+/// `now` / `present` / `today` for [`DateInput::Present`]. Separators are spaces, `/`, `.`, `-`
+/// and `,`. Month names are English, in full or as three letters.
+///
+/// A two-digit year `yy` is read as 20yy when `yy` is at most the last two digits of the year of
+/// `today` plus five, and as 19yy otherwise: in 2026, `31` is 2031 and `32` is 1932. Four-digit
+/// years must be 1900..=2100. A bare two-digit number is not a date.
+pub fn parse_date(input: &str, today: PartialDate) -> Result<DateInput, ParseError> {
+    let text = input.trim().to_lowercase();
+    if text.is_empty() {
+        return Err(ParseError::EmptyDate);
+    }
+    if matches!(text.as_str(), "now" | "present" | "today") {
+        return Ok(DateInput::Present);
+    }
+    let unrecognized = || ParseError::UnrecognizedDate(input.trim().to_owned());
+    let parts: Vec<&str> = text
+        .split([' ', '/', '.', '-', ','])
+        .filter(|p| !p.is_empty())
+        .collect();
+    let (month, year) = match parts.as_slice() {
+        [year] if is_digits(year) && year.len() == 4 => (None, parse_year(year, today)?),
+        [first, second] if is_digits(first) && first.len() == 4 && is_digits(second) => {
+            (Some(parse_month(second)?), parse_year(first, today)?)
+        }
+        [first, second] => (Some(parse_month(first)?), parse_year(second, today)?),
+        _ => return Err(unrecognized()),
+    };
+    Ok(DateInput::Date(PartialDate { year, month }))
+}
+
+fn is_digits(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn parse_month(s: &str) -> Result<u8, ParseError> {
+    let invalid = || ParseError::InvalidMonth(s.to_owned());
+    if is_digits(s) {
+        return s
+            .parse::<u8>()
+            .ok()
+            .filter(|m| (1..=12).contains(m))
+            .ok_or_else(invalid);
+    }
+    let position = MONTHS
+        .iter()
+        .position(|name| *name == s || (s.len() == 3 && name.starts_with(s)))
+        .ok_or_else(invalid)?;
+    u8::try_from(position + 1).map_err(|_| invalid())
+}
+
+fn parse_year(s: &str, today: PartialDate) -> Result<u16, ParseError> {
+    let invalid = || ParseError::InvalidYear(s.to_owned());
+    if !is_digits(s) {
+        return Err(invalid());
+    }
+    let value: u16 = s.parse().map_err(|_| invalid())?;
+    match s.len() {
+        2 => Ok(if value <= today.year % 100 + 5 {
+            2000 + value
+        } else {
+            1900 + value
+        }),
+        4 if (1900..=2100).contains(&value) => Ok(value),
+        _ => Err(invalid()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TODAY: PartialDate = PartialDate {
+        year: 2026,
+        month: Some(11),
+    };
+
+    #[allow(clippy::unnecessary_wraps)] // the table's expected values are `Result`s
+    fn date(year: u16, month: Option<u8>) -> Result<DateInput, ParseError> {
+        Ok(DateInput::Date(PartialDate { year, month }))
+    }
+
+    #[test]
+    fn accepted_forms_parse_to_year_and_month() {
+        let cases = [
+            ("mar 21", date(2021, Some(3))),
+            ("Mar 2021", date(2021, Some(3))),
+            ("march 2021", date(2021, Some(3))),
+            ("MARCH 2021", date(2021, Some(3))),
+            ("3/21", date(2021, Some(3))),
+            ("3/2021", date(2021, Some(3))),
+            ("03.2021", date(2021, Some(3))),
+            ("2021-03", date(2021, Some(3))),
+            ("2021-3", date(2021, Some(3))),
+            ("  sep, 2016 ", date(2016, Some(9))),
+            ("dec 99", date(1999, Some(12))),
+            ("2021", date(2021, None)),
+            ("1999", date(1999, None)),
+            ("now", Ok(DateInput::Present)),
+            ("Present", Ok(DateInput::Present)),
+            ("TODAY", Ok(DateInput::Present)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_date(input, TODAY), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn two_digit_years_switch_century_five_years_after_today() {
+        let cases = [
+            ("1/00", 2000),
+            ("1/31", 2031),
+            ("1/32", 1932),
+            ("1/99", 1999),
+        ];
+        for (input, year) in cases {
+            assert_eq!(parse_date(input, TODAY), date(year, Some(1)), "{input}");
+        }
+        let early = PartialDate {
+            year: 2003,
+            month: None,
+        };
+        assert_eq!(parse_date("1/08", early), date(2008, Some(1)));
+        assert_eq!(parse_date("1/09", early), date(1909, Some(1)));
+    }
+
+    #[test]
+    fn inputs_that_are_not_dates_are_rejected() {
+        let cases = [
+            ("", ParseError::EmptyDate),
+            ("   ", ParseError::EmptyDate),
+            ("hello", ParseError::UnrecognizedDate("hello".into())),
+            ("21", ParseError::UnrecognizedDate("21".into())),
+            ("mar", ParseError::UnrecognizedDate("mar".into())),
+            ("1/2/2021", ParseError::UnrecognizedDate("1/2/2021".into())),
+            ("13/2021", ParseError::InvalidMonth("13".into())),
+            ("0/21", ParseError::InvalidMonth("0".into())),
+            ("foo 2021", ParseError::InvalidMonth("foo".into())),
+            ("marc 2021", ParseError::InvalidMonth("marc".into())),
+            ("März 2021", ParseError::InvalidMonth("märz".into())),
+            ("mar 202", ParseError::InvalidYear("202".into())),
+            ("3/1899", ParseError::InvalidYear("1899".into())),
+            ("1850", ParseError::InvalidYear("1850".into())),
+            ("mar 2021x", ParseError::InvalidYear("2021x".into())),
+            ("2021 mar", ParseError::InvalidMonth("2021".into())),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_date(input, TODAY), Err(expected), "{input}");
+        }
+    }
+}
