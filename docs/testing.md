@@ -48,8 +48,13 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
 - `packages/rg_ui`: widget tests for every component (states, callbacks, keyboard and focus) and
   golden tests for every variant in the design's UI Kit. Goldens use the bundled Inter and
   JetBrains Mono fonts, loaded in `flutter_test_config.dart`.
-- `packages/rg_page`: painter goldens from recorded scene fixtures (JSON), hit-testing and caret
-  geometry from fixture hit maps. These run without the native library.
+- `packages/rg_page`: scene parsing (including errors for malformed JSON), parity of the painter
+  with `rg_raster` for every built-in theme (mean absolute RGB difference and the share of pixels
+  differing by more than 64, calibrated for anti-aliasing differences between Skia and
+  tiny-skia), goldens of `RgPageView`, dashed-line pixel checks. They run without the native
+  library. The fixtures in `packages/rg_page/test/fixtures` come from
+  `cargo run -p rg_devtools --bin scene-fixtures -- ../packages/rg_page/test/fixtures` (in
+  `core/`); regenerate them when layout, themes or fonts change, then update the goldens.
 - `apps/desktop`: widget tests for screens with fake providers; integration tests
   (`integration_test`) for main flows against the real core.
 

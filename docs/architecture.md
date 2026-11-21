@@ -92,10 +92,14 @@ Screen and PDF use one layout so they cannot drift.
    layout when the content still does not fit. A `Layouter` keeps the font context between calls;
    laying out the sample resume takes about 0.4 ms in release. `rg_raster` renders a page with
    `tiny-skia` for library thumbnails and for comparing layout with the design in tests.
-3. **Paint.** `rg_page` draws a `Scene` with a `CustomPainter`. Glyph outlines are requested from
-   the core once per (font, glyph id) and cached as `ui.Path`; each page is recorded into a
-   `ui.Picture` and re-recorded only when its scene changes. At 100% zoom one point is 4/3 logical
-   pixels, so an A4 page is 794 logical pixels wide, as in the design.
+3. **Paint.** `packages/rg_page` reads the scene JSON into immutable Dart models (`SceneDocument`,
+   `ScenePage`, `SceneItem`) and `ScenePagePainter` draws a page from glyph outlines supplied by a
+   `GlyphOutlineSource` (`rg_fonts::outline` through the bridge in the app, recorded JSON in
+   tests): each glyph path is scaled by `size / units_per_em`, flipped and placed at
+   `(glyph.x, origin.y + dy)`. Paths are cached per (font, glyph); a page is recorded into a
+   `ui.Picture` once and replayed until the page changes. `RgPageView` shows a page at a zoom
+   (1 pt = 4/3 logical px at 100 %, so A4 is 794 px wide, as in the design) over the page shadow.
+   The structure tree is not read by Dart yet.
 4. **Export.** `rg_export` writes the same `Scene` with `krilla`: identical glyph ids and positions,
    embedded font subsets, real text (ToUnicode from source ranges), link annotations and tags from
    the `StructureTree`. Plain text export walks the `StructureTree` in reading order.
@@ -103,8 +107,8 @@ Screen and PDF use one layout so they cannot drift.
 Invariant: every scene item kind is handled by both the painter and the PDF writer; the Rust match
 over item kinds has no wildcard arm.
 
-Layout is incremental per section: an edit re-lays out the changed section and repaginates from
-there. Target: under 8 ms per keystroke for a two-page resume on a mid-range laptop.
+Every change lays out the whole resume again; the sample resume takes under 1 ms in a release
+build (budget: 8 ms per keystroke for a two-page resume on a mid-range laptop).
 
 ### Export
 

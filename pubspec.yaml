@@ -6,5 +6,6 @@ environment:
   sdk: ^3.14.0
 
 workspace:
+  - packages/rg_page
   - packages/rg_ui
   - apps/gallery
