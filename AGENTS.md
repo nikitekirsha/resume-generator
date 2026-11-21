@@ -9,6 +9,7 @@ versions per job and language, and exporting PDF. Flutter interface, Rust core.
 
 - Product behavior: [docs/product.md](docs/product.md)
 - Architecture: [docs/architecture.md](docs/architecture.md)
+- Core model: [docs/core-model.md](docs/core-model.md)
 - Design system: [docs/design-system.md](docs/design-system.md)
 - Testing: [docs/testing.md](docs/testing.md)
 - Roadmap: [docs/roadmap.md](docs/roadmap.md)
