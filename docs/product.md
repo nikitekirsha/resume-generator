@@ -14,6 +14,8 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
 - **Version**: a view of the resume for one job. It selects which sections and entries are
   included and has its own title, theme and accent. Text is shared between versions; a version can
   override a text for itself ("own text"). Hiding something in a version never deletes it.
+  Content added while a version is open is included in that version only; other versions stay as
+  they were.
 - **Language**: a translation of the same resume. The title bar chip switches the editing
   language. Untranslated texts are listed in a banner and in the check.
 - **History**: snapshots taken before exports, agent edits, restores and on request (⌘S).
@@ -79,7 +81,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   block; entries plain, on a timeline or on cards).
 - The Customize panel edits tokens with a live page. A customized theme can be saved to a file and
   imported again. A free-form template designer is out of scope.
-- "Fit to one page" searches spacing and size within bounds.
+- Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set
+  by the theme.
 
 ### Desktop conventions
 Command palette, native title bar, status bar, shortcuts shown inline, no Save button (everything is

@@ -93,8 +93,8 @@ Cousine. Design font names map to bundled families: Arial → Arimo, Georgia →
 Trebuchet MS → PT Sans, Menlo → Cousine, Helvetica Neue → Arimo. Interface fonts: Inter and
 JetBrains Mono.
 
-Font sizes are the ones defined by each theme; there is no global minimum in points. "Fit to one
-page" searches spacing and font scale within bounds defined per theme.
+Font sizes come from the theme. "Fit to one page" searches spacing and font scale within bounds
+set by the theme.
 
 ## Editing model
 
