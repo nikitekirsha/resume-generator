@@ -2,7 +2,7 @@
 
 use rg_model::resolve::{ResolvedEntry, ResolvedSection};
 use rg_scene::{Role, SourceTarget, Stroke, ValueKind};
-use rg_theme::{DatesPosition, EntryStyle, TextCase};
+use rg_theme::{EntryStyle, TextCase};
 
 use super::header::web_address;
 use super::{Align, Builder, Face, Rich, Stacking, scene_color};
@@ -12,15 +12,16 @@ use crate::shaper::Origin;
 /// Between a title and its organization.
 const TITLE_SEPARATOR: &str = " \u{00B7} ";
 
-/// Where an entry's content goes, after card padding, timeline line and dates column.
+/// Least space between the title line's text and the dates at its right edge, in points.
+const TITLE_DATES_GAP: f32 = 15.0;
+
+/// Where an entry's content goes, after card padding and the timeline indent.
 #[derive(Debug, Clone, Copy)]
 struct Columns {
-    /// Left edge and width of the whole entry (inside card padding or timeline indent).
+    /// Left edge of the entry.
     x: f32,
+    /// Width of the entry.
     width: f32,
-    /// Left edge and width of the content under the title.
-    content_x: f32,
-    content_width: f32,
 }
 
 impl Builder<'_> {
@@ -57,19 +58,7 @@ impl Builder<'_> {
                 width -= t.entry.timeline_indent;
             }
         }
-        let (content_x, content_width) = if self.theme.layout.dates == DatesPosition::LeftBelowTitle
-        {
-            let offset = t.entry.dates_column_width + t.entry.dates_column_gap;
-            (x + offset, width - offset)
-        } else {
-            (x, width)
-        };
-        Columns {
-            x,
-            width,
-            content_x,
-            content_width,
-        }
+        Columns { x, width }
     }
 
     #[allow(clippy::too_many_lines)] // the parts of an entry in reading order, clearer unsplit
@@ -90,10 +79,9 @@ impl Builder<'_> {
         let gap = t.spacing.entry_gap;
         let has_more = has_body(entry);
 
-        // Title line: "Title · Organization", dates at the right or in the left column. The
+        // Title line: "Title · Organization", dates at the right. The
         // nodes are made in reading order: title, separator, organization, dates.
         let dates_text = self.language.format_range(&entry.dates);
-        let dates_right = theme.layout.dates == DatesPosition::Right && !dates_text.is_empty();
         let mut title = Rich::default();
         if !entry.title.text.is_empty() {
             let shown = self.flow.group(h3);
@@ -143,44 +131,32 @@ impl Builder<'_> {
         } else {
             self.shaper.shape(&dates.segs, None).width()
         };
-        let title_width = if dates_right {
-            columns.content_width - dates_width - t.entry.dates_column_gap
+        let title_width = if dates.is_empty() {
+            columns.width
         } else {
-            columns.content_width
+            columns.width - dates_width - TITLE_DATES_GAP
         };
         let mut title_lines = if title.is_empty() {
             Vec::new()
         } else {
-            self.lines(&title, columns.content_x, Some(title_width), Align::Left)
+            self.lines(&title, columns.x, Some(title_width), Align::Left)
         };
-        // Dates at the right share the title's first line, on its baseline. Dates in the column
-        // on the left wait until the entry's lines exist: they go beside its second line.
-        let mut left_dates = Vec::new();
+        // The dates share the title's first line, on its baseline.
         if !dates.is_empty() {
-            if dates_right {
-                let dates_x = columns.x + columns.width - dates_width;
-                let dates_lines = self.lines(&dates, dates_x, Some(dates_width), Align::Left);
-                if let Some(date_line) = dates_lines.into_iter().next() {
-                    if title_lines.is_empty() {
-                        title_lines.push(date_line);
-                    } else {
-                        let shift = title_lines[0].ascent - date_line.ascent;
-                        for &id in &date_line.drafts {
-                            self.flow.shift(id, shift);
-                        }
-                        title_lines[0].drafts.extend(date_line.drafts);
+            let dates_x = columns.x + columns.width - dates_width;
+            let dates_lines = self.lines(&dates, dates_x, Some(dates_width), Align::Left);
+            if let Some(date_line) = dates_lines.into_iter().next() {
+                if title_lines.is_empty() {
+                    title_lines.push(date_line);
+                } else {
+                    let shift = title_lines[0].ascent - date_line.ascent;
+                    for &id in &date_line.drafts {
+                        self.flow.shift(id, shift);
                     }
+                    title_lines[0].drafts.extend(date_line.drafts);
                 }
-            } else {
-                left_dates = self.lines(
-                    &dates,
-                    columns.x,
-                    Some(t.entry.dates_column_width),
-                    Align::Left,
-                );
             }
         }
-        let has_more = has_more || !left_dates.is_empty();
         let head_stacking = Stacking {
             gap,
             keep_next: has_more,
@@ -237,8 +213,8 @@ impl Builder<'_> {
             };
             self.paragraph(
                 &place,
-                columns.content_x,
-                columns.content_width,
+                columns.x,
+                columns.width,
                 Stacking {
                     gap,
                     keep_next: has_after_place,
@@ -256,8 +232,8 @@ impl Builder<'_> {
             );
             self.paragraph(
                 &rich,
-                columns.content_x,
-                columns.content_width,
+                columns.x,
+                columns.width,
                 Stacking {
                     gap: inner_gap,
                     keep_next: false,
@@ -285,8 +261,8 @@ impl Builder<'_> {
                 self.bullet(
                     &rich,
                     item,
-                    columns.content_x,
-                    columns.content_width,
+                    columns.x,
+                    columns.width,
                     Stacking {
                         gap,
                         keep_next: false,
@@ -311,8 +287,8 @@ impl Builder<'_> {
             self.joined(&mut rich, Face::Body, &entry.keywords, p);
             self.paragraph(
                 &rich,
-                columns.content_x,
-                columns.content_width,
+                columns.x,
+                columns.width,
                 Stacking {
                     gap: inner_gap,
                     keep_next: false,
@@ -320,8 +296,6 @@ impl Builder<'_> {
                 },
             );
         }
-
-        self.attach_left_dates(first_piece, left_dates);
 
         // Entries after the first start with extra space inside their own box, so that a
         // timeline line or a card covers it.
@@ -331,38 +305,6 @@ impl Builder<'_> {
             first.inset_top += t.spacing.entry_separation;
         }
         self.decorate_entry(node, index, style, first_piece);
-    }
-
-    /// Puts the dates of the left column beside the entry's second line, baselines level; an
-    /// entry with no second line gets one for the dates.
-    fn attach_left_dates(&mut self, first: usize, lines: Vec<super::LineDraft>) {
-        for (offset, line) in lines.into_iter().enumerate() {
-            let index = first + 1 + offset;
-            let shift = if let Some(piece) = self.flow.pieces.get(index) {
-                let baseline =
-                    piece
-                        .drafts
-                        .iter()
-                        .find_map(|&id| match &self.flow.drafts[id].item {
-                            rg_scene::Item::Text(run) => Some(run.origin.y),
-                            _ => None,
-                        });
-                baseline.map_or(0.0, |baseline| baseline - line.ascent)
-            } else {
-                if let Some(previous) = self.flow.pieces.last_mut() {
-                    previous.keep_next = true;
-                }
-                self.flow.pieces.push(crate::flow::Piece {
-                    content_height: line.height,
-                    ..crate::flow::Piece::default()
-                });
-                0.0
-            };
-            for &id in &line.drafts {
-                self.flow.shift(id, shift);
-                self.flow.pieces[index].drafts.push(id);
-            }
-        }
     }
 
     /// Card padding and the group that draws the card or the timeline.

@@ -6,9 +6,8 @@
 use pretty_assertions::assert_eq;
 use rg_fonts::Family;
 use rg_theme::{
-    Accent, BulletGlyph, Color, ColorToken, DatesPosition, Density, FILE_FORMAT_VERSION,
-    HeadingChoice, HeadingStyle, TextCase, Theme, ThemeCustomization, ThemeFileError, builtin,
-    builtin_by_id,
+    Accent, BulletGlyph, Color, ColorToken, Density, FILE_FORMAT_VERSION, HeadingChoice,
+    HeadingStyle, TextCase, Theme, ThemeCustomization, ThemeFileError, builtin, builtin_by_id,
 };
 
 fn standard() -> &'static Theme {
@@ -65,13 +64,11 @@ fn rule_and_chip_keep_the_themes_letter_case() {
 }
 
 #[test]
-fn dates_and_bullet_choices_are_applied() {
+fn bullet_choice_is_applied() {
     let custom = standard().customized(&ThemeCustomization {
-        dates: Some(DatesPosition::LeftBelowTitle),
         bullet: Some(BulletGlyph::Dash),
         ..Default::default()
     });
-    assert_eq!(custom.layout.dates, DatesPosition::LeftBelowTitle);
     assert_eq!(custom.layout.bullet, BulletGlyph::Dash);
     assert_eq!(custom.tokens, standard().tokens);
 }
@@ -289,7 +286,6 @@ fn a_customized_theme_saved_under_a_new_name_round_trips() {
     let custom = standard()
         .customized(&ThemeCustomization {
             heading: Some(HeadingChoice::Caps),
-            dates: Some(DatesPosition::LeftBelowTitle),
             section_gap: Some(14.0),
             ..Default::default()
         })

@@ -1,9 +1,9 @@
 //! Resume themes as data.
 //!
 //! A [`Theme`] is a set of [`Tokens`] (fonts, sizes, colors, spacing, every number the layout
-//! needs, all in PDF points) and a few [`LayoutSwitches`] (heading style, header layout, where the
-//! dates go, how entries look). Layout code reads a theme and contains no design constants of its
-//! own. The 14 built-in themes are generated from the design file's "Resume theme" variables and
+//! needs, all in PDF points) and a few [`LayoutSwitches`] (heading style, header layout, how
+//! entries look). Layout code reads a theme and contains no design constants of its
+//! own. The 13 built-in themes are generated from the design file's "Resume theme" variables and
 //! component variants and embedded as JSON ([`builtin`]).
 //!
 //! A theme can be adapted without leaving the data model: [`Theme::customized`] applies the
@@ -30,8 +30,7 @@ pub use error::{ThemeError, ThemeFileError};
 pub use file::FILE_FORMAT_VERSION;
 pub use fit::FitBounds;
 pub use layout::{
-    BulletGlyph, DatesPosition, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, LayoutSwitches,
-    TextCase,
+    BulletGlyph, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, LayoutSwitches, TextCase,
 };
 pub use theme::{MAX_LETTER_SPACING_EM, Theme};
 pub use tokens::{

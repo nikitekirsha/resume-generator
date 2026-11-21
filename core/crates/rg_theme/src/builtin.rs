@@ -29,7 +29,7 @@ macro_rules! theme_files {
     };
 }
 
-const FILES: [&str; 14] = theme_files![
+const FILES: [&str; 13] = theme_files![
     "standard",
     "classic",
     "minimal",
@@ -42,7 +42,6 @@ const FILES: [&str; 14] = theme_files![
     "portfolio",
     "chips",
     "ruled",
-    "dates-left",
     "cards",
 ];
 
@@ -65,7 +64,7 @@ fn parse_all() -> Vec<Theme> {
 }
 
 /// The built-in themes in display order: Standard, Classic, Minimal, Compact, Graphite, Accent,
-/// Timeline, Mono, Editorial, Portfolio, Chips, Ruled, Dates left, Cards. Parsed once.
+/// Timeline, Mono, Editorial, Portfolio, Chips, Ruled, Cards. Parsed once.
 pub fn builtin() -> &'static [Theme] {
     static THEMES: OnceLock<Vec<Theme>> = OnceLock::new();
     THEMES.get_or_init(parse_all)

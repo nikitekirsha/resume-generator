@@ -91,7 +91,7 @@ fn extracted_text_is_in_the_order_of_the_plain_text() {
 }
 
 #[test]
-fn the_title_dates_of_a_dates_left_entry_are_extracted_after_the_title() {
+fn the_dates_at_the_right_of_a_title_are_extracted_after_the_title() {
     let (_, bytes) = written(PdfOptions::default());
     let lines = extracted_lines(&load(&bytes));
     let title = lines

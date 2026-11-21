@@ -6,7 +6,7 @@ use rg_fonts::{Family, font, match_face};
 
 use crate::builtin::builtin_by_id;
 use crate::color::Color;
-use crate::layout::{BulletGlyph, DatesPosition, HeadingStyle, TextCase};
+use crate::layout::{BulletGlyph, HeadingStyle, TextCase};
 use crate::theme::Theme;
 
 /// Accepted section gaps of the Customize panel, in points.
@@ -70,8 +70,6 @@ pub enum HeadingChoice {
 pub struct ThemeCustomization {
     /// Section heading style.
     pub heading: Option<HeadingChoice>,
-    /// Dates right of the title or in a left column.
-    pub dates: Option<DatesPosition>,
     /// Bullet marker.
     pub bullet: Option<BulletGlyph>,
     /// Gap between sections, in points; clamped to [`SECTION_GAP_RANGE`].
@@ -101,9 +99,6 @@ impl Theme {
                 theme.layout.heading_case = TextCase::AsWritten;
             }
             None => {}
-        }
-        if let Some(dates) = customization.dates {
-            theme.layout.dates = dates;
         }
         if let Some(bullet) = customization.bullet {
             theme.layout.bullet = bullet;

@@ -74,11 +74,13 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   readable reason.
 
 ### Themes
-- 14 built-in themes: Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono,
-  Editorial, Portfolio, Chips, Ruled, Dates left, Cards.
+- 13 built-in themes: Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono,
+  Editorial, Portfolio, Chips, Ruled, Cards.
 - A theme is a set of tokens (fonts, sizes, colors, spacing) and layout switches (heading style:
-  rule, caps, bar or chip; dates right or in a left column; header left, centered or on a tinted
-  block; entries plain, on a timeline or on cards).
+  rule, caps, bar or chip; header left, centered or on a tinted
+  block; entries plain, on a timeline or on cards). Every theme has one column of content, the
+  dates on the entry title's line at the right, and letter spacing of at most 0.08 em, so that text
+  extractors read the resume in the order it is written.
 - The Customize panel edits tokens with a live page. A customized theme can be saved to a file and
   imported again. A free-form template designer is out of scope.
 - Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set

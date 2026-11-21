@@ -72,7 +72,7 @@ Screen and PDF use one layout so they cannot drift.
      a node can show its own text between its child nodes. The contacts P and the languages P
      alternate a `Span` per item with the `Artifact` of the separator between two items; an
      entry's H3 reads title run, separator artifact, organization run, then a `Span` with the
-     dates, in every section and for dates at the right or in the left column. Every decoration
+     dates, in every section. Every decoration
      (rules, fills, chips, cards, timeline, separators, vector bullets) is an `Artifact`, a
      separator at its reading position. `rg_scene::hit` maps points to text offsets and back from
      the runs alone.
@@ -119,7 +119,7 @@ there. Target: under 8 ms per keystroke for a two-page resume on a mid-range lap
   structure order, then the links. Text under an artifact node (separators, bullets) is written
   too, as `/Artifact` marked content, at its place between the items it separates. The content
   stream therefore reads in structure order even where the layout draws something out of reading
-  order (dates left of the title). A shape that must paint over text is not supported. A glyph
+  order. A shape that must paint over text is not supported. A glyph
   pair whose distance differs from the font's advance by a tenth of an em or more (strong
   kerning) is written as two text objects, each at its exact position, because `pypdf` takes
   such a number inside a `TJ` array for a word gap ("T erraform").
@@ -164,10 +164,12 @@ What the extractors showed (writer: krilla 0.8.2, fixture in `rg_export/tests/co
 - A date column drawn left of the title on the title's own line is read in stream order by
   `pdftotext -raw` and PyMuPDF, and in visual order (dates, then title, on one line) by
   `pdftotext -layout`, pdfminer.six and pdfplumber; pypdf glues them ("LogisticsMar 2021").
-  With the dates in the left column on the line below the title (the `left_below_title` rule)
-  every extractor but `pdfminer.six` reads title then dates. pdfminer orders text boxes by
-  their corner coordinates and puts the box in the left column first, however the writer
-  orders the stream; the dates-left theme is therefore a known risk for that extractor.
+  With the dates in the left column on the line below the title every extractor but
+  `pdfminer.six` reads title then dates. pdfminer orders text boxes by their corner coordinates
+  and puts the box in the left column first, however the writer orders the stream, so the writer
+  cannot fix it. The design therefore has no theme with a column of dates beside indented
+  content: themes have one column, the dates on the title's line at the right (read after the
+  title by every extractor).
 - Word gaps and glyphs: `pdftotext -raw` reads a gap narrower than about a fifth of an em as no
   space ("AlexMorgan", "Berlin,Germany"), so layout keeps word gaps at the font's width;
   `pypdf` drops the second letter of a ligature glyph ("Airfow"), so ligatures are off in the
@@ -186,16 +188,16 @@ design constants of its own.
   (multiples of the size; other text uses the font's own), spacing (margins, section, entry,
   heading and bullet gaps, and `entry_separation`, the extra space above every entry after the
   first), and the numbers of the header, headings and entries (rule widths,
-  paddings, radii, timeline dot, dates column, bullet indent).
+  paddings, radii, timeline dot, bullet indent).
 - **Layout switches**: heading style (`rule`, `plain`, `bar`, `chip`, `centered`), letter case of
   headings, name and headline, header layout (`left`, `centered`, `block` on a filled block), header
-  rule (`none`, `bottom`, `left`), dates (`right`, or `left_below_title`: a column on the left whose first line shares the baseline of the entry's second line, so the title line has nothing before it), entry style (`plain`,
+  rule (`none`, `bottom`, `left`), entry style (`plain`,
   `timeline`, `card`), bullet glyph, and the separators between contacts, languages, skills and
   skill labels.
-- **Built-in themes** (14) are generated from the design file's "Resume theme" variables and
+- **Built-in themes** (13) are generated from the design file's "Resume theme" variables and
   component variants by `design/tools/export_themes.py` into `rg_theme/themes/*.json` and embedded;
   they are committed as source. Tokens that a theme's own style does not use (card, timeline,
-  chip, dates column) carry the value of the variant that does, so any theme can be switched to
+  chip) carry the value of the variant that does, so any theme can be switched to
   that style.
 - **Adapting**: `Theme::customized` applies the Customize panel (heading style Rule | Caps |
   Standard | Chip, dates, bullet, section gap, line height). `with_accent` replaces the tokens

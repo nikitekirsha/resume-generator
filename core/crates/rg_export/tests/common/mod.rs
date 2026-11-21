@@ -237,9 +237,6 @@ pub struct Features {
     pub letter_spaced_headings: bool,
     /// The contacts share one line, separated by a decorative "  ·  " run.
     pub separated_contacts: bool,
-    /// Dates are in a column left of the title, on the line below it, and come after the title
-    /// in the structure.
-    pub dates_left: bool,
     /// The header is white text on a dark filled rectangle.
     pub dark_header: bool,
     /// Entries have vector dots on a vertical rail.
@@ -251,7 +248,6 @@ impl Features {
         Self {
             letter_spaced_headings: true,
             separated_contacts: true,
-            dates_left: true,
             dark_header: true,
             timeline: true,
         }
@@ -405,24 +401,13 @@ pub fn resume(features: Features) -> (Document, Expected) {
         ),
     ];
     let mut decoration = Vec::new();
-    let (title_x, dates_x) = if features.dates_left {
-        (160.0, 40.0)
-    } else {
-        (40.0, 440.0)
-    };
+    let (title_x, dates_x) = (40.0, 440.0);
     for (title, dates, bullet) in entries {
         if features.timeline {
-            decoration.push(page.add(dot(138.0, baseline - 8.0, 6.0, accent)));
+            decoration.push(page.add(dot(28.0, baseline - 8.0, 6.0, accent)));
         }
-        // With dates on the left they are on the line below the title, in the left column, and
-        // the title line has nothing before it.
         let title_ref = page.add(plain(ARIMO_BOLD, 10.5, ink, title_x, baseline, title));
-        let dates_baseline = if features.dates_left {
-            baseline + 16.0
-        } else {
-            baseline
-        };
-        let dates_ref = page.add(plain(ARIMO, 9.5, muted, dates_x, dates_baseline, dates));
+        let dates_ref = page.add(plain(ARIMO, 9.5, muted, dates_x, baseline, dates));
         let bullet_dot = page.add(plain(ARIMO, 10.0, ink, title_x, baseline + 16.0, "•"));
         let bullet_ref = page.add(run(
             ARIMO,
@@ -460,8 +445,8 @@ pub fn resume(features: Features) -> (Document, Expected) {
     }
     if features.timeline {
         decoration.push(page.add(line(
-            Point::new(141.0, rail_top),
-            Point::new(141.0, baseline - 40.0),
+            Point::new(31.0, rail_top),
+            Point::new(31.0, baseline - 40.0),
             1.0,
             accent,
         )));

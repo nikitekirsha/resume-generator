@@ -36,8 +36,8 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
   extracted text of every failure; exits non-zero on any failure.
 - The `rg_export` fixtures: `cargo test -p rg_export --test ats_check -- --ignored --nocapture`
   in `core/`. It writes the variants to `core/target/ats/` and requires the plain, contacts,
-  letter-spaced (0.08 em, the design's maximum), dates-left (dates on the line below the title),
-  dark-header and timeline variants to pass; the combination of all of them is reported only.
+  letter-spaced (0.08 em, the design's maximum), dark-header and timeline variants and the
+  combination of all of them to pass.
 - Every built-in theme: `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`
   lays out the sample resume in English and German in each theme, writes the PDFs to
   `core/target/ats/themes/` and checks them with the expectations read from the layout's

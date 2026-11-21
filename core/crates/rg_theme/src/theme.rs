@@ -15,9 +15,9 @@ pub const MAX_LETTER_SPACING_EM: f32 = 0.08;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Theme {
-    /// Stable identifier: lowercase letters, digits and hyphens ("dates-left").
+    /// Stable identifier: lowercase letters, digits and hyphens ("accent").
     pub id: String,
-    /// Display name ("Dates left").
+    /// Display name ("Accent").
     pub name: String,
     /// Fonts, sizes, colors and spacing.
     pub tokens: Tokens,
@@ -97,10 +97,6 @@ impl Theme {
                 "tokens.entry.timeline_dot_diameter",
                 t.entry.timeline_dot_diameter,
             ),
-            (
-                "tokens.entry.dates_column_width",
-                t.entry.dates_column_width,
-            ),
         ];
         for (field, value) in positive {
             if !(value.is_finite() && value > 0.0) {
@@ -144,7 +140,6 @@ impl Theme {
                 "tokens.entry.timeline_dot_ring_width",
                 t.entry.timeline_dot_ring_width,
             ),
-            ("tokens.entry.dates_column_gap", t.entry.dates_column_gap),
             ("tokens.entry.bullet_indent", t.entry.bullet_indent),
         ];
         for (field, value) in not_negative {

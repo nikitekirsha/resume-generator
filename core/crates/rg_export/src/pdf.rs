@@ -43,9 +43,8 @@ impl Default for PdfOptions {
 ///
 /// Pages are drawn in order. On each page the painted shapes (fills, rules, dots) come first, in
 /// scene order, and the text runs follow in structure order, so the content stream reads in the
-/// same order as the structure tree and plain extractors return the reading order even where
-/// the layout draws dates left of the title. Shapes under the structure's artifact nodes, and
-/// shapes the structure does not mention, are marked as artifacts.
+/// same order as the structure tree and plain extractors return the reading order. Shapes under the structure's artifact nodes, and shapes
+/// the structure does not mention, are marked as artifacts.
 pub fn pdf(document: &Document, options: &PdfOptions) -> Result<Vec<u8>, ExportError> {
     validate(document)?;
 

@@ -7,7 +7,7 @@ use pretty_assertions::assert_eq;
 use rg_fonts::Family;
 use rg_theme::{Theme, builtin, builtin_by_id};
 
-const IDS: [&str; 14] = [
+const IDS: [&str; 13] = [
     "standard",
     "classic",
     "minimal",
@@ -20,12 +20,11 @@ const IDS: [&str; 14] = [
     "portfolio",
     "chips",
     "ruled",
-    "dates-left",
     "cards",
 ];
 
 #[test]
-fn fourteen_built_in_themes_load_in_display_order() {
+fn thirteen_built_in_themes_load_in_display_order() {
     let ids: Vec<&str> = builtin().iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, IDS);
     let names: Vec<&str> = builtin().iter().map(|t| t.name.as_str()).collect();
@@ -44,7 +43,6 @@ fn fourteen_built_in_themes_load_in_display_order() {
             "Portfolio",
             "Chips",
             "Ruled",
-            "Dates left",
             "Cards"
         ]
     );
@@ -60,8 +58,8 @@ fn every_built_in_theme_validates() {
 #[test]
 fn themes_are_found_by_id() {
     assert_eq!(
-        builtin_by_id("dates-left").map(|t| t.name.as_str()),
-        Some("Dates left")
+        builtin_by_id("ruled").map(|t| t.name.as_str()),
+        Some("Ruled")
     );
     assert!(builtin_by_id("Standard").is_none());
     assert!(builtin_by_id("nope").is_none());
@@ -108,7 +106,7 @@ fn layout_switches_per_theme() {
     let row = |t: &Theme| {
         let l = &t.layout;
         format!(
-            "{:<10} heading={:?}/{:?} name={:?} headline={:?} header={:?}/{:?} dates={:?} entries={:?}",
+            "{:<10} heading={:?}/{:?} name={:?} headline={:?} header={:?}/{:?} entries={:?}",
             t.id,
             l.heading_style,
             l.heading_case,
@@ -116,27 +114,25 @@ fn layout_switches_per_theme() {
             l.headline_case,
             l.header_layout,
             l.header_rule,
-            l.dates,
             l.entry_style
         )
     };
     let table: Vec<String> = builtin().iter().map(row).collect();
     assert_eq!(
         table.join("\n"),
-        "standard   heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Plain
-classic    heading=Centered/Upper name=AsWritten headline=AsWritten header=Centered/Bottom dates=Right entries=Plain
-minimal    heading=Plain/Upper name=AsWritten headline=AsWritten header=Left/None dates=Right entries=Plain
-compact    heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Plain
-graphite   heading=Rule/Upper name=AsWritten headline=AsWritten header=Block/None dates=Right entries=Plain
-accent     heading=Bar/AsWritten name=AsWritten headline=AsWritten header=Left/None dates=Right entries=Plain
-timeline   heading=Plain/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Timeline
-mono       heading=Rule/Lower name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Plain
-editorial  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Left dates=Right entries=Plain
-portfolio  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Block/None dates=Right entries=Plain
-chips      heading=Chip/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Plain
-ruled      heading=Rule/Upper name=Upper headline=Upper header=Left/Bottom dates=Right entries=Plain
-dates-left heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=LeftBelowTitle entries=Plain
-cards      heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom dates=Right entries=Card"
+        "standard   heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom entries=Plain
+classic    heading=Centered/Upper name=AsWritten headline=AsWritten header=Centered/Bottom entries=Plain
+minimal    heading=Plain/Upper name=AsWritten headline=AsWritten header=Left/None entries=Plain
+compact    heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom entries=Plain
+graphite   heading=Rule/Upper name=AsWritten headline=AsWritten header=Block/None entries=Plain
+accent     heading=Bar/AsWritten name=AsWritten headline=AsWritten header=Left/None entries=Plain
+timeline   heading=Plain/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom entries=Timeline
+mono       heading=Rule/Lower name=AsWritten headline=AsWritten header=Left/Bottom entries=Plain
+editorial  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Left entries=Plain
+portfolio  heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Block/None entries=Plain
+chips      heading=Chip/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom entries=Plain
+ruled      heading=Rule/Upper name=Upper headline=Upper header=Left/Bottom entries=Plain
+cards      heading=Rule/AsWritten name=AsWritten headline=AsWritten header=Left/Bottom entries=Card"
     );
 }
 

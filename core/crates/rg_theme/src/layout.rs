@@ -54,19 +54,6 @@ pub enum HeaderRule {
     Left,
 }
 
-/// Where the dates of an entry are.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum DatesPosition {
-    /// At the right edge of the title line.
-    Right,
-    /// In a column to the left of the entry, starting on the entry's second line: the dates'
-    /// first line shares the baseline of the line below the title (the place, or the next line
-    /// of the entry), and the title line has nothing to its left. Extractors read same-line text
-    /// left to right, so dates beside the title would come before it.
-    LeftBelowTitle,
-}
-
 /// How an entry is set apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -115,8 +102,6 @@ pub struct LayoutSwitches {
     pub header_layout: HeaderLayout,
     /// The rule that closes the header.
     pub header_rule: HeaderRule,
-    /// Where dates go.
-    pub dates: DatesPosition,
     /// How entries are set apart.
     pub entry_style: EntryStyle,
     /// The bullet marker.

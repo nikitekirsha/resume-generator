@@ -16,23 +16,18 @@ fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// A PDF variant and whether every extractor is required to read it correctly. Only the
-/// combination of all features is reported, not required. The letter-spaced variant uses the
-/// design's maximum of 0.08 em, which `pdfminer.six` still reads as whole words. The dates-left
-/// variant has the dates in a left column on the line below the title, so no line starts with
-/// them; `pdfminer.six` is the one extractor that still reads that column before the title (it
-/// orders text boxes by their corner coordinates), see "Export" in docs/architecture.md.
-fn variants() -> Vec<(&'static str, Features, bool)> {
+/// The PDF variants every extractor is required to read correctly. The letter-spaced variant uses
+/// the design's maximum of 0.08 em, which `pdfminer.six` still reads as whole words.
+fn variants() -> Vec<(&'static str, Features)> {
     let off = Features::default();
     vec![
-        ("plain", off, true),
+        ("plain", off),
         (
             "letter-spaced-headings",
             Features {
                 letter_spaced_headings: true,
                 ..off
             },
-            true,
         ),
         (
             "separated-contacts",
@@ -40,15 +35,6 @@ fn variants() -> Vec<(&'static str, Features, bool)> {
                 separated_contacts: true,
                 ..off
             },
-            true,
-        ),
-        (
-            "dates-left",
-            Features {
-                dates_left: true,
-                ..off
-            },
-            true,
         ),
         (
             "dark-header",
@@ -56,7 +42,6 @@ fn variants() -> Vec<(&'static str, Features, bool)> {
                 dark_header: true,
                 ..off
             },
-            true,
         ),
         (
             "timeline",
@@ -64,9 +49,8 @@ fn variants() -> Vec<(&'static str, Features, bool)> {
                 timeline: true,
                 ..off
             },
-            true,
         ),
-        ("all-features", Features::all(), false),
+        ("all-features", Features::all()),
     ]
 }
 
@@ -77,7 +61,7 @@ fn external_extractors_read_the_pdfs_as_the_scene_reads() {
     std::fs::create_dir_all(&out).expect("output directory");
     let script = workspace().join("../tools/ats-check/run.sh");
     let mut broken = Vec::new();
-    for (name, features, required) in variants() {
+    for (name, features) in variants() {
         let (document, expected) = common::resume(features);
         let bytes = pdf(&document, &PdfOptions::default()).expect("the fixture exports");
         let path = out.join(format!("{name}.pdf"));
@@ -90,7 +74,7 @@ fn external_extractors_read_the_pdfs_as_the_scene_reads() {
             .expect("run tools/ats-check/run.sh");
         println!("{}", String::from_utf8_lossy(&output.stdout));
         eprintln!("{}", String::from_utf8_lossy(&output.stderr));
-        if required && !output.status.success() {
+        if !output.status.success() {
             broken.push(name);
         }
     }

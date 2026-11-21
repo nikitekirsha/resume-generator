@@ -252,8 +252,8 @@ pub struct HeadingTokens {
     pub chip_radius: f32,
 }
 
-/// Numbers of entries. Card, timeline and dates-column numbers are set in every theme so that a
-/// theme can be switched to those styles.
+/// Numbers of entries. Card and timeline numbers are set in every theme so that a theme can be
+/// switched to those styles.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EntryTokens {
@@ -273,10 +273,6 @@ pub struct EntryTokens {
     pub timeline_dot_top: f32,
     /// Stroke of the hollow dots (every entry but the first).
     pub timeline_dot_ring_width: f32,
-    /// Width of the dates column.
-    pub dates_column_width: f32,
-    /// Space between the dates column and the entry.
-    pub dates_column_gap: f32,
     /// Distance from the bullet marker's left edge to the bullet text.
     pub bullet_indent: f32,
 }

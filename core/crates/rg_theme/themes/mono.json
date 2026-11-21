@@ -152,8 +152,6 @@
       "timeline_dot_diameter": 6.75,
       "timeline_dot_top": 3.0,
       "timeline_dot_ring_width": 0.9,
-      "dates_column_width": 88.5,
-      "dates_column_gap": 15.0,
       "bullet_indent": 15.0
     }
   },
@@ -164,7 +162,6 @@
     "headline_case": "as_written",
     "header_layout": "left",
     "header_rule": "bottom",
-    "dates": "right",
     "entry_style": "plain",
     "bullet": "dot",
     "contact_separator": "  ·  ",
