@@ -1,0 +1,176 @@
+{
+  "generated_from": "design file Resume theme collection",
+  "id": "minimal",
+  "name": "Minimal",
+  "tokens": {
+    "colors": {
+      "paper": "#FFFFFF",
+      "ink": "#1C1C1C",
+      "muted": "#6B6B6B",
+      "accent": "#1C1C1C",
+      "name": "#1C1C1C",
+      "headline": "#6B6B6B",
+      "contacts": "#6B6B6B",
+      "heading": "#6B6B6B",
+      "heading_rule": "#DCDCDC",
+      "heading_bar": "#1C1C1C",
+      "heading_chip_fill": "#1C1C1C",
+      "heading_chip_text": "#FFFFFF",
+      "header_rule": "#FFFFFF00",
+      "header_fill": "#FFFFFF00",
+      "card_fill": "#FFFFFF00",
+      "period": "#6B6B6B",
+      "timeline_line": "#DCDCDC",
+      "timeline_dot": "#1C1C1C"
+    },
+    "accent_roles": [
+      {
+        "token": "accent",
+        "tint": 0.0
+      },
+      {
+        "token": "name",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_bar",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_chip_fill",
+        "tint": 0.0
+      },
+      {
+        "token": "timeline_dot",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_rule",
+        "tint": 0.85
+      },
+      {
+        "token": "timeline_line",
+        "tint": 0.85
+      }
+    ],
+    "fonts": {
+      "name": {
+        "family": "Inter",
+        "weight": 300,
+        "italic": false
+      },
+      "headline": {
+        "family": "Inter",
+        "weight": 400,
+        "italic": false
+      },
+      "heading": {
+        "family": "Inter",
+        "weight": 700,
+        "italic": false
+      },
+      "contacts": {
+        "family": "Inter",
+        "weight": 400,
+        "italic": false
+      },
+      "body": {
+        "family": "Inter",
+        "weight": 400,
+        "italic": false
+      },
+      "entry_title": {
+        "family": "Inter",
+        "weight": 700,
+        "italic": false
+      },
+      "meta": {
+        "family": "Inter",
+        "weight": 400,
+        "italic": false
+      },
+      "place": {
+        "family": "Inter",
+        "weight": 400,
+        "italic": true
+      }
+    },
+    "sizes": {
+      "name": 22.125,
+      "headline": 11.25,
+      "contacts": 9.0,
+      "heading": 8.775,
+      "entry_title": 10.725,
+      "meta": 8.925,
+      "body": 9.3
+    },
+    "letter_spacing": {
+      "name": -0.45,
+      "headline": 0.0,
+      "heading": 0.2632
+    },
+    "line_heights": {
+      "body": 1.5,
+      "bullets": 1.45
+    },
+    "spacing": {
+      "page_top": 36.0,
+      "page_bottom": 30.0,
+      "page_x": 48.0,
+      "section_gap": 11.025,
+      "entry_gap": 9.375,
+      "heading_gap": 4.5,
+      "heading_inner_gap": 6.0,
+      "header_gap": 2.25,
+      "entry_separation": 3.0,
+      "entry_inner_gap": 2.25,
+      "bullets_top": 2.25,
+      "bullet_gap": 1.5
+    },
+    "header": {
+      "padding_top": 0.0,
+      "padding_right": 0.0,
+      "padding_bottom": 12.0,
+      "padding_left": 0.0,
+      "radius": 0.0,
+      "rule_width": 1.125,
+      "rule_dash": null
+    },
+    "heading": {
+      "rule_width": 0.75,
+      "bar_width": 0.75,
+      "bar_gap": 6.0,
+      "chip_padding_x": 9.0,
+      "chip_padding_y": 3.0,
+      "chip_radius": 74.25
+    },
+    "entry": {
+      "card_padding_x": 9.0,
+      "card_padding_y": 6.75,
+      "card_radius": 6.0,
+      "timeline_indent": 13.5,
+      "timeline_line_width": 0.75,
+      "timeline_dot_diameter": 6.75,
+      "timeline_dot_top": 3.0,
+      "timeline_dot_ring_width": 0.9,
+      "dates_column_width": 88.5,
+      "dates_column_gap": 15.0,
+      "bullet_indent": 15.0
+    }
+  },
+  "layout": {
+    "heading_style": "plain",
+    "heading_case": "upper",
+    "name_case": "as_written",
+    "headline_case": "as_written",
+    "header_layout": "left",
+    "header_rule": "none",
+    "dates": "right",
+    "entry_style": "plain",
+    "bullet": "dot",
+    "contact_separator": "  ·  ",
+    "language_separator": "  ·  ",
+    "skills_label_separator": ":  ",
+    "skills_item_separator": ", "
+  }
+}

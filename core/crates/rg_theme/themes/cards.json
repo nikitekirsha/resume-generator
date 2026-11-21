@@ -1,0 +1,192 @@
+{
+  "generated_from": "design file Resume theme collection",
+  "id": "cards",
+  "name": "Cards",
+  "tokens": {
+    "colors": {
+      "paper": "#FFFFFF",
+      "ink": "#241C18",
+      "muted": "#76635A",
+      "accent": "#C2410C",
+      "name": "#241C18",
+      "headline": "#C2410C",
+      "contacts": "#76635A",
+      "heading": "#C2410C",
+      "heading_rule": "#F1D9CC",
+      "heading_bar": "#C2410C",
+      "heading_chip_fill": "#C2410C",
+      "heading_chip_text": "#FFFFFF",
+      "header_rule": "#C2410C",
+      "header_fill": "#FFFFFF00",
+      "card_fill": "#FDF6F1",
+      "period": "#C2410C",
+      "timeline_line": "#F1D9CC",
+      "timeline_dot": "#C2410C"
+    },
+    "accent_roles": [
+      {
+        "token": "accent",
+        "tint": 0.0
+      },
+      {
+        "token": "headline",
+        "tint": 0.0
+      },
+      {
+        "token": "heading",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_bar",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_chip_fill",
+        "tint": 0.0
+      },
+      {
+        "token": "header_rule",
+        "tint": 0.0
+      },
+      {
+        "token": "period",
+        "tint": 0.0
+      },
+      {
+        "token": "timeline_dot",
+        "tint": 0.0
+      },
+      {
+        "token": "heading_rule",
+        "tint": 0.79
+      },
+      {
+        "token": "card_fill",
+        "tint": 0.95
+      },
+      {
+        "token": "timeline_line",
+        "tint": 0.79
+      }
+    ],
+    "fonts": {
+      "name": {
+        "family": "Arimo",
+        "weight": 700,
+        "italic": false
+      },
+      "headline": {
+        "family": "Arimo",
+        "weight": 700,
+        "italic": false
+      },
+      "heading": {
+        "family": "Arimo",
+        "weight": 700,
+        "italic": false
+      },
+      "contacts": {
+        "family": "Arimo",
+        "weight": 400,
+        "italic": false
+      },
+      "body": {
+        "family": "Arimo",
+        "weight": 400,
+        "italic": false
+      },
+      "entry_title": {
+        "family": "Arimo",
+        "weight": 700,
+        "italic": false
+      },
+      "meta": {
+        "family": "Arimo",
+        "weight": 400,
+        "italic": false
+      },
+      "place": {
+        "family": "Arimo",
+        "weight": 400,
+        "italic": true
+      }
+    },
+    "sizes": {
+      "name": 19.875,
+      "headline": 11.625,
+      "contacts": 9.15,
+      "heading": 11.4,
+      "entry_title": 10.725,
+      "meta": 8.925,
+      "body": 9.3
+    },
+    "letter_spacing": {
+      "name": -0.45,
+      "headline": 0.0,
+      "heading": 0.9
+    },
+    "line_heights": {
+      "body": 1.5,
+      "bullets": 1.45
+    },
+    "spacing": {
+      "page_top": 36.0,
+      "page_bottom": 30.0,
+      "page_x": 42.75,
+      "section_gap": 11.625,
+      "entry_gap": 6.225,
+      "heading_gap": 4.5,
+      "heading_inner_gap": 6.0,
+      "header_gap": 2.25,
+      "entry_separation": 0.0,
+      "entry_inner_gap": 2.25,
+      "bullets_top": 2.25,
+      "bullet_gap": 1.5
+    },
+    "header": {
+      "padding_top": 0.0,
+      "padding_right": 0.0,
+      "padding_bottom": 12.0,
+      "padding_left": 0.0,
+      "radius": 0.0,
+      "rule_width": 1.125,
+      "rule_dash": null
+    },
+    "heading": {
+      "rule_width": 0.75,
+      "bar_width": 0.75,
+      "bar_gap": 6.0,
+      "chip_padding_x": 9.0,
+      "chip_padding_y": 3.0,
+      "chip_radius": 74.25
+    },
+    "entry": {
+      "card_padding_x": 9.0,
+      "card_padding_y": 6.75,
+      "card_radius": 6.0,
+      "timeline_indent": 13.5,
+      "timeline_line_width": 0.75,
+      "timeline_dot_diameter": 6.75,
+      "timeline_dot_top": 3.0,
+      "timeline_dot_ring_width": 0.9,
+      "dates_column_width": 88.5,
+      "dates_column_gap": 15.0,
+      "bullet_indent": 15.0
+    }
+  },
+  "layout": {
+    "heading_style": "rule",
+    "heading_case": "as_written",
+    "name_case": "as_written",
+    "headline_case": "as_written",
+    "header_layout": "left",
+    "header_rule": "bottom",
+    "dates": "right",
+    "entry_style": "card",
+    "bullet": "dot",
+    "contact_separator": "  ·  ",
+    "language_separator": "  ·  ",
+    "skills_label_separator": ":  ",
+    "skills_item_separator": ", "
+  }
+}

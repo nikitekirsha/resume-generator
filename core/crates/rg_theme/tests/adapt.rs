@@ -1,0 +1,362 @@
+//! Customization, accent, density, font override and theme files.
+
+// Theme numbers are exact multiples of 0.75 pt; comparing them exactly is the point.
+#![allow(clippy::float_cmp)]
+
+use pretty_assertions::assert_eq;
+use rg_fonts::Family;
+use rg_theme::{
+    Accent, BulletGlyph, Color, ColorToken, DatesPosition, Density, FILE_FORMAT_VERSION,
+    HeadingChoice, HeadingStyle, TextCase, Theme, ThemeCustomization, ThemeFileError, builtin,
+    builtin_by_id,
+};
+
+fn standard() -> &'static Theme {
+    builtin_by_id("standard").unwrap()
+}
+
+fn hex(text: &str) -> Color {
+    Color::parse(text).unwrap()
+}
+
+#[test]
+fn an_empty_customization_changes_nothing() {
+    for theme in builtin() {
+        assert_eq!(&theme.customized(&ThemeCustomization::default()), theme);
+    }
+}
+
+#[test]
+fn heading_choices_set_style_and_case() {
+    let pick = |heading| {
+        standard().customized(&ThemeCustomization {
+            heading: Some(heading),
+            ..Default::default()
+        })
+    };
+    let caps = pick(HeadingChoice::Caps);
+    assert_eq!(
+        (caps.layout.heading_style, caps.layout.heading_case),
+        (HeadingStyle::Plain, TextCase::Upper)
+    );
+    let plain = pick(HeadingChoice::Standard);
+    assert_eq!(
+        (plain.layout.heading_style, plain.layout.heading_case),
+        (HeadingStyle::Plain, TextCase::AsWritten)
+    );
+    assert_eq!(
+        pick(HeadingChoice::Chip).layout.heading_style,
+        HeadingStyle::Chip
+    );
+    assert_eq!(
+        pick(HeadingChoice::Rule).layout.heading_style,
+        HeadingStyle::Rule
+    );
+}
+
+#[test]
+fn rule_and_chip_keep_the_themes_letter_case() {
+    let graphite = builtin_by_id("graphite").unwrap();
+    let chip = graphite.customized(&ThemeCustomization {
+        heading: Some(HeadingChoice::Chip),
+        ..Default::default()
+    });
+    assert_eq!(chip.layout.heading_case, TextCase::Upper);
+}
+
+#[test]
+fn dates_and_bullet_choices_are_applied() {
+    let custom = standard().customized(&ThemeCustomization {
+        dates: Some(DatesPosition::Left),
+        bullet: Some(BulletGlyph::Dash),
+        ..Default::default()
+    });
+    assert_eq!(custom.layout.dates, DatesPosition::Left);
+    assert_eq!(custom.layout.bullet, BulletGlyph::Dash);
+    assert_eq!(custom.tokens, standard().tokens);
+}
+
+#[test]
+fn section_gap_is_clamped_and_non_finite_values_are_ignored() {
+    let gap = |value| {
+        standard()
+            .customized(&ThemeCustomization {
+                section_gap: Some(value),
+                ..Default::default()
+            })
+            .tokens
+            .spacing
+            .section_gap
+    };
+    assert_eq!(gap(14.0), 14.0);
+    assert_eq!(gap(-3.0), 0.0);
+    assert_eq!(gap(400.0), 40.0);
+    assert_eq!(gap(f32::NAN), standard().tokens.spacing.section_gap);
+}
+
+#[test]
+fn line_height_keeps_the_ratio_between_body_and_bullets() {
+    let custom = standard().customized(&ThemeCustomization {
+        line_height: Some(1.6),
+        ..Default::default()
+    });
+    let lines = &custom.tokens.line_heights;
+    assert_eq!(lines.bullets, 1.6);
+    let before = &standard().tokens.line_heights;
+    assert!((lines.body / lines.bullets - before.body / before.bullets).abs() < 1e-6);
+    custom.validate().unwrap();
+}
+
+#[test]
+fn accent_replaces_the_tokens_that_follow_it() {
+    let violet = Accent::Violet.color();
+    let themed = standard().with_accent(Accent::Violet);
+    let c = &themed.tokens.colors;
+    assert_eq!(c.accent, violet);
+    assert_eq!(c.headline, violet);
+    assert_eq!(c.heading, violet);
+    assert_eq!(c.header_rule, violet);
+    // Rules are a tint of the accent: lighter than it, same hue direction.
+    assert_eq!(c.heading_rule, violet.tinted(0.75));
+}
+
+#[test]
+fn accent_never_touches_text_ink_or_the_page() {
+    for theme in builtin() {
+        let themed = theme.with_accent(Accent::Orange);
+        let (a, b) = (&theme.tokens.colors, &themed.tokens.colors);
+        assert_eq!(
+            (a.ink, a.muted, a.contacts, a.paper),
+            (b.ink, b.muted, b.contacts, b.paper),
+            "{}",
+            theme.id
+        );
+        themed.validate().unwrap();
+    }
+}
+
+#[test]
+fn accent_follows_the_themes_own_design() {
+    // Accent theme: the name is the accent, the headline is dark ink.
+    let accent = builtin_by_id("accent").unwrap().with_accent(Accent::Teal);
+    assert_eq!(accent.tokens.colors.name, Accent::Teal.color());
+    assert_eq!(
+        accent.tokens.colors.headline,
+        builtin_by_id("accent").unwrap().tokens.colors.headline
+    );
+    // Chips: the pill and the dates follow, the pill's text stays white.
+    let chips = builtin_by_id("chips").unwrap().with_accent(Accent::Blue);
+    assert_eq!(chips.tokens.colors.heading_chip_fill, Accent::Blue.color());
+    assert_eq!(chips.tokens.colors.period, Accent::Blue.color());
+    assert_eq!(chips.tokens.colors.heading_chip_text, Color::WHITE);
+    // Graphite: the dark header block does not follow.
+    let graphite = builtin_by_id("graphite").unwrap().with_accent(Accent::Blue);
+    assert_eq!(
+        graphite.tokens.colors.header_fill,
+        builtin_by_id("graphite").unwrap().tokens.colors.header_fill
+    );
+    // Portfolio: the light header block is a tint of the accent.
+    let portfolio = builtin_by_id("portfolio")
+        .unwrap()
+        .with_accent(Accent::Blue);
+    assert_eq!(
+        portfolio.tokens.colors.header_fill,
+        Accent::Blue.color().tinted(0.93)
+    );
+}
+
+#[test]
+fn a_transparent_token_that_follows_the_accent_stays_transparent() {
+    let mut theme = standard().clone();
+    theme
+        .tokens
+        .colors
+        .set(ColorToken::HeaderRule, hex("#176B7300"));
+    let themed = theme.with_accent(Accent::Blue);
+    assert_eq!(themed.tokens.colors.header_rule.a, 0);
+}
+
+#[test]
+fn applying_an_accent_twice_equals_applying_the_last_one() {
+    for theme in builtin() {
+        let twice = theme
+            .with_accent(Accent::Violet)
+            .with_accent(Accent::Custom(hex("#112233")));
+        assert_eq!(
+            twice,
+            theme.with_accent(Accent::Custom(hex("#112233"))),
+            "{}",
+            theme.id
+        );
+    }
+}
+
+#[test]
+fn named_accents_are_the_designs_swatches() {
+    assert_eq!(Accent::Violet.color(), hex("#5B4BD1"));
+    assert_eq!(Accent::Blue.color(), hex("#2F6BDB"));
+    assert_eq!(Accent::Teal.color(), hex("#1F8A7A"));
+    assert_eq!(Accent::Orange.color(), hex("#C2581C"));
+}
+
+#[test]
+fn compact_density_on_standard_gives_the_compact_theme() {
+    let compact = builtin_by_id("compact").unwrap();
+    let scaled = standard().with_density(Density::Compact);
+    let close = |a: f32, b: f32| assert!((a - b).abs() < 1e-3, "{a} vs {b}");
+    let (s, c) = (&scaled.tokens, &compact.tokens);
+    close(s.sizes.name, c.sizes.name);
+    close(s.sizes.headline, c.sizes.headline);
+    close(s.sizes.contacts, c.sizes.contacts);
+    close(s.sizes.heading, c.sizes.heading);
+    close(s.sizes.entry_title, c.sizes.entry_title);
+    close(s.sizes.meta, c.sizes.meta);
+    close(s.sizes.body, c.sizes.body);
+    close(s.spacing.page_x, c.spacing.page_x);
+    close(s.spacing.section_gap, c.spacing.section_gap);
+    close(s.spacing.entry_gap, c.spacing.entry_gap);
+    assert_eq!(s.line_heights, c.line_heights);
+}
+
+#[test]
+fn regular_density_is_the_theme_itself() {
+    for theme in builtin() {
+        assert_eq!(&theme.with_density(Density::Regular), theme);
+    }
+}
+
+#[test]
+fn compact_density_tightens_every_theme_and_keeps_it_valid() {
+    for theme in builtin() {
+        let tight = theme.with_density(Density::Compact);
+        assert!(
+            tight.tokens.sizes.body < theme.tokens.sizes.body,
+            "{}",
+            theme.id
+        );
+        assert!(
+            tight.tokens.spacing.section_gap < theme.tokens.spacing.section_gap,
+            "{}",
+            theme.id
+        );
+        assert_eq!(tight.layout, theme.layout);
+        tight.validate().unwrap();
+    }
+}
+
+#[test]
+fn font_override_gives_every_theme_exact_files_in_every_family() {
+    for theme in builtin() {
+        for family in Family::ALL {
+            let changed = theme.with_font_family(family);
+            changed.validate().unwrap_or_else(|e| panic!("{e}"));
+            let mut fonts = changed.tokens.fonts.clone();
+            assert!(fonts.faces_mut().iter().all(|f| f.family == family));
+        }
+    }
+}
+
+#[test]
+fn font_override_keeps_weight_and_slant_where_the_family_has_them() {
+    let classic = builtin_by_id("classic")
+        .unwrap()
+        .with_font_family(Family::PtSans);
+    let fonts = &classic.tokens.fonts;
+    assert_eq!((fonts.name.weight, fonts.name.italic), (700, false));
+    assert_eq!((fonts.headline.weight, fonts.headline.italic), (400, true)); // Classic headline is Italic
+    assert_eq!((fonts.place.weight, fonts.place.italic), (400, true));
+}
+
+#[test]
+fn font_override_snaps_a_missing_weight_to_the_nearest_file() {
+    let minimal = builtin_by_id("minimal")
+        .unwrap()
+        .with_font_family(Family::Gelasio);
+    // Minimal's name is Inter Light (300); Gelasio has no Light, the nearest is Regular.
+    assert_eq!(minimal.tokens.fonts.name.weight, 400);
+}
+
+#[test]
+fn a_theme_survives_a_round_trip_through_a_file() {
+    for theme in builtin() {
+        let restored = Theme::from_file_json(&theme.to_file_json()).unwrap();
+        assert_eq!(&restored, theme);
+    }
+}
+
+#[test]
+fn a_customized_theme_saved_under_a_new_name_round_trips() {
+    let custom = standard()
+        .customized(&ThemeCustomization {
+            heading: Some(HeadingChoice::Caps),
+            dates: Some(DatesPosition::Left),
+            section_gap: Some(14.0),
+            ..Default::default()
+        })
+        .with_accent(Accent::Teal)
+        .renamed("my-theme", "My theme");
+    let text = custom.to_file_json();
+    assert!(text.contains(&format!("\"format_version\": {FILE_FORMAT_VERSION}")));
+    assert_eq!(Theme::from_file_json(&text).unwrap(), custom);
+}
+
+#[test]
+fn a_file_from_a_newer_format_is_refused() {
+    let text = standard()
+        .to_file_json()
+        .replace("\"format_version\": 1", "\"format_version\": 2");
+    assert!(matches!(
+        Theme::from_file_json(&text),
+        Err(ThemeFileError::UnsupportedVersion {
+            found: 2,
+            supported: 1
+        })
+    ));
+}
+
+#[test]
+fn files_that_are_not_theme_files_are_refused() {
+    assert!(matches!(
+        Theme::from_file_json("not json"),
+        Err(ThemeFileError::Malformed(_))
+    ));
+    assert!(matches!(
+        Theme::from_file_json("{}"),
+        Err(ThemeFileError::Malformed(_))
+    ));
+    let extra = standard()
+        .to_file_json()
+        .replacen('{', "{\"surprise\": 1,", 1);
+    assert!(matches!(
+        Theme::from_file_json(&extra),
+        Err(ThemeFileError::Malformed(_))
+    ));
+}
+
+#[test]
+fn a_file_with_an_unusable_theme_is_refused_with_the_reason() {
+    let text = standard()
+        .to_file_json()
+        .replace("\"body\": 9.3", "\"body\": -1.0");
+    let error = Theme::from_file_json(&text).unwrap_err();
+    assert!(
+        matches!(&error, ThemeFileError::Invalid(e) if e.field == "tokens.sizes.body"),
+        "{error}"
+    );
+
+    let text = standard()
+        .to_file_json()
+        .replacen("\"weight\": 400", "\"weight\": 450", 1);
+    let error = Theme::from_file_json(&text).unwrap_err();
+    assert!(
+        matches!(&error, ThemeFileError::Invalid(e) if e.field == "tokens.fonts"),
+        "{error}"
+    );
+}
+
+#[test]
+fn colors_in_files_are_hex_strings() {
+    let text = standard().to_file_json();
+    assert!(text.contains("\"accent\": \"#176B73\""));
+    assert!(text.contains("\"header_fill\": \"#FFFFFF00\""));
+}

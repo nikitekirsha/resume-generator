@@ -26,6 +26,7 @@ Decision records are in [decisions/](decisions/).
 │ rg_model   schema, ids, localized text, versions, ops, validation, undo│
 │ rg_store   files, autosave, history snapshots, trash, backups, watcher │
 │ rg_theme   resume theme tokens and layout switches                     │
+│ rg_fonts   bundled fonts: registry, matching, fallback, outlines       │
 │ rg_layout  text shaping, line breaking, pagination → Scene + HitMap    │
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
@@ -84,14 +85,39 @@ there. Target: under 8 ms per keystroke for a two-page resume on a mid-range lap
 
 ### Themes
 
-A theme is data (`rg_theme`): font roles, sizes, colors, spacing and layout switches. The 14
-built-in themes come from the "Resume theme" variable collection of the design file. Sizes in the
-design are expressed in pixels of a 96 dpi page and are converted to points (× 0.75).
+A theme is data (`rg_theme`): `Theme { id, name, tokens, layout }`. Layout reads it and has no
+design constants of its own.
 
-Resume fonts are bundled and embedded (SIL OFL / Apache): Arimo, Gelasio, PT Sans, PT Serif,
-Cousine. Design font names map to bundled families: Arial → Arimo, Georgia → Gelasio,
-Trebuchet MS → PT Sans, Menlo → Cousine, Helvetica Neue → Arimo. Interface fonts: Inter and
-JetBrains Mono.
+- **Tokens**, in PDF points (design pixels × 0.75): colors (`#RRGGBB[AA]`), the face of every text
+  role (family, weight, italic: always an exact bundled file), sizes, letter spacing, line heights
+  (multiples of the size; other text uses the font's own), spacing (margins, section, entry,
+  heading and bullet gaps, and `entry_separation`, the extra space above every entry after the
+  first), and the numbers of the header, headings and entries (rule widths,
+  paddings, radii, timeline dot, dates column, bullet indent).
+- **Layout switches**: heading style (`rule`, `plain`, `bar`, `chip`, `centered`), letter case of
+  headings, name and headline, header layout (`left`, `centered`, `block` on a filled block), header
+  rule (`none`, `bottom`, `left`), dates (`right` or in a `left` column), entry style (`plain`,
+  `timeline`, `card`), bullet glyph, and the separators between contacts, languages, skills and
+  skill labels.
+- **Built-in themes** (14) are generated from the design file's "Resume theme" variables and
+  component variants by `design/tools/export_themes.py` into `rg_theme/themes/*.json` and embedded;
+  they are committed as source. Tokens that a theme's own style does not use (card, timeline,
+  chip, dates column) carry the value of the variant that does, so any theme can be switched to
+  that style.
+- **Adapting**: `Theme::customized` applies the Customize panel (heading style Rule | Caps |
+  Standard | Chip, dates, bullet, section gap, line height). `with_accent` replaces the tokens
+  listed in `tokens.accent_roles` (those that equal the accent in the design, and tints of it for
+  rules and fills). `with_density(Compact)` scales sizes, side margins, section and entry gaps by
+  the ratio of the built-in Compact theme to Standard. `with_font_family` swaps the family and
+  snaps weights to the nearest file. A theme saves to and loads from a versioned file
+  (`to_file_json`, `from_file_json`) and is validated on load.
+
+Resume fonts (`rg_fonts`) are bundled and embedded (SIL OFL): Arimo, Gelasio, PT Sans, PT Serif,
+Cousine; Inter is bundled too (interface and some themes). Design font names map to bundled
+families: Arial → Arimo, Georgia → Gelasio, Trebuchet MS → PT Sans, Menlo → Cousine, Helvetica
+Neue → Arimo. `rg_fonts` holds the font table (`FontId` numbers are part of the scene format),
+CSS-style face matching, per-glyph fallback (serif → PT Serif, sans → Arimo, mono → Cousine; so
+Cyrillic in Gelasio is set in PT Serif), glyph outlines and line metrics via `skrifa`.
 
 Font sizes come from the theme. "Fit to one page" searches spacing and font scale within bounds
 set by the theme.
