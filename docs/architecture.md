@@ -116,14 +116,25 @@ set by the theme.
 
 ## Persistence
 
-- Data folder per platform (`directories` crate): `resumes/<id>.json`, `history/<id>/…`,
-  `trash/`, `settings.json`.
-- Each resume file carries `schema_version`; migrations are pure functions tested on fixtures.
+- The data folder is chosen by the application (default per platform from the `directories`
+  crate, changeable in Settings) and passed to `rg_store::Store::open`. Layout:
+  `<slug>.json` (one file per resume, named after it, for example `data-engineer.json`),
+  `assets/<resume id>/` (photo, kept original), `history/<resume id>/` (snapshots),
+  `trash/<resume id>/`, `index.json` (resume id to file name, rebuilt by scanning).
+  `settings.json` is not part of the store.
+- Each resume file carries `schema_version`; migrations are pure functions on the JSON value
+  (`rg_store::migrate`), tested on fixtures.
 - Autosave: changes are written within one second, atomically (temporary file, fsync, rename).
 - Save status: Saved; Saving (shown only after 400 ms); Unsaved (a field holds a value that cannot
   be stored); Could not save (with retry and folder choice); Changed elsewhere (file watcher and
   content hash; the user picks which copy stays, the other goes to history).
-- History snapshots are full documents, compressed, kept 90 days. Trash keeps resumes 30 days.
+- A save names the revision (BLAKE3 hash of the file) it is based on; if the file changed, the
+  store refuses and returns the disk copy, and the copy the user does not keep goes to history.
+- History snapshots are full documents, gzip-compressed, kept 90 days. Restoring over a damaged
+  file keeps its bytes in the history folder for the same period. Trash keeps resumes 30 days.
+- Backups are ZIP files of the data folder (without the trash) in a folder the user chooses.
+- Autosave timing, the file watcher and the save status live in the session layer; `rg_store`
+  only reads and writes.
 
 ## Agents (MCP)
 

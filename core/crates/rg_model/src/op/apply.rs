@@ -8,7 +8,7 @@ use crate::id::NodeId;
 use crate::lang::LangTag;
 use crate::node::{Location, NodeData, ParentRef};
 use crate::op::{NodeValue, Op, TextScope};
-use crate::resume::{Contact, Resume};
+use crate::resume::{Contact, Resume, is_plain_file_name};
 use crate::section::SectionBody;
 use crate::validate::check_version;
 use crate::version::{Version, VersionPatch};
@@ -184,6 +184,14 @@ fn set_value(resume: &mut Resume, node: &NodeId, value: NodeValue) -> Result<Op,
             _ => return Err(mismatch()),
         },
         (Location::Header, NodeValue::Photo(photo)) => {
+            if let Some(photo) = &photo
+                && !is_plain_file_name(&photo.file)
+            {
+                return Err(OpError::InvalidValue(format!(
+                    "{:?} is not a plain file name",
+                    photo.file
+                )));
+            }
             NodeValue::Photo(std::mem::replace(&mut resume.header.photo, photo))
         }
         (Location::Section(s), NodeValue::ItemsDisplay(display)) => {

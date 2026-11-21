@@ -437,6 +437,7 @@ pub fn alex_morgan() -> Resume {
             projects,
         ],
         versions: vec![senior, platform, startup],
+        source: None,
         created: timestamp("2026-11-01T09:00:00Z"),
         modified: timestamp("2026-11-20T18:30:00Z"),
     }

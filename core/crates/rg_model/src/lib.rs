@@ -39,7 +39,10 @@ pub use lang::{LangTag, Languages};
 pub use node::{NodeData, NodeKind, ParentRef};
 pub use op::{NodeValue, Op, TextScope, apply, apply_all};
 pub use resolve::{ResolvedResume, resolve, untranslated_fields};
-pub use resume::{Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION};
+pub use resume::{
+    Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION, SourceFile, SourceKind,
+    is_plain_file_name,
+};
 pub use section::{
     BodyKind, Bullet, Entry, Item, ItemsDisplay, Keyword, LanguageItem, Section, SectionBody,
     SectionKind, SectionSettings, Skill, SkillGroup,

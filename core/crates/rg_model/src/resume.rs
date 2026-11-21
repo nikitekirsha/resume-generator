@@ -14,7 +14,18 @@ use crate::version::Version;
 /// Version of the file format written by this crate.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// Image formats a photo can be embedded in.
+/// Whether `name` can be a file inside an asset folder: not empty, not `.` or `..`, and without
+/// path separators or control characters.
+pub fn is_plain_file_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name
+            .chars()
+            .any(|c| matches!(c, '/' | '\\') || c.is_control())
+}
+
+/// Image formats a photo can be stored in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PhotoType {
@@ -26,14 +37,43 @@ pub enum PhotoType {
     Webp,
 }
 
-/// The portrait, embedded because a resume is one file.
+/// The portrait. The image is a file in the resume's asset folder, not part of the JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Photo {
-    /// Format of the image bytes.
+    /// Name of the file inside the resume's asset folder (`photo.jpg`); a plain name without
+    /// path separators.
+    pub file: String,
+    /// Format of the image.
     pub media_type: PhotoType,
-    /// The image bytes, base64 encoded. Only the media type is validated by the model.
-    pub data: String,
+}
+
+/// Kinds of file a resume can be imported from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceKind {
+    /// A PDF with a text layer.
+    Pdf,
+    /// A Word document.
+    Docx,
+    /// A `LinkedIn` data export.
+    #[serde(rename = "linkedin_zip")]
+    LinkedInZip,
+    /// Pasted or dropped plain text.
+    Text,
+    /// A JSON backup.
+    Json,
+}
+
+/// The original file a resume was imported from, kept next to it when the user asks for it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceFile {
+    /// Name of the file inside the resume's asset folder (`original.pdf`); a plain name without
+    /// path separators.
+    pub file: String,
+    /// What the file is.
+    pub kind: SourceKind,
 }
 
 /// Name, headline and photo.
@@ -136,6 +176,9 @@ pub struct Resume {
     pub sections: Vec<Section>,
     /// Versions in the order of the outline.
     pub versions: Vec<Version>,
+    /// The kept original of an import, if the user chose to keep it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<SourceFile>,
     /// When the resume was created.
     pub created: Timestamp,
     /// When the resume was last changed. Ops do not touch it; the store stamps saves.
@@ -154,6 +197,7 @@ impl Resume {
             contacts: Vec::new(),
             sections: Vec::new(),
             versions: Vec::new(),
+            source: None,
             created: now,
             modified: now,
         }
@@ -373,6 +417,31 @@ mod tests {
         for value in [bad_id, bad_lang, bad_key] {
             assert!(serde_json::from_value::<Resume>(value).is_err());
         }
+    }
+
+    #[test]
+    fn photo_and_source_are_references_to_files_and_absent_when_unset() {
+        let mut resume = fixture();
+        let json = resume.to_json_pretty().unwrap();
+        assert!(!json.contains("\"photo\"") && !json.contains("\"source\""));
+        resume.header.photo = Some(Photo {
+            file: "photo.jpg".into(),
+            media_type: PhotoType::Jpeg,
+        });
+        resume.source = Some(SourceFile {
+            file: "original.zip".into(),
+            kind: SourceKind::LinkedInZip,
+        });
+        let value = serde_json::to_value(&resume).unwrap();
+        assert_eq!(
+            value["header"]["photo"],
+            serde_json::json!({"file": "photo.jpg", "media_type": "jpeg"})
+        );
+        assert_eq!(
+            value["source"],
+            serde_json::json!({"file": "original.zip", "kind": "linkedin_zip"})
+        );
+        assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
     }
 
     #[test]

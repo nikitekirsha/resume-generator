@@ -27,7 +27,8 @@ untranslated.
 Resume
   schema_version (1), id, name                  name is the library title ("Data engineer")
   languages        primary, others, exported
-  header           name, headline: Text; photo: embedded JPEG, PNG or WebP (optional)
+  header           name, headline: Text; photo (optional): file name in the resume's asset
+                   folder + media type (JPEG, PNG or WebP)
   contacts[]       location (Text) | email | phone (E.164 number, region) | link (kind, url)
   sections[]       order is shared by all versions
     id, kind, title: Text?                       no title: the localized name of the kind
@@ -42,8 +43,13 @@ Resume
       languages    languages: items[] { id, language, level }
       items        list of items: items[] { id, text }
   versions[]
+  source           optional kept original of an import: file name in the asset folder + kind
+                   (pdf, docx, linkedin_zip, text, json)
   created, modified
 ```
+
+Photo and source files are plain names (no path separators); the bytes live in
+`assets/<resume id>/` next to the resume file, managed by `rg_store`.
 
 Dates: `start` is a year or year-month or empty; `end` is empty, a date or "present"; start must
 not be after end.
@@ -104,7 +110,7 @@ Agents' `propose_changes` maps its typed operations (`set_field`, `add_entry`, `
 
 ## Validation
 
-`validate` checks structure: unique ids, body matching the section kind, version references and
+`validate` checks structure: unique ids, plain asset file names, body matching the section kind, version references and
 overrides pointing at existing nodes and fields, date order, language lists, accent colors.
 Content rules that block export (no name, no sections in the version, invalid links) belong to the
 screening check.
@@ -117,7 +123,8 @@ the current one is in the 2000s, otherwise in the 1900s.
 
 ## File format
 
-One JSON file per resume, UTF-8, pretty-printed with a stable key order. `schema_version` starts at
+One JSON file per resume, UTF-8, pretty-printed with a stable key order, ending with a newline.
+Images and kept originals are separate files in `assets/<resume id>/`. `schema_version` starts at
 1; each format change adds a migration from the previous version, tested on fixture files.
 
 The sample resume (`core/fixtures/alex-morgan.json`) is generated from `rg_model::fixtures` and is

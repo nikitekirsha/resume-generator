@@ -218,8 +218,8 @@ fn set_value_changes_dates_link_contacts_photo_settings_name_and_exported_langua
     assert_inverts(Op::SetValue {
         node: NodeId::header(),
         value: NodeValue::Photo(Some(Photo {
+            file: "photo.png".into(),
             media_type: PhotoType::Png,
-            data: "AAAA".into(),
         })),
     });
     assert_inverts(Op::SetValue {
@@ -282,6 +282,16 @@ fn set_value_rejects_wrong_node_invalid_dates_and_unknown_languages() {
             },
         },
         |e| matches!(e, OpError::ValueMismatch(_)),
+    );
+    assert_rejected(
+        Op::SetValue {
+            node: NodeId::header(),
+            value: NodeValue::Photo(Some(Photo {
+                file: "../photo.png".into(),
+                media_type: PhotoType::Png,
+            })),
+        },
+        |e| matches!(e, OpError::InvalidValue(_)),
     );
     assert_rejected(
         Op::SetValue {

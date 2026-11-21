@@ -9,7 +9,7 @@ use crate::date::DateError;
 use crate::field::{FieldKind, FieldRef};
 use crate::id::NodeId;
 use crate::lang::LangTag;
-use crate::resume::{Resume, SCHEMA_VERSION};
+use crate::resume::{Resume, SCHEMA_VERSION, is_plain_file_name};
 use crate::section::SectionBody;
 use crate::version::{Accent, Version};
 
@@ -80,6 +80,9 @@ pub enum Issue {
     /// A language is listed twice, or the primary language is also among the others.
     #[error("language {0} is listed more than once")]
     DuplicateLanguage(LangTag),
+    /// The photo or the kept original names a file that is not a plain file name.
+    #[error("{0:?} is not a plain file name")]
+    InvalidAssetName(String),
     /// An exported language is not a language of the resume.
     #[error("exported language {0} is not a language of the resume")]
     ExportedLanguageUnknown(LangTag),
@@ -101,6 +104,7 @@ pub fn validate(resume: &Resume) -> Vec<Issue> {
     }
     check_ids(resume, &mut issues);
     check_languages(resume, &mut issues);
+    check_asset_names(resume, &mut issues);
     check_sections(resume, &mut issues);
     check_texts(resume, &mut issues);
     for version in &resume.versions {
@@ -130,6 +134,16 @@ fn check_languages(resume: &Resume, issues: &mut Vec<Issue>) {
     }
     for lang in languages.exported.iter().filter(|l| !languages.contains(l)) {
         issues.push(Issue::ExportedLanguageUnknown(lang.clone()));
+    }
+}
+
+fn check_asset_names(resume: &Resume, issues: &mut Vec<Issue>) {
+    let photo = resume.header.photo.as_ref().map(|p| &p.file);
+    let source = resume.source.as_ref().map(|s| &s.file);
+    for file in photo.into_iter().chain(source) {
+        if !is_plain_file_name(file) {
+            issues.push(Issue::InvalidAssetName(file.clone()));
+        }
     }
 }
 
@@ -252,6 +266,34 @@ mod tests {
         assert_eq!(
             issues_after(|r| r.schema_version = 2),
             [Issue::UnsupportedSchemaVersion(2)]
+        );
+    }
+
+    #[test]
+    fn photo_and_source_files_must_be_plain_names() {
+        use crate::resume::{Photo, PhotoType, SourceFile, SourceKind};
+        let photo = |file: &str| Photo {
+            file: file.into(),
+            media_type: PhotoType::Jpeg,
+        };
+        assert_eq!(
+            issues_after(|r| r.header.photo = Some(photo("photo.jpg"))),
+            []
+        );
+        for bad in ["", "..", "a/b.jpg", "..\\x.jpg", "a\0b"] {
+            assert_eq!(
+                issues_after(|r| r.header.photo = Some(photo(bad))),
+                [Issue::InvalidAssetName(bad.into())]
+            );
+        }
+        assert_eq!(
+            issues_after(|r| {
+                r.source = Some(SourceFile {
+                    file: "../original.pdf".into(),
+                    kind: SourceKind::Pdf,
+                });
+            }),
+            [Issue::InvalidAssetName("../original.pdf".into())]
         );
     }
 

@@ -668,8 +668,8 @@ mod tests {
     fn the_photo_and_design_follow_the_version() {
         let mut resume = fixture();
         resume.header.photo = Some(Photo {
+            file: "photo.jpg".into(),
             media_type: crate::resume::PhotoType::Jpeg,
-            data: "AA".into(),
         });
         let senior = version_id(&resume, "Senior");
         assert!(
