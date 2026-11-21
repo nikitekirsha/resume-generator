@@ -91,21 +91,21 @@ class _RgMenuState extends State<RgMenu> {
 
   @override
   Widget build(BuildContext context) {
-    Widget panel = DecoratedBox(
+    // Container adds the border width to the padding, as the design's
+    // inside stroke does.
+    Widget panel = Container(
+      padding: const EdgeInsets.all(RgMenu.padding),
       decoration: BoxDecoration(
         color: RgColors.bgRaised,
         border: Border.all(color: RgColors.borderDefault),
         borderRadius: RgRadii.popover,
         boxShadow: RgShadows.popover,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(RgMenu.padding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: RgMenu.itemGap,
-          children: widget.children,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: RgMenu.itemGap,
+        children: widget.children,
       ),
     );
     panel = widget.width != null

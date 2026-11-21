@@ -10,6 +10,8 @@ import '../tokens/colors.g.dart';
 import '../tokens/radii.dart';
 import '../tokens/spacing.dart';
 import '../tokens/text_styles.dart';
+import '../overlays/rg_popover.dart';
+import '../overlays/rg_popover_controller.dart';
 import 'rg_menu.dart';
 import 'rg_menu_item.dart';
 import 'rg_select_option.dart';
@@ -62,12 +64,8 @@ class RgSelect<T> extends StatefulWidget {
 }
 
 class _RgSelectState<T> extends State<RgSelect<T>> {
-  final OverlayPortalController _portal = OverlayPortalController();
-  final LayerLink _link = LayerLink();
-  final GlobalKey _controlKey = GlobalKey();
+  final RgPopoverController _popover = RgPopoverController();
   FocusNode? _ownedFocusNode;
-  bool _open = false;
-  double _menuWidth = 0;
 
   FocusNode get _focusNode =>
       widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
@@ -81,63 +79,33 @@ class _RgSelectState<T> extends State<RgSelect<T>> {
 
   @override
   void dispose() {
+    _popover.dispose();
     _ownedFocusNode?.dispose();
     super.dispose();
   }
 
   void _openMenu() {
-    if (_open || widget.onChanged == null) return;
-    final box = _controlKey.currentContext?.findRenderObject() as RenderBox?;
-    _menuWidth = box?.size.width ?? 0;
-    setState(() => _open = true);
-    _portal.show();
-  }
-
-  void _closeMenu() {
-    if (!_open) return;
-    setState(() => _open = false);
-    _portal.hide();
-    _focusNode.requestFocus();
+    if (widget.onChanged != null) _popover.show();
   }
 
   void _choose(T value) {
     widget.onChanged?.call(value);
-    _closeMenu();
+    _popover.hide();
   }
 
-  Widget _buildMenu(BuildContext overlayContext) {
+  Widget _buildMenu(BuildContext context) {
     final selected = _selected;
-    return Stack(
+    return RgMenu(
+      onClose: _popover.hide,
       children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _closeMenu,
+        for (final option in widget.options)
+          RgMenuItem(
+            label: option.label,
+            icon: option == selected ? RgIcons.check : null,
+            reserveIconSpace: true,
+            autofocus: option == selected,
+            onPressed: () => _choose(option.value),
           ),
-        ),
-        CompositedTransformFollower(
-          link: _link,
-          targetAnchor: Alignment.bottomLeft,
-          followerAnchor: Alignment.topLeft,
-          offset: const Offset(0, RgSelect.menuGap),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: RgMenu(
-              width: _menuWidth,
-              onClose: _closeMenu,
-              children: [
-                for (final option in widget.options)
-                  RgMenuItem(
-                    label: option.label,
-                    icon: option == selected ? RgIcons.check : null,
-                    reserveIconSpace: true,
-                    autofocus: option == selected,
-                    onPressed: () => _choose(option.value),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -149,59 +117,65 @@ class _RgSelectState<T> extends State<RgSelect<T>> {
     final valueText = selected?.label ?? widget.placeholder ?? '';
     final showPlaceholder = selected == null;
 
-    final control = RgPressable(
-      focusNode: _focusNode,
-      onPressed: enabled ? (_open ? _closeMenu : _openMenu) : null,
-      semanticLabel: widget.label,
-      mouseCursor: SystemMouseCursors.click,
-      builder: (context, interaction) {
-        final Color borderColor;
-        double borderWidth = 1;
-        if (!enabled) {
-          borderColor = RgColors.borderSubtle;
-        } else if (_open) {
-          borderColor = RgColors.borderFocus;
-          borderWidth = 1.5;
-        } else {
-          borderColor = RgColors.borderDefault;
-        }
-        final textColor = !enabled
-            ? RgColors.textDisabled
-            : showPlaceholder
-            ? RgColors.textTertiary
-            : RgColors.textPrimary;
-        return RgFocusRing(
-          visible: interaction.focusVisible && !_open,
-          radius: RgRadii.controlValue,
-          child: Container(
-            height: RgSpacing.control,
-            padding: const EdgeInsets.only(
-              left: RgSpacing.x2,
-              right: _trailingPadding,
-            ),
-            decoration: BoxDecoration(
-              color: enabled ? RgColors.bgRaised : null,
-              borderRadius: RgRadii.control,
-              border: Border.all(color: borderColor, width: borderWidth),
-            ),
-            child: RgIconTheme(
-              tone: enabled ? RgIconTone.secondary : RgIconTone.disabled,
-              child: Row(
-                spacing: _trailingPadding,
-                children: [
-                  Expanded(
-                    child: Text(
-                      valueText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: RgTextStyles.body.copyWith(color: textColor),
-                    ),
+    final control = ListenableBuilder(
+      listenable: _popover,
+      builder: (context, _) {
+        final open = _popover.isOpen;
+        return RgPressable(
+          focusNode: _focusNode,
+          onPressed: enabled ? _popover.toggle : null,
+          semanticLabel: widget.label,
+          mouseCursor: SystemMouseCursors.click,
+          builder: (context, interaction) {
+            final Color borderColor;
+            double borderWidth = 1;
+            if (!enabled) {
+              borderColor = RgColors.borderSubtle;
+            } else if (open) {
+              borderColor = RgColors.borderFocus;
+              borderWidth = 1.5;
+            } else {
+              borderColor = RgColors.borderDefault;
+            }
+            final textColor = !enabled
+                ? RgColors.textDisabled
+                : showPlaceholder
+                ? RgColors.textTertiary
+                : RgColors.textPrimary;
+            return RgFocusRing(
+              visible: interaction.focusVisible && !open,
+              radius: RgRadii.controlValue,
+              child: Container(
+                height: RgSpacing.control,
+                padding: const EdgeInsets.only(
+                  left: RgSpacing.x2,
+                  right: _trailingPadding,
+                ),
+                decoration: BoxDecoration(
+                  color: enabled ? RgColors.bgRaised : null,
+                  borderRadius: RgRadii.control,
+                  border: Border.all(color: borderColor, width: borderWidth),
+                ),
+                child: RgIconTheme(
+                  tone: enabled ? RgIconTone.secondary : RgIconTone.disabled,
+                  child: Row(
+                    spacing: _trailingPadding,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          valueText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: RgTextStyles.body.copyWith(color: textColor),
+                        ),
+                      ),
+                      RgIcon(open ? RgIcons.chevronUp : RgIcons.chevronDown),
+                    ],
                   ),
-                  RgIcon(_open ? RgIcons.chevronUp : RgIcons.chevronDown),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -210,29 +184,28 @@ class _RgSelectState<T> extends State<RgSelect<T>> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowDown): _openMenu,
       },
-      child: OverlayPortal(
-        controller: _portal,
-        overlayChildBuilder: _buildMenu,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: RgSpacing.x1,
-          children: [
-            if (widget.label != null)
-              Text(
-                widget.label!,
-                style: RgTextStyles.small.copyWith(
-                  color: enabled
-                      ? RgColors.textSecondary
-                      : RgColors.textDisabled,
-                ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: RgSpacing.x1,
+        children: [
+          if (widget.label != null)
+            Text(
+              widget.label!,
+              style: RgTextStyles.small.copyWith(
+                color: enabled ? RgColors.textSecondary : RgColors.textDisabled,
               ),
-            CompositedTransformTarget(
-              link: _link,
-              child: KeyedSubtree(key: _controlKey, child: control),
             ),
-          ],
-        ),
+          RgPopover(
+            controller: _popover,
+            returnFocusTo: _focusNode,
+            matchAnchorWidth: true,
+            framed: false,
+            gap: RgSelect.menuGap,
+            builder: _buildMenu,
+            child: control,
+          ),
+        ],
       ),
     );
   }

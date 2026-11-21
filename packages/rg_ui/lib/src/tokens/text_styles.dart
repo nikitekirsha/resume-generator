@@ -33,12 +33,12 @@ abstract final class RgTextStyles {
     letterSpacing: -0.2,
   );
 
-  /// Dialog title: Inter 18 Bold.
+  /// Dialog title: Inter 16 SemiBold.
   static const TextStyle dialogTitle = TextStyle(
     package: _package,
     fontFamily: _inter,
-    fontSize: 18,
-    fontWeight: FontWeight.w700,
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
   );
 
   /// Title of an empty state or drop zone: Inter 17 SemiBold.

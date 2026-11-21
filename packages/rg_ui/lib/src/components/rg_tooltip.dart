@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../overlays/rg_dialog_scope.dart';
 import 'rg_key_combo.dart';
 import 'rg_tooltip_bubble.dart';
 
@@ -14,7 +15,9 @@ import 'rg_tooltip_bubble.dart';
 /// hides on click, scroll, Escape, or when the pointer or focus leaves. When
 /// another tooltip was visible within [chainWindow], it appears immediately.
 /// It opens below the child, [gap] away, flips above near the bottom of the
-/// window and is clamped horizontally. The plain form is one line of text
+/// window and is clamped horizontally. Inside an [RgDialog] it stays hidden
+/// while a text field has focus, so it never covers what the user is typing.
+/// The plain form is one line of text
 /// (two at most) and the rich form is a bold [title] with a one-sentence
 /// description.
 class RgTooltip extends StatefulWidget {
@@ -114,8 +117,16 @@ class _RgTooltipState extends State<RgTooltip> {
     super.dispose();
   }
 
+  bool get _typingInDialog {
+    if (!RgDialogScope.isInside(context)) return false;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return focus != null &&
+        (focus.widget is EditableText ||
+            focus.findAncestorWidgetOfExactType<EditableText>() != null);
+  }
+
   void _scheduleShow({required bool immediate}) {
-    if (_visible || _suppressed) return;
+    if (_visible || _suppressed || _typingInDialog) return;
     _showTimer?.cancel();
     if (immediate || _chaining) {
       _show();
@@ -126,7 +137,7 @@ class _RgTooltipState extends State<RgTooltip> {
 
   void _show() {
     _showTimer?.cancel();
-    if (_visible || !mounted) return;
+    if (_visible || !mounted || _typingInDialog) return;
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.attached) return;
     _target = box.localToGlobal(Offset.zero) & box.size;

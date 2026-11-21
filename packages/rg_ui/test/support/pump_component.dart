@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// Pumps [child] centered in a left-to-right tree.
 Future<void> pumpComponent(WidgetTester tester, Widget child) {
@@ -33,4 +34,13 @@ Future<void> focusControl(WidgetTester tester, Finder finder) async {
 Future<void> pressKey(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyEvent(key);
   await tester.pump();
+}
+
+/// Gives keyboard focus to the pressable that contains [inside], for example
+/// the text of a segment or a radio.
+Future<void> focusPressableOf(WidgetTester tester, Finder inside) async {
+  final pressable = find
+      .ancestor(of: inside, matching: find.byType(RgPressable))
+      .first;
+  await focusControl(tester, pressable);
 }

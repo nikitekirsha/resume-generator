@@ -394,4 +394,105 @@ void main() {
       name: 'tooltip',
     );
   });
+
+  group('inside a dialog', () {
+    Widget dialogWithField(
+      TextEditingController text,
+      FocusNode field,
+      FocusNode button,
+    ) {
+      return Align(
+        alignment: Alignment.topLeft,
+        child: RgDialog(
+          width: 400,
+          title: 'Rename',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RgTextField(controller: text, focusNode: field),
+              RgTooltip(
+                message: 'Undo',
+                child: RgPressable(
+                  focusNode: button,
+                  onPressed: () {},
+                  builder: (_, _) =>
+                      const SizedBox(key: Key('target'), width: 28, height: 28),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    testWidgets('no tooltip appears while a text field has focus', (
+      tester,
+    ) async {
+      final text = TextEditingController();
+      final field = FocusNode();
+      final button = FocusNode();
+      addTearDown(text.dispose);
+      addTearDown(field.dispose);
+      addTearDown(button.dispose);
+      await tester.pumpWidget(overlayApp(dialogWithField(text, field, button)));
+      field.requestFocus();
+      await tester.pump();
+      await mouseOver(tester, target);
+      await tester.pump(RgTooltip.showDelay);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('tooltips appear when no text field has focus', (tester) async {
+      final text = TextEditingController();
+      final field = FocusNode();
+      final button = FocusNode();
+      addTearDown(text.dispose);
+      addTearDown(field.dispose);
+      addTearDown(button.dispose);
+      await tester.pumpWidget(overlayApp(dialogWithField(text, field, button)));
+      await mouseOver(tester, target);
+      await tester.pump(RgTooltip.showDelay);
+      expect(find.text('Undo'), findsOneWidget);
+    });
+  });
+
+  testWidgets(
+    'outside a dialog a tooltip appears while a text field has focus',
+    (tester) async {
+      final text = TextEditingController();
+      final field = FocusNode();
+      addTearDown(text.dispose);
+      addTearDown(field.dispose);
+      await tester.pumpWidget(
+        overlayApp(
+          Align(
+            alignment: Alignment.topLeft,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RgTextField(controller: text, focusNode: field),
+                RgTooltip(
+                  message: 'Undo',
+                  child: RgPressable(
+                    onPressed: () {},
+                    builder: (_, _) => const SizedBox(
+                      key: Key('target'),
+                      width: 28,
+                      height: 28,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      field.requestFocus();
+      await tester.pump();
+      await mouseOver(tester, target);
+      await tester.pump(RgTooltip.showDelay);
+      expect(find.text('Undo'), findsOneWidget);
+    },
+  );
 }

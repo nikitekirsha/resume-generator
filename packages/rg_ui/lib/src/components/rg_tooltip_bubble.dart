@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/colors.g.dart';
 import '../tokens/radii.dart';
+import '../tokens/shadows.dart';
 import '../tokens/spacing.dart';
 import '../tokens/text_styles.dart';
 import 'rg_key_combo.dart';
@@ -36,11 +37,6 @@ class RgTooltipBubble extends StatelessWidget {
 
   /// Height of the plain form without its 1 px border: 24 px in the design.
   static const double plainMinInnerHeight = 22;
-
-  /// The tooltip drop shadow: `0 4 12`, black at 40%.
-  static const List<BoxShadow> shadow = [
-    BoxShadow(color: Color(0x66000000), offset: Offset(0, 4), blurRadius: 12),
-  ];
 
   /// The message.
   final String? message;
@@ -112,7 +108,7 @@ class RgTooltipBubble extends StatelessWidget {
         borderRadius: rich
             ? RgRadii.control
             : const BorderRadius.all(Radius.circular(plainRadius)),
-        boxShadow: shadow,
+        boxShadow: RgShadows.tooltip,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: rich ? 0 : plainMinInnerHeight),
