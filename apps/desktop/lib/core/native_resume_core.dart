@@ -1,0 +1,96 @@
+import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
+import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/library.dart';
+import 'package:resume_generator/src/bridge/api/session.dart';
+import 'package:resume_generator/src/bridge/api/views.dart';
+import 'package:resume_generator/src/bridge/frb_generated.dart';
+
+import 'resume_core.dart';
+
+/// [ResumeCore] over the native library through the generated bindings.
+final class NativeResumeCore implements ResumeCore {
+  NativeResumeCore._();
+
+  static Future<NativeResumeCore>? _loading;
+
+  /// Loads the native library (once per process) and returns the core.
+  static Future<NativeResumeCore> load() => _loading ??= _init();
+
+  static Future<NativeResumeCore> _init() async {
+    await RustLib.init();
+    return NativeResumeCore._();
+  }
+
+  @override
+  Future<CoreLibrary> openLibrary(String folder) async =>
+      _NativeLibrary(await Library.open(folder: folder));
+
+  @override
+  Future<List<GlyphOutline>> glyphOutlines(List<GlyphRequest> requests) =>
+      bridge.glyphOutlines(requests: requests);
+}
+
+final class _NativeLibrary implements CoreLibrary {
+  const _NativeLibrary(this._library);
+
+  final Library _library;
+
+  @override
+  Future<List<LibraryEntry>> list() => _library.list();
+
+  @override
+  Future<String?> createSampleIfEmpty() => _library.createSampleIfEmpty();
+
+  @override
+  Future<CoreSession> openSession(String resumeId) async =>
+      _NativeSession(await _library.openSession(resumeId: resumeId));
+}
+
+final class _NativeSession implements CoreSession {
+  const _NativeSession(this._session);
+
+  final ResumeSession _session;
+
+  @override
+  Future<PageSnapshot> page() => _session.page();
+
+  @override
+  Future<OutlineView> outline() => _session.outline();
+
+  @override
+  Future<StatusBarView> statusBar() => _session.statusBar();
+
+  @override
+  Future<CheckSummary> checkSummary() => _session.checkSummary();
+
+  @override
+  Future<ChangeView> selectVersion(String versionId) =>
+      _session.selectVersion(versionId: versionId);
+
+  @override
+  Future<ChangeView> setSharedText(String field, String value) =>
+      _session.setSharedText(field: field, value: value);
+
+  @override
+  Future<ChangeView> setIncluded(String nodeId, {required bool included}) =>
+      _session.setIncluded(nodeId: nodeId, included: included);
+
+  @override
+  Future<ChangeView> moveUp(String nodeId) => _session.moveUp(nodeId: nodeId);
+
+  @override
+  Future<ChangeView> moveDown(String nodeId) =>
+      _session.moveDown(nodeId: nodeId);
+
+  @override
+  Future<ChangeView> undo() => _session.undo();
+
+  @override
+  Future<ChangeView> redo() => _session.redo();
+
+  @override
+  Future<FlushOutcome> flushIfDue() => _session.flushIfDue();
+
+  @override
+  Future<SaveStatusView> saveStatus() => _session.saveStatus();
+}

@@ -19,6 +19,9 @@ that describe that behavior; they do not add tests named after a defect.
 - `rg_import`: fixture files with expected drafts and doubts (snapshots).
 - `rg_store`: atomic writes, migrations, history retention, conflict detection, using a temporary
   directory.
+- `rg_bridge`: the type conversions and the calls it forwards (library, page JSON, outline,
+  glyph outlines, intents, undo, autosave) against a temporary data folder; the generated
+  `frb_generated.rs` is not tested.
 
 Run: `cargo test --workspace` in `core/`. Lints: `cargo clippy --workspace --all-targets -- -D warnings`,
 `cargo fmt --check`.
@@ -55,8 +58,12 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
   library. The fixtures in `packages/rg_page/test/fixtures` come from
   `cargo run -p rg_devtools --bin scene-fixtures -- ../packages/rg_page/test/fixtures` (in
   `core/`); regenerate them when layout, themes or fonts change, then update the goldens.
-- `apps/desktop`: widget tests for screens with fake providers; integration tests
-  (`integration_test`) for main flows against the real core.
+- `apps/desktop`: widget and controller tests (`flutter test`) run against a fake `ResumeCore`
+  (the interface the providers depend on), so they need no native library; integration tests
+  (`flutter test integration_test -d macos`) launch the real app on the real core with a
+  temporary data folder and check the page is drawn (glyph pixels), the status bar and an edit
+  that is saved. After changing `core/crates/rg_bridge/src/api/` regenerate the bindings
+  (`apps/desktop/README.md`).
 
 Run: `flutter test` in each package. Lints: `flutter analyze`, `dart format --set-exit-if-changed .`.
 

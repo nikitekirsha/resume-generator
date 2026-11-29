@@ -1,0 +1,27 @@
+name: resume_generator
+description: Resume Generator desktop application.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.0.0
+  flutter_rust_bridge: 2.13.0
+  path: ^1.9.0
+  rg_bridge:
+    path: rust_builder
+  rg_page:
+  rg_ui:
+  window_manager: ^0.7.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

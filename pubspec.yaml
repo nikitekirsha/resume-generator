@@ -8,4 +8,6 @@ environment:
 workspace:
   - packages/rg_page
   - packages/rg_ui
+  - apps/desktop
+  - apps/desktop/rust_builder
   - apps/gallery

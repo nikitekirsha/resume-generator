@@ -45,6 +45,7 @@ pub use intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
 };
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
+pub use rg_store::{Clock, SystemClock};
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
 pub use session::Session;
 pub use views::{

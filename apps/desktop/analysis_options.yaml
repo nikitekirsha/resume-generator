@@ -1,0 +1,12 @@
+include: ../../analysis_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - macos/**
+    - linux/**
+    - windows/**
+    # Written by flutter_rust_bridge_codegen (see README.md); committed, not hand-edited.
+    - lib/src/bridge/**
+    # cargokit, vendored by flutter_rust_bridge's integration; it has its own package.
+    - rust_builder/cargokit/**

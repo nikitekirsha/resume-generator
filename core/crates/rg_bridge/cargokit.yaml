@@ -1,0 +1,11 @@
+# Read by cargokit when the Flutter build compiles this crate (apps/desktop/rust_builder): the
+# sample resume is available in debug builds only.
+cargo:
+  debug:
+    toolchain: stable
+    extra_flags:
+      - --features
+      - sample
+  release:
+    toolchain: stable
+    extra_flags: []

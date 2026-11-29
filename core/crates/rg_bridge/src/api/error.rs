@@ -1,0 +1,57 @@
+//! The error Dart receives.
+
+/// What a failed call asks the interface to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BridgeErrorKind {
+    /// An id or a field reference sent by Dart is not well formed.
+    InvalidArgument,
+    /// The core refused the call: a missing or damaged file, an edit that does not apply.
+    Core,
+    /// A session was used after a call on it panicked; open the resume again.
+    SessionPoisoned,
+}
+
+/// Why a call failed. The message is for display; the kind says what to do about it.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct BridgeError {
+    /// What kind of failure.
+    pub kind: BridgeErrorKind,
+    /// A sentence for the user or the log.
+    pub message: String,
+}
+
+impl BridgeError {
+    pub(crate) fn invalid_argument(message: String) -> Self {
+        Self {
+            kind: BridgeErrorKind::InvalidArgument,
+            message,
+        }
+    }
+
+    pub(crate) fn core(message: String) -> Self {
+        Self {
+            kind: BridgeErrorKind::Core,
+            message,
+        }
+    }
+
+    pub(crate) fn session_poisoned() -> Self {
+        Self {
+            kind: BridgeErrorKind::SessionPoisoned,
+            message: "the session is no longer usable".to_owned(),
+        }
+    }
+}
+
+impl From<rg_session::SessionError> for BridgeError {
+    fn from(error: rg_session::SessionError) -> Self {
+        Self::core(error.to_string())
+    }
+}
+
+impl From<rg_model::ParseError> for BridgeError {
+    fn from(error: rg_model::ParseError) -> Self {
+        Self::invalid_argument(error.to_string())
+    }
+}
