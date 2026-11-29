@@ -13,11 +13,11 @@ use rg_store::SnapshotReason;
 use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 
-use crate::derive::{check_version, layout_version};
 use crate::error::{Result, SessionError};
 use crate::names::{
     DEFAULT_FILE_NAME_TEMPLATE, NameValues, UniqueNames, expand, sanitize, with_extension,
 };
+use crate::pipeline::{check_version, layout_version};
 use crate::session::Session;
 use crate::time::iso_date;
 

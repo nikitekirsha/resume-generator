@@ -9,7 +9,7 @@ use rg_check::{CheckReport, KeywordMatch, match_job};
 use rg_layout::Layout;
 use rg_model::{LangTag, NodeId, Resume, untranslated_fields};
 
-use crate::derive::{check_version, layout_version};
+use crate::pipeline::{check_version, layout_version};
 use crate::session::{Session, Shared};
 use crate::views::{self, ComputeCounts, IncludedTree, Outline, StatusBar, Untranslated};
 

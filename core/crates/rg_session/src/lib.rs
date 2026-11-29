@@ -18,8 +18,6 @@
 
 mod autosave;
 mod change;
-mod derive;
-mod derived;
 mod diff;
 mod edit;
 mod error;
@@ -27,12 +25,14 @@ mod export;
 mod ids;
 mod intent;
 mod names;
+mod pipeline;
 mod restore;
 mod save;
 mod session;
 mod time;
 mod tree;
 mod versions;
+mod view_cache;
 mod views;
 mod workspace;
 

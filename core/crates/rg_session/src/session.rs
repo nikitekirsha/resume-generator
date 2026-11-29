@@ -9,11 +9,11 @@ use rg_store::{Clock, Loaded, Revision, SnapshotId, SnapshotInfo, SnapshotReason
 
 use crate::autosave::{Autosave, SaveStatus};
 use crate::change::Change;
-use crate::derive::SharedLayouter;
 use crate::edit::{self, Context, Draft, DraftChange, Edit};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::Intent;
+use crate::pipeline::SharedLayouter;
 use crate::restore::replace_content;
 use crate::time::today;
 use crate::views::ComputeCounts;
@@ -50,7 +50,7 @@ pub struct Session {
     pub(crate) autosave: Autosave,
     pub(crate) drafts: Vec<Draft>,
     pub(crate) conflict: Option<Conflict>,
-    pub(crate) views: crate::derived::Views,
+    pub(crate) views: crate::view_cache::Views,
     pub(crate) counts: ComputeCounts,
 }
 
@@ -81,7 +81,7 @@ impl Session {
             autosave: Autosave::new(),
             drafts: Vec::new(),
             conflict: None,
-            views: crate::derived::Views::default(),
+            views: crate::view_cache::Views::default(),
             counts: ComputeCounts::default(),
         }
     }

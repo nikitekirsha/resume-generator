@@ -10,9 +10,9 @@ use rg_store::{
     Store, StoreStats, TRASH_RETENTION_DAYS, TrashedResume,
 };
 
-use crate::derive::{SharedLayouter, check_version, layout_version, new_layouter};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
+use crate::pipeline::{SharedLayouter, check_version, layout_version, new_layouter};
 use crate::session::{Session, Shared};
 use crate::time::SharedClock;
 
