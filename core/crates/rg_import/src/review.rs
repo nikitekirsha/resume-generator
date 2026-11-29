@@ -125,11 +125,9 @@ fn single_entry_line(entry: &Entry, lang: &LangTag) -> String {
 
 fn section_summary(section: &Section, lang: &LangTag) -> String {
     match &section.body {
-        SectionBody::Prose(prose) => plural(
-            text(prose, lang).split_whitespace().count(),
-            "word",
-            "words",
-        ),
+        SectionBody::Prose(prose) => {
+            plural(rg_model::count_words(text(prose, lang)), "word", "words")
+        }
         SectionBody::Entries(entries) => match entries.as_slice() {
             [only] if section.kind == SectionKind::Education => single_entry_line(only, lang),
             _ => {

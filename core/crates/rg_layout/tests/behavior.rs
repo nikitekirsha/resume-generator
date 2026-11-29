@@ -638,14 +638,18 @@ fn a_word_wider_than_its_line_is_reported_as_an_overflowing_field() {
     );
 }
 
+/// Words of the design's resume as the status bar counts them (bullets and separators are not
+/// words).
+const WORDS_IN_DESIGN_RESUME: usize = 195;
+
 #[test]
 fn the_report_counts_pages_and_the_words_of_the_content_but_not_of_decoration() {
     let resume = design_resume();
     let resolved = resolved(&resume, "en");
     let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
     let text = common::reading_order(&laid.document);
-    assert_eq!(laid.report.words, text.split_whitespace().count());
-    assert_eq!(laid.report.words, 227);
+    assert_eq!(laid.report.words, rg_model::count_words(&text));
+    assert_eq!(laid.report.words, WORDS_IN_DESIGN_RESUME);
     assert_eq!(laid.report.pages, 1);
     assert_eq!(laid.report.fit, None);
 }

@@ -22,7 +22,7 @@ pub struct Recognition {
 /// to call on every keystroke or paste (the work is linear in the length of the text).
 pub fn recognize(text: &str) -> Recognition {
     let lines = lines_from_text(text);
-    let words = text.split_whitespace().count();
+    let words = rg_model::count_words(text);
     if lines.is_empty() {
         return Recognition::default();
     }

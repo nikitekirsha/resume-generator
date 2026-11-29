@@ -375,7 +375,7 @@ pub(crate) fn read(bytes: &[u8], today: PartialDate) -> Result<LinkedInExport, I
     for title in &titles {
         collector.take(title);
     }
-    let words = collector.text.split_whitespace().count();
+    let words = rg_model::count_words(&collector.text);
     Ok(LinkedInExport {
         parsed: collector.parsed,
         text: collector.text,

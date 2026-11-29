@@ -124,3 +124,23 @@ mod tests {
         assert!(!text.is_empty());
     }
 }
+
+/// Counts the words of `text`: runs of non-space characters that hold at least one letter or
+/// digit. Bullet markers, dashes and separators such as "·" or "|" are not words.
+pub fn count_words(text: &str) -> usize {
+    text.split_whitespace()
+        .filter(|token| token.chars().any(char::is_alphanumeric))
+        .count()
+}
+
+#[cfg(test)]
+mod word_count_tests {
+    use super::count_words;
+
+    #[test]
+    fn words_hold_a_letter_or_digit_and_markers_do_not_count() {
+        assert_eq!(count_words("- Led a team of four · 2021 – 2023 | •"), 7);
+        assert_eq!(count_words("  "), 0);
+        assert_eq!(count_words("Ünïcödé слова 4h"), 3);
+    }
+}

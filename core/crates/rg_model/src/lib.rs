@@ -47,7 +47,7 @@ pub use section::{
     BodyKind, Bullet, Entry, Item, ItemsDisplay, Keyword, LanguageItem, Section, SectionBody,
     SectionKind, SectionSettings, Skill, SkillGroup,
 };
-pub use text::Text;
+pub use text::{Text, count_words};
 pub use validate::{Issue, validate};
 pub use version::{
     Accent, AccentName, Density, FontChoice, JobChange, JobTarget, PageSize, ThemeRef, Version,

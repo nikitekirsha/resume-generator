@@ -255,7 +255,7 @@ fn from_lines(
     };
     Ok(Read {
         parsed: parse::parse(lines, context),
-        words: all_text.split_whitespace().count(),
+        words: rg_model::count_words(&all_text),
         language,
         original,
     })

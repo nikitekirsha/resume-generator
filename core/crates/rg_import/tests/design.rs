@@ -62,7 +62,7 @@ BSc Computer Science, TU Berlin    2012 – 2016";
 #[test]
 fn the_pasted_text_of_the_design_recognizes_its_sections_and_two_jobs_and_counts_words() {
     let recognition = recognize(PASTED);
-    assert_eq!(recognition.words, PASTED.split_whitespace().count());
+    assert_eq!(recognition.words, 70);
     // The pasted text has two headings, Experience and Education, and two jobs.
     assert_eq!(recognition.sections, 2);
     assert_eq!(recognition.jobs, 2);

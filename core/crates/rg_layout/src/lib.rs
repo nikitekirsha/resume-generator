@@ -262,11 +262,11 @@ fn count_words(document: &Document) -> usize {
             _ => false,
         };
         if !continues {
-            words += pending.split_whitespace().count();
+            words += rg_model::count_words(&pending);
             pending.clear();
         }
         pending.push_str(&run.text);
         previous = run.source.as_ref().map(|s| (&s.target, s.range.end));
     });
-    words + pending.split_whitespace().count()
+    words + rg_model::count_words(&pending)
 }

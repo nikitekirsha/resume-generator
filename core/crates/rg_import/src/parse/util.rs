@@ -33,9 +33,9 @@ pub(crate) fn strip_bullet(line: &str) -> Option<&str> {
     None
 }
 
-/// The number of whitespace-separated words.
+/// The number of words, as the rest of the app counts them.
 pub(crate) fn word_count(text: &str) -> usize {
-    text.split_whitespace().count()
+    rg_model::count_words(text)
 }
 
 /// Whether every letter is an uppercase one and there are at least two.
