@@ -249,6 +249,36 @@ as ops. It depends on `rg_model` only (layout facts are passed in as plain value
   `search_vocabulary(prefix, limit)` serves tag suggestions and the MCP tool of that name.
 - The plain text "What a parser receives" stays in `rg_export`.
 
+### Import
+
+`rg_import::import(source, ids, options)` turns a PDF with a text layer, a DOCX, pasted text, a
+LinkedIn data ZIP (Profile, Positions, Education, Skills, and Languages and Certifications when
+present) or a JSON backup (`rg_store::migrate`, then `validate`) into an `ImportDraft`: a valid
+resume in one detected language (en, de, ru) with one version "Main" that includes everything, a
+review (a summary line and OK or Check for name, headline, contacts and every section), the lines
+that fit nowhere (`notes`) and the original file for the store. `recognize(text)` is the pure
+counter of the paste dialog.
+
+- **PDF.** `lopdf` parses the file; an own interpreter of content streams (text state, `cm`,
+  form XObjects) reports every character with position, width, size and weight, decoded through
+  the font's `ToUnicode` map or encoding. Glyphs become rows by baseline, words by gaps (a fifth of
+  an em), a gap of an em stays a tab (the dates at the right), a gutter that few rows cross and
+  that has long text on both sides (not right-aligned dates) makes columns. No pictures are read:
+  a PDF without text is `ImportError::NoTextLayer`.
+- **DOCX.** `zip` and `quick-xml` read `word/document.xml` and `word/styles.xml`: heading, title
+  and list styles (also by `basedOn`) and numbering give hints; tabs are wide gaps.
+- **Text parser** (one for all text sources): headings in en, de, ru with synonyms split sections;
+  the header holds name, headline and contacts (email, link, phone through `phonenumber`);
+  entries start at a line with dates (`Mar 2021 - Present`, `03/2021 - now`, `2012 - 2016`, dates
+  alone above or below the title lines), followed by place, link, description, bullets and a
+  keywords line; skills, languages with levels, lists and prose have their own readers.
+- **Doubts** (`Doubt { target, kind, message, detail, suggestion }`): ambiguous dates (two-digit
+  years), dates in the wrong order (swapped), jobs and schools without dates, skills in one long
+  list (a proposed grouping from a built-in vocabulary), unmatched lines (never make a row Check),
+  a missing name. `ImportDraft::resolve` applies a `Resolution` as `rg_model` ops.
+- **Steps** for the reading screen: `ImportStep::{ReadText, FindSectionsAndDates, CheckContacts}`
+  through `import_with_progress`.
+
 ## Editing model
 
 - The core holds one `Session` per open resume: the document, the undo stack, the current version

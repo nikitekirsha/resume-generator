@@ -1,0 +1,380 @@
+//! A small interpreter of page content streams: it follows the text state and reports every
+//! shown character with its position, width, size and weight.
+
+use std::collections::BTreeMap;
+
+use lopdf::content::{Content, Operation};
+use lopdf::{Dictionary, Document, Object, ObjectId};
+
+use super::font::Font;
+
+/// A shown piece of text: one character code, or a ligature the font maps to several letters.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Glyph {
+    pub text: String,
+    /// Left edge of the glyph in page space, in points.
+    pub x0: f32,
+    /// Right edge of the glyph's advance (without word or letter spacing).
+    pub x1: f32,
+    /// Distance of the baseline from the top of the page's coordinate system (larger is lower).
+    pub y: f32,
+    /// Font size in points as printed.
+    pub size: f32,
+    pub bold: bool,
+}
+
+type Matrix = [f32; 6];
+
+const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+/// `a` applied first, then `b`.
+fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
+    [
+        a[0] * b[0] + a[1] * b[2],
+        a[0] * b[1] + a[1] * b[3],
+        a[2] * b[0] + a[3] * b[2],
+        a[2] * b[1] + a[3] * b[3],
+        a[4] * b[0] + a[5] * b[2] + b[4],
+        a[4] * b[1] + a[5] * b[3] + b[5],
+    ]
+}
+
+fn translate(x: f32, y: f32) -> Matrix {
+    [1.0, 0.0, 0.0, 1.0, x, y]
+}
+
+fn matrix_operands(operands: &[Object]) -> Option<Matrix> {
+    let mut m = IDENTITY;
+    if operands.len() < 6 {
+        return None;
+    }
+    for (slot, operand) in m.iter_mut().zip(operands) {
+        *slot = operand.as_float().ok()?;
+    }
+    Some(m)
+}
+
+struct TextState {
+    tm: Matrix,
+    line_matrix: Matrix,
+    font: Option<Vec<u8>>,
+    size: f32,
+    char_spacing: f32,
+    word_spacing: f32,
+    scale: f32,
+    leading: f32,
+    rise: f32,
+}
+
+impl Default for TextState {
+    fn default() -> Self {
+        Self {
+            tm: IDENTITY,
+            line_matrix: IDENTITY,
+            font: None,
+            size: 0.0,
+            char_spacing: 0.0,
+            word_spacing: 0.0,
+            scale: 1.0,
+            leading: 0.0,
+            rise: 0.0,
+        }
+    }
+}
+
+/// The fonts and form `XObject`s a content stream can name.
+struct Scope<'a> {
+    fonts: BTreeMap<Vec<u8>, Font<'a>>,
+    forms: BTreeMap<Vec<u8>, ObjectId>,
+}
+
+/// Forms inside forms are followed this deep.
+const MAX_FORM_DEPTH: usize = 6;
+/// A page that shows more glyphs than this is not a resume; stop reading it.
+const MAX_GLYPHS: usize = 200_000;
+
+fn deref_dict<'a>(doc: &'a Document, object: &'a Object) -> Option<&'a Dictionary> {
+    doc.dereference(object).ok()?.1.as_dict().ok()
+}
+
+impl<'a> Scope<'a> {
+    /// The scope of a resource dictionary.
+    fn new(doc: &'a Document, resources: &'a Dictionary) -> Self {
+        let fonts = resources
+            .get(b"Font")
+            .ok()
+            .and_then(|o| deref_dict(doc, o))
+            .map(|dict| {
+                dict.iter()
+                    .filter_map(|(name, font)| {
+                        deref_dict(doc, font).map(|d| (name.clone(), Font::new(doc, d)))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let forms = resources
+            .get(b"XObject")
+            .ok()
+            .and_then(|o| deref_dict(doc, o))
+            .map(|dict| {
+                dict.iter()
+                    .filter_map(|(name, object)| {
+                        object.as_reference().ok().map(|id| (name.clone(), id))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self { fonts, forms }
+    }
+
+    /// The scope of a page: its own resources and the ones it inherits.
+    fn of_page(doc: &'a Document, page: ObjectId) -> Self {
+        let mut scope = Self {
+            fonts: BTreeMap::new(),
+            forms: BTreeMap::new(),
+        };
+        let Ok((own, inherited)) = doc.get_page_resources(page) else {
+            return scope;
+        };
+        let dictionaries = own.into_iter().chain(
+            inherited
+                .iter()
+                .filter_map(|id| doc.get_dictionary(*id).ok()),
+        );
+        for resources in dictionaries {
+            let found = Self::new(doc, resources);
+            for (name, font) in found.fonts {
+                scope.fonts.entry(name).or_insert(font);
+            }
+            for (name, id) in found.forms {
+                scope.forms.entry(name).or_insert(id);
+            }
+        }
+        scope
+    }
+}
+
+struct Interpreter<'a, 'f> {
+    doc: &'a Document,
+    scope: &'f Scope<'a>,
+    depth: usize,
+    ctm: Matrix,
+    stack: Vec<Matrix>,
+    text: TextState,
+    glyphs: Vec<Glyph>,
+}
+
+impl Interpreter<'_, '_> {
+    fn next_line(&mut self, tx: f32, ty: f32) {
+        self.text.line_matrix = multiply(&translate(tx, ty), &self.text.line_matrix);
+        self.text.tm = self.text.line_matrix;
+    }
+
+    fn show(&mut self, bytes: &[u8]) {
+        let Some(font) = self
+            .text
+            .font
+            .as_ref()
+            .and_then(|name| self.scope.fonts.get(name))
+        else {
+            return;
+        };
+        for code in font.codes(bytes) {
+            let state = &self.text;
+            let trm = multiply(
+                &multiply(
+                    &[
+                        state.size * state.scale,
+                        0.0,
+                        0.0,
+                        state.size,
+                        0.0,
+                        state.rise,
+                    ],
+                    &state.tm,
+                ),
+                &self.ctm,
+            );
+            let page_matrix = multiply(&state.tm, &self.ctm);
+            let advance = code.width / 1000.0 * state.size;
+            let horizontal = (page_matrix[0].powi(2) + page_matrix[1].powi(2)).sqrt();
+            let vertical = (page_matrix[2].powi(2) + page_matrix[3].powi(2)).sqrt();
+            let rotated = page_matrix[1].abs() > 0.1 * page_matrix[0].abs().max(f32::EPSILON);
+            if !code.text.is_empty() && !rotated && !code.text.trim().is_empty() {
+                self.glyphs.push(Glyph {
+                    text: code.text.clone(),
+                    x0: trm[4],
+                    x1: trm[4] + advance * state.scale * horizontal,
+                    y: -trm[5],
+                    size: state.size * vertical,
+                    bold: font.bold,
+                });
+            } else if !code.text.is_empty() && !rotated {
+                // A space: it only separates words, which the geometry finds again.
+            }
+            let spacing = state.char_spacing
+                + if code.is_space {
+                    state.word_spacing
+                } else {
+                    0.0
+                };
+            let tx = (advance + spacing) * state.scale;
+            self.text.tm = multiply(&translate(tx, 0.0), &self.text.tm);
+        }
+    }
+
+    /// Runs a form `XObject`: its content is drawn with its own matrix and resources.
+    fn form(&mut self, name: &[u8]) {
+        if self.depth >= MAX_FORM_DEPTH || self.glyphs.len() > MAX_GLYPHS {
+            return;
+        }
+        let Some(id) = self.scope.forms.get(name) else {
+            return;
+        };
+        let Ok(Object::Stream(stream)) = self.doc.get_object(*id) else {
+            return;
+        };
+        if stream.dict.get(b"Subtype").and_then(Object::as_name).ok() != Some(b"Form") {
+            return;
+        }
+        let matrix = stream
+            .dict
+            .get(b"Matrix")
+            .ok()
+            .and_then(|o| o.as_array().ok())
+            .and_then(|a| matrix_operands(a))
+            .unwrap_or(IDENTITY);
+        let Ok(content) = stream.decompressed_content() else {
+            return;
+        };
+        let Ok(Content { operations }) = Content::decode(&content) else {
+            return;
+        };
+        let own = stream
+            .dict
+            .get(b"Resources")
+            .ok()
+            .and_then(|o| deref_dict(self.doc, o))
+            .map(|resources| Scope::new(self.doc, resources));
+        let mut inner = Interpreter {
+            doc: self.doc,
+            scope: own.as_ref().unwrap_or(self.scope),
+            depth: self.depth + 1,
+            ctm: multiply(&matrix, &self.ctm),
+            stack: Vec::new(),
+            text: TextState::default(),
+            glyphs: Vec::new(),
+        };
+        for operation in &operations {
+            inner.operation(operation);
+        }
+        self.glyphs.append(&mut inner.glyphs);
+    }
+
+    fn operation(&mut self, op: &Operation) {
+        let n = |i: usize| op.operands.get(i).and_then(|o| o.as_float().ok());
+        match op.operator.as_str() {
+            "Do" => {
+                if let Some(Ok(name)) = op.operands.first().map(Object::as_name) {
+                    self.form(name);
+                }
+            }
+            "q" => self.stack.push(self.ctm),
+            "Q" => {
+                if let Some(ctm) = self.stack.pop() {
+                    self.ctm = ctm;
+                }
+            }
+            "cm" => {
+                if let Some(m) = matrix_operands(&op.operands) {
+                    self.ctm = multiply(&m, &self.ctm);
+                }
+            }
+            "BT" => {
+                self.text.tm = IDENTITY;
+                self.text.line_matrix = IDENTITY;
+            }
+            "Tf" => {
+                if let Some(Ok(name)) = op.operands.first().map(Object::as_name) {
+                    self.text.font = Some(name.to_vec());
+                }
+                self.text.size = n(1).unwrap_or(self.text.size);
+            }
+            "Tc" => self.text.char_spacing = n(0).unwrap_or(0.0),
+            "Tw" => self.text.word_spacing = n(0).unwrap_or(0.0),
+            "Tz" => self.text.scale = n(0).unwrap_or(100.0) / 100.0,
+            "TL" => self.text.leading = n(0).unwrap_or(0.0),
+            "Ts" => self.text.rise = n(0).unwrap_or(0.0),
+            "Td" => self.next_line(n(0).unwrap_or(0.0), n(1).unwrap_or(0.0)),
+            "TD" => {
+                self.text.leading = -n(1).unwrap_or(0.0);
+                self.next_line(n(0).unwrap_or(0.0), n(1).unwrap_or(0.0));
+            }
+            "Tm" => {
+                if let Some(m) = matrix_operands(&op.operands) {
+                    self.text.tm = m;
+                    self.text.line_matrix = m;
+                }
+            }
+            "T*" => self.next_line(0.0, -self.text.leading),
+            "Tj" => {
+                if let Some(Ok(bytes)) = op.operands.first().map(Object::as_str) {
+                    self.show(bytes);
+                }
+            }
+            "'" => {
+                self.next_line(0.0, -self.text.leading);
+                if let Some(Ok(bytes)) = op.operands.first().map(Object::as_str) {
+                    self.show(bytes);
+                }
+            }
+            "\"" => {
+                self.text.word_spacing = n(0).unwrap_or(0.0);
+                self.text.char_spacing = n(1).unwrap_or(0.0);
+                self.next_line(0.0, -self.text.leading);
+                if let Some(Ok(bytes)) = op.operands.get(2).map(Object::as_str) {
+                    self.show(bytes);
+                }
+            }
+            "TJ" => {
+                let Some(Ok(array)) = op.operands.first().map(Object::as_array) else {
+                    return;
+                };
+                for item in array {
+                    match item {
+                        Object::String(bytes, _) => self.show(bytes),
+                        other => {
+                            if let Ok(adjust) = other.as_float() {
+                                let tx = -adjust / 1000.0 * self.text.size * self.text.scale;
+                                self.text.tm = multiply(&translate(tx, 0.0), &self.text.tm);
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Every character a page shows, in the order the content stream shows it.
+pub(super) fn page_glyphs(doc: &Document, page: ObjectId) -> Vec<Glyph> {
+    let scope = Scope::of_page(doc, page);
+    let content = doc.get_page_content(page);
+    let Ok(Content { operations }) = Content::decode(&content) else {
+        return Vec::new();
+    };
+    let mut interpreter = Interpreter {
+        doc,
+        scope: &scope,
+        depth: 0,
+        ctm: IDENTITY,
+        stack: Vec::new(),
+        text: TextState::default(),
+        glyphs: Vec::new(),
+    };
+    for operation in &operations {
+        interpreter.operation(operation);
+    }
+    interpreter.glyphs
+}
