@@ -1,0 +1,54 @@
+//! The application layer between the core crates and the Flutter bridge.
+//!
+//! The bridge only forwards calls to this crate; it has no FFI, no UI code and no clock of its
+//! own, so everything here is testable with plain Rust and a test clock.
+//!
+//! - [`Workspace`] is the data folder: the library of resumes with screening scores, creating,
+//!   duplicating, renaming, the trash, storage numbers, and opening a [`Session`].
+//! - [`Session`] is one open resume. It owns the document, the undo [`History`](rg_model::History),
+//!   the open version and language, the autosave state and the derived views. Edits arrive as
+//!   [`Intent`]s; each is one undo step with a label and returns a [`Change`].
+//! - Autosave is a state machine driven by the caller's clock ([`Session::flush_if_due`]):
+//!   a save is due 300 ms after the last change or one second after the first unsaved one.
+//!   [`SaveStatus`] is what the status bar shows.
+//! - Derived views ([`Session::page`], [`Session::check`], [`Session::outline`], and so on) are
+//!   computed lazily and cached per document revision, version and language.
+//! - Exports ([`Session::export_pdf`], [`Session::export_all_zip`], [`Session::plain_text`],
+//!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
+
+mod autosave;
+mod change;
+mod derive;
+mod derived;
+mod diff;
+mod edit;
+mod error;
+mod export;
+mod ids;
+mod intent;
+mod names;
+mod restore;
+mod save;
+mod session;
+mod time;
+mod tree;
+mod versions;
+mod views;
+mod workspace;
+
+pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
+pub use change::Change;
+pub use edit::Draft;
+pub use error::{Result, SessionError};
+pub use export::{ExportOptions, ExportedFile};
+pub use intent::{
+    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
+};
+pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
+pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
+pub use session::Session;
+pub use views::{
+    ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, SectionRow, StatusBar,
+    Untranslated, VersionRow,
+};
+pub use workspace::{CleanUp, LibraryItem, ResumeListing, VersionListing, Workspace};

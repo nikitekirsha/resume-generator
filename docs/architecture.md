@@ -342,6 +342,42 @@ counter of the paste dialog.
 - Shortcuts: one keymap definition maps ⌘ to Ctrl and ⌥ to Alt on Windows and Linux; `Kbd`
   renders the platform's key set.
 
+## Session
+
+`rg_session` is the application layer under the bridge. It has no FFI and no UI code; the bridge only
+forwards calls, and everything here is tested with temp folders and a test clock.
+
+- **Workspace** is the data folder: the library (resumes newest first, each version with its
+  screening score; damaged files as the store reports them), create blank (name, language, one
+  version "Main") or from an import draft, duplicate, rename, trash, restore, storage numbers,
+  saved states of a resume that cannot be opened, and `open_session`.
+- **Session** is one open resume: the document, `rg_model::History`, the open version and
+  language, the store revision. An `Intent` (set text, dates, contacts, insert, remove, move,
+  hide or show, design, versions, languages, job post, fit to the job, agent proposal) becomes ops,
+  is applied as one undo group with a label ("Move section", "Typing") and returns a `Change`
+  (document revision, what to recompute, created ids, undo and redo labels). Typing in one field
+  and in one contact, job post or version name coalesces; accent dragging too. New content goes
+  through `ops::insert_in_version`. A date that is not a date stays a draft outside the document
+  and the status reads "Unsaved changes" until it is valid. An agent proposal takes a snapshot of
+  the state before it ("5 of 6 changes from Claude Code") only after the whole group is known to
+  apply. Restoring a state is the ops that replace the content, so it is one undo step; the state
+  it replaces is snapshotted first.
+- **Autosave** is a state machine driven by the caller's clock. A change makes the document dirty;
+  a save is due when the last change is 300 ms old or the first unsaved one is 1 s old. `begin_save`
+  hands out a `SaveJob` that can run on another thread, `finish_save` takes its report; the
+  status is derived from the start time (`Saving` once a save has run for 400 ms). A failed save
+  shows "Could not save" and is not repeated until something changes or the user retries. A
+  conflict (found by a save or by `check_disk`, for the file watcher) stops saving until
+  `resolve_keep_mine` or `resolve_take_disk`; with nothing unsaved a changed file is simply reloaded.
+- **Derived views** (`page`, `check`, `keyword_match`, `outline`, `included_tree`, `untranslated`,
+  `status_bar`) are computed lazily and cached per document revision, version and language; the
+  page applies the version's theme, accent, density, font and fit to one page through
+  `rg_theme`. Scores of the other versions in the outline are laid out and checked the same way, so
+  they equal the library's. One font context is shared by all sessions of a workspace.
+- **Exports** (PDF, ZIP of every version in every exported language, plain text, JSON) first keep
+  a "Before an export" snapshot. A PDF or ZIP is refused while the check has errors. File names
+  come from the Settings template and are made safe for every file system.
+
 ## Testing
 
 See [testing.md](testing.md).

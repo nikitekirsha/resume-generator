@@ -1700,6 +1700,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "rg_session"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "lopdf",
+ "pretty_assertions",
+ "rg_check",
+ "rg_export",
+ "rg_fonts",
+ "rg_layout",
+ "rg_model",
+ "rg_scene",
+ "rg_store",
+ "rg_theme",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "zip",
+]
+
+[[package]]
 name = "rg_store"
 version = "0.1.0"
 dependencies = [

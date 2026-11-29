@@ -1,0 +1,327 @@
+//! What the editor asks a session to do. An intent names a user action; the session turns it
+//! into ops, applies them as one undo group and reports a [`Change`](crate::Change).
+
+use std::collections::BTreeSet;
+
+use rg_model::{
+    Accent, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op, PageSize,
+    ParentRef, SectionKind, ThemeRef,
+};
+
+/// Whose text a [`Intent::SetText`] edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextTarget {
+    /// The text shared by every version.
+    Shared,
+    /// The own text of the open version; other versions keep the shared text.
+    OwnToVersion,
+}
+
+/// Which end of an entry's dates is typed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DateField {
+    /// The start.
+    Start,
+    /// The end ("now" means still going).
+    End,
+}
+
+/// A value typed into a contact.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ContactValue {
+    /// An email address.
+    Email(String),
+    /// A phone number in E.164 form and its region.
+    Phone {
+        /// The number.
+        number: String,
+        /// Region for formatting.
+        region: Option<String>,
+    },
+    /// A link.
+    Link {
+        /// What it is.
+        kind: LinkKind,
+        /// The URL as typed.
+        url: String,
+    },
+}
+
+/// A contact to add.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NewContact {
+    /// A place, written in the open language.
+    Location(String),
+    /// An email address.
+    Email(String),
+    /// A phone number.
+    Phone {
+        /// The number.
+        number: String,
+        /// Region for formatting.
+        region: Option<String>,
+    },
+    /// A link.
+    Link {
+        /// What it is.
+        kind: LinkKind,
+        /// The URL.
+        url: String,
+    },
+}
+
+/// Content to add. Texts are written in the open language. New content is visible in the open
+/// version only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NewContent {
+    /// A section of this kind, without a custom title.
+    Section {
+        /// The kind.
+        kind: SectionKind,
+    },
+    /// An empty entry (job, school, project) in a section of entries.
+    Entry {
+        /// The section.
+        section: NodeId,
+    },
+    /// One bullet per text; several texts come from pasting several lines.
+    Bullets {
+        /// The entry.
+        entry: NodeId,
+        /// The texts, in order.
+        texts: Vec<String>,
+    },
+    /// A keyword of an entry.
+    Keyword {
+        /// The entry.
+        entry: NodeId,
+        /// The text.
+        text: String,
+    },
+    /// A labelled group in a skills section.
+    SkillGroup {
+        /// The section.
+        section: NodeId,
+        /// The label.
+        label: String,
+    },
+    /// A skill in a group.
+    Skill {
+        /// The group.
+        group: NodeId,
+        /// The name.
+        name: String,
+    },
+    /// A spoken language in a languages section.
+    LanguageItem {
+        /// The section.
+        section: NodeId,
+        /// The language's name.
+        language: String,
+        /// The level.
+        level: String,
+    },
+    /// An item of a list section.
+    Item {
+        /// The section.
+        section: NodeId,
+        /// The text.
+        text: String,
+    },
+    /// A contact.
+    Contact(NewContact),
+}
+
+/// What a new version starts from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VersionStart {
+    /// Everything ticked.
+    Everything,
+    /// The same entries, own texts and design as another version.
+    Like(NodeId),
+    /// Nothing ticked.
+    Blank,
+}
+
+/// Design settings to change; `None` keeps the current value.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DesignPatch {
+    /// Theme.
+    pub theme: Option<ThemeRef>,
+    /// Accent color.
+    pub accent: Option<Accent>,
+    /// Paper size.
+    pub page: Option<PageSize>,
+    /// Spacing density.
+    pub density: Option<Density>,
+    /// Font.
+    pub font: Option<FontChoice>,
+    /// Fit to one page.
+    pub fit_to_one_page: Option<bool>,
+    /// Whether the photo is printed.
+    pub photo_visible: Option<bool>,
+}
+
+/// An action of the editor, the outline or the inspector.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Intent {
+    /// Sets a text in the open language. Typing in one field is one undo step. An empty value
+    /// removes the text (for an own text: the version goes back to the shared one).
+    SetText {
+        /// The field.
+        field: FieldRef,
+        /// The new text.
+        value: String,
+        /// Shared or the version's own.
+        target: TextTarget,
+    },
+    /// Types a date of an entry ("mar 21", "3/2021", "now"). A value that is not a date, or
+    /// that would end before it starts, is kept as a draft and the document is unchanged until
+    /// the field holds a valid date. An empty value clears the date.
+    SetDate {
+        /// The entry.
+        entry: NodeId,
+        /// Start or end.
+        field: DateField,
+        /// What the user typed.
+        text: String,
+    },
+    /// Sets the link of an entry.
+    SetEntryLink {
+        /// The entry.
+        entry: NodeId,
+        /// The link, or none.
+        link: Option<String>,
+    },
+    /// Sets the value of an email, phone or link contact. Typing coalesces.
+    SetContact {
+        /// The contact.
+        contact: NodeId,
+        /// The value.
+        value: ContactValue,
+    },
+    /// "Show the items": in a row or as bullets.
+    SetItemsDisplay {
+        /// The section.
+        section: NodeId,
+        /// How.
+        display: ItemsDisplay,
+    },
+    /// Renames the resume in the library.
+    RenameResume {
+        /// The new title.
+        name: String,
+    },
+    /// Adds content in the open version. `index` is the position in the list; `None` is the end.
+    Insert {
+        /// What.
+        content: NewContent,
+        /// Where.
+        index: Option<usize>,
+    },
+    /// Deletes a node from every version.
+    Remove {
+        /// The node.
+        node: NodeId,
+    },
+    /// Moves a node one place up.
+    MoveUp {
+        /// The node.
+        node: NodeId,
+    },
+    /// Moves a node one place down.
+    MoveDown {
+        /// The node.
+        node: NodeId,
+    },
+    /// Moves a node to a position, in its own list or in another list of the same kind.
+    MoveTo {
+        /// The node.
+        node: NodeId,
+        /// The target list; `None` keeps the node's list.
+        parent: Option<ParentRef>,
+        /// The position in the list after the node has been taken out.
+        index: usize,
+    },
+    /// Hides or shows a node in the open version. Showing a node also shows what it sits in.
+    SetIncluded {
+        /// The node.
+        node: NodeId,
+        /// Whether the open version shows it.
+        included: bool,
+    },
+    /// Changes the design of the open version.
+    SetDesign(DesignPatch),
+    /// Adds a version and opens it.
+    CreateVersion {
+        /// Its name.
+        name: String,
+        /// What it starts from.
+        start: VersionStart,
+        /// The job post, optional.
+        job_text: Option<String>,
+    },
+    /// Copies a version (entries, own texts, design, not the job) and opens the copy.
+    DuplicateVersion {
+        /// The version to copy.
+        version: NodeId,
+    },
+    /// Deletes a version. The last one cannot be deleted.
+    RemoveVersion {
+        /// The version.
+        version: NodeId,
+    },
+    /// Renames a version.
+    RenameVersion {
+        /// The version.
+        version: NodeId,
+        /// The new name.
+        name: String,
+    },
+    /// Adds a language (a separate translation of the same resume).
+    AddLanguage {
+        /// The language.
+        lang: LangTag,
+    },
+    /// Removes a language and everything written in it.
+    RemoveLanguage {
+        /// The language.
+        lang: LangTag,
+    },
+    /// Makes another language the main one.
+    SetPrimaryLanguage {
+        /// The language.
+        lang: LangTag,
+    },
+    /// Chooses the languages included in "Export all versions".
+    SetExportedLanguages {
+        /// The languages.
+        languages: BTreeSet<LangTag>,
+    },
+    /// Sets the job post of the open version; an empty text removes it. Typing coalesces.
+    SetJobText {
+        /// The post.
+        text: String,
+    },
+    /// Marks a keyword of the job post as not relevant, or counts it again.
+    IgnoreKeyword {
+        /// The keyword.
+        keyword: String,
+        /// Whether it is ignored.
+        ignored: bool,
+    },
+    /// "Fit to the job": unticks the bullets without the job's keywords.
+    FitToJob,
+    /// Applies the ops of an accepted agent proposal as one undo step. The history keeps a
+    /// snapshot of the state before it, "5 of 6 changes from Claude Code".
+    ApplyProposal {
+        /// The accepted ops.
+        ops: Vec<Op>,
+        /// How many changes were accepted.
+        accepted: usize,
+        /// How many the agent proposed.
+        proposed: usize,
+        /// The agent's name.
+        source: String,
+    },
+}

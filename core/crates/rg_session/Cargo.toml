@@ -1,0 +1,30 @@
+[package]
+name = "rg_session"
+version = "0.1.0"
+description = "Application layer between the core crates and the bridge: library, open resume, intents, undo, autosave, derived views, exports."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+rg_check = { path = "../rg_check" }
+rg_export = { path = "../rg_export" }
+rg_fonts = { path = "../rg_fonts" }
+rg_layout = { path = "../rg_layout" }
+rg_model = { path = "../rg_model" }
+rg_store = { path = "../rg_store" }
+rg_theme = { path = "../rg_theme" }
+serde_json.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+lopdf.workspace = true
+pretty_assertions.workspace = true
+rg_model = { path = "../rg_model", features = ["fixtures"] }
+rg_scene = { path = "../rg_scene" }
+tempfile.workspace = true
+
+[lints]
+workspace = true

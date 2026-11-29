@@ -1,0 +1,729 @@
+//! Turning intents into ops: the rules of the editor, with no state of their own.
+
+use rg_check::{fit_to_job, match_job};
+use rg_model::{BodyKind, CoalesceKey};
+use rg_model::{
+    Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
+    LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, PartialDate, Resume,
+    Section, SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope,
+    VersionPatch, ops::insert_in_version, parse_date,
+};
+use rg_store::SnapshotReason;
+
+use crate::error::{Result, SessionError};
+use crate::intent::{
+    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
+};
+use crate::tree::{includable_ancestors, includable_kind, list_len, noun, place_of};
+use crate::versions;
+
+/// A value that cannot be stored yet, kept by the session outside the document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    /// The entry the date belongs to.
+    pub node: NodeId,
+    /// Start or end.
+    pub field: DateField,
+    /// What the user typed.
+    pub text: String,
+    /// Why it cannot be stored: "\"mar 2x\" is not a date".
+    pub reason: String,
+}
+
+/// What an intent does to the drafts.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) enum DraftChange {
+    #[default]
+    Keep,
+    Set(Draft),
+    Clear(NodeId, DateField),
+}
+
+/// A snapshot of the state before the edit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SnapshotBefore {
+    pub reason: SnapshotReason,
+    pub detail: String,
+}
+
+/// One undo group, ready to apply.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Edit {
+    pub label: String,
+    pub ops: Vec<Op>,
+    pub coalesce: Option<CoalesceKey>,
+    pub created: Vec<NodeId>,
+    pub affected: usize,
+    pub open_version: Option<NodeId>,
+    pub snapshot_before: Option<SnapshotBefore>,
+}
+
+impl Edit {
+    pub(crate) fn new(label: impl Into<String>, ops: Vec<Op>) -> Self {
+        Self {
+            label: label.into(),
+            affected: ops.len(),
+            ops,
+            coalesce: None,
+            created: Vec::new(),
+            open_version: None,
+            snapshot_before: None,
+        }
+    }
+
+    pub(crate) fn coalescing(mut self, key: CoalesceKey) -> Self {
+        self.coalesce = Some(key);
+        self
+    }
+
+    pub(crate) fn creating(mut self, ids: Vec<NodeId>) -> Self {
+        self.created = ids;
+        self
+    }
+}
+
+/// The result of preparing an intent.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct Prepared {
+    /// The group to apply; `None` when the intent changes nothing.
+    pub edit: Option<Edit>,
+    pub draft: DraftChange,
+}
+
+impl Prepared {
+    pub(crate) fn unchanged() -> Self {
+        Self::default()
+    }
+
+    pub(crate) fn of(edit: Edit) -> Self {
+        Self {
+            edit: Some(edit),
+            draft: DraftChange::Keep,
+        }
+    }
+}
+
+/// What preparing needs to know.
+pub(crate) struct Context<'a> {
+    pub resume: &'a Resume,
+    pub version: &'a NodeId,
+    pub lang: &'a LangTag,
+    pub today: PartialDate,
+    pub ids: &'a mut dyn IdSource,
+}
+
+/// Turns `intent` into an undo group against the current document.
+pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> {
+    match intent {
+        Intent::SetText {
+            field,
+            value,
+            target,
+        } => Ok(set_text(cx, field, value, target)),
+        Intent::SetDate { entry, field, text } => set_date(cx, &entry, field, &text),
+        Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
+        Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
+        Intent::SetItemsDisplay { section, display } => {
+            let current = cx
+                .resume
+                .sections
+                .iter()
+                .find(|s| s.id == section)
+                .ok_or_else(|| SessionError::UnknownNode(section.clone()))?
+                .settings
+                .items;
+            Ok(if current == display {
+                Prepared::unchanged()
+            } else {
+                Prepared::of(Edit::new(
+                    "Change item display",
+                    vec![Op::SetValue {
+                        node: section,
+                        value: NodeValue::ItemsDisplay(display),
+                    }],
+                ))
+            })
+        }
+        Intent::RenameResume { name } => rename_resume(cx, &name),
+        Intent::Insert { content, index } => insert(cx, content, index),
+        Intent::Remove { node } => {
+            let place =
+                place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
+            Ok(Prepared::of(Edit::new(
+                format!("Delete {}", noun(place.kind)),
+                vec![Op::Remove { node }],
+            )))
+        }
+        Intent::MoveUp { node } => step(cx, node, false),
+        Intent::MoveDown { node } => step(cx, node, true),
+        Intent::MoveTo {
+            node,
+            parent,
+            index,
+        } => move_to(cx, node, parent, index),
+        Intent::SetIncluded { node, included } => set_included(cx, node, included),
+        Intent::SetDesign(patch) => set_design(cx, &patch),
+        Intent::FitToJob => fit(cx),
+        Intent::ApplyProposal {
+            ops,
+            accepted,
+            proposed,
+            source,
+        } => Ok(apply_proposal(ops, accepted, proposed, &source)),
+        Intent::CreateVersion {
+            name,
+            start,
+            job_text,
+        } => versions::create(cx, &name, &start, job_text.as_deref()),
+        Intent::DuplicateVersion { version } => versions::duplicate(cx, &version),
+        Intent::RemoveVersion { version } => versions::remove(cx, version),
+        Intent::RenameVersion { version, name } => versions::rename(cx, version, &name),
+        Intent::AddLanguage { lang } => Ok(Prepared::of(Edit::new(
+            "Add language",
+            vec![Op::AddLanguage { lang, index: None }],
+        ))),
+        Intent::RemoveLanguage { lang } => Ok(Prepared::of(Edit::new(
+            "Remove language",
+            vec![Op::RemoveLanguage { lang }],
+        ))),
+        Intent::SetPrimaryLanguage { lang } => Ok(if cx.resume.languages.primary == lang {
+            Prepared::unchanged()
+        } else {
+            Prepared::of(Edit::new(
+                "Change main language",
+                vec![Op::SetPrimaryLanguage { lang }],
+            ))
+        }),
+        Intent::SetExportedLanguages { languages } => {
+            Ok(if cx.resume.languages.exported == languages {
+                Prepared::unchanged()
+            } else {
+                Prepared::of(Edit::new(
+                    "Change exported languages",
+                    vec![Op::SetValue {
+                        node: cx.resume.id.clone(),
+                        value: NodeValue::ExportedLanguages(languages),
+                    }],
+                ))
+            })
+        }
+        Intent::SetJobText { text } => versions::set_job_text(cx, &text),
+        Intent::IgnoreKeyword { keyword, ignored } => {
+            versions::ignore_keyword(cx, &keyword, ignored)
+        }
+    }
+}
+
+fn text_of(lang: &LangTag, value: &str) -> Text {
+    if value.is_empty() {
+        Text::new()
+    } else {
+        Text::of(lang, value)
+    }
+}
+
+/// The text of `field` in `lang` as stored, if any.
+fn stored_text(
+    resume: &Resume,
+    field: &FieldRef,
+    lang: &LangTag,
+    scope: &TextScope,
+) -> Option<String> {
+    match scope {
+        TextScope::Shared => resume
+            .texts()
+            .into_iter()
+            .find(|(f, _)| f == field)
+            .and_then(|(_, text)| text.get_raw(lang).map(str::to_owned)),
+        TextScope::Version(id) => resume
+            .version(id)?
+            .overrides
+            .get(field)?
+            .get_raw(lang)
+            .map(str::to_owned),
+    }
+}
+
+fn set_text(cx: &Context<'_>, field: FieldRef, value: String, target: TextTarget) -> Prepared {
+    let scope = match target {
+        TextTarget::Shared => TextScope::Shared,
+        TextTarget::OwnToVersion => TextScope::Version(cx.version.clone()),
+    };
+    let value = (!value.is_empty()).then_some(value);
+    if stored_text(cx.resume, &field, cx.lang, &scope) == value {
+        return Prepared::unchanged();
+    }
+    let key = CoalesceKey::for_text(&field, cx.lang, &scope);
+    let op = Op::SetText {
+        field,
+        lang: cx.lang.clone(),
+        scope,
+        value,
+    };
+    Prepared::of(Edit::new("Typing", vec![op]).coalescing(key))
+}
+
+fn entry_of<'a>(resume: &'a Resume, id: &NodeId) -> Result<&'a Entry> {
+    resume
+        .sections
+        .iter()
+        .filter_map(|s| match &s.body {
+            SectionBody::Entries(entries) => Some(entries),
+            _ => None,
+        })
+        .flatten()
+        .find(|e| &e.id == id)
+        .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not an entry")))
+}
+
+fn set_date(cx: &Context<'_>, entry: &NodeId, field: DateField, text: &str) -> Result<Prepared> {
+    let current = entry_of(cx.resume, entry)?.dates;
+    let rejected = |reason: String| Prepared {
+        edit: None,
+        draft: DraftChange::Set(Draft {
+            node: entry.clone(),
+            field,
+            text: text.to_owned(),
+            reason,
+        }),
+    };
+    let parsed = if text.trim().is_empty() {
+        None
+    } else {
+        match parse_date(text, cx.today) {
+            Ok(input) => Some(input),
+            Err(error) => return Ok(rejected(error.to_string())),
+        }
+    };
+    let mut range = current;
+    match (field, parsed) {
+        (DateField::Start, None) => range.start = None,
+        (DateField::Start, Some(DateInput::Date(date))) => range.start = Some(date),
+        (DateField::Start, Some(DateInput::Present)) => {
+            return Ok(rejected("A start date cannot be \"now\"".to_owned()));
+        }
+        (DateField::End, None) => range.end = DateEnd::None,
+        (DateField::End, Some(DateInput::Date(date))) => range.end = DateEnd::Date(date),
+        (DateField::End, Some(DateInput::Present)) => range.end = DateEnd::Present,
+    }
+    if let Err(error) = range.validate() {
+        return Ok(rejected(error.to_string()));
+    }
+    let clear = DraftChange::Clear(entry.clone(), field);
+    if range == current {
+        return Ok(Prepared {
+            edit: None,
+            draft: clear,
+        });
+    }
+    Ok(Prepared {
+        edit: Some(Edit::new(
+            "Change dates",
+            vec![Op::SetValue {
+                node: entry.clone(),
+                value: NodeValue::Dates(range),
+            }],
+        )),
+        draft: clear,
+    })
+}
+
+fn set_entry_link(cx: &Context<'_>, entry: &NodeId, link: Option<String>) -> Result<Prepared> {
+    let link = link.filter(|l| !l.is_empty());
+    if entry_of(cx.resume, entry)?.link == link {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(
+        Edit::new(
+            "Change link",
+            vec![Op::SetValue {
+                node: entry.clone(),
+                value: NodeValue::EntryLink(link),
+            }],
+        )
+        .coalescing(CoalesceKey::new(format!("link:{entry}"))),
+    ))
+}
+
+fn set_contact(cx: &Context<'_>, contact: &NodeId, value: ContactValue) -> Result<Prepared> {
+    let current = cx
+        .resume
+        .contacts
+        .iter()
+        .find(|c| c.id() == contact)
+        .ok_or_else(|| SessionError::NotApplicable(format!("{contact} is not a contact")))?;
+    let (unchanged, value) = match (current, value) {
+        (Contact::Email { address, .. }, ContactValue::Email(new)) => {
+            (*address == new, NodeValue::EmailAddress(new))
+        }
+        (
+            Contact::Phone { number, region, .. },
+            ContactValue::Phone {
+                number: n,
+                region: r,
+            },
+        ) => (
+            *number == n && *region == r,
+            NodeValue::PhoneNumber {
+                number: n,
+                region: r,
+            },
+        ),
+        (Contact::Link { kind, url, .. }, ContactValue::Link { kind: k, url: u }) => (
+            *kind == k && *url == u,
+            NodeValue::LinkTarget { kind: k, url: u },
+        ),
+        _ => {
+            return Err(SessionError::NotApplicable(
+                "that value does not fit this kind of contact".to_owned(),
+            ));
+        }
+    };
+    if unchanged {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(
+        Edit::new(
+            "Edit contact",
+            vec![Op::SetValue {
+                node: contact.clone(),
+                value,
+            }],
+        )
+        .coalescing(CoalesceKey::new(format!("contact:{contact}"))),
+    ))
+}
+
+fn rename_resume(cx: &Context<'_>, name: &str) -> Result<Prepared> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(SessionError::NotApplicable(
+            "A resume needs a name".to_owned(),
+        ));
+    }
+    if cx.resume.name == name {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(
+        Edit::new(
+            "Rename resume",
+            vec![Op::SetValue {
+                node: cx.resume.id.clone(),
+                value: NodeValue::ResumeName(name.to_owned()),
+            }],
+        )
+        .coalescing(CoalesceKey::new("rename-resume")),
+    ))
+}
+
+fn empty_body(kind: SectionKind) -> SectionBody {
+    match kind.body_kind() {
+        BodyKind::Prose => SectionBody::Prose(Text::new()),
+        BodyKind::Entries => SectionBody::Entries(Vec::new()),
+        BodyKind::SkillGroups => SectionBody::SkillGroups(Vec::new()),
+        BodyKind::Languages => SectionBody::Languages(Vec::new()),
+        BodyKind::Items => SectionBody::Items(Vec::new()),
+    }
+}
+
+/// What a content request becomes: where it goes, what it adds and how the undo step is named.
+struct Insertion {
+    label: &'static str,
+    parent: ParentRef,
+    nodes: Vec<NodeData>,
+}
+
+fn contact_node(cx: &mut Context<'_>, contact: NewContact) -> NodeData {
+    let id = cx.ids.next_id();
+    NodeData::Contact(match contact {
+        NewContact::Location(text) => Contact::Location {
+            id,
+            text: text_of(cx.lang, &text),
+        },
+        NewContact::Email(address) => Contact::Email { id, address },
+        NewContact::Phone { number, region } => Contact::Phone { id, number, region },
+        NewContact::Link { kind, url } => Contact::Link { id, kind, url },
+    })
+}
+
+fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
+    let lang = cx.lang.clone();
+    let body = |section: NodeId| ParentRef::SectionBody { section };
+    match content {
+        NewContent::Section { kind } => Insertion {
+            label: "Add section",
+            parent: ParentRef::Sections,
+            nodes: vec![NodeData::Section(Section {
+                id: cx.ids.next_id(),
+                kind,
+                title: None,
+                settings: SectionSettings::default(),
+                body: empty_body(kind),
+            })],
+        },
+        NewContent::Entry { section } => Insertion {
+            label: "Add entry",
+            parent: body(section),
+            nodes: vec![NodeData::Entry(Entry {
+                id: cx.ids.next_id(),
+                title: Text::new(),
+                organization: Text::new(),
+                place: Text::new(),
+                description: Text::new(),
+                dates: DateRange::default(),
+                bullets: Vec::new(),
+                keywords: Vec::new(),
+                link: None,
+            })],
+        },
+        NewContent::Bullets { entry, texts } => Insertion {
+            label: if texts.len() > 1 {
+                "Add bullets"
+            } else {
+                "Add bullet"
+            },
+            parent: ParentRef::EntryBullets { entry },
+            nodes: texts
+                .iter()
+                .map(|text| {
+                    NodeData::Bullet(Bullet {
+                        id: cx.ids.next_id(),
+                        text: text_of(&lang, text),
+                    })
+                })
+                .collect(),
+        },
+        NewContent::Keyword { entry, text } => Insertion {
+            label: "Add keyword",
+            parent: ParentRef::EntryKeywords { entry },
+            nodes: vec![NodeData::Keyword(Keyword {
+                id: cx.ids.next_id(),
+                text: text_of(&lang, &text),
+            })],
+        },
+        NewContent::SkillGroup { section, label } => Insertion {
+            label: "Add skill group",
+            parent: body(section),
+            nodes: vec![NodeData::SkillGroup(SkillGroup {
+                id: cx.ids.next_id(),
+                label: text_of(&lang, &label),
+                skills: Vec::new(),
+            })],
+        },
+        NewContent::Skill { group, name } => Insertion {
+            label: "Add skill",
+            parent: ParentRef::GroupSkills { group },
+            nodes: vec![NodeData::Skill(Skill {
+                id: cx.ids.next_id(),
+                name: text_of(&lang, &name),
+            })],
+        },
+        NewContent::LanguageItem {
+            section,
+            language,
+            level,
+        } => Insertion {
+            label: "Add language",
+            parent: body(section),
+            nodes: vec![NodeData::LanguageItem(LanguageItem {
+                id: cx.ids.next_id(),
+                language: text_of(&lang, &language),
+                level: text_of(&lang, &level),
+            })],
+        },
+        NewContent::Item { section, text } => Insertion {
+            label: "Add item",
+            parent: body(section),
+            nodes: vec![NodeData::Item(Item {
+                id: cx.ids.next_id(),
+                text: text_of(&lang, &text),
+            })],
+        },
+        NewContent::Contact(contact) => Insertion {
+            label: "Add contact",
+            parent: ParentRef::Contacts,
+            nodes: vec![contact_node(cx, contact)],
+        },
+    }
+}
+
+fn insert(cx: &mut Context<'_>, content: NewContent, index: Option<usize>) -> Result<Prepared> {
+    let Insertion {
+        label,
+        parent,
+        nodes,
+    } = insertion(cx, content);
+    let len = list_len(cx.resume, &parent).ok_or_else(|| {
+        SessionError::NotApplicable("content cannot be added to that node".to_owned())
+    })?;
+    let first = index.unwrap_or(len);
+    let created: Vec<NodeId> = nodes.iter().map(|n| n.id().clone()).collect();
+    let mut ops = Vec::new();
+    for (offset, node) in nodes.into_iter().enumerate() {
+        ops.extend(insert_in_version(
+            cx.resume,
+            cx.version,
+            parent.clone(),
+            first + offset,
+            node,
+        ));
+    }
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    let mut edit = Edit::new(label, ops).creating(created);
+    edit.affected = edit.created.len();
+    Ok(Prepared::of(edit))
+}
+
+fn step(cx: &Context<'_>, node: NodeId, down: bool) -> Result<Prepared> {
+    let place = place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
+    let index = if down {
+        if place.index + 1 >= place.len {
+            return Ok(Prepared::unchanged());
+        }
+        place.index + 1
+    } else {
+        let Some(index) = place.index.checked_sub(1) else {
+            return Ok(Prepared::unchanged());
+        };
+        index
+    };
+    Ok(Prepared::of(Edit::new(
+        format!("Move {}", noun(place.kind)),
+        vec![Op::Move {
+            node,
+            parent: place.parent,
+            index,
+        }],
+    )))
+}
+
+fn move_to(
+    cx: &Context<'_>,
+    node: NodeId,
+    parent: Option<ParentRef>,
+    index: usize,
+) -> Result<Prepared> {
+    let place = place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
+    let parent = parent.unwrap_or_else(|| place.parent.clone());
+    if parent == place.parent && index == place.index {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(
+        format!("Move {}", noun(place.kind)),
+        vec![Op::Move {
+            node,
+            parent,
+            index,
+        }],
+    )))
+}
+
+fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {
+    let kind = includable_kind(cx.resume, &node)
+        .ok_or_else(|| SessionError::NotApplicable(format!("{node} cannot be hidden")))?;
+    let version = cx
+        .resume
+        .version(cx.version)
+        .ok_or_else(|| SessionError::UnknownVersion(cx.version.clone()))?;
+    let mut targets = Vec::new();
+    if included {
+        targets.extend(
+            includable_ancestors(cx.resume, &node)
+                .into_iter()
+                .filter(|id| version.excluded.contains(id)),
+        );
+    }
+    targets.push(node);
+    let ops: Vec<Op> = targets
+        .into_iter()
+        .filter(|id| version.excluded.contains(id) == included)
+        .map(|id| Op::SetIncluded {
+            version: cx.version.clone(),
+            node: id,
+            included,
+        })
+        .collect();
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    let verb = if included { "Show" } else { "Hide" };
+    Ok(Prepared::of(Edit::new(
+        format!("{verb} {}", noun(kind)),
+        ops,
+    )))
+}
+
+fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {
+    let version = cx
+        .resume
+        .version(cx.version)
+        .ok_or_else(|| SessionError::UnknownVersion(cx.version.clone()))?;
+    let design = &version.design;
+    let mut changed: Vec<&'static str> = Vec::new();
+    let mut out = VersionPatch::default();
+    macro_rules! field {
+        ($name:ident, $label:expr) => {
+            if let Some(value) = &patch.$name
+                && *value != design.$name
+            {
+                out.$name = Some(value.clone());
+                changed.push($label);
+            }
+        };
+    }
+    field!(theme, "Change theme");
+    field!(accent, "Change accent");
+    field!(page, "Change page size");
+    field!(density, "Change density");
+    field!(font, "Change font");
+    field!(fit_to_one_page, "Fit to one page");
+    field!(photo_visible, "Change photo");
+    let label = match changed.as_slice() {
+        [] => return Ok(Prepared::unchanged()),
+        [one] => (*one).to_owned(),
+        _ => "Change design".to_owned(),
+    };
+    let accent_only = changed == ["Change accent"];
+    let mut edit = Edit::new(
+        label,
+        vec![Op::SetVersion {
+            version: cx.version.clone(),
+            patch: out,
+        }],
+    );
+    if accent_only {
+        edit = edit.coalescing(CoalesceKey::new(format!("accent:{}", cx.version)));
+    }
+    Ok(Prepared::of(edit))
+}
+
+fn fit(cx: &Context<'_>) -> Result<Prepared> {
+    let job = cx
+        .resume
+        .version(cx.version)
+        .ok_or_else(|| SessionError::UnknownVersion(cx.version.clone()))?
+        .job
+        .as_ref()
+        .filter(|job| !job.text.trim().is_empty())
+        .ok_or(SessionError::NoJobText)?;
+    let matched = match_job(&job.text, cx.resume, cx.version, cx.lang);
+    let ops = fit_to_job(cx.resume, cx.version, &matched);
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new("Fit to the job", ops)))
+}
+
+fn apply_proposal(ops: Vec<Op>, accepted: usize, proposed: usize, source: &str) -> Prepared {
+    if ops.is_empty() {
+        return Prepared::unchanged();
+    }
+    let mut edit = Edit::new("Agent changes", ops);
+    edit.snapshot_before = Some(SnapshotBefore {
+        reason: SnapshotReason::AgentChanges,
+        detail: format!("{accepted} of {proposed} changes from {source}"),
+    });
+    Prepared::of(edit)
+}

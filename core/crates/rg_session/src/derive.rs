@@ -1,0 +1,110 @@
+//! Deriving the page and the check of a version from the document: theme, layout, report.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use jiff::Timestamp;
+use rg_check::{CheckReport, LayoutFacts, check_at, check_layout};
+use rg_fonts::Family;
+use rg_layout::{Layout, LayoutOptions, Layouter};
+use rg_model::{
+    Accent, AccentName, Density, FontChoice, LangTag, NodeId, Resume, ThemeRef, VersionDesign,
+    resolve,
+};
+use rg_theme::{Color, Theme, builtin, builtin_by_id};
+
+use crate::time::today;
+
+/// The font context of the layout, shared by the sessions of a workspace: registering the
+/// bundled fonts is the expensive part of laying out, so it happens once.
+pub(crate) type SharedLayouter = Arc<Mutex<Layouter>>;
+
+pub(crate) fn new_layouter() -> SharedLayouter {
+    Arc::new(Mutex::new(Layouter::new()))
+}
+
+/// The theme a version's design asks for: the theme itself, then its font, accent and density.
+/// A custom theme that cannot be read, or a built-in id that no longer exists, falls back to
+/// the first built-in theme (Standard) so the page always shows.
+pub(crate) fn theme_for(design: &VersionDesign) -> Theme {
+    let base = match &design.theme {
+        ThemeRef::Builtin(id) => builtin_by_id(id).cloned(),
+        ThemeRef::Custom(value) => custom_theme(value),
+    }
+    .unwrap_or_else(standard_theme);
+    let mut theme = base;
+    if let FontChoice::Family(name) = &design.font
+        && let Some(family) = Family::parse(name)
+    {
+        theme = theme.with_font_family(family);
+    }
+    if let Some(accent) = accent_of(&design.accent) {
+        theme = theme.with_accent(accent);
+    }
+    let density = match design.density {
+        rg_model::Density::Regular => rg_theme::Density::Regular,
+        Density::Compact => rg_theme::Density::Compact,
+    };
+    theme.with_density(density)
+}
+
+/// Reads a custom theme: a theme file (`{"format_version", "theme"}`) or a bare theme.
+pub(crate) fn custom_theme(value: &serde_json::Value) -> Option<Theme> {
+    Theme::from_file_json(&value.to_string()).ok().or_else(|| {
+        let theme: Theme = serde_json::from_value(value.clone()).ok()?;
+        theme.validate().ok().map(|()| theme)
+    })
+}
+
+fn standard_theme() -> Theme {
+    // The built-in themes are embedded and tested to parse; `standard` is the first one.
+    builtin()
+        .first()
+        .cloned()
+        .expect("the built-in themes are embedded")
+}
+
+fn accent_of(accent: &Accent) -> Option<rg_theme::Accent> {
+    match accent {
+        Accent::ThemeDefault => None,
+        Accent::Named(AccentName::Violet) => Some(rg_theme::Accent::Violet),
+        Accent::Named(AccentName::Blue) => Some(rg_theme::Accent::Blue),
+        Accent::Named(AccentName::Teal) => Some(rg_theme::Accent::Teal),
+        Accent::Named(AccentName::Orange) => Some(rg_theme::Accent::Orange),
+        Accent::Custom(hex) => Color::parse(hex).ok().map(rg_theme::Accent::Custom),
+    }
+}
+
+/// Lays out `version` of `resume` in `lang` with its own design.
+pub(crate) fn layout_version(
+    layouter: &SharedLayouter,
+    resume: &Resume,
+    version: &NodeId,
+    lang: &LangTag,
+) -> Layout {
+    let resolved = resolve(resume, version, lang);
+    let theme = theme_for(&resolved.design);
+    let options = LayoutOptions::for_resume(&resolved);
+    layouter
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .layout(&resolved, &theme, resolved.design.page, &options)
+}
+
+/// The screening check of a version including what the layout adds.
+pub(crate) fn check_version(
+    resume: &Resume,
+    version: &NodeId,
+    lang: &LangTag,
+    now: Timestamp,
+    layout: &rg_layout::LayoutReport,
+) -> CheckReport {
+    let mut report = check_at(resume, version, lang, today(now));
+    check_layout(
+        &mut report,
+        &LayoutFacts {
+            pages: layout.pages,
+            overflowing_fields: layout.overflowing_fields.clone(),
+        },
+    );
+    report
+}
