@@ -2,6 +2,7 @@ import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// The Rust core as the application sees it.
@@ -21,6 +22,14 @@ abstract interface class ResumeCore {
 
   /// The bundled font families a version can use.
   Future<List<String>> bundledFonts();
+
+  /// Reads a phone number typed into a contact: what the field shows and what is stored. A
+  /// number without a country code is read in [region] (an ISO 3166 code).
+  PhoneInputView readPhone(String text, {String? region});
+
+  /// Terms of the vocabulary that start with [prefix] or have a word that does, at most
+  /// [limit]: the suggestions of a tag input.
+  List<SuggestionView> suggestTerms(String prefix, {int limit = 6});
 }
 
 /// The data folder with its resumes.
@@ -99,9 +108,64 @@ abstract interface class CoreSession {
   /// [field] as the open version shows it, or `null` when it is not shown.
   EditableFieldView? editableField(String field);
 
+  /// The text fields of the open version in the order Tab visits them, empty ones included.
+  List<String> fieldOrder();
+
   /// Names the field being edited (or `null`). The page keeps a line for it while it is empty,
   /// so the caret has a place; read the page again after changing it.
   void setEditingField(String? field);
+
+  /// Copies an entry below itself; the change names the copy in `created`.
+  Future<ChangeView> duplicate(String nodeId);
+
+  /// Moves a node in front of [before], a node of the same list, or to the end of the list.
+  Future<ChangeView> moveBefore(String nodeId, String? before);
+
+  /// Adds a section of [kind] right below the section [after] (the end when `null`).
+  Future<ChangeView> insertSection(SectionKindView kind, {String? after});
+
+  /// Adds an empty entry, skill group, language or item to a section right below [after] (a
+  /// node of it; the end when `null`); the change names it in `created`.
+  Future<ChangeView> addToSection(String sectionId, {String? after});
+
+  /// Adds a tag to the line of [owner]: a skill to a group, a keyword to an entry, an item to a
+  /// section.
+  Future<ChangeView> addTag(
+    String owner,
+    TagKindView kind,
+    String text, {
+    int? index,
+  });
+
+  /// Adds a contact; `null` when a phone number is not a valid number yet.
+  Future<ChangeView?> addContact(ContactInput input);
+
+  /// Sets the value of a contact; `null` when a phone number is not a valid number yet.
+  Future<ChangeView?> setContact(String contactId, ContactInput input);
+
+  /// Turns a contact into another kind; `null` when a phone number is not valid yet.
+  Future<ChangeView?> replaceContact(String contactId, ContactInput input);
+
+  /// Types a date of an entry; something that is not a date stays a draft.
+  Future<ChangeView> setDate(String entryId, DateFieldView field, String text);
+
+  /// Shows the items of a section in a row or as bullets.
+  Future<ChangeView> setItemsInRow(String sectionId, {required bool inRow});
+
+  /// The sections, entries and bullets on the pages and the text column of each page.
+  PageBlocksView pageBlocks();
+
+  /// The dates of an entry and what was typed that is not a date yet.
+  EntryDatesView entryDates(String entryId);
+
+  /// A contact, or `null` when it does not exist.
+  ContactView? contact(String contactId);
+
+  /// The line of tags that holds or is owned by [nodeId].
+  TagLineView? tagLine(String nodeId);
+
+  /// The settings of a section.
+  SectionInfoView? sectionInfo(String sectionId);
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded(String nodeId, {required bool included});

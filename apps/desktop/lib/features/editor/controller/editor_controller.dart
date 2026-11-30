@@ -85,7 +85,7 @@ class EditorController extends AsyncNotifier<EditorState> {
   /// call has returned (typing waits for the page, not for the status bar). Returns `null`
   /// when no resume is open.
   Future<ChangeView?> edit(
-    Future<ChangeView> Function(CoreSession session) intent, {
+    Future<ChangeView?> Function(CoreSession session) intent, {
     String? Function(ChangeView change)? focusAfter,
     bool viewsLater = false,
   }) => _edit(intent, focusAfter: focusAfter, viewsLater: viewsLater);
@@ -143,7 +143,7 @@ class EditorController extends AsyncNotifier<EditorState> {
   Future<void> redo() => _edit((session) => session.redo());
 
   Future<ChangeView?> _edit(
-    Future<ChangeView> Function(CoreSession) intent, {
+    Future<ChangeView?> Function(CoreSession) intent, {
     String? Function(ChangeView change)? focusAfter,
     bool viewsLater = false,
   }) async {
@@ -154,6 +154,7 @@ class EditorController extends AsyncNotifier<EditorState> {
       final current = _current;
       if (current == null) return;
       final change = await intent(current.session);
+      if (change == null) return;
       done = change;
       if (focusAfter != null) {
         current.session.setEditingField(focusAfter(change));

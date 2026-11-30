@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:rg_page/rg_page.dart';
 
 import '../model/page_editing_state.dart';
@@ -16,6 +17,10 @@ final class PageTextGeometry {
 
   /// Space between the text of the active field and its outline, in points.
   static const double blockPadding = 3;
+
+  /// The page the first line of [field] is on.
+  int? pageOf(String field) =>
+      _session.caretRect(TextTargetView(reference: field), 0)?.page;
 
   /// The index in [text] of [field] nearest to [point] on [page]: the position under it, or,
   /// outside the text, the nearest line's end, or the start or the end of the field.
@@ -112,14 +117,15 @@ final class PageTextGeometry {
   }
 
   /// The caret, the selection, the composing range and the block outline of [field] for
-  /// [value], as the core has laid the text out.
+  /// [value], as the core has laid the text out. With [wide] the outline spans the text column
+  /// of its page, as the design draws a bullet or a paragraph being edited.
   ({
     PageRect? caret,
     List<PageRect> selection,
     List<PageRect> composing,
     List<PageRect> blocks,
   })
-  rects(String field, TextEditingValue value) {
+  rects(String field, TextEditingValue value, {bool wide = false}) {
     final text = value.text;
     final target = TextTargetView(reference: field);
     int bytes(int unit) => Utf8Offsets.fromUnit(text, unit);
@@ -143,7 +149,10 @@ final class PageTextGeometry {
       composing: composingNow
           ? range(composing.start, composing.end)
           : const [],
-      blocks: _blocks(lines.isEmpty && caret != null ? [caret] : lines),
+      blocks: _blocks(
+        lines.isEmpty && caret != null ? [caret] : lines,
+        wide: wide,
+      ),
     );
   }
 
@@ -169,7 +178,7 @@ final class PageTextGeometry {
   }
 
   /// One rectangle per page around [lines], a little larger than the text.
-  List<PageRect> _blocks(List<PageRect> lines) {
+  List<PageRect> _blocks(List<PageRect> lines, {required bool wide}) {
     final byPage = <int, Rect>{};
     for (final line in lines) {
       final rect = byPage[line.page];
@@ -177,9 +186,21 @@ final class PageTextGeometry {
           ? line.rect
           : rect.expandToInclude(line.rect);
     }
+    final columns = wide ? _session.pageBlocks().columns : const <ColumnView>[];
     return [
       for (final MapEntry(:key, :value) in byPage.entries)
-        PageRect(key, value.inflate(blockPadding)),
+        PageRect(
+          key,
+          (key < columns.length && columns[key].right > columns[key].left
+                  ? Rect.fromLTRB(
+                      columns[key].left,
+                      value.top,
+                      columns[key].right,
+                      value.bottom,
+                    )
+                  : value)
+              .inflate(blockPadding),
+        ),
     ];
   }
 

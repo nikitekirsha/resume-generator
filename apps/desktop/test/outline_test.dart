@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/view/page_canvas.dart';
 import 'package:resume_generator/features/outline/view/outline_panel.dart';
+import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -179,17 +180,48 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('Add section does nothing yet', (tester) async {
-    final core = FakeResumeCore();
-    await pumpApp(tester, core);
+  testWidgets(
+    'Add section opens the menu of sections and adds the one chosen',
+    (tester) async {
+      final core = FakeResumeCore();
+      await pumpApp(tester, core);
 
-    await tester.tap(_inOutline(find.text('Add section')));
-    await settle(tester);
+      await tester.tap(_inOutline(find.text('Add section')));
+      await settle(tester);
+      expect(find.text('Find a section'), findsOneWidget);
+      for (final label in const [
+        'Projects',
+        'Certifications',
+        'Publications and talks',
+        'Volunteering',
+        'Awards',
+        'Text block',
+        'List of items',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byType(AddSectionMenu),
+            matching: find.text(label),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
 
-    expect(core.session.calls.where((call) => call != 'flushIfDue'), isEmpty);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AddSectionMenu),
+          matching: find.text('Awards'),
+        ),
+      );
+      await settle(tester);
 
-    await closeApp(tester);
-  });
+      expect(core.session.calls, contains('insertSection awards null'));
+      expect(find.text('Find a section'), findsNothing);
+
+      await closeApp(tester);
+    },
+  );
 
   testWidgets('closing the outline leaves a rail with one icon per row', (
     tester,

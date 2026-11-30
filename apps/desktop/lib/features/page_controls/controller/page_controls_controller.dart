@@ -1,0 +1,443 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/views.dart';
+import 'package:rg_page/rg_page.dart';
+import 'package:rg_ui/rg_ui.dart';
+
+import '../model/page_blocks.dart';
+import '../model/page_picker.dart';
+import 'page_controls_state.dart';
+
+/// The on-page controls.
+final pageControlsProvider =
+    NotifierProvider<PageControlsController, PageControlsState>(
+      PageControlsController.new,
+    );
+
+/// What the page offers besides typing: the handle and the toolbar of the block under the
+/// pointer, the pickers for dates, contacts, tags and section settings, and dragging blocks.
+///
+/// Every change goes to the core as an intent through [EditorController.edit]; nothing here
+/// mutates the document.
+class PageControlsController extends Notifier<PageControlsState> {
+  @override
+  PageControlsState build() {
+    ref.listen(
+      editorControllerProvider.select((editor) => editor.value?.scene),
+      (_, _) => refreshBlocks(),
+    );
+    return PageControlsState(blocks: _readBlocks());
+  }
+
+  CoreSession? get _session =>
+      ref.read(editorControllerProvider).value?.session;
+
+  EditorController get _editor => ref.read(editorControllerProvider.notifier);
+
+  PageBlocks _readBlocks() {
+    final session = _session;
+    return session == null
+        ? PageBlocks.empty
+        : PageBlocks.of(session.pageBlocks());
+  }
+
+  /// Reads the blocks of the current pages again.
+  void refreshBlocks() {
+    final blocks = _readBlocks();
+    final hovered = state.hovered;
+    state = state.copyWith(
+      blocks: blocks,
+      hovered: hovered == null ? null : _stillThere(blocks, hovered),
+      clearHovered: hovered == null || _stillThere(blocks, hovered) == null,
+    );
+  }
+
+  PageBlock? _stillThere(PageBlocks blocks, PageBlock block) =>
+      blocks.allOf(block.node).where((b) => b.page == block.page).firstOrNull;
+
+  // ---------------------------------------------------------------------------------------
+  // Hover
+
+  bool _claimed = false;
+
+  /// A control of the page took the pointer press that is being dispatched, so the page must
+  /// not treat it as a click on the text beneath.
+  void claimPointer() => _claimed = true;
+
+  /// Whether a control claimed the press since the last call; forgets the claim.
+  bool takePointerClaim() {
+    final claimed = _claimed;
+    _claimed = false;
+    return claimed;
+  }
+
+  /// The pointer is at [point] of page [page].
+  void hover(int page, Offset point) {
+    if (state.picker != null || state.drag != null) return;
+    final block = state.blocks.at(page, point);
+    if (block == state.hovered) return;
+    state = state.copyWith(hovered: block, clearHovered: block == null);
+  }
+
+  /// The pointer left the page.
+  void leave() {
+    if (state.picker != null || state.drag != null || state.hovered == null) {
+      return;
+    }
+    state = state.copyWith(clearHovered: true);
+  }
+
+  /// The block of [node] on its first page.
+  PageBlock? blockOf(String node) => state.blocks.of(node);
+
+  /// The block the toolbar acts on: the hovered one's entry or section.
+  PageBlock? get target {
+    final hovered = state.hovered;
+    return hovered == null ? null : state.blocks.targetOf(hovered);
+  }
+
+  /// The block the keyboard shortcuts act on: the block of the field being edited, else the
+  /// hovered one.
+  PageBlock? get activeTarget {
+    final field = ref.read(pageEditingProvider).active?.field;
+    if (field != null) {
+      final node = field.split('.').first;
+      final block = state.blocks.of(node);
+      if (block != null) return state.blocks.targetOf(block);
+    }
+    return target;
+  }
+
+  String get _versionName =>
+      ref
+          .read(editorControllerProvider)
+          .value
+          ?.views
+          .outline
+          .versions
+          .where((version) => version.open)
+          .firstOrNull
+          ?.name ??
+      '';
+
+  /// The name of the open version, for "Hide in “Senior” only".
+  String get versionName => _versionName;
+
+  // ---------------------------------------------------------------------------------------
+  // Toolbar and handle
+
+  /// Moves the block one place up or down.
+  Future<void> move(PageBlock block, {required bool down}) =>
+      _editor.edit((session) {
+        return down ? session.moveDown(block.node) : session.moveUp(block.node);
+      });
+
+  /// Hides the block in the open version.
+  Future<void> hide(PageBlock block) {
+    state = state.copyWith(clearHovered: true);
+    return _editor.edit(
+      (session) => session.setIncluded(block.node, included: false),
+    );
+  }
+
+  /// Copies the entry below itself and starts editing its title.
+  Future<void> duplicate(PageBlock block) async {
+    if (block.kind != PageBlockKind.entry) return;
+    final change = await _editor.edit(
+      (session) => session.duplicate(block.node),
+    );
+    _afterBlocksChanged(change, field: 'title');
+  }
+
+  /// What the delete dialog calls [block]: "Senior Data Engineer · Northwind Logistics".
+  String describe(PageBlock block) {
+    final session = _session;
+    if (session == null) return '';
+    String text(String field) =>
+        session.editableField('${block.node}.$field')?.text.trim() ?? '';
+    final parts = switch (block.kind) {
+      PageBlockKind.section => [text('section_title')],
+      _ => [text('title'), text('organization')],
+    }..removeWhere((part) => part.isEmpty);
+    return parts.join(' · ');
+  }
+
+  /// Asks, then deletes the entry or section from every version.
+  Future<void> confirmDelete(BuildContext context, PageBlock block) async {
+    if (block.kind != PageBlockKind.entry &&
+        block.kind != PageBlockKind.section) {
+      return;
+    }
+    final noun = block.kind == PageBlockKind.entry ? 'entry' : 'section';
+    final name = describe(block);
+    final confirmed = await showRgConfirmDialog(
+      context,
+      title: 'Delete this $noun?',
+      message: name.isEmpty
+          ? 'It disappears from every version. You can undo this with ⌘Z.'
+          : '“$name” disappears from every version. You can undo this with ⌘Z.',
+      confirmLabel: 'Delete',
+      kind: RgConfirmKind.danger,
+    );
+    if (!confirmed) return;
+    await ref.read(pageEditingProvider.notifier).stopEditing();
+    state = state.copyWith(clearHovered: true);
+    await _editor.edit((session) => session.removeNode(block.node));
+  }
+
+  /// The handle's plus: a bullet gets a new bullet below it, an entry a new entry, a section
+  /// a menu of sections to add.
+  Future<void> addBelow(PageBlock block) async {
+    switch (block.kind) {
+      case PageBlockKind.bullet:
+        final change = await _editor.edit(
+          (session) =>
+              session.insertBullet(block.node, BulletPlacementView.after, ''),
+        );
+        _afterBlocksChanged(change, field: 'bullet');
+      case PageBlockKind.entry:
+        await addTo(block.section, after: block.node);
+      case PageBlockKind.section:
+        state = state.copyWith(
+          picker: AddSectionPicker(
+            page: block.page,
+            anchor: block.rect,
+            after: block.node,
+          ),
+        );
+      case PageBlockKind.contacts:
+        break;
+    }
+  }
+
+  /// Adds an empty entry, group, language or item to [section] below [after] (at the end
+  /// without it) and starts editing it.
+  Future<void> addTo(String section, {String? after}) async {
+    final body = state.blocks.of(section)?.body;
+    final change = await _editor.edit(
+      (session) => session.addToSection(section, after: after),
+    );
+    _afterBlocksChanged(
+      change,
+      field: switch (body) {
+        BodyKindView.skillGroups => 'group_label',
+        BodyKindView.languages => 'language',
+        BodyKindView.items => 'item',
+        _ => 'title',
+      },
+    );
+  }
+
+  /// Adds a section of [kind] below [after] and starts editing it when it is prose.
+  Future<void> insertSection(SectionKindView kind, {String? after}) async {
+    closePicker();
+    final change = await _editor.edit(
+      (session) => session.insertSection(kind, after: after),
+    );
+    if (kind == SectionKindView.textBlock) {
+      _afterBlocksChanged(change, field: 'prose');
+    }
+  }
+
+  void _afterBlocksChanged(ChangeView? change, {required String field}) {
+    final created = change?.created.firstOrNull;
+    if (created == null) return;
+    unawaited(
+      ref.read(pageEditingProvider.notifier).startEditing('$created.$field'),
+    );
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // Dragging
+
+  /// The grip of [block] was pressed.
+  void startDrag(PageBlock block) {
+    state = state.copyWith(
+      drag: BlockDrag(block: block, before: null),
+      hovered: block,
+    );
+    unawaited(ref.read(pageEditingProvider.notifier).stopEditing());
+  }
+
+  /// The grip is dragged to [point] of page [page]: the drop goes in front of the first
+  /// sibling whose middle is below the pointer.
+  void dragTo(int page, Offset point) {
+    final drag = state.drag;
+    if (drag == null) return;
+    final siblings = state.blocks
+        .siblings(drag.block)
+        .where((block) => block.node != drag.block.node)
+        .toList();
+    PageBlock? before;
+    for (final sibling in siblings) {
+      final below =
+          sibling.page > page ||
+          (sibling.page == page && sibling.rect.center.dy > point.dy);
+      if (below) {
+        before = sibling;
+        break;
+      }
+    }
+    final last = siblings.lastOrNull;
+    final line = before != null
+        ? Rect.fromLTWH(before.rect.left, before.rect.top, before.rect.width, 0)
+        : last == null
+        ? null
+        : Rect.fromLTWH(last.rect.left, last.rect.bottom, last.rect.width, 0);
+    state = state.copyWith(
+      drag: BlockDrag(
+        block: drag.block,
+        before: before,
+        indicator: line,
+        indicatorPage: before?.page ?? last?.page ?? drag.block.page,
+      ),
+    );
+  }
+
+  /// The grip was released: the block goes where the indicator is.
+  Future<void> drop() async {
+    final drag = state.drag;
+    state = state.copyWith(clearDrag: true);
+    if (drag == null) return;
+    await _editor.edit(
+      (session) => session.moveBefore(drag.block.node, drag.before?.node),
+    );
+  }
+
+  /// The drag was cancelled.
+  void cancelDrag() => state = state.copyWith(clearDrag: true);
+
+  // ---------------------------------------------------------------------------------------
+  // Pickers
+
+  /// Opens [picker] and stops editing text.
+  void open(PagePicker picker) {
+    unawaited(ref.read(pageEditingProvider.notifier).stopEditing());
+    state = state.copyWith(picker: picker);
+  }
+
+  /// Closes the open picker.
+  void closePicker() {
+    if (state.picker != null) state = state.copyWith(clearPicker: true);
+  }
+
+  /// A click on a value of the page (dates, email, phone, link): opens its picker at the run.
+  bool openValue(
+    int page,
+    String node,
+    ValueKindView kind,
+    SceneDocument scene,
+  ) {
+    final rect = SceneRuns.boundsOfValue(scene, page, node, kind);
+    if (rect == null) return false;
+    open(
+      kind == ValueKindView.dates
+          ? DatesPicker(entry: node, page: page, anchor: rect)
+          : ContactPicker(contact: node, page: page, anchor: rect),
+    );
+    return true;
+  }
+
+  /// A click on a skill, keyword or list item: turns its line into tags. Returns whether the
+  /// field belongs to a line of tags.
+  bool openTagsFor(String field, int page, SceneDocument scene) {
+    final session = _session;
+    if (session == null) return false;
+    final node = field.split('.').first;
+    final line = session.tagLine(node);
+    if (line == null) return false;
+    if (line.kind == TagKindView.items &&
+        session.sectionInfo(_sectionOf(node) ?? '')?.itemsInRow == false) {
+      return false;
+    }
+    final ids = {line.owner, for (final tag in line.tags) tag.id};
+    final rect = SceneRuns.boundsOfNodes(scene, page, ids);
+    if (rect == null) return false;
+    open(TagsPicker(node: node, page: page, anchor: rect));
+    return true;
+  }
+
+  String? _sectionOf(String node) => state.blocks.of(node)?.section;
+
+  /// The section settings of [section], opened at its title.
+  void openSectionSettings(PageBlock section) => open(
+    SectionSettingsPicker(
+      section: section.node,
+      page: section.page,
+      anchor: Rect.fromLTWH(section.rect.right - 24, section.rect.top, 24, 24),
+    ),
+  );
+
+  /// Adds a contact: opens the contact popover for a new one below the contact line.
+  void openAddContact(PageBlock contacts) => open(
+    ContactPicker(
+      page: contacts.page,
+      anchor: Rect.fromLTWH(
+        contacts.rect.right - 24,
+        contacts.rect.top,
+        24,
+        contacts.rect.height,
+      ),
+    ),
+  );
+}
+
+/// Finds the rectangles of runs on a scene.
+abstract final class SceneRuns {
+  /// The rectangle around the runs of the value [kind] of [node] on [page], in points.
+  static Rect? boundsOfValue(
+    SceneDocument scene,
+    int page,
+    String node,
+    ValueKindView kind,
+  ) => _bounds(scene, page, (target) {
+    if (target is! SceneValueTarget || target.node != node) return false;
+    return target.value.name == kind.name;
+  });
+
+  /// The rectangle around the runs that show a field or a value of any of [nodes] on [page].
+  static Rect? boundsOfNodes(
+    SceneDocument scene,
+    int page,
+    Set<String> nodes,
+  ) => _bounds(scene, page, (target) {
+    final node = switch (target) {
+      SceneFieldTarget(:final field) => field.split('.').first,
+      SceneValueTarget(:final node) => node,
+    };
+    return nodes.contains(node);
+  });
+
+  static Rect? _bounds(
+    SceneDocument scene,
+    int page,
+    bool Function(SceneSourceTarget target) wanted,
+  ) {
+    if (page >= scene.pages.length) return null;
+    Rect? found;
+    for (final item in scene.pages[page].items) {
+      if (item is! SceneText) continue;
+      final target = item.source?.target;
+      if (target == null || !wanted(target)) continue;
+      final left = item.glyphs.isEmpty ? item.origin.dx : item.glyphs.first.x;
+      final right = item.glyphs.isEmpty
+          ? item.origin.dx
+          : item.glyphs.last.x + item.glyphs.last.advance;
+      final rect = Rect.fromLTRB(
+        left,
+        item.origin.dy - item.ascent,
+        right,
+        item.origin.dy + item.descent,
+      );
+      found = found == null ? rect : found.expandToInclude(rect);
+    }
+    return found;
+  }
+}

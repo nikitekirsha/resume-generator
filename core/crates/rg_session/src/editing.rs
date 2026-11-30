@@ -67,6 +67,23 @@ impl Session {
         })
     }
 
+    /// The text fields of the open version in reading order, empty ones included, which is the
+    /// order Tab visits them. Section titles and the keywords label are left out: they are
+    /// shown by default text or only when the section has keywords.
+    pub fn field_order(&self) -> Vec<FieldRef> {
+        resolve(&self.resume, &self.version, &self.lang)
+            .texts()
+            .into_iter()
+            .map(|text| text.field.clone())
+            .filter(|field| {
+                !matches!(
+                    field.field,
+                    FieldKind::SectionTitle | FieldKind::KeywordsLabel
+                )
+            })
+            .collect()
+    }
+
     /// The default title the page shows for a section whose title is not set.
     fn generated_text(&mut self, field: &FieldRef) -> Option<String> {
         if field.field != FieldKind::SectionTitle {

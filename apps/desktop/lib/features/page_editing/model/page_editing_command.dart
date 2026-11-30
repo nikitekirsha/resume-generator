@@ -3,6 +3,9 @@ import 'package:rg_ui/rg_ui.dart';
 
 /// What a key does while a field is being edited.
 enum PageEditingCommand {
+  /// ⇧⌘O: make the text the open version's own, or go back to the shared text.
+  toggleOwnText,
+
   /// Esc: stop editing.
   stopEditing,
 
@@ -237,6 +240,12 @@ abstract final class PageEditingKeymap {
       LogicalKeyboardKey.keyV,
       PageEditingCommand.paste,
       primary: true,
+    ),
+    PageEditingBinding(
+      LogicalKeyboardKey.keyO,
+      PageEditingCommand.toggleOwnText,
+      primary: true,
+      shift: true,
     ),
     PageEditingBinding(
       LogicalKeyboardKey.keyZ,

@@ -308,9 +308,11 @@ counter of the paste dialog.
 - **An empty field being edited** has no text on the page, so it would have no line and no
   caret. The session lays the page out with `LayoutOptions::editing` set to that field: layout
   keeps a line as tall as one of its text and an empty text run with the field as its source
-  (`range 0..0`). Exports never set it. The place is kept for name, headline, prose, title,
-  organization, place, description and bullets; an emptied title that still has an organization
-  on its line has none, and the caret is not drawn until the title has text again.
+  (`range 0..0`). Exports never set it. The place is kept for every text field: name, headline,
+  prose, title, organization, place, description, bullets, group labels, skills, keywords, items
+  and the language and level of a language. When the field shares its line with other text (the
+  title beside its organization, an empty skill in a row) the layout puts the empty run right
+  after the run before it, since the shaper makes no run for a segment without text.
 - **The editing loop** (`apps/desktop/lib/features/page_editing/`, owned by
   `PageEditingController`): the platform's text input (a `DeltaTextInputClient`) and the keys the
   editor handles itself change a local `TextEditingValue` at once. The latest text is sent to the
@@ -337,10 +339,35 @@ counter of the paste dialog.
   step); Tab and Shift+Tab visit the text fields on the page in reading order; Esc stops;
   Return in a field that is not a bullet stops, Shift+Return is a line break in prose and
   descriptions. ⌘Z and ⇧⌘Z are the core's history, also while editing.
-  The shortcuts dialog and ⌘D / ⌘⌫ are not built yet.
-- **Pickers** (dates, tags, phone, places, languages) are Flutter popovers anchored to field
-  rectangles; parsing and formatting live in the core (`rg_model::input`: dates, phone via the
-  `phonenumber` crate).
+  ⇧⌘O makes the text of the field the open version's own, or gives it back to the shared one.
+  Tab and Shift+Tab visit the fields in the order the core gives (`field_order`, empty fields
+  included). The shortcuts dialog is not built yet.
+- **Blocks and controls** (`apps/desktop/lib/features/page_controls/`, owned by
+  `PageControlsController`). The core says where things are: `page_blocks` (rg_session
+  `blocks.rs`) turns the runs of the laid-out page into one rectangle per section, entry,
+  bullet and the contact line, across the text column, with the column of each page. Dart does
+  not guess structure from text. `PageBlocks` finds the innermost block under the pointer (the
+  room of the handle left of the column counts), the entry a bullet is in and the blocks of one
+  list. The layer in each page's overlay (`PageControlsLayer`) shows the dashed outline, the
+  block handle (plus: add below; grip: drag, drop line, `MoveBefore`), the toolbar (move, hide
+  in this version, duplicate or section settings, delete, add) and the "+" of the contact line;
+  a control claims the press (`PointerClaim`) so the page does not start editing the text under
+  it. Delete asks with the confirm dialog and is one undo step; ⌘D duplicates and ⌘⌫ deletes the
+  entry being edited or under the pointer (while a field is edited ⌘⌫ still deletes to the line
+  start). The same intents serve the keyboard, the toolbar and the outline.
+- **Pickers** are opened by `PageControlsController` from a click on the page and anchored to the
+  rectangle of the runs: a click on dates, email, phone or link (values) opens the date or the
+  contact popover; a click on a skill, keyword or list item shown in a row turns its line into
+  tags (`TagEditor`, suggestions from `rg_check::search_vocabulary`, "Add “py” as new"); the
+  toolbar opens the section settings; the handle of a section and the outline's "Add section"
+  open the menu of sections (always into the open version only). Dates are typed in two fields
+  next to the month grid and go to the core on every key; text that is not a date stays a draft
+  and the status reads "Unsaved changes". Phones are read by `rg_model::parse_phone_input` in the
+  region of the system's locale (`phoneRegionProvider`) and shown internationally as you type.
+  The parsing and formatting stay in the core; the popovers only show them.
+- **Own text**: while the field being edited is the version's own, a chip over it says so and
+  "Back to shared" sets the own text empty, which makes the version use the shared one again.
+  Photo editing is not built (nothing is rendered for it yet).
 
 ## Persistence
 
@@ -395,7 +422,8 @@ counter of the paste dialog.
   `lib/features/editor/` (`EditorController`, `EditorUiController`, the canvas), `lib/features/page_editing/` (editing text
   on the page: `PageEditingController`, the key table, the text input client, the page surface and
   the keyboard hints), `lib/features/outline/`
-  (outline and its closed rail), `lib/features/inspector/` (Design, Content, Check and Agent tabs)
+  (outline and its closed rail), `lib/features/page_controls/` (block geometry, handle, toolbar,
+  pickers), `lib/features/inspector/` (Design, Content, Check and Agent tabs)
   and `lib/shell/` (title bar, status bar, shortcuts, `AppShell`); the generated bindings are in
   `lib/src/bridge/`.
 - The window is the title bar, a row of outline (232 px, or a 52 px icon rail while closed), canvas
@@ -436,7 +464,8 @@ forwards calls, and everything here is tested with temp folders and a test clock
   saved states of a resume that cannot be opened, and `open_session`.
 - **Session** is one open resume: the document, `rg_model::History`, the open version and
   language, the store revision. An `Intent` (set text, dates, contacts, insert, split or
-  paste into a bullet, remove, move, hide or show, design, versions, languages, job post, fit to
+  paste into a bullet, remove, move (one place or in front of another node), duplicate an entry,
+  turn a contact into another kind, hide or show, design, versions, languages, job post, fit to
   the job, agent proposal) becomes ops, is applied as one undo group with a label ("Move
   section", "Typing") and returns a `Change` (document revision, what to recompute, created ids,
   undo and redo labels). Typing in one field

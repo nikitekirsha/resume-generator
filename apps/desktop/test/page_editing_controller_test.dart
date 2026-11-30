@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
+import 'package:resume_generator/features/page_controls/model/page_picker.dart';
 import 'package:resume_generator/features/page_editing/model/reading_order.dart';
 import 'package:rg_page/rg_page.dart';
 
@@ -33,17 +35,19 @@ void main() {
       expect(editor.session.editingCalls.last, _first);
     });
 
-    testWidgets('a click on a date or another value changes nothing', (
+    testWidgets('a click on a date stops editing and opens the date picker', (
       tester,
     ) async {
       final editor = await PageEditingHarness.open(tester);
       await editor.click(_first, 3);
-      final before = editor.state;
 
       await editor.editing.pointerDown(0, const Offset(403, 46));
       await editor.editing.idle();
 
-      expect(editor.state, before);
+      expect(editor.state.editing, isFalse);
+      final picker = editor.container.read(pageControlsProvider).picker;
+      expect(picker, isA<DatesPicker>());
+      expect((picker! as DatesPicker).entry, 'entry01');
       expect(editor.editing.isTextAt(0, const Offset(403, 46)), isFalse);
     });
 
@@ -741,7 +745,7 @@ void main() {
     });
 
     testWidgets(
-      'an emptied field has no line once editing leaves it, so Tab skips it',
+      'an emptied field has no line once editing leaves it, but Tab still reaches it',
       (tester) async {
         final editor = await PageEditingHarness.open(tester);
         await editor.click(_second, 0);
@@ -753,6 +757,9 @@ void main() {
         expect(editor.field, _first);
         await editor.press(LogicalKeyboardKey.tab);
 
+        expect(editor.field, _second);
+        expect(editor.state.caret, isNotNull);
+        await editor.press(LogicalKeyboardKey.tab);
         expect(editor.field, _long);
       },
     );
@@ -798,14 +805,31 @@ void main() {
             .read(editorControllerProvider)
             .requireValue
             .scene;
-        expect(ReadingOrder.fields(scene), contains(_second));
+        expect(
+          scene.pages.single.items.whereType<SceneText>().where(
+            (run) => run.text.isEmpty,
+          ),
+          isNotEmpty,
+          reason: 'an empty run keeps the line',
+        );
+        expect(editor.session.fieldOrder(), contains(_second));
 
         await editor.press(LogicalKeyboardKey.escape);
         final after = editor.container
             .read(editorControllerProvider)
             .requireValue
             .scene;
-        expect(ReadingOrder.fields(after), isNot(contains(_second)));
+        expect(
+          after.pages.single.items.whereType<SceneText>().where(
+            (run) => run.text.isEmpty,
+          ),
+          isEmpty,
+        );
+        expect(
+          editor.session.fieldOrder(),
+          contains(_second),
+          reason: 'Tab still reaches the empty field',
+        );
       },
     );
   });
@@ -849,12 +873,9 @@ void main() {
       'lists each text field once, top to bottom, and leaves values out',
       (tester) async {
         final editor = await PageEditingHarness.open(tester);
-        final scene = editor.container
-            .read(editorControllerProvider)
-            .requireValue
-            .scene;
+        final order = editor.session.fieldOrder();
 
-        expect(ReadingOrder.fields(scene), [
+        expect(order, [
           'header.name',
           _summary,
           _title,
@@ -862,9 +883,10 @@ void main() {
           _second,
           _long,
         ]);
-        expect(ReadingOrder.after(scene, _long), isNull);
-        expect(ReadingOrder.before(scene, 'header.name'), isNull);
-        expect(ReadingOrder.after(scene, 'unknown.field'), isNull);
+        expect(ReadingOrder.after(order, _long), isNull);
+        expect(ReadingOrder.before(order, 'header.name'), isNull);
+        expect(ReadingOrder.after(order, 'unknown.field'), isNull);
+        expect(ReadingOrder.after(order, _title), _first);
       },
     );
   });

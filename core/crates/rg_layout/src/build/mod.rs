@@ -20,7 +20,7 @@ use rg_theme::{TextCase, Theme};
 
 use crate::flow::{DraftId, Flow, Layer, NodeIdx, Piece};
 use crate::locale::Language;
-use crate::shaper::{LineHeight, Origin, Seg, Shaped, Shaper};
+use crate::shaper::{LineHeight, Origin, Seg, Shaped, ShapedRun, Shaper};
 
 /// The text roles of a theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -364,7 +364,8 @@ impl<'a> Builder<'a> {
         align: Align,
     ) -> Vec<LineDraft> {
         let mut out = Vec::with_capacity(shaped.lines.len());
-        for line in &shaped.lines {
+        let missing = self.missing_placeholder(rich, shaped);
+        for (line_index, line) in shaped.lines.iter().enumerate() {
             let available = width.unwrap_or(line.width);
             let dx = match align {
                 Align::Left => 0.0,
@@ -435,6 +436,12 @@ impl<'a> Builder<'a> {
                     drafts.push(self.flow.draft(dot, Layer::Back, rich.nodes[run.seg]));
                 }
             }
+            if let Some((at, offset)) = missing
+                && at == line_index
+            {
+                let origin = Point::new(x + dx + offset, ascent);
+                drafts.extend(self.empty_run(rich, origin, ascent, descent));
+            }
             out.push(LineDraft {
                 height: line.height,
                 ascent,
@@ -443,6 +450,68 @@ impl<'a> Builder<'a> {
             });
         }
         out
+    }
+
+    /// The empty run of the field being edited at `origin`, on a line with the given metrics.
+    fn empty_run(
+        &mut self,
+        rich: &Rich,
+        origin: Point,
+        ascent: f32,
+        descent: f32,
+    ) -> Option<DraftId> {
+        let index = self.placeholder_seg(rich)?;
+        let seg = &rich.segs[index];
+        let item = Item::Text(TextRun {
+            font: seg.font,
+            size: seg.size,
+            color: seg.color,
+            origin,
+            ascent,
+            descent,
+            text: String::new(),
+            glyphs: Vec::new(),
+            source: text_source(seg, &(0..0)),
+        });
+        Some(self.flow.draft(item, Layer::Front, rich.nodes[index]))
+    }
+
+    /// Where the empty field being edited sits among the runs of a paragraph that has other
+    /// text: the line and the distance from the line's start, right after the run before it (or
+    /// before the run after it). The shaper makes no run for a segment without text, so the
+    /// caret would have no place.
+    fn missing_placeholder(&self, rich: &Rich, shaped: &Shaped) -> Option<(usize, f32)> {
+        let index = self.placeholder_seg(rich)?;
+        if !rich.segs[index].text.is_empty()
+            || shaped
+                .lines
+                .iter()
+                .flat_map(|line| &line.runs)
+                .any(|run| run.seg == index)
+        {
+            return None;
+        }
+        let end_of = |run: &ShapedRun| {
+            run.glyphs
+                .iter()
+                .map(|g| g.x + g.advance)
+                .fold(run.x, f32::max)
+        };
+        let before = shaped
+            .lines
+            .iter()
+            .enumerate()
+            .flat_map(|(at, line)| line.runs.iter().map(move |run| (at, run)))
+            .rfind(|(_, run)| run.seg < index)
+            .map(|(at, run)| (at, end_of(run)));
+        let after = shaped
+            .lines
+            .iter()
+            .enumerate()
+            .flat_map(|(at, line)| line.runs.iter().map(move |run| (at, run)))
+            .find(|(_, run)| run.seg > index)
+            .map(|(at, run)| (at, run.x));
+        before.or(after)
     }
 
     /// One piece per line. Lines stay together as `stacking` says; otherwise a paragraph of four

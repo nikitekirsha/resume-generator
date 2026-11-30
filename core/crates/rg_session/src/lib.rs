@@ -17,6 +17,7 @@
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
 
 mod autosave;
+mod blocks;
 mod bullets;
 mod change;
 mod diff;
@@ -27,6 +28,7 @@ mod export;
 mod ids;
 mod intent;
 mod names;
+mod pickers;
 mod pipeline;
 mod restore;
 mod save;
@@ -39,6 +41,7 @@ mod views;
 mod workspace;
 
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
+pub use blocks::{BlockKind, PageBlock, PageBlocks};
 pub use change::Change;
 pub use edit::Draft;
 pub use editing::EditableField;
@@ -49,6 +52,7 @@ pub use intent::{
     TextTarget, VersionStart,
 };
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
+pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use rg_store::{Clock, SystemClock};
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
 pub use session::Session;

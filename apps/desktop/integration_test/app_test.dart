@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,10 +15,15 @@ import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/shell/app_shell.dart';
 import 'package:resume_generator/features/editor/view/page_canvas.dart';
 import 'package:resume_generator/features/inspector/view/inspector_panel.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
+import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
+import 'package:resume_generator/features/page_controls/view/dates_popover.dart';
+import 'package:resume_generator/features/page_controls/view/tag_editor.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
 import 'package:resume_generator/features/outline/view/outline_panel.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -40,6 +46,7 @@ Future<void> pumpUntil(
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   editingTests();
+  pageControlTests();
 
   testWidgets('the sample resume is drawn from the real core with its status', (
     tester,
@@ -498,6 +505,289 @@ void editingTests() {
       expect(editing.state.editing, isFalse);
       await tester.pumpWidget(const SizedBox());
     },
+  );
+}
+
+/// Opens the sample resume on the real core and waits for the editor.
+Future<ProviderContainer> openSample(WidgetTester tester) async {
+  final folder = Directory.systemTemp.createTempSync('rg_integration');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  await tester.pumpWidget(
+    await prepareApp(
+      config: AppConfig(dataFolder: folder.path, createSample: true),
+    ),
+  );
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(AppShell)),
+  );
+  await pumpUntil(
+    tester,
+    () => container.read(editorControllerProvider).hasValue,
+    reason: 'the editor to load',
+  );
+  return container;
+}
+
+/// Scrolls the canvas so that point [y] of the first page is in the middle of the window.
+Future<void> bringIntoView(WidgetTester tester, double y) async {
+  final surface = find.byType(PageEditingSurface).first;
+  final scene = ProviderScope.containerOf(
+    tester.element(surface),
+  ).read(editorControllerProvider).requireValue.scene;
+  final scale = tester.getSize(surface).width / scene.pages.first.size.width;
+  final scrollable = tester.state<ScrollableState>(
+    find
+        .descendant(
+          of: find.byType(PageCanvas),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  final viewport = tester.getRect(find.byType(PageCanvas));
+  scrollable.position.jumpTo(
+    (scrollable.position.pixels +
+            tester.getTopLeft(surface).dy +
+            y * scale -
+            viewport.center.dy)
+        .clamp(0, scrollable.position.maxScrollExtent),
+  );
+  await tester.pump();
+}
+
+/// The screen position of [points] of the first page.
+Offset screenOf(WidgetTester tester, Offset points) {
+  final surface = find.byType(PageEditingSurface).first;
+  final scene = ProviderScope.containerOf(
+    tester.element(surface),
+  ).read(editorControllerProvider).requireValue.scene;
+  final scale = tester.getSize(surface).width / scene.pages.first.size.width;
+  return tester.getTopLeft(surface) + points * scale;
+}
+
+/// The on-page controls on the real core: dates typed as text, a skill added from a
+/// suggestion, a section added from the menu, an entry deleted and brought back.
+void pageControlTests() {
+  testWidgets(
+    'typing "mar 22" in the date picker changes the dates of the entry',
+    (tester) async {
+      final container = await openSample(tester);
+      EditorState editor() =>
+          container.read(editorControllerProvider).requireValue;
+      final dates = editor().scene.pages.first.items
+          .whereType<SceneText>()
+          .firstWhere(
+            (run) =>
+                run.source?.target is SceneValueTarget &&
+                (run.source!.target as SceneValueTarget).value ==
+                    SceneValueKind.dates,
+          );
+      final entry = (dates.source!.target as SceneValueTarget).node;
+      await bringIntoView(tester, dates.origin.dy);
+
+      await tester.tapAt(
+        screenOf(tester, Offset(dates.glyphs.first.x + 2, dates.origin.dy - 2)),
+      );
+      await pumpUntil(
+        tester,
+        () => find.byType(DatesPopover).evaluate().isNotEmpty,
+        reason: 'the date picker',
+      );
+      final startField = find.descendant(
+        of: find.byType(DatesPopover),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(startField.first, 'mar 22');
+      await pumpUntil(
+        tester,
+        () => editor().session.entryDates(entry).start?.year == 2022,
+        reason: 'the core to take the start date',
+      );
+      final stored = editor().session.entryDates(entry);
+      expect((stored.start?.year, stored.start?.month), (2022, 3));
+      expect(stored.startDraft, isNull);
+      await pumpUntil(
+        tester,
+        () => editor().scene.pages.first.items.whereType<SceneText>().any(
+          (run) => run.text.startsWith('Mar 2022'),
+        ),
+        reason: 'the page to show Mar 2022',
+      );
+
+      // Something that is not a date stays a draft: "Unsaved changes", the document untouched.
+      await tester.enterText(startField.first, 'mar 2x');
+      await pumpUntil(
+        tester,
+        () => editor().session.entryDates(entry).startDraft != null,
+        reason: 'the draft',
+      );
+      expect(editor().session.entryDates(entry).start?.year, 2022);
+      await pumpUntil(
+        tester,
+        () => find.text('Unsaved changes').evaluate().isNotEmpty,
+        reason: 'the status bar to say Unsaved changes',
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('a skill typed as "pytor" is added from the suggestion', (
+    tester,
+  ) async {
+    final container = await openSample(tester);
+    EditorState editor() =>
+        container.read(editorControllerProvider).requireValue;
+    final skill = editor().scene.pages.first.items
+        .whereType<SceneText>()
+        .firstWhere(
+          (run) =>
+              run.source?.target is SceneFieldTarget &&
+              (run.source!.target as SceneFieldTarget).field.endsWith('.skill'),
+        );
+    final node = (skill.source!.target as SceneFieldTarget).field
+        .split('.')
+        .first;
+    await bringIntoView(tester, skill.origin.dy);
+
+    await tester.tapAt(
+      screenOf(tester, Offset(skill.glyphs.first.x + 2, skill.origin.dy - 2)),
+    );
+    await pumpUntil(
+      tester,
+      () => find.byType(TagEditor).evaluate().isNotEmpty,
+      reason: 'the tag editor',
+    );
+    final before = editor().session.tagLine(node)!.tags.length;
+    expect(find.byType(RgTag), findsNWidgets(before));
+
+    await tester.enterText(find.byType(EditableText).last, 'pytor');
+    await pumpUntil(
+      tester,
+      () => find.text('PyTorch').evaluate().isNotEmpty,
+      reason: 'the suggestion',
+    );
+    expect(find.text('Add “pytor” as new'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(
+      tester,
+      () => editor().session
+          .tagLine(node)!
+          .tags
+          .any((tag) => tag.text == 'PyTorch'),
+      reason: 'PyTorch to be added',
+    );
+    expect(editor().session.tagLine(node)!.tags.length, before + 1);
+    await pumpUntil(
+      tester,
+      () => editor().scene.pages.first.items.whereType<SceneText>().any(
+        (run) => run.text == 'PyTorch',
+      ),
+      reason: 'the page to show the new skill',
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await pumpUntil(
+      tester,
+      () => editor().session.tagLine(node)!.tags.length == before,
+      reason: 'Backspace to remove the last tag',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'Add section adds the chosen section to the open version and undo takes it away',
+    (tester) async {
+      final container = await openSample(tester);
+      EditorState editor() =>
+          container.read(editorControllerProvider).requireValue;
+      final before = editor().views.outline.sections.length;
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OutlinePanel),
+          matching: find.text('Add section'),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(AddSectionMenu), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AddSectionMenu),
+          matching: find.text('Awards'),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => editor().views.outline.sections.length == before + 1,
+        reason: 'the section to appear in the outline',
+      );
+      expect(editor().views.outline.sections.last.label, 'Awards');
+      expect(editor().views.outline.sections.last.hidden, isFalse);
+
+      await tester.runAsync(
+        () => container.read(editorControllerProvider.notifier).undo(),
+      );
+      await tester.pump();
+      expect(editor().views.outline.sections.length, before);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('deleting an entry asks first and undo brings it back', (
+    tester,
+  ) async {
+    final container = await openSample(tester);
+    EditorState editor() =>
+        container.read(editorControllerProvider).requireValue;
+    final entry = _firstEntry(editor());
+    await bringIntoView(tester, entry.rect.top + 20);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(
+      screenOf(tester, Offset(entry.rect.center.dx, entry.rect.top + 8)),
+    );
+    await tester.pump();
+    final delete = find.byWidgetPredicate(
+      (widget) => widget is RgIconButton && widget.label == 'Delete this entry',
+    );
+    expect(delete, findsOneWidget);
+
+    await tester.tap(delete);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Delete this entry?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await pumpUntil(
+      tester,
+      () => editor().session.editableField('${entry.node}.title') == null,
+      reason: 'the entry to be deleted',
+    );
+
+    await tester.runAsync(
+      () => container.read(editorControllerProvider.notifier).undo(),
+    );
+    await tester.pump();
+    expect(editor().session.editableField('${entry.node}.title'), isNotNull);
+    expect(
+      container.read(pageControlsProvider).blocks.of(entry.node),
+      isNotNull,
+      reason: 'the entry is on the page again',
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+({String node, Rect rect}) _firstEntry(EditorState editor) {
+  final blocks = editor.session.pageBlocks().blocks.firstWhere(
+    (block) => block.kind == BlockKindView.entry,
+  );
+  return (
+    node: blocks.node,
+    rect: Rect.fromLTWH(
+      blocks.rect.x,
+      blocks.rect.y,
+      blocks.rect.width,
+      blocks.rect.height,
+    ),
   );
 }
 

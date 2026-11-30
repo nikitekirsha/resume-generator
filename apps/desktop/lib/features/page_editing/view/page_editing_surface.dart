@@ -4,6 +4,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
+import 'package:resume_generator/features/page_controls/view/page_controls_layer.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/page_editing/model/page_editing_state.dart';
 import 'package:rg_page/rg_page.dart';
@@ -55,6 +57,7 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
       ref.read(pageEditingProvider.notifier);
 
   void _press(PointerDownEvent event) {
+    if (ref.read(pageControlsProvider.notifier).takePointerClaim()) return;
     if (event.buttons != kPrimaryButton) return;
     final last = _lastPress;
     final at = _lastPressAt;
@@ -76,6 +79,9 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
   }
 
   void _hover(PointerHoverEvent event) {
+    ref
+        .read(pageControlsProvider.notifier)
+        .hover(widget.page, _points(event.localPosition));
     final over = _controller.isTextAt(
       widget.page,
       _points(event.localPosition),
@@ -111,6 +117,7 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
     return MouseRegion(
       cursor: _overText ? SystemMouseCursors.text : MouseCursor.defer,
       onHover: _hover,
+      onExit: (_) => ref.read(pageControlsProvider.notifier).leave(),
       child: Listener(
         behavior: HitTestBehavior.opaque,
         onPointerDown: _press,
@@ -131,6 +138,9 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
                     ? caret.rect
                     : null,
               ),
+            ),
+            Positioned.fill(
+              child: PageControlsLayer(page: widget.page, scale: scale),
             ),
             if (block != null && (state.active?.isBullet ?? false))
               Positioned(

@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_page/rg_page.dart';
 
@@ -118,6 +119,9 @@ final class FakeDocumentSession extends FakeCoreSession {
 
   /// How many steps undo would go through.
   int get undoDepth => _undoSteps.length;
+
+  /// The fields whose text is the open version's own.
+  final Set<String> ownFields = {};
 
   /// The calls to `setEditingField` in order.
   final List<String?> editingCalls = [];
@@ -294,7 +298,7 @@ final class FakeDocumentSession extends FakeCoreSession {
     return EditableFieldView(
       field: field,
       text: text,
-      own: false,
+      own: ownFields.contains(field),
       fallback: false,
       generated: false,
       multiline: field.endsWith('.prose'),
@@ -303,6 +307,137 @@ final class FakeDocumentSession extends FakeCoreSession {
           ? entry.bullets[index + 1].id
           : null,
     );
+  }
+
+  @override
+  List<String> fieldOrder() => texts.keys.toList();
+
+  /// The id of the summary section and of the section the entries are in.
+  static const String summarySection = 'summary01';
+  static const String entriesSection = 'section0002';
+
+  /// The text column of the page, in points.
+  static const (double, double) column = (50, 580);
+
+  @override
+  PageBlocksView pageBlocks() {
+    RectView? of(Set<String> nodes) {
+      // The dates sit beside the name in this scene; they are not part of the entry's lines.
+      Rect? rect;
+      for (final item in scene.pages[0].items.whereType<SceneText>()) {
+        final target = item.source?.target;
+        if (target is! SceneFieldTarget ||
+            !nodes.contains(target.field.split('.').first)) {
+          continue;
+        }
+        final run = Rect.fromLTRB(
+          item.origin.dx,
+          item.origin.dy - item.ascent,
+          item.origin.dx + 1,
+          item.origin.dy + item.descent,
+        );
+        rect = rect == null ? run : rect.expandToInclude(run);
+      }
+      return rect == null
+          ? null
+          : RectView(
+              x: column.$1,
+              y: rect.top,
+              width: column.$2 - column.$1,
+              height: rect.height,
+            );
+    }
+
+    PageBlockView? block(
+      String node,
+      BlockKindView kind,
+      String section,
+      Set<String> nodes, {
+      BodyKindView? body,
+    }) {
+      final rect = of(nodes);
+      return rect == null
+          ? null
+          : PageBlockView(
+              node: node,
+              kind: kind,
+              section: section,
+              body: body,
+              page: 0,
+              rect: rect,
+            );
+    }
+
+    final entryNodes = {
+      for (final entry in _model.entries) ...{
+        entry.id,
+        for (final bullet in entry.bullets) bullet.id,
+      },
+    };
+    return PageBlocksView(
+      blocks: [
+        ?block(
+          summarySection,
+          BlockKindView.section,
+          summarySection,
+          {summarySection},
+          body: BodyKindView.prose,
+        ),
+        if (entryNodes.isNotEmpty)
+          ?block(
+            entriesSection,
+            BlockKindView.section,
+            entriesSection,
+            entryNodes,
+            body: BodyKindView.entries,
+          ),
+        for (final entry in _model.entries) ...[
+          ?block(entry.id, BlockKindView.entry, entriesSection, {
+            entry.id,
+            for (final bullet in entry.bullets) bullet.id,
+          }),
+          for (final bullet in entry.bullets)
+            ?block(bullet.id, BlockKindView.bullet, entriesSection, {
+              bullet.id,
+            }),
+        ],
+        ...extraBlocks,
+      ],
+      columns: [ColumnView(left: column.$1, right: column.$2)],
+    );
+  }
+
+  /// Blocks the scene does not hold, such as the contact line.
+  final List<PageBlockView> extraBlocks = [];
+
+  @override
+  Future<ChangeView> duplicate(String nodeId) async {
+    final id = 'entry${(++_created).toString().padLeft(2, '0')}';
+    return _commit('Duplicate entry', (model) {
+      final index = model.entries.indexWhere((entry) => entry.id == nodeId);
+      final original = model.entries[index];
+      model.entries.insert(
+        index + 1,
+        FakeEntry(id, original.title, [
+          for (final bullet in original.bullets)
+            FakeBullet(_newId(), bullet.text),
+        ]),
+      );
+    }, created: [id]);
+  }
+
+  @override
+  Future<ChangeView> moveBefore(String nodeId, String? before) async {
+    calls.add('moveBefore $nodeId $before');
+    if (_model.entryOf(nodeId) == null) return _change(null);
+    return _commit('Move bullet', (model) {
+      final list = model.entryOf(nodeId)!.bullets;
+      final moved = list.removeAt(list.indexWhere((b) => b.id == nodeId));
+      final at = before == null
+          ? list.length
+          : list.indexWhere((b) => b.id == before);
+      list.insert(at, moved);
+    });
   }
 
   // ---- intents
@@ -359,6 +494,17 @@ final class FakeDocumentSession extends FakeCoreSession {
   }) async {
     sentTexts.add(value);
     await busy?.future;
+    if (own && value.isEmpty) {
+      ownFields.remove(field);
+      return _commit('Typing', (_) {}, coalesce: 'own $field');
+    }
+    if (own && !ownFields.contains(field)) {
+      ownFields.add(field);
+      return _commit('Typing', (_) {}, coalesce: 'own $field');
+    }
+    if (field.endsWith('.keywords_label')) {
+      return _commit('Typing', (_) {}, coalesce: field);
+    }
     if (failNextSetText case final message?) {
       failNextSetText = null;
       throw BridgeError(kind: BridgeErrorKind.core, message: message);
@@ -461,14 +607,26 @@ final class FakeDocumentSession extends FakeCoreSession {
   }
 
   @override
-  Future<ChangeView> removeNode(String nodeId) async => _commit(
-    'Delete bullet',
-    (model) =>
-        model.entryOf(nodeId)!.bullets.removeWhere((b) => b.id == nodeId),
-  );
+  Future<ChangeView> removeNode(String nodeId) async {
+    calls.add('removeNode $nodeId');
+    if (!texts.keys.any((field) => field.startsWith('$nodeId.'))) {
+      return _change(null);
+    }
+    return _commit('Delete bullet', (model) {
+      if (model.entries.any((entry) => entry.id == nodeId)) {
+        model.entries.removeWhere((entry) => entry.id == nodeId);
+      } else {
+        model.entryOf(nodeId)!.bullets.removeWhere((b) => b.id == nodeId);
+      }
+    });
+  }
 
   Future<ChangeView> _move(String nodeId, int by) async {
-    final entry = _model.entryOf(nodeId)!;
+    final entry = _model.entryOf(nodeId);
+    if (entry == null) {
+      calls.add('${by < 0 ? 'moveUp' : 'moveDown'} $nodeId');
+      return _change(null);
+    }
     final index = entry.bullets.indexWhere((b) => b.id == nodeId);
     final to = index + by;
     if (to < 0 || to >= entry.bullets.length) {

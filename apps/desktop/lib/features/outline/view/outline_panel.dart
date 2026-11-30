@@ -4,6 +4,7 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
+import 'package:resume_generator/features/page_controls/view/add_section_anchor.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'section_icons.dart';
@@ -84,11 +85,13 @@ class OutlinePanel extends ConsumerWidget {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: RgButton(
-                label: 'Add section',
-                icon: RgIcons.plus,
-                kind: RgButtonKind.ghost,
-                onPressed: () {},
+              child: AddSectionAnchor(
+                builder: (context, open) => RgButton(
+                  label: 'Add section',
+                  icon: RgIcons.plus,
+                  kind: RgButtonKind.ghost,
+                  onPressed: open,
+                ),
               ),
             ),
             const RgDivider(),
@@ -175,7 +178,10 @@ class OutlineRail extends ConsumerWidget {
                 selected == row.id,
                 () => ui.scrollTo(row.id),
               ),
-            button(RgIcons.plus, 'Add section', false, () {}),
+            AddSectionAnchor(
+              builder: (context, open) =>
+                  button(RgIcons.plus, 'Add section', false, open),
+            ),
             const SizedBox(width: 24, child: RgDivider()),
             for (final version in outline.versions)
               button(

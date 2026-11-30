@@ -1,0 +1,185 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/views.dart';
+import 'package:rg_ui/rg_ui.dart';
+
+import '../controller/phone_region.dart';
+import '../model/region_names.dart';
+
+/// A contact: email, phone or link, with a value input. A phone number is formatted as you
+/// type and read in the region of the system when it has no country code. With no [contact] a
+/// new one is added by Done (design: `Phone and contacts`).
+class ContactPopover extends ConsumerStatefulWidget {
+  /// The popover of [contact], or of a contact to add.
+  const ContactPopover({required this.onDone, this.contact, super.key});
+
+  /// The contact; `null` while a new one is added.
+  final String? contact;
+
+  /// Closes the popover.
+  final VoidCallback onDone;
+
+  /// Width of the panel.
+  static const double width = 300;
+
+  @override
+  ConsumerState<ContactPopover> createState() => _ContactPopoverState();
+}
+
+class _ContactPopoverState extends ConsumerState<ContactPopover> {
+  final TextEditingController _value = TextEditingController();
+  late ContactKindView _kind;
+  String? _contact;
+  String? _region;
+
+  CoreSession get _session =>
+      ref.read(editorControllerProvider).requireValue.session;
+
+  EditorController get _editor => ref.read(editorControllerProvider.notifier);
+
+  ResumeCore get _core => ref.read(resumeCoreProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _contact = widget.contact;
+    final existing = _contact == null ? null : _session.contact(_contact!);
+    _kind = existing?.kind ?? ContactKindView.phone;
+    _region = existing?.region ?? ref.read(phoneRegionProvider);
+    if (existing != null) {
+      _value.text = existing.kind == ContactKindView.phone
+          ? _core.readPhone(existing.value, region: _region).display
+          : existing.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _value.dispose();
+    super.dispose();
+  }
+
+  ContactInput _input(String text) => ContactInput(
+    kind: _kind,
+    value: text,
+    region: _region,
+    linkKind: _kind == ContactKindView.link ? LinkKindView.website : null,
+  );
+
+  Future<void> _typed(String text) async {
+    var shown = text;
+    if (_kind == ContactKindView.phone) {
+      final phone = _core.readPhone(text, region: _region);
+      if (phone.region != null) _region = phone.region;
+      if (phone.number != null && phone.display != text) {
+        shown = phone.display;
+        _value.value = TextEditingValue(
+          text: shown,
+          selection: TextSelection.collapsed(offset: shown.length),
+        );
+      }
+      setState(() {});
+    }
+    final id = _contact;
+    if (id == null) return;
+    await _editor.edit(
+      (session) => session.setContact(id, _input(shown)),
+      viewsLater: true,
+    );
+  }
+
+  Future<void> _changeKind(ContactKindView kind) async {
+    setState(() => _kind = kind);
+    final id = _contact;
+    if (id == null || _value.text.isEmpty) return;
+    ChangeView? change;
+    await _editor.edit((session) async {
+      change = await session.replaceContact(id, _input(_value.text));
+      return change;
+    });
+    final created = change?.created.firstOrNull;
+    if (created != null) _contact = created;
+  }
+
+  Future<void> _done() async {
+    if (_contact == null && _value.text.trim().isNotEmpty) {
+      await _editor.edit((session) => session.addContact(_input(_value.text)));
+    }
+    widget.onDone();
+  }
+
+  Future<void> _remove() async {
+    final id = _contact;
+    if (id != null) {
+      await _editor.edit((session) => session.removeNode(id));
+    }
+    widget.onDone();
+  }
+
+  String get _label => switch (_kind) {
+    ContactKindView.email => 'Address',
+    ContactKindView.phone => 'Number',
+    ContactKindView.link => 'URL',
+    ContactKindView.location => 'Place',
+  };
+
+  String? get _hint {
+    if (_kind != ContactKindView.phone) return null;
+    final region = _region;
+    return '${region == null ? 'International' : RegionNames.of(region)} · '
+        'formatted as international. Typing 0151… also works.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: ContactPopover.width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: RgSpacing.x3,
+        children: [
+          RgSegmentedControl<ContactKindView>(
+            semanticLabel: 'Kind of contact',
+            value: _kind,
+            onChanged: _changeKind,
+            segments: const [
+              RgSegment(value: ContactKindView.email, label: 'Email'),
+              RgSegment(value: ContactKindView.phone, label: 'Phone'),
+              RgSegment(value: ContactKindView.link, label: 'Link'),
+            ],
+          ),
+          RgTextField(
+            controller: _value,
+            label: _label,
+            hint: _hint,
+            autofocus: true,
+            onChanged: _typed,
+            onSubmitted: (_) => _done(),
+          ),
+          Row(
+            children: [
+              if (_contact != null)
+                RgButton(
+                  label: 'Remove',
+                  icon: RgIcons.trash,
+                  kind: RgButtonKind.ghost,
+                  onPressed: _remove,
+                ),
+              const Spacer(),
+              RgButton(
+                label: 'Done',
+                kind: RgButtonKind.primary,
+                onPressed: _done,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

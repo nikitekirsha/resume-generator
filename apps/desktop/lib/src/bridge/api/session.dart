@@ -7,13 +7,31 @@ import '../frb_generated.dart';
 import 'editing.dart';
 import 'error.dart';
 import 'inspector.dart';
+import 'on_page.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'views.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply`, `lock`, `new`, `text_target`
+// These functions are ignored because they are not marked as `pub`: `apply`, `index_after`, `lock`, `new`, `text_target`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ResumeSession>>
 abstract class ResumeSession implements RustOpaqueInterface {
+  /// Adds a contact; `None` when a phone number is not a valid number yet.
+  Future<ChangeView?> addContact({required ContactInput input});
+
+  /// Adds a tag to a line: a skill to the group `owner`, a keyword to the entry `owner`, an
+  /// item to the section `owner`. `index` is the position; `None` is the end.
+  Future<ChangeView> addTag({
+    required String owner,
+    required TagKindView kind,
+    required String text,
+    int? index,
+  });
+
+  /// Adds an empty entry, skill group, language or item to a section right below `after`
+  /// (a node of the section; `None` puts it at the end), whatever the section holds; the
+  /// change names it. A section of prose takes nothing.
+  Future<ChangeView> addToSection({required String sectionId, String? after});
+
   /// The caret rectangle before byte `offset` of the text of `target`.
   PageRectView? caretRect({
     required TextTargetView target,
@@ -26,16 +44,28 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The screening check of the open version in numbers.
   Future<CheckSummary> checkSummary();
 
+  /// A contact, if it exists.
+  ContactView? contact({required String contactId});
+
   /// The design of the open version.
   Future<DesignView> design();
+
+  /// Copies an entry with its bullets and keywords below it; the change names the copy.
+  Future<ChangeView> duplicate({required String nodeId});
 
   /// A text field as the open version shows it in the open language; `None` when it is not
   /// shown.
   EditableFieldView? editableField({required String field});
 
+  /// The dates of an entry and what was typed that is not a date yet.
+  EntryDatesView entryDates({required String entryId});
+
   /// Writes the PDF of the open version into `folder` under the name the export template
   /// gives it. Fails with kind `NotReady` while the screening check has errors.
   Future<ExportedPdfView> exportPdf({required String folder});
+
+  /// The text fields of the open version in the order Tab visits them, empty ones included.
+  List<String> fieldOrder();
 
   /// Saves when the autosave policy says so. The app calls it about every 100 ms.
   Future<FlushOutcome> flushIfDue();
@@ -59,6 +89,12 @@ abstract class ResumeSession implements RustOpaqueInterface {
     required String text,
   });
 
+  /// Adds a section of `kind` right below the section `after`; `None` puts it at the end.
+  Future<ChangeView> insertSection({
+    required SectionKindView kind,
+    String? after,
+  });
+
   /// The job post of the open version; empty when there is none.
   Future<String> jobText();
 
@@ -67,6 +103,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// The languages of the resume and the open one.
   Future<LanguagesView> languages();
+
+  /// Moves a node in front of `before`, a node of the same list, or to the end of the list.
+  Future<ChangeView> moveBefore({required String nodeId, String? before});
 
   /// Moves a node one place down.
   Future<ChangeView> moveDown({required String nodeId});
@@ -79,6 +118,10 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// The laid-out document of the open version with the facts about it.
   Future<PageSnapshot> page();
+
+  /// The blocks of the pages: sections, entries, bullets and the contact line, with the text
+  /// column of each page.
+  PageBlocksView pageBlocks();
 
   /// Pastes `pasted` between `before` and `after` in a bullet; every line after the first
   /// becomes a bullet, listed in `created`.
@@ -96,8 +139,18 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Deletes a node, such as an empty bullet, from every version.
   Future<ChangeView> removeNode({required String nodeId});
 
+  /// Turns a contact into another kind at the same place; `None` when a phone number is not
+  /// valid yet. The change names the new contact.
+  Future<ChangeView?> replaceContact({
+    required String contactId,
+    required ContactInput input,
+  });
+
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();
+
+  /// The settings of a section.
+  SectionInfoView? sectionInfo({required String sectionId});
 
   /// Switches the editing language.
   Future<ChangeView> selectLanguage({required String language});
@@ -112,6 +165,21 @@ abstract class ResumeSession implements RustOpaqueInterface {
     required int end,
   });
 
+  /// Sets the value of an email, phone or link contact; `None` when a phone number is not a
+  /// valid number yet. Typing coalesces.
+  Future<ChangeView?> setContact({
+    required String contactId,
+    required ContactInput input,
+  });
+
+  /// Types a date of an entry ("mar 21", "3/2021", "now"); something that is not a date is
+  /// kept as a draft and the save status reads "Unsaved changes".
+  Future<ChangeView> setDate({
+    required String entryId,
+    required DateFieldView field,
+    required String text,
+  });
+
   /// Changes the design of the open version; the page is laid out again.
   Future<ChangeView> setDesign({required DesignPatchView patch});
 
@@ -123,6 +191,12 @@ abstract class ResumeSession implements RustOpaqueInterface {
   Future<ChangeView> setIncluded({
     required String nodeId,
     required bool included,
+  });
+
+  /// Shows the items of a section in a row or as bullets.
+  Future<ChangeView> setItemsInRow({
+    required String sectionId,
+    required bool inRow,
   });
 
   /// Sets the job post of the open version; an empty text removes it. Typing is one undo step.
@@ -147,6 +221,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// The status bar: save status, pages, words and screening score.
   Future<StatusBarView> statusBar();
+
+  /// The line of tags that holds or is owned by a node, as the open version shows it.
+  TagLineView? tagLine({required String nodeId});
 
   /// Reverts the last undo step.
   Future<ChangeView> undo();

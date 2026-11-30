@@ -76,6 +76,46 @@ pub fn format_phone_international(e164: &str) -> String {
     )
 }
 
+/// A phone number as typed: how to show it, and what to store when it is a number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PhoneInput {
+    /// What the field shows: the international format once the text is a valid number, the
+    /// text as typed before that.
+    pub display: String,
+    /// The number in E.164 form, `None` while the text is not a valid number.
+    pub number: Option<String>,
+    /// The ISO 3166 region the number belongs to, when known.
+    pub region: Option<String>,
+}
+
+/// Reads a phone number typed into the contact field. A number that starts with `+` carries its
+/// own country; any other is read in `region` (an ISO 3166 code such as `DE`: "0151 2345 6789"
+/// is a German number there). Text that is not a valid number is returned as typed, with no
+/// number, so the field never loses what the person is writing.
+pub fn parse_phone_input(text: &str, region: Option<&str>) -> PhoneInput {
+    let typed = || PhoneInput {
+        display: text.to_owned(),
+        number: None,
+        region: None,
+    };
+    let default =
+        region.and_then(|code| code.to_uppercase().parse::<phonenumber::country::Id>().ok());
+    let Ok(number) = phonenumber::parse(default, text.trim()) else {
+        return typed();
+    };
+    if !phonenumber::is_valid(&number) {
+        return typed();
+    }
+    PhoneInput {
+        display: number
+            .format()
+            .mode(phonenumber::Mode::International)
+            .to_string(),
+        number: Some(number.format().mode(phonenumber::Mode::E164).to_string()),
+        region: number.country().id().map(|id| format!("{id:?}")),
+    }
+}
+
 fn is_digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -125,6 +165,28 @@ mod tests {
     #[allow(clippy::unnecessary_wraps)] // the table's expected values are `Result`s
     fn date(year: u16, month: Option<u8>) -> Result<DateInput, ParseError> {
         Ok(DateInput::Date(PartialDate { year, month }))
+    }
+
+    #[test]
+    fn a_national_number_is_read_in_the_region_and_shown_internationally() {
+        let input = parse_phone_input("0151 23456789", Some("DE"));
+        assert_eq!(input.number.as_deref(), Some("+4915123456789"));
+        assert_eq!(input.display, "+49 1512 3456789");
+        assert_eq!(input.region.as_deref(), Some("DE"));
+    }
+
+    #[test]
+    fn a_number_with_a_country_code_ignores_the_region() {
+        let input = parse_phone_input("+44 20 7946 0958", Some("DE"));
+        assert_eq!(input.number.as_deref(), Some("+442079460958"));
+        assert_eq!(input.region.as_deref(), Some("GB"));
+    }
+
+    #[test]
+    fn text_that_is_not_a_number_stays_as_typed() {
+        let input = parse_phone_input("0151 2", Some("DE"));
+        assert_eq!(input.display, "0151 2");
+        assert_eq!(input.number, None);
     }
 
     #[test]

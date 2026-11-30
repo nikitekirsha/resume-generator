@@ -187,12 +187,12 @@ impl Builder<'_> {
             };
             let mut rich = Rich::default();
             let face = if bullets { Face::Bullet } else { Face::Body };
-            if !group.label.text.is_empty() {
+            if self.shows(&group.label) {
                 rich.push(
                     self.field_seg(face, &group.label, TextCase::AsWritten),
                     body_node,
                 );
-                if !group.skills.is_empty() {
+                if !group.label.text.is_empty() && !group.skills.is_empty() {
                     let separator = self.theme.layout.skills_label_separator.clone();
                     rich.push(self.glue(face, &separator), body_node);
                 }
@@ -228,7 +228,7 @@ impl Builder<'_> {
     ) {
         let separator = &self.theme.layout.skills_item_separator;
         let mut first = true;
-        for item in items.iter().filter(|i| !i.text.text.is_empty()) {
+        for item in items.iter().filter(|i| self.shows(&i.text)) {
             if !first {
                 rich.push(self.glue(face, separator), node);
             }
@@ -319,7 +319,7 @@ impl Builder<'_> {
             self.field_seg(face, &item.language, TextCase::AsWritten),
             node,
         );
-        if !item.level.text.is_empty() {
+        if self.shows(&item.level) {
             rich.push(self.glue(face, " ("), node);
             rich.push(self.field_seg(face, &item.level, TextCase::AsWritten), node);
             rich.push(self.glue(face, ")"), node);
@@ -335,7 +335,7 @@ impl Builder<'_> {
         items: &[ResolvedItem],
     ) {
         let spacing = self.theme.tokens.spacing.clone();
-        let items: Vec<&ResolvedItem> = items.iter().filter(|i| !i.text.text.is_empty()).collect();
+        let items: Vec<&ResolvedItem> = items.iter().filter(|i| self.shows(&i.text)).collect();
         if section.items == ItemsDisplay::AsBullets {
             let list = self.flow.node(Role::List, Some(section_node));
             for (index, item) in items.iter().enumerate() {

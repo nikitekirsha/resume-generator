@@ -247,6 +247,14 @@ pub enum Intent {
         /// The value.
         value: ContactValue,
     },
+    /// Turns a contact into another kind (email, phone, link) at the same place, as one undo
+    /// step: "Email / Phone / Link" in the contact popover.
+    ReplaceContact {
+        /// The contact.
+        contact: NodeId,
+        /// What it becomes.
+        with: NewContact,
+    },
     /// "Show the items": in a row or as bullets.
     SetItemsDisplay {
         /// The section.
@@ -271,6 +279,12 @@ pub enum Intent {
         /// The node.
         node: NodeId,
     },
+    /// Copies an entry with its bullets and keywords and puts the copy right below it, in the
+    /// open version only. The change names the copy in `created`.
+    Duplicate {
+        /// The entry.
+        node: NodeId,
+    },
     /// Moves a node one place up.
     MoveUp {
         /// The node.
@@ -289,6 +303,15 @@ pub enum Intent {
         parent: Option<ParentRef>,
         /// The position in the list after the node has been taken out.
         index: usize,
+    },
+    /// Moves a node in front of another node of the same list, or to the end of the list when
+    /// `before` is `None`: dropping a block on the page. Nodes the open version hides count,
+    /// so the block lands where the pointer was.
+    MoveBefore {
+        /// The node.
+        node: NodeId,
+        /// The node it goes in front of.
+        before: Option<NodeId>,
     },
     /// Hides or shows a node in the open version. Showing a node also shows what it sits in.
     SetIncluded {

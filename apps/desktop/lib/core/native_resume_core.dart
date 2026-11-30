@@ -4,6 +4,8 @@ import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart' as inspector;
 import 'package:resume_generator/src/bridge/api/library.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart' as on_page;
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/session.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:resume_generator/src/bridge/frb_generated.dart';
@@ -37,6 +39,14 @@ final class NativeResumeCore implements ResumeCore {
 
   @override
   Future<List<String>> bundledFonts() => inspector.bundledFonts();
+
+  @override
+  PhoneInputView readPhone(String text, {String? region}) =>
+      on_page.readPhone(text: text, region: region);
+
+  @override
+  List<SuggestionView> suggestTerms(String prefix, {int limit = 6}) =>
+      on_page.suggestTerms(prefix: prefix, limit: limit);
 }
 
 final class _NativeLibrary implements CoreLibrary {
@@ -139,7 +149,75 @@ final class _NativeSession implements CoreSession {
       _session.editableField(field: field);
 
   @override
+  List<String> fieldOrder() => _session.fieldOrder();
+
+  @override
   void setEditingField(String? field) => _session.setEditingField(field: field);
+
+  @override
+  Future<ChangeView> duplicate(String nodeId) =>
+      _session.duplicate(nodeId: nodeId);
+
+  @override
+  Future<ChangeView> moveBefore(String nodeId, String? before) =>
+      _session.moveBefore(nodeId: nodeId, before: before);
+
+  @override
+  Future<ChangeView> insertSection(SectionKindView kind, {String? after}) =>
+      _session.insertSection(kind: kind, after: after);
+
+  @override
+  Future<ChangeView> addToSection(String sectionId, {String? after}) =>
+      _session.addToSection(sectionId: sectionId, after: after);
+
+  @override
+  Future<ChangeView> addTag(
+    String owner,
+    TagKindView kind,
+    String text, {
+    int? index,
+  }) => _session.addTag(owner: owner, kind: kind, text: text, index: index);
+
+  @override
+  Future<ChangeView?> addContact(ContactInput input) =>
+      _session.addContact(input: input);
+
+  @override
+  Future<ChangeView?> setContact(String contactId, ContactInput input) =>
+      _session.setContact(contactId: contactId, input: input);
+
+  @override
+  Future<ChangeView?> replaceContact(String contactId, ContactInput input) =>
+      _session.replaceContact(contactId: contactId, input: input);
+
+  @override
+  Future<ChangeView> setDate(
+    String entryId,
+    DateFieldView field,
+    String text,
+  ) => _session.setDate(entryId: entryId, field: field, text: text);
+
+  @override
+  Future<ChangeView> setItemsInRow(String sectionId, {required bool inRow}) =>
+      _session.setItemsInRow(sectionId: sectionId, inRow: inRow);
+
+  @override
+  PageBlocksView pageBlocks() => _session.pageBlocks();
+
+  @override
+  EntryDatesView entryDates(String entryId) =>
+      _session.entryDates(entryId: entryId);
+
+  @override
+  ContactView? contact(String contactId) =>
+      _session.contact(contactId: contactId);
+
+  @override
+  TagLineView? tagLine(String nodeId) => _session.tagLine(nodeId: nodeId);
+
+  @override
+  SectionInfoView? sectionInfo(String sectionId) =>
+      _session.sectionInfo(sectionId: sectionId);
 
   @override
   Future<ChangeView> setIncluded(String nodeId, {required bool included}) =>

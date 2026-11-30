@@ -143,6 +143,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
         Intent::SetDate { entry, field, text } => set_date(cx, &entry, field, &text),
         Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
         Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
+        Intent::ReplaceContact { contact, with } => replace_contact(cx, &contact, with),
         Intent::SetItemsDisplay { section, display } => {
             let current = cx
                 .resume
@@ -174,6 +175,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
                 vec![Op::Remove { node }],
             )))
         }
+        Intent::Duplicate { node } => duplicate(cx, &node),
         Intent::MoveUp { node } => step(cx, node, false),
         Intent::MoveDown { node } => step(cx, node, true),
         Intent::MoveTo {
@@ -181,6 +183,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             parent,
             index,
         } => move_to(cx, node, parent, index),
+        Intent::MoveBefore { node, before } => move_before(cx, node, before.as_ref()),
         Intent::SetIncluded { node, included } => set_included(cx, node, included),
         Intent::SetDesign(patch) => set_design(cx, &patch),
         Intent::FitToJob => fit(cx),
@@ -419,6 +422,27 @@ fn set_contact(cx: &Context<'_>, contact: &NodeId, value: ContactValue) -> Resul
     ))
 }
 
+fn replace_contact(cx: &mut Context<'_>, contact: &NodeId, with: NewContact) -> Result<Prepared> {
+    let place = place_of(cx.resume, contact)
+        .filter(|place| place.kind == NodeKind::Contact)
+        .ok_or_else(|| SessionError::NotApplicable(format!("{contact} is not a contact")))?;
+    let node = contact_node(cx, with);
+    let created = vec![node.id().clone()];
+    let ops = vec![
+        Op::Remove {
+            node: contact.clone(),
+        },
+        Op::Insert {
+            parent: ParentRef::Contacts,
+            index: place.index,
+            node,
+        },
+    ];
+    Ok(Prepared::of(
+        Edit::new("Change contact", ops).creating(created),
+    ))
+}
+
 fn rename_resume(cx: &Context<'_>, name: &str) -> Result<Prepared> {
     let name = name.trim();
     if name.is_empty() {
@@ -605,6 +629,42 @@ pub(crate) fn insert(
     Ok(Prepared::of(edit))
 }
 
+fn duplicate(cx: &mut Context<'_>, node: &NodeId) -> Result<Prepared> {
+    let place = place_of(cx.resume, node).ok_or_else(|| SessionError::UnknownNode(node.clone()))?;
+    let entry = entry_of(cx.resume, node)?.clone();
+    let copy = Entry {
+        id: cx.ids.next_id(),
+        bullets: entry
+            .bullets
+            .iter()
+            .map(|bullet| Bullet {
+                id: cx.ids.next_id(),
+                text: bullet.text.clone(),
+            })
+            .collect(),
+        keywords: entry
+            .keywords
+            .iter()
+            .map(|keyword| Keyword {
+                id: cx.ids.next_id(),
+                text: keyword.text.clone(),
+            })
+            .collect(),
+        ..entry
+    };
+    let created = vec![copy.id.clone()];
+    let ops = insert_in_version(
+        cx.resume,
+        cx.version,
+        place.parent,
+        place.index + 1,
+        NodeData::Entry(copy),
+    );
+    Ok(Prepared::of(
+        Edit::new("Duplicate entry", ops).creating(created),
+    ))
+}
+
 fn step(cx: &Context<'_>, node: NodeId, down: bool) -> Result<Prepared> {
     let place = place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
     let Some(index) = neighbour_index(cx, &node, &place, down) else {
@@ -665,6 +725,26 @@ fn move_to(
             index,
         }],
     )))
+}
+
+fn move_before(cx: &Context<'_>, node: NodeId, before: Option<&NodeId>) -> Result<Prepared> {
+    let place = place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
+    let index = match before {
+        None => place.len - 1,
+        Some(other) => {
+            let target = place_of(cx.resume, other)
+                .filter(|target| target.parent == place.parent)
+                .ok_or_else(|| {
+                    SessionError::NotApplicable(format!("{other} is not in the list of {node}"))
+                })?;
+            if place.index < target.index {
+                target.index - 1
+            } else {
+                target.index
+            }
+        }
+    };
+    move_to(cx, node, None, index)
 }
 
 fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {

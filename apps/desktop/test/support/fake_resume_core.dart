@@ -6,6 +6,7 @@ import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// A scene with one page and one run that has [glyphCount] glyphs (ids 1 and up).
@@ -100,6 +101,39 @@ final class FakeResumeCore implements ResumeCore {
         ),
     ];
   }
+
+  /// What the vocabulary knows, for [suggestTerms].
+  static const List<String> vocabulary = [
+    'Python',
+    'PyTorch',
+    'pytest',
+    'Postgres',
+    'Spark',
+  ];
+
+  @override
+  PhoneInputView readPhone(String text, {String? region}) {
+    final digits = text.replaceAll(RegExp(r'\D'), '');
+    final international = text.trim().startsWith('+');
+    if (digits.length < 10) {
+      return PhoneInputView(display: text);
+    }
+    final national = international
+        ? digits.substring(2)
+        : digits.replaceFirst(RegExp('^0'), '');
+    return PhoneInputView(
+      display: '+49 ${national.substring(0, 3)} ${national.substring(3)}',
+      number: '+49$national',
+      region: 'DE',
+    );
+  }
+
+  @override
+  List<SuggestionView> suggestTerms(String prefix, {int limit = 6}) => [
+    for (final term in vocabulary)
+      if (term.toLowerCase().startsWith(prefix.toLowerCase()))
+        SuggestionView(name: term),
+  ].take(limit).toList();
 
   @override
   Future<List<ThemeOption>> builtInThemes() async => const [
@@ -340,6 +374,121 @@ base class FakeCoreSession implements CoreSession {
 
   @override
   void setEditingField(String? field) {}
+
+  /// What the on-page controls read, set by the test.
+  PageBlocksView blocks = const PageBlocksView(blocks: [], columns: []);
+  final Map<String, EntryDatesView> dates = {};
+  final Map<String, ContactView> contacts = {};
+  final Map<String, TagLineView> tagLines = {};
+  final Map<String, SectionInfoView> sectionInfos = {};
+
+  @override
+  Future<ChangeView> duplicate(String nodeId) => _intent('duplicate $nodeId');
+
+  @override
+  Future<ChangeView> moveBefore(String nodeId, String? before) =>
+      _intent('moveBefore $nodeId $before');
+
+  @override
+  Future<ChangeView> insertSection(SectionKindView kind, {String? after}) =>
+      _intent('insertSection ${kind.name} $after');
+
+  @override
+  Future<ChangeView> addToSection(String sectionId, {String? after}) =>
+      _intent('addToSection $sectionId $after');
+
+  @override
+  Future<ChangeView> addTag(
+    String owner,
+    TagKindView kind,
+    String text, {
+    int? index,
+  }) {
+    final line = tagLines[owner];
+    if (line != null) {
+      final tags = [...line.tags];
+      tags.insert(
+        index ?? tags.length,
+        TagView(id: 'tag${tags.length + 1}', text: text),
+      );
+      tagLines[owner] = TagLineView(
+        owner: owner,
+        kind: kind,
+        label: line.label,
+        tags: tags,
+      );
+    }
+    return _intent('addTag $owner $text $index');
+  }
+
+  @override
+  Future<ChangeView?> addContact(ContactInput input) async {
+    if (input.kind == ContactKindView.phone &&
+        input.value.replaceAll(RegExp(r'\D'), '').length < 10) {
+      return null;
+    }
+    return _intent('addContact ${input.kind.name} ${input.value}');
+  }
+
+  @override
+  Future<ChangeView?> setContact(String contactId, ContactInput input) async {
+    if (input.kind == ContactKindView.phone &&
+        input.value.replaceAll(RegExp(r'\D'), '').length < 10) {
+      return null;
+    }
+    return _intent('setContact $contactId ${input.value}');
+  }
+
+  @override
+  Future<ChangeView?> replaceContact(
+    String contactId,
+    ContactInput input,
+  ) async => _intent('replaceContact $contactId ${input.kind.name}');
+
+  @override
+  Future<ChangeView> setDate(String entryId, DateFieldView field, String text) {
+    final current = dates[entryId];
+    if (current != null) {
+      final draft = text.contains('x')
+          ? DateDraftView(text: text, reason: '"$text" is not a date')
+          : null;
+      dates[entryId] = EntryDatesView(
+        start: current.start,
+        endKind: current.endKind,
+        end: current.end,
+        startDraft: field == DateFieldView.start ? draft : current.startDraft,
+        endDraft: field == DateFieldView.end ? draft : current.endDraft,
+      );
+    }
+    return _intent('setDate $entryId ${field.name} $text');
+  }
+
+  @override
+  Future<ChangeView> setItemsInRow(String sectionId, {required bool inRow}) =>
+      _intent('setItemsInRow $sectionId $inRow');
+
+  @override
+  List<String> fieldOrder() => const [];
+
+  @override
+  PageBlocksView pageBlocks() => blocks;
+
+  @override
+  EntryDatesView entryDates(String entryId) =>
+      dates[entryId] ?? const EntryDatesView(endKind: DateEndView.none);
+
+  @override
+  ContactView? contact(String contactId) => contacts[contactId];
+
+  @override
+  TagLineView? tagLine(String nodeId) =>
+      tagLines[nodeId] ??
+      tagLines.values
+          .where((line) => line.tags.any((tag) => tag.id == nodeId))
+          .firstOrNull;
+
+  @override
+  SectionInfoView? sectionInfo(String sectionId) => sectionInfos[sectionId];
 
   @override
   Future<ChangeView> setIncluded(String nodeId, {required bool included}) {

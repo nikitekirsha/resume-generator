@@ -7,7 +7,7 @@ use std::path::Path;
 use rg_model::{FieldRef, LangTag};
 use rg_scene::Point;
 use rg_scene::hit::{TextPosition, caret, hit_test_on_line, selection};
-use rg_session::{Clock, ExportOptions, Intent, Session, SystemClock, TextTarget};
+use rg_session::{Clock, ExportOptions, Intent, NewContent, Session, SystemClock, TextTarget};
 
 use super::editing::{
     BulletPlacementView, EditableFieldView, PageRectView, TextHitView, TextTargetView, on_page,
@@ -18,9 +18,13 @@ use super::inspector::{
     CheckReportView, DesignPatchView, DesignView, ExportedPdfView, IncludedTreeView,
     KeywordMatchView, LanguagesView, UntranslatedView, design_of, languages_of,
 };
+use super::on_page::{
+    ContactInput, ContactView, DateFieldView, EntryDatesView, PageBlocksView, SectionInfoView,
+    TagKindView, TagLineView,
+};
 use super::views::{
     ChangeView, CheckSummary, FlushOutcome, OutlineView, PageSnapshot, SaveStatusView,
-    StatusBarView, count, number, parse_id,
+    SectionKindView, StatusBarView, count, number, parse_id,
 };
 
 /// An open resume. Calls on one session run one at a time.
@@ -298,6 +302,17 @@ impl ResumeSession {
         Ok(self.lock()?.editable_field(&field).map(Into::into))
     }
 
+    /// The text fields of the open version in the order Tab visits them, empty ones included.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn field_order(&self) -> Result<Vec<String>, BridgeError> {
+        Ok(self
+            .lock()?
+            .field_order()
+            .iter()
+            .map(ToString::to_string)
+            .collect())
+    }
+
     /// Names the field being edited, or none. The page keeps a line for it while it is empty,
     /// so the caret has a place.
     #[flutter_rust_bridge::frb(sync)]
@@ -305,6 +320,223 @@ impl ResumeSession {
         let field = field.map(|field| field.parse()).transpose()?;
         self.lock()?.set_editing(field);
         Ok(())
+    }
+
+    /// Copies an entry with its bullets and keywords below it; the change names the copy.
+    pub fn duplicate(&self, node_id: String) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::Duplicate {
+            node: parse_id(&node_id)?,
+        })
+    }
+
+    /// Moves a node in front of `before`, a node of the same list, or to the end of the list.
+    pub fn move_before(
+        &self,
+        node_id: String,
+        before: Option<String>,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::MoveBefore {
+            node: parse_id(&node_id)?,
+            before: before.as_deref().map(parse_id).transpose()?,
+        })
+    }
+
+    /// Adds a section of `kind` right below the section `after`; `None` puts it at the end.
+    pub fn insert_section(
+        &self,
+        kind: SectionKindView,
+        after: Option<String>,
+    ) -> Result<ChangeView, BridgeError> {
+        let index = self.index_after(after)?;
+        self.apply(Intent::Insert {
+            content: NewContent::Section { kind: kind.into() },
+            index,
+        })
+    }
+
+    /// Adds an empty entry, skill group, language or item to a section right below `after`
+    /// (a node of the section; `None` puts it at the end), whatever the section holds; the
+    /// change names it. A section of prose takes nothing.
+    pub fn add_to_section(
+        &self,
+        section_id: String,
+        after: Option<String>,
+    ) -> Result<ChangeView, BridgeError> {
+        let section = parse_id(&section_id)?;
+        let index = self.index_after(after)?;
+        let body = self
+            .lock()?
+            .section_info(&section)
+            .map(|info| info.body)
+            .ok_or_else(|| BridgeError::core(format!("{section_id} is not a section")))?;
+        let content = match body {
+            rg_model::BodyKind::Entries => NewContent::Entry { section },
+            rg_model::BodyKind::SkillGroups => NewContent::SkillGroup {
+                section,
+                label: String::new(),
+            },
+            rg_model::BodyKind::Languages => NewContent::LanguageItem {
+                section,
+                language: String::new(),
+                level: String::new(),
+            },
+            rg_model::BodyKind::Items => NewContent::Item {
+                section,
+                text: String::new(),
+            },
+            rg_model::BodyKind::Prose => {
+                return Err(BridgeError::core(
+                    "a text section holds no entries".to_owned(),
+                ));
+            }
+        };
+        self.apply(Intent::Insert { content, index })
+    }
+
+    fn index_after(&self, node: Option<String>) -> Result<Option<usize>, BridgeError> {
+        node.map(|node| {
+            let node = parse_id(&node)?;
+            self.lock()?
+                .index_after(&node)
+                .ok_or_else(|| BridgeError::core(format!("{node} is not in a list")))
+        })
+        .transpose()
+    }
+
+    /// Adds a tag to a line: a skill to the group `owner`, a keyword to the entry `owner`, an
+    /// item to the section `owner`. `index` is the position; `None` is the end.
+    pub fn add_tag(
+        &self,
+        owner: String,
+        kind: TagKindView,
+        text: String,
+        index: Option<u32>,
+    ) -> Result<ChangeView, BridgeError> {
+        let owner = parse_id(&owner)?;
+        let content = match kind {
+            TagKindView::Skills => NewContent::Skill {
+                group: owner,
+                name: text,
+            },
+            TagKindView::Keywords => NewContent::Keyword { entry: owner, text },
+            TagKindView::Items => NewContent::Item {
+                section: owner,
+                text,
+            },
+        };
+        self.apply(Intent::Insert {
+            content,
+            index: index.map(|index| index as usize),
+        })
+    }
+
+    /// Adds a contact; `None` when a phone number is not a valid number yet.
+    pub fn add_contact(&self, input: ContactInput) -> Result<Option<ChangeView>, BridgeError> {
+        input
+            .new_contact()
+            .map(|contact| {
+                self.apply(Intent::Insert {
+                    content: NewContent::Contact(contact),
+                    index: None,
+                })
+            })
+            .transpose()
+    }
+
+    /// Sets the value of an email, phone or link contact; `None` when a phone number is not a
+    /// valid number yet. Typing coalesces.
+    pub fn set_contact(
+        &self,
+        contact_id: String,
+        input: ContactInput,
+    ) -> Result<Option<ChangeView>, BridgeError> {
+        let contact = parse_id(&contact_id)?;
+        input
+            .value()
+            .map(|value| self.apply(Intent::SetContact { contact, value }))
+            .transpose()
+    }
+
+    /// Turns a contact into another kind at the same place; `None` when a phone number is not
+    /// valid yet. The change names the new contact.
+    pub fn replace_contact(
+        &self,
+        contact_id: String,
+        input: ContactInput,
+    ) -> Result<Option<ChangeView>, BridgeError> {
+        let contact = parse_id(&contact_id)?;
+        input
+            .new_contact()
+            .map(|with| self.apply(Intent::ReplaceContact { contact, with }))
+            .transpose()
+    }
+
+    /// Types a date of an entry ("mar 21", "3/2021", "now"); something that is not a date is
+    /// kept as a draft and the save status reads "Unsaved changes".
+    pub fn set_date(
+        &self,
+        entry_id: String,
+        field: DateFieldView,
+        text: String,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::SetDate {
+            entry: parse_id(&entry_id)?,
+            field: field.into(),
+            text,
+        })
+    }
+
+    /// Shows the items of a section in a row or as bullets.
+    pub fn set_items_in_row(
+        &self,
+        section_id: String,
+        in_row: bool,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::SetItemsDisplay {
+            section: parse_id(&section_id)?,
+            display: if in_row {
+                rg_model::ItemsDisplay::InRow
+            } else {
+                rg_model::ItemsDisplay::AsBullets
+            },
+        })
+    }
+
+    /// The blocks of the pages: sections, entries, bullets and the contact line, with the text
+    /// column of each page.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn page_blocks(&self) -> Result<PageBlocksView, BridgeError> {
+        Ok(self.lock()?.page_blocks().into())
+    }
+
+    /// The dates of an entry and what was typed that is not a date yet.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn entry_dates(&self, entry_id: String) -> Result<EntryDatesView, BridgeError> {
+        Ok(self.lock()?.entry_dates(&parse_id(&entry_id)?)?.into())
+    }
+
+    /// A contact, if it exists.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn contact(&self, contact_id: String) -> Result<Option<ContactView>, BridgeError> {
+        let session = self.lock()?;
+        Ok(session
+            .contact(&parse_id(&contact_id)?)
+            .map(|contact| ContactView::of(&contact, session.language())))
+    }
+
+    /// The line of tags that holds or is owned by a node, as the open version shows it.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn tag_line(&self, node_id: String) -> Result<Option<TagLineView>, BridgeError> {
+        Ok(self.lock()?.tag_line(&parse_id(&node_id)?).map(Into::into))
+    }
+
+    /// The settings of a section.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn section_info(&self, section_id: String) -> Result<Option<SectionInfoView>, BridgeError> {
+        Ok(self
+            .lock()?
+            .section_info(&parse_id(&section_id)?)
+            .map(Into::into))
     }
 
     /// Shows or hides a node in the open version.

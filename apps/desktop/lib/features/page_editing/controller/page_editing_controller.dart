@@ -11,6 +11,7 @@ import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:rg_page/rg_page.dart';
 
+import '../../page_controls/controller/page_controls_controller.dart';
 import '../model/page_editing_command.dart';
 import '../model/page_editing_state.dart';
 import '../model/reading_order.dart';
@@ -117,8 +118,8 @@ class PageEditingController extends Notifier<PageEditingState>
 
   /// A press at [point] of page [page]. One click puts the caret there, two select a word,
   /// three the field; with [extend] the selection grows from where it was. A click on something
-  /// that is not text ends editing; a click on a value (dates, phone, email, link) changes
-  /// nothing.
+  /// that is not text ends editing; a click on a value (dates, phone, email, link) or on a
+  /// skill, keyword or list item opens its picker.
   Future<void> pointerDown(
     int page,
     Offset point, {
@@ -132,8 +133,23 @@ class PageEditingController extends Notifier<PageEditingState>
       await _stop();
       return;
     }
-    if (hit.target.value != null) return;
+    final scene = _scene;
+    final controls = ref.read(pageControlsProvider.notifier);
+    if (hit.target.value case final value?) {
+      await _stop();
+      if (scene != null) {
+        controls.openValue(page, hit.target.reference, value, scene);
+      }
+      return;
+    }
     final field = hit.target.reference;
+    if (scene != null &&
+        _isTag(field) &&
+        controls.openTagsFor(field, page, scene)) {
+      await _stop();
+      return;
+    }
+    controls.closePicker();
     if (state.active?.field != field) {
       await flush();
       await _activate(
@@ -155,6 +171,11 @@ class PageEditingController extends Notifier<PageEditingState>
     _dragAnchor = extend ? state.value.selection.baseOffset : unit;
     _select(selection);
   });
+
+  static bool _isTag(String field) =>
+      field.endsWith('.skill') ||
+      field.endsWith('.keyword') ||
+      field.endsWith('.item');
 
   /// The pointer moved to [point] on page [page] with the button down: the selection runs
   /// from where it started to the nearest text position.
@@ -287,6 +308,8 @@ class PageEditingController extends Notifier<PageEditingState>
         _replaceSelection('');
       case PageEditingCommand.paste:
         await _paste();
+      case PageEditingCommand.toggleOwnText:
+        await (active.own ? _backToShared() : _makeOwn());
       case PageEditingCommand.undo:
         await _history(redo: false);
       case PageEditingCommand.redo:
@@ -589,6 +612,8 @@ class PageEditingController extends Notifier<PageEditingState>
     if (!active.isBullet) {
       if (active.multiline && shift) {
         _replaceSelection('\n');
+      } else if (active.field.endsWith('.group_label')) {
+        await _openGroupTags(active);
       } else {
         await _stop();
       }
@@ -635,6 +660,17 @@ class PageEditingController extends Notifier<PageEditingState>
     );
   }
 
+  /// Return in the label of a skill group goes on to the group's tags.
+  Future<void> _openGroupTags(ActiveField active) async {
+    final scene = _scene;
+    final page = _geometry?.pageOf(active.field);
+    await _stop();
+    if (scene == null || page == null) return;
+    ref
+        .read(pageControlsProvider.notifier)
+        .openTagsFor(active.field, page, scene);
+  }
+
   Future<void> _removeEmptyBullet(ActiveField active) async {
     final bullet = active.bulletId;
     if (bullet == null) return;
@@ -676,14 +712,43 @@ class PageEditingController extends Notifier<PageEditingState>
 
   Future<void> _neighbourField({required bool previous}) async {
     final active = state.active;
-    final scene = _scene;
-    if (active == null || scene == null) return;
+    final session = _session;
+    if (active == null || session == null) return;
     await flush();
+    final order = session.fieldOrder();
     final field = previous
-        ? ReadingOrder.before(scene, active.field)
-        : ReadingOrder.after(scene, active.field);
+        ? ReadingOrder.before(order, active.field)
+        : ReadingOrder.after(order, active.field);
     if (field == null) return;
     await _activate(field);
+  }
+
+  /// Makes the text of the active field the open version's own: other versions keep the
+  /// shared text.
+  Future<void> makeOwn() => _enqueue(_makeOwn);
+
+  /// Gives the active field back to the shared text of every version.
+  Future<void> backToShared() => _enqueue(_backToShared);
+
+  Future<void> _makeOwn() async {
+    final active = state.active;
+    final text = state.value.text;
+    if (active == null || active.own || text.isEmpty) return;
+    await flush();
+    await _editor.edit(
+      (session) => session.setText(active.field, text, own: true),
+    );
+    await _syncWithCore(keepSelection: true);
+  }
+
+  Future<void> _backToShared() async {
+    final active = state.active;
+    if (active == null || !active.own) return;
+    await flush();
+    await _editor.edit(
+      (session) => session.setText(active.field, '', own: true),
+    );
+    await _syncWithCore(keepSelection: true);
   }
 
   Future<void> _history({required bool redo}) async {
@@ -842,7 +907,11 @@ class PageEditingController extends Notifier<PageEditingState>
     if (active == null || geometry == null) return;
     final value = state.value;
     if (_coreText != value.text) return;
-    final rects = geometry.rects(active.field, value);
+    final rects = geometry.rects(
+      active.field,
+      value,
+      wide: active.isBullet || active.multiline,
+    );
     state = state.copyWith(
       caret: rects.caret,
       clearCaret: rects.caret == null,

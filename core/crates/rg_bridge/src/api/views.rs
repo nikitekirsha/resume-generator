@@ -61,6 +61,25 @@ pub enum SectionKindView {
     ItemList,
 }
 
+impl From<SectionKindView> for SectionKind {
+    fn from(kind: SectionKindView) -> Self {
+        match kind {
+            SectionKindView::Summary => Self::Summary,
+            SectionKindView::Experience => Self::Experience,
+            SectionKindView::Education => Self::Education,
+            SectionKindView::Skills => Self::Skills,
+            SectionKindView::Languages => Self::Languages,
+            SectionKindView::Projects => Self::Projects,
+            SectionKindView::Certifications => Self::Certifications,
+            SectionKindView::Publications => Self::Publications,
+            SectionKindView::Volunteering => Self::Volunteering,
+            SectionKindView::Awards => Self::Awards,
+            SectionKindView::TextBlock => Self::TextBlock,
+            SectionKindView::ItemList => Self::ItemList,
+        }
+    }
+}
+
 impl From<SectionKind> for SectionKindView {
     fn from(kind: SectionKind) -> Self {
         match kind {
