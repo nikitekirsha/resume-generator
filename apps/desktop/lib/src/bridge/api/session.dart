@@ -4,15 +4,22 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'editing.dart';
 import 'error.dart';
 import 'inspector.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'views.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply`, `lock`, `new`
+// These functions are ignored because they are not marked as `pub`: `apply`, `lock`, `new`, `text_target`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ResumeSession>>
 abstract class ResumeSession implements RustOpaqueInterface {
+  /// The caret rectangle before byte `offset` of the text of `target`.
+  PageRectView? caretRect({
+    required TextTargetView target,
+    required int offset,
+  });
+
   /// The screening check of the open version with its findings.
   Future<CheckReportView> checkReport();
 
@@ -22,6 +29,10 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The design of the open version.
   Future<DesignView> design();
 
+  /// A text field as the open version shows it in the open language; `None` when it is not
+  /// shown.
+  EditableFieldView? editableField({required String field});
+
   /// Writes the PDF of the open version into `folder` under the name the export template
   /// gives it. Fails with kind `NotReady` while the screening check has errors.
   Future<ExportedPdfView> exportPdf({required String folder});
@@ -29,8 +40,24 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Saves when the autosave policy says so. The app calls it about every 100 ms.
   Future<FlushOutcome> flushIfDue();
 
+  /// The text position under a point of page `page`, in points from the page's top-left
+  /// corner; a point beside a line of text maps to the end of that line. `None` when the
+  /// point is not on a line of text.
+  TextHitView? hitTest({
+    required int page,
+    required double x,
+    required double y,
+  });
+
   /// The "Included in" tree of the open version, flattened.
   Future<IncludedTreeView> includedTree();
+
+  /// Adds a bullet next to `anchor` with `text`; the change names it in `created`.
+  Future<ChangeView> insertBullet({
+    required String anchor,
+    required BulletPlacementView placement,
+    required String text,
+  });
 
   /// The job post of the open version; empty when there is none.
   Future<String> jobText();
@@ -53,8 +80,21 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The laid-out document of the open version with the facts about it.
   Future<PageSnapshot> page();
 
+  /// Pastes `pasted` between `before` and `after` in a bullet; every line after the first
+  /// becomes a bullet, listed in `created`.
+  Future<ChangeView> pasteIntoBullet({
+    required String bullet,
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  });
+
   /// Reapplies the last undone step.
   Future<ChangeView> redo();
+
+  /// Deletes a node, such as an empty bullet, from every version.
+  Future<ChangeView> removeNode({required String nodeId});
 
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();
@@ -65,8 +105,19 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Opens another version of the resume.
   Future<ChangeView> selectVersion({required String versionId});
 
+  /// The rectangles that cover bytes `start..end` of the text of `target`, one per line.
+  List<PageRectView> selectionRects({
+    required TextTargetView target,
+    required int start,
+    required int end,
+  });
+
   /// Changes the design of the open version; the page is laid out again.
   Future<ChangeView> setDesign({required DesignPatchView patch});
+
+  /// Names the field being edited, or none. The page keeps a line for it while it is empty,
+  /// so the caret has a place.
+  void setEditingField({String? field});
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded({
@@ -77,11 +128,21 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Sets the job post of the open version; an empty text removes it. Typing is one undo step.
   Future<ChangeView> setJobText({required String text});
 
-  /// Sets a text shared by every version. `field` is a field reference as written in the
-  /// scene's text sources (`<node id>.<field>`); typing in one field is one undo step.
-  Future<ChangeView> setSharedText({
+  /// Sets a text in the open language: the open version's own text when `own`, else the text
+  /// shared by every version. `field` is a field reference as written in the scene's text
+  /// sources (`<node id>.<field>`); typing in one field is one undo step.
+  Future<ChangeView> setText({
     required String field,
     required String value,
+    required bool own,
+  });
+
+  /// Return inside a bullet: it keeps `before`, a new bullet below gets `after`.
+  Future<ChangeView> splitBullet({
+    required String bullet,
+    required String before,
+    required String after,
+    required bool own,
   });
 
   /// The status bar: save status, pages, words and screening score.

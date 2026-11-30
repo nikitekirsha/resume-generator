@@ -141,7 +141,7 @@ impl Workspace {
                 .versions
                 .iter()
                 .map(|version| {
-                    let layout = layout_version(&self.layouter, resume, &version.id, lang);
+                    let layout = layout_version(&self.layouter, resume, &version.id, lang, None);
                     let report = check_version(resume, &version.id, lang, now, &layout.report);
                     VersionListing {
                         id: version.id.clone(),

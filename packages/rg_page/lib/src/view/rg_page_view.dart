@@ -19,6 +19,7 @@ class RgPageView extends StatefulWidget {
     required this.outlines,
     required this.semanticLabel,
     this.zoom = 1.0,
+    this.overlay,
   });
 
   /// Logical pixels per point at zoom 1.0 (96 dpi against 72 points per inch).
@@ -35,6 +36,10 @@ class RgPageView extends StatefulWidget {
 
   /// Scale relative to 100 %.
   final double zoom;
+
+  /// Drawn over the paper at the paper's size, outside the painted picture: the caret and the
+  /// selection of the text being edited, and whatever takes pointer input on the page.
+  final Widget? overlay;
 
   @override
   State<RgPageView> createState() => _RgPageViewState();
@@ -79,8 +84,19 @@ class _RgPageViewState extends State<RgPageView> {
       child: ExcludeSemantics(
         child: DecoratedBox(
           decoration: const BoxDecoration(boxShadow: RgShadows.page),
-          child: RepaintBoundary(
-            child: CustomPaint(painter: _painter, size: size, isComplex: true),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              RepaintBoundary(
+                child: CustomPaint(
+                  painter: _painter,
+                  size: size,
+                  isComplex: true,
+                ),
+              ),
+              if (widget.overlay case final overlay?)
+                Positioned.fill(child: overlay),
+            ],
           ),
         ),
       ),

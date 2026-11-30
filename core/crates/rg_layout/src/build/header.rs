@@ -33,7 +33,7 @@ impl Builder<'_> {
         };
 
         let name = &resume.header.name;
-        if !name.text.is_empty() {
+        if self.shows(name) {
             let h1 = self.flow.node(Role::H1, Some(node));
             let mut rich = Rich::default();
             rich.push(self.field_seg(Face::Name, name, theme.layout.name_case), h1);
@@ -42,7 +42,7 @@ impl Builder<'_> {
             y = self.put_lines(&mut piece, &lines, y);
         }
         let headline = &resume.header.headline;
-        if !headline.text.is_empty() {
+        if self.shows(headline) {
             let p = self.flow.node(Role::P, Some(node));
             let mut rich = Rich::default();
             rich.push(

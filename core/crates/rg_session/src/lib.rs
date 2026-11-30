@@ -17,9 +17,11 @@
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
 
 mod autosave;
+mod bullets;
 mod change;
 mod diff;
 mod edit;
+mod editing;
 mod error;
 mod export;
 mod ids;
@@ -39,10 +41,12 @@ mod workspace;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use change::Change;
 pub use edit::Draft;
+pub use editing::EditableField;
 pub use error::{Result, SessionError};
 pub use export::{ExportOptions, ExportedFile};
 pub use intent::{
-    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
+    BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
+    TextTarget, VersionStart,
 };
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
 pub use rg_store::{Clock, SystemClock};

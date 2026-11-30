@@ -19,6 +19,7 @@ flutter_rust_bridge.workspace = true
 rg_check = { path = "../rg_check" }
 rg_fonts = { path = "../rg_fonts" }
 rg_model = { path = "../rg_model" }
+rg_scene = { path = "../rg_scene" }
 rg_session = { path = "../rg_session" }
 rg_theme = { path = "../rg_theme" }
 serde_json.workspace = true

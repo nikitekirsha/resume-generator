@@ -1,3 +1,4 @@
+import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
@@ -76,8 +77,69 @@ final class _NativeSession implements CoreSession {
       _session.selectVersion(versionId: versionId);
 
   @override
-  Future<ChangeView> setSharedText(String field, String value) =>
-      _session.setSharedText(field: field, value: value);
+  Future<ChangeView> setText(String field, String value, {required bool own}) =>
+      _session.setText(field: field, value: value, own: own);
+
+  @override
+  Future<ChangeView> insertBullet(
+    String anchor,
+    BulletPlacementView placement,
+    String text,
+  ) => _session.insertBullet(anchor: anchor, placement: placement, text: text);
+
+  @override
+  Future<ChangeView> splitBullet(
+    String bullet, {
+    required String before,
+    required String after,
+    required bool own,
+  }) => _session.splitBullet(
+    bullet: bullet,
+    before: before,
+    after: after,
+    own: own,
+  );
+
+  @override
+  Future<ChangeView> pasteIntoBullet(
+    String bullet, {
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  }) => _session.pasteIntoBullet(
+    bullet: bullet,
+    before: before,
+    pasted: pasted,
+    after: after,
+    own: own,
+  );
+
+  @override
+  Future<ChangeView> removeNode(String nodeId) =>
+      _session.removeNode(nodeId: nodeId);
+
+  @override
+  TextHitView? hitTest(int page, double x, double y) =>
+      _session.hitTest(page: page, x: x, y: y);
+
+  @override
+  PageRectView? caretRect(TextTargetView target, int offset) =>
+      _session.caretRect(target: target, offset: offset);
+
+  @override
+  List<PageRectView> selectionRects(
+    TextTargetView target,
+    int start,
+    int end,
+  ) => _session.selectionRects(target: target, start: start, end: end);
+
+  @override
+  EditableFieldView? editableField(String field) =>
+      _session.editableField(field: field);
+
+  @override
+  void setEditingField(String? field) => _session.setEditingField(field: field);
 
   @override
   Future<ChangeView> setIncluded(String nodeId, {required bool included}) =>

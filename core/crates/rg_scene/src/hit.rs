@@ -18,10 +18,12 @@ pub struct TextPosition {
 
 /// The source position under `point` on page `page`, if the point lies on a text run with a
 /// source. A point on the left half of a cluster maps before it, on the right half after it.
+/// An empty run, the line an empty field keeps while it is edited, takes the whole line to its
+/// right, since it has no width of its own to click.
 pub fn hit_test(document: &Document, page: usize, point: Point) -> Option<TextPosition> {
     let page = document.pages.get(page)?;
     page.items.iter().find_map(|item| match item {
-        Item::Text(run) if run.bounds().contains(point) => {
+        Item::Text(run) if hit_area(run).contains(point) => {
             let source = run.source.as_ref()?;
             Some(TextPosition {
                 target: source.target.clone(),
@@ -30,6 +32,53 @@ pub fn hit_test(document: &Document, page: usize, point: Point) -> Option<TextPo
         }
         _ => None,
     })
+}
+
+/// Like [`hit_test`], but a point beside the text on the line of a run still counts: it maps
+/// to the start of the nearest run on that line when it is to the left of it, and to the end
+/// when it is to the right. Clicking next to a line of text puts the caret in that line.
+pub fn hit_test_on_line(document: &Document, page: usize, point: Point) -> Option<TextPosition> {
+    if let Some(hit) = hit_test(document, page, point) {
+        return Some(hit);
+    }
+    let page = document.pages.get(page)?;
+    let gap = |bounds: &Rect| {
+        (bounds.x - point.x)
+            .max(point.x - (bounds.x + bounds.width))
+            .max(0.0)
+    };
+    page.items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Text(run) if run.source.is_some() => Some(run),
+            _ => None,
+        })
+        .filter(|run| {
+            let bounds = run.bounds();
+            point.y >= bounds.y && point.y <= bounds.y + bounds.height
+        })
+        .min_by(|a, b| gap(&a.bounds()).total_cmp(&gap(&b.bounds())))
+        .and_then(|run| {
+            let source = run.source.as_ref()?;
+            let offset = if point.x <= run.bounds().x {
+                source.range.start
+            } else {
+                source.range.end
+            };
+            Some(TextPosition {
+                target: source.target.clone(),
+                offset,
+            })
+        })
+}
+
+fn hit_area(run: &TextRun) -> Rect {
+    let bounds = run.bounds();
+    if run.text.is_empty() {
+        Rect::new(bounds.x, bounds.y, f32::MAX / 2.0, bounds.height)
+    } else {
+        bounds
+    }
 }
 
 /// The caret rectangle for `position`: page index and a zero-width rectangle spanning the line
@@ -217,6 +266,35 @@ mod tests {
         assert_eq!(at(107.0, 45.0), Some(1));
         assert_eq!(at(112.0, 70.0), Some(6));
         assert_eq!(at(400.0, 45.0), None);
+    }
+
+    #[test]
+    fn an_empty_run_is_hit_anywhere_to_the_right_of_its_start() {
+        let mut doc = document();
+        let Item::Text(run) = &mut doc.pages[0].items[1] else {
+            unreachable!()
+        };
+        run.text.clear();
+        run.glyphs.clear();
+        run.source.as_mut().unwrap().range = 5..5;
+        let at = |x, y| hit_test(&doc, 0, Point::new(x, y)).map(|p| p.offset);
+        assert_eq!(at(400.0, 70.0), Some(5));
+        assert_eq!(at(99.0, 70.0), None);
+    }
+
+    #[test]
+    fn a_point_beside_a_line_of_text_maps_to_the_nearest_end_of_it() {
+        let doc = document();
+        let at = |x, y| hit_test_on_line(&doc, 0, Point::new(x, y)).map(|p| p.offset);
+        assert_eq!(at(400.0, 45.0), Some(5), "right of the first line: its end");
+        assert_eq!(at(20.0, 45.0), Some(0), "left of the first line: its start");
+        assert_eq!(at(400.0, 70.0), Some(11));
+        assert_eq!(
+            at(103.0, 45.0),
+            Some(0),
+            "on the text it is the same as a hit"
+        );
+        assert_eq!(at(400.0, 100.0), None, "between lines nothing is hit");
     }
 
     #[test]

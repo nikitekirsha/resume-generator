@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use rg_model::{History, Issue, LangTag, NodeId, Op, Resume, apply_all};
+use rg_model::{FieldRef, History, Issue, LangTag, NodeId, Op, Resume, apply_all};
 use rg_store::{Clock, Loaded, Revision, SnapshotId, SnapshotInfo, SnapshotReason, Store};
 
 use crate::autosave::{Autosave, SaveStatus};
@@ -52,6 +52,7 @@ pub struct Session {
     pub(crate) conflict: Option<Conflict>,
     pub(crate) views: crate::view_cache::Views,
     pub(crate) counts: ComputeCounts,
+    pub(crate) editing: Option<FieldRef>,
 }
 
 impl Session {
@@ -83,6 +84,7 @@ impl Session {
             conflict: None,
             views: crate::view_cache::Views::default(),
             counts: ComputeCounts::default(),
+            editing: None,
         }
     }
 

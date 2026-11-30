@@ -107,7 +107,8 @@ Screen and PDF use one layout so they cannot drift.
    `(glyph.x, origin.y + dy)`. Paths are cached per (font, glyph); a page is recorded into a
    `ui.Picture` once and replayed until the page changes. `RgPageView` shows a page at a zoom
    (1 pt = 4/3 logical px at 100 %, so A4 is 794 px wide, as in the design) over the page shadow.
-   The structure tree is not read by Dart yet.
+   The structure tree is not read by Dart yet. `RgPageView` has an `overlay` slot over the paper
+   for what editing draws and receives.
 4. **Export.** `rg_export` writes the same `Scene` with `krilla`: identical glyph ids and positions,
    embedded font subsets, real text (ToUnicode from source ranges), link annotations and tags from
    the `StructureTree`. Plain text export walks the `StructureTree` in reading order.
@@ -296,11 +297,47 @@ counter of the paste dialog.
   one group; a structural action is one group; accepting an agent proposal is one group.
 - After each applied group the core emits a `SessionUpdate` (changed document parts, new layout
   for affected pages, save status). Dart state is derived from these updates.
-- **Text input.** The page editor in `rg_page` implements a `DeltaTextInputClient` for the active
-  field. It keeps a `TextEditingValue` mirror for IME composition, sends `SetText` ops, and draws
-  caret, selection and composing underline from rectangles computed from the `HitMap`.
-- **Structural keys** (Return, Backspace on empty, ⌥↑/⌥↓, multi-line paste, ⌘D, ⌘⌫) map to ops
-  in one keymap table; the same table feeds the shortcuts dialog and tooltips.
+- **Text on the page.** A click or a drag on the page is mapped by the core, not by Dart:
+  `rg_scene::hit` turns a point into a text position (`hit_test_on_line`: a point beside a line
+  of text maps to the end of that line), a position into a caret rectangle and a range into one
+  rectangle per line. The bridge forwards them as synchronous calls on the open session's current
+  scene (`hit_test`, `caret_rect`, `selection_rects`), together with `editable_field` (the text of
+  a field as the open version shows it, whether it is the version's own text, whether it may hold
+  line breaks, the bullets above and below it) and `set_editing_field`. Offsets are UTF-8 bytes;
+  `rg_page::Utf8Offsets` converts them to the UTF-16 indices of Flutter's `TextEditingValue`.
+- **An empty field being edited** has no text on the page, so it would have no line and no
+  caret. The session lays the page out with `LayoutOptions::editing` set to that field: layout
+  keeps a line as tall as one of its text and an empty text run with the field as its source
+  (`range 0..0`). Exports never set it. The place is kept for name, headline, prose, title,
+  organization, place, description and bullets; an emptied title that still has an organization
+  on its line has none, and the caret is not drawn until the title has text again.
+- **The editing loop** (`apps/desktop/lib/features/page_editing/`, owned by
+  `PageEditingController`): the platform's text input (a `DeltaTextInputClient`) and the keys the
+  editor handles itself change a local `TextEditingValue` at once. The latest text is sent to the
+  core as `set_text` one call at a time through `EditorController.edit`; text typed while a call
+  is out waits and goes with the next one, so no keystroke is lost, and all of them are one undo
+  step because `SetText` on one field coalesces in `rg_session`. The scene is published as soon as
+  it is laid out and parsed, the views (status, outline, check) are read after the call has
+  returned. When the page for a text has arrived the controller reads the caret, the selection,
+  the composing range and the block outline from the core for exactly that text; while newer
+  text is on its way the last ones stay. Events (pointer, keys, platform input) go through one
+  queue, so they apply in the order they arrived even when one waits for the core. When the scene
+  changes for another reason (undo from the title bar, an agent change) the controller takes the
+  field's text from the core again, and stops editing when the field is gone.
+- **Drawing**: `rg_page::RgTextOverlay` (generic: rectangles in page points, a scale) draws the
+  block outline, the selection at 35 % accent, the composing underline and the blinking caret
+  over an `RgPageView`; `PageEditingSurface` is the overlay of one page, with the pointer input
+  (click counts, drag, text cursor) and the keyboard hints under a bullet.
+- **Structural keys** map to intents in one table, `PageEditingKeymap`, which the key handler and
+  the hints under the bullet read: Return at the end of a bullet is `InsertBullet(After)`, at the
+  start of a bullet with text `InsertBullet(Before)`, inside it `SplitBullet`; Backspace on an
+  empty bullet is `Remove`, then the caret goes to the end of the bullet above (or the start of
+  the one below); ⌥↑/⌥↓ are `MoveUp`/`MoveDown`, which step over bullets the open version hides;
+  pasting several lines is `PasteIntoBullet` (list markers and empty lines dropped, one undo
+  step); Tab and Shift+Tab visit the text fields on the page in reading order; Esc stops;
+  Return in a field that is not a bullet stops, Shift+Return is a line break in prose and
+  descriptions. ⌘Z and ⇧⌘Z are the core's history, also while editing.
+  The shortcuts dialog and ⌘D / ⌘⌫ are not built yet.
 - **Pickers** (dates, tags, phone, places, languages) are Flutter popovers anchored to field
   rectangles; parsing and formatting live in the core (`rg_model::input`: dates, phone via the
   `phonenumber` crate).
@@ -355,7 +392,9 @@ counter of the paste dialog.
   double click zooms it. The window opens at 1440 × 900 and cannot be smaller than 1120 × 720.
 - What exists: `lib/app/` (entry, configuration, data folder, window setup), `lib/core/`
   (`ResumeCore` interfaces, the native implementation, `GlyphOutlineCache`, language names),
-  `lib/features/editor/` (`EditorController`, `EditorUiController`, the canvas), `lib/features/outline/`
+  `lib/features/editor/` (`EditorController`, `EditorUiController`, the canvas), `lib/features/page_editing/` (editing text
+  on the page: `PageEditingController`, the key table, the text input client, the page surface and
+  the keyboard hints), `lib/features/outline/`
   (outline and its closed rail), `lib/features/inspector/` (Design, Content, Check and Agent tabs)
   and `lib/shell/` (title bar, status bar, shortcuts, `AppShell`); the generated bindings are in
   `lib/src/bridge/`.
@@ -396,10 +435,11 @@ forwards calls, and everything here is tested with temp folders and a test clock
   version "Main") or from an import draft, duplicate, rename, trash, restore, storage numbers,
   saved states of a resume that cannot be opened, and `open_session`.
 - **Session** is one open resume: the document, `rg_model::History`, the open version and
-  language, the store revision. An `Intent` (set text, dates, contacts, insert, remove, move,
-  hide or show, design, versions, languages, job post, fit to the job, agent proposal) becomes ops,
-  is applied as one undo group with a label ("Move section", "Typing") and returns a `Change`
-  (document revision, what to recompute, created ids, undo and redo labels). Typing in one field
+  language, the store revision. An `Intent` (set text, dates, contacts, insert, split or
+  paste into a bullet, remove, move, hide or show, design, versions, languages, job post, fit to
+  the job, agent proposal) becomes ops, is applied as one undo group with a label ("Move
+  section", "Typing") and returns a `Change` (document revision, what to recompute, created ids,
+  undo and redo labels). Typing in one field
   and in one contact, job post or version name coalesces; accent dragging too. New content goes
   through `ops::insert_in_version`. A date that is not a date stays a draft outside the document
   and the status reads "Unsaved changes" until it is valid. An agent proposal takes a snapshot of

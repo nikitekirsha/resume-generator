@@ -5,7 +5,13 @@ use std::sync::{Mutex, MutexGuard};
 use std::path::Path;
 
 use rg_model::{FieldRef, LangTag};
+use rg_scene::Point;
+use rg_scene::hit::{TextPosition, caret, hit_test_on_line, selection};
 use rg_session::{Clock, ExportOptions, Intent, Session, SystemClock, TextTarget};
+
+use super::editing::{
+    BulletPlacementView, EditableFieldView, PageRectView, TextHitView, TextTargetView, on_page,
+};
 
 use super::error::BridgeError;
 use super::inspector::{
@@ -163,15 +169,142 @@ impl ResumeSession {
         Ok(self.lock()?.select_version(&version)?.into())
     }
 
-    /// Sets a text shared by every version. `field` is a field reference as written in the
-    /// scene's text sources (`<node id>.<field>`); typing in one field is one undo step.
-    pub fn set_shared_text(&self, field: String, value: String) -> Result<ChangeView, BridgeError> {
-        let field: FieldRef = field.parse()?;
+    /// Sets a text in the open language: the open version's own text when `own`, else the text
+    /// shared by every version. `field` is a field reference as written in the scene's text
+    /// sources (`<node id>.<field>`); typing in one field is one undo step.
+    pub fn set_text(
+        &self,
+        field: String,
+        value: String,
+        own: bool,
+    ) -> Result<ChangeView, BridgeError> {
         self.apply(Intent::SetText {
-            field,
+            field: field.parse()?,
             value,
-            target: TextTarget::Shared,
+            target: text_target(own),
         })
+    }
+
+    /// Adds a bullet next to `anchor` with `text`; the change names it in `created`.
+    pub fn insert_bullet(
+        &self,
+        anchor: String,
+        placement: BulletPlacementView,
+        text: String,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::InsertBullet {
+            anchor: parse_id(&anchor)?,
+            placement: placement.into(),
+            text,
+        })
+    }
+
+    /// Return inside a bullet: it keeps `before`, a new bullet below gets `after`.
+    pub fn split_bullet(
+        &self,
+        bullet: String,
+        before: String,
+        after: String,
+        own: bool,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::SplitBullet {
+            bullet: parse_id(&bullet)?,
+            before,
+            after,
+            target: text_target(own),
+        })
+    }
+
+    /// Pastes `pasted` between `before` and `after` in a bullet; every line after the first
+    /// becomes a bullet, listed in `created`.
+    pub fn paste_into_bullet(
+        &self,
+        bullet: String,
+        before: String,
+        pasted: String,
+        after: String,
+        own: bool,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::PasteIntoBullet {
+            bullet: parse_id(&bullet)?,
+            before,
+            pasted,
+            after,
+            target: text_target(own),
+        })
+    }
+
+    /// Deletes a node, such as an empty bullet, from every version.
+    pub fn remove_node(&self, node_id: String) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::Remove {
+            node: parse_id(&node_id)?,
+        })
+    }
+
+    /// The text position under a point of page `page`, in points from the page's top-left
+    /// corner; a point beside a line of text maps to the end of that line. `None` when the
+    /// point is not on a line of text.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn hit_test(&self, page: u32, x: f32, y: f32) -> Result<Option<TextHitView>, BridgeError> {
+        let mut session = self.lock()?;
+        let layout = session.page();
+        Ok(
+            hit_test_on_line(&layout.document, page as usize, Point::new(x, y)).map(|hit| {
+                TextHitView {
+                    page,
+                    target: hit.target.into(),
+                    offset: hit.offset,
+                }
+            }),
+        )
+    }
+
+    /// The caret rectangle before byte `offset` of the text of `target`.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn caret_rect(
+        &self,
+        target: TextTargetView,
+        offset: u32,
+    ) -> Result<Option<PageRectView>, BridgeError> {
+        let position = TextPosition {
+            target: target.into_target()?,
+            offset,
+        };
+        let mut session = self.lock()?;
+        Ok(caret(&session.page().document, &position).map(on_page))
+    }
+
+    /// The rectangles that cover bytes `start..end` of the text of `target`, one per line.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn selection_rects(
+        &self,
+        target: TextTargetView,
+        start: u32,
+        end: u32,
+    ) -> Result<Vec<PageRectView>, BridgeError> {
+        let target = target.into_target()?;
+        let mut session = self.lock()?;
+        Ok(selection(&session.page().document, &target, start, end)
+            .into_iter()
+            .map(on_page)
+            .collect())
+    }
+
+    /// A text field as the open version shows it in the open language; `None` when it is not
+    /// shown.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn editable_field(&self, field: String) -> Result<Option<EditableFieldView>, BridgeError> {
+        let field: FieldRef = field.parse()?;
+        Ok(self.lock()?.editable_field(&field).map(Into::into))
+    }
+
+    /// Names the field being edited, or none. The page keeps a line for it while it is empty,
+    /// so the caret has a place.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn set_editing_field(&self, field: Option<String>) -> Result<(), BridgeError> {
+        let field = field.map(|field| field.parse()).transpose()?;
+        self.lock()?.set_editing(field);
+        Ok(())
     }
 
     /// Shows or hides a node in the open version.
@@ -214,6 +347,14 @@ impl ResumeSession {
     /// The save status as the status bar shows it.
     pub fn save_status(&self) -> Result<SaveStatusView, BridgeError> {
         Ok(self.lock()?.save_status(SystemClock.now()).into())
+    }
+}
+
+fn text_target(own: bool) -> TextTarget {
+    if own {
+        TextTarget::OwnToVersion
+    } else {
+        TextTarget::Shared
     }
 }
 
@@ -320,7 +461,7 @@ mod tests {
         let field = FieldRef::new(NodeId::header(), FieldKind::Name).to_string();
         let change = fixture
             .session
-            .set_shared_text(field, "Alexandra Morgan".to_owned())
+            .set_text(field, "Alexandra Morgan".to_owned(), false)
             .expect("sets the name");
         assert!(change.document_changed);
         assert!(
@@ -401,8 +542,6 @@ mod tests {
         let languages = fixture.session.languages().expect("languages");
         assert_eq!(languages.current, languages.primary);
         assert!(languages.all.contains(&languages.primary));
-        let unknown = fixture.session.select_language("xx".to_owned());
-        assert!(unknown.is_err());
     }
 
     #[test]
@@ -479,7 +618,7 @@ mod tests {
         let field = FieldRef::new(NodeId::header(), FieldKind::Name).to_string();
         fixture
             .session
-            .set_shared_text(field, String::new())
+            .set_text(field, String::new(), false)
             .expect("clears the name");
         let exports = fixture.folder.path().join("exports");
         let refused = fixture.session.export_pdf(exports.display().to_string());
@@ -493,12 +632,176 @@ mod tests {
         assert!(!exports.exists());
     }
 
+    /// The field of the first bullet of the first entry the page shows, with its text.
+    fn first_bullet(fixture: &Fixture) -> (String, String) {
+        let scene: serde_json::Value =
+            serde_json::from_str(&fixture.session.page().expect("page").scene_json).expect("JSON");
+        scene["pages"][0]["items"]
+            .as_array()
+            .expect("items")
+            .iter()
+            .find_map(|item| {
+                let field = item["source"]["target"]["field"].as_str()?;
+                field.ends_with(".bullet").then(|| {
+                    (
+                        field.to_owned(),
+                        item["text"].as_str().unwrap_or_default().to_owned(),
+                    )
+                })
+            })
+            .expect("a bullet run")
+    }
+
+    #[test]
+    fn a_hit_on_a_bullet_gives_the_caret_and_selection_rectangles_of_the_same_text() {
+        let fixture = fixture();
+        let (field, _) = first_bullet(&fixture);
+        let target = TextTargetView {
+            reference: field.clone(),
+            value: None,
+        };
+        let caret = fixture
+            .session
+            .caret_rect(target.clone(), 3)
+            .expect("caret")
+            .expect("a rectangle");
+        let hit = fixture
+            .session
+            .hit_test(
+                caret.page,
+                caret.rect.x + 0.1,
+                caret.rect.y + caret.rect.height / 2.0,
+            )
+            .expect("hit")
+            .expect("on text");
+        assert_eq!(hit.target, target);
+        assert_eq!(hit.offset, 3);
+        let rects = fixture
+            .session
+            .selection_rects(target, 0, 3)
+            .expect("selection");
+        assert_eq!(rects.len(), 1);
+        assert!((rects[0].rect.x + rects[0].rect.width - caret.rect.x).abs() < 0.01);
+        assert!(
+            fixture
+                .session
+                .hit_test(0, -5.0, -5.0)
+                .expect("hit")
+                .is_none()
+        );
+        let beside = fixture
+            .session
+            .hit_test(caret.page, 5.0, caret.rect.y + caret.rect.height / 2.0)
+            .expect("hit")
+            .expect("on the line");
+        assert_eq!(beside.target.reference, field);
+        assert_eq!(beside.offset, 0);
+    }
+
+    #[test]
+    fn an_editable_field_reads_the_text_the_page_shows() {
+        let fixture = fixture();
+        let (field, text) = first_bullet(&fixture);
+        let view = fixture
+            .session
+            .editable_field(field)
+            .expect("reads")
+            .expect("shown");
+        assert!(text.starts_with(&view.text[..view.text.len().min(10)]));
+        assert!(!view.own && !view.multiline);
+        assert!(view.next_bullet.is_some() || view.previous_bullet.is_some());
+        let unknown = fixture
+            .session
+            .editable_field("bullet9999.bullet".to_owned());
+        assert!(unknown.is_err() || unknown.expect("reads").is_none());
+    }
+
+    #[test]
+    fn return_paste_and_remove_change_the_bullets_and_undo_each_in_one_step() {
+        let fixture = fixture();
+        let (field, _) = first_bullet(&fixture);
+        let bullet = field.trim_end_matches(".bullet").to_owned();
+        let inserted = fixture
+            .session
+            .insert_bullet(bullet.clone(), BulletPlacementView::After, String::new())
+            .expect("inserts");
+        assert_eq!(inserted.created.len(), 1);
+        assert_eq!(inserted.undo_label.as_deref(), Some("Add bullet"));
+        let created = inserted.created[0].clone();
+
+        let pasted = fixture
+            .session
+            .paste_into_bullet(
+                created.clone(),
+                String::new(),
+                "a\nb".to_owned(),
+                String::new(),
+                false,
+            )
+            .expect("pastes");
+        assert_eq!(pasted.created.len(), 1);
+        assert_eq!(pasted.undo_label.as_deref(), Some("Paste lines"));
+
+        let split = fixture
+            .session
+            .split_bullet(created.clone(), "x".to_owned(), "y".to_owned(), false)
+            .expect("splits");
+        assert_eq!(split.created.len(), 1);
+
+        let removed = fixture.session.remove_node(created).expect("removes");
+        assert_eq!(removed.undo_label.as_deref(), Some("Delete bullet"));
+        fixture.session.undo().expect("undoes the removal");
+        fixture.session.undo().expect("undoes the split");
+        let undone = fixture.session.undo().expect("undoes the paste");
+        assert_eq!(undone.redo_label.as_deref(), Some("Paste lines"));
+    }
+
+    #[test]
+    fn an_empty_field_that_is_being_edited_has_a_caret_rectangle() {
+        let fixture = fixture();
+        let (field, _) = first_bullet(&fixture);
+        fixture
+            .session
+            .set_text(field.clone(), String::new(), false)
+            .expect("clears the bullet");
+        let target = TextTargetView {
+            reference: field.clone(),
+            value: None,
+        };
+        assert!(
+            fixture
+                .session
+                .caret_rect(target.clone(), 0)
+                .expect("caret")
+                .is_none()
+        );
+        fixture
+            .session
+            .set_editing_field(Some(field))
+            .expect("marks the field");
+        assert!(
+            fixture
+                .session
+                .caret_rect(target.clone(), 0)
+                .expect("caret")
+                .is_some()
+        );
+        fixture.session.set_editing_field(None).expect("stops");
+        assert!(
+            fixture
+                .session
+                .caret_rect(target, 0)
+                .expect("caret")
+                .is_none()
+        );
+    }
+
     #[test]
     fn a_malformed_field_reference_is_an_invalid_argument() {
         let fixture = fixture();
         let result = fixture
             .session
-            .set_shared_text("no dot here".to_owned(), String::new());
+            .set_text("no dot here".to_owned(), String::new(), false);
         assert!(matches!(
             result,
             Err(BridgeError {

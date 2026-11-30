@@ -30,6 +30,7 @@ final editorControllerProvider =
 /// Controller behind [editorControllerProvider].
 class EditorController extends AsyncNotifier<EditorState> {
   Future<void> _queue = Future<void>.value();
+  int _editsWaiting = 0;
   Timer? _autosave;
   bool _tickQueued = false;
 
@@ -75,9 +76,27 @@ class EditorController extends AsyncNotifier<EditorState> {
   Future<void> moveDown(String nodeId) =>
       _edit((session) => session.moveDown(nodeId));
 
-  /// Sets a text shared by every version; [field] is `<node id>.<field>`.
-  Future<void> setSharedText(String field, String value) =>
-      _edit((session) => session.setSharedText(field, value));
+  /// Runs [intent] on the open resume, one undo step, and shows the page it leads to.
+  ///
+  /// [focusAfter] names the field the editor will be in once the intent is done (a bullet the
+  /// intent created, for example); the core lays the page out with a line kept for it while it
+  /// is empty. The page is published as soon as it is laid out; the views derived from it
+  /// follow, unless more edits are waiting. With [viewsLater] the views are read after the
+  /// call has returned (typing waits for the page, not for the status bar). Returns `null`
+  /// when no resume is open.
+  Future<ChangeView?> edit(
+    Future<ChangeView> Function(CoreSession session) intent, {
+    String? Function(ChangeView change)? focusAfter,
+    bool viewsLater = false,
+  }) => _edit(intent, focusAfter: focusAfter, viewsLater: viewsLater);
+
+  /// Lays the page out again and shows it, for example after the field being edited changed.
+  Future<void> reloadPage() => _exclusive(() async {
+    final current = _current;
+    if (current == null) return;
+    final page = await _readPage(current.session, current.outlines);
+    _publish(current.copyWith(scene: page.scene, revision: page.revision));
+  });
 
   /// Opens another version of the resume.
   Future<void> selectVersion(String versionId) =>
@@ -123,26 +142,52 @@ class EditorController extends AsyncNotifier<EditorState> {
   /// Reapplies the last undone step.
   Future<void> redo() => _edit((session) => session.redo());
 
-  Future<void> _edit(Future<ChangeView> Function(CoreSession) intent) =>
-      _exclusive(() async {
-        final current = _current;
-        if (current == null) return;
-        final change = await intent(current.session);
-        final page = change.documentChanged || change.selectionChanged
-            ? await _readPage(current.session, current.outlines)
-            : null;
-        final next = current
-            .copyWith(
-              scene: page?.scene,
-              revision: page?.revision,
-              views: await EditorViews.read(current.session),
-            )
-            .withHistory(
-              undoLabel: change.undoLabel,
-              redoLabel: change.redoLabel,
-            );
-        _publish(next);
-      });
+  Future<ChangeView?> _edit(
+    Future<ChangeView> Function(CoreSession) intent, {
+    String? Function(ChangeView change)? focusAfter,
+    bool viewsLater = false,
+  }) async {
+    ChangeView? done;
+    _editsWaiting++;
+    await _exclusive(() async {
+      _editsWaiting--;
+      final current = _current;
+      if (current == null) return;
+      final change = await intent(current.session);
+      done = change;
+      if (focusAfter != null) {
+        current.session.setEditingField(focusAfter(change));
+      }
+      final page =
+          change.documentChanged ||
+              change.selectionChanged ||
+              focusAfter != null
+          ? await _readPage(current.session, current.outlines)
+          : null;
+      final shown = current
+          .copyWith(scene: page?.scene, revision: page?.revision)
+          .withHistory(
+            undoLabel: change.undoLabel,
+            redoLabel: change.redoLabel,
+          );
+      // The page first: while the user types, the views wait for a pause.
+      _publish(shown);
+      if (viewsLater) {
+        unawaited(_exclusive(_refreshViews));
+      } else {
+        await _refreshViews();
+      }
+    });
+    return done;
+  }
+
+  /// Reads the views of the open resume and shows them, unless another edit is waiting: that
+  /// one reads them after it.
+  Future<void> _refreshViews() async {
+    final current = _current;
+    if (current == null || _editsWaiting > 0) return;
+    _publish(current.copyWith(views: await EditorViews.read(current.session)));
+  }
 
   Future<void> _tick() async {
     if (_tickQueued) return;

@@ -7,8 +7,8 @@ use rg_check::{CheckReport, LayoutFacts, check_at, check_layout};
 use rg_fonts::Family;
 use rg_layout::{Layout, LayoutOptions, Layouter};
 use rg_model::{
-    Accent, AccentName, Density, FontChoice, LangTag, NodeId, Resume, ThemeRef, VersionDesign,
-    resolve,
+    Accent, AccentName, Density, FieldRef, FontChoice, LangTag, NodeId, Resume, ThemeRef,
+    VersionDesign, resolve,
 };
 use rg_theme::{Color, Theme, builtin, builtin_by_id};
 
@@ -80,10 +80,14 @@ pub(crate) fn layout_version(
     resume: &Resume,
     version: &NodeId,
     lang: &LangTag,
+    editing: Option<&FieldRef>,
 ) -> Layout {
     let resolved = resolve(resume, version, lang);
     let theme = theme_for(&resolved.design);
-    let options = LayoutOptions::for_resume(&resolved);
+    let options = LayoutOptions {
+        editing: editing.cloned(),
+        ..LayoutOptions::for_resume(&resolved)
+    };
     layouter
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

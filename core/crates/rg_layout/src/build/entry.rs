@@ -83,14 +83,14 @@ impl Builder<'_> {
         // nodes are made in reading order: title, separator, organization, dates.
         let dates_text = self.language.format_range(&entry.dates);
         let mut title = Rich::default();
-        if !entry.title.text.is_empty() {
+        if self.shows(&entry.title) {
             let shown = self.flow.group(h3);
             title.push(
                 self.field_seg(Face::EntryTitle, &entry.title, TextCase::AsWritten),
                 shown,
             );
         }
-        if !entry.organization.text.is_empty() {
+        if self.shows(&entry.organization) {
             if !title.is_empty() {
                 let artifact = self.flow.node(Role::Artifact, Some(h3));
                 self.decor(
@@ -136,7 +136,7 @@ impl Builder<'_> {
         } else {
             columns.width - dates_width - TITLE_DATES_GAP
         };
-        let mut title_lines = if title.is_empty() {
+        let mut title_lines = if title.is_empty() && !self.is_placeholder(&title) {
             Vec::new()
         } else {
             self.lines(&title, columns.x, Some(title_width), Align::Left)
@@ -167,7 +167,7 @@ impl Builder<'_> {
         // Place line, with the entry link after it.
         let mut place = Rich::default();
         let p = self.flow.node(Role::P, Some(node));
-        if !entry.place.text.is_empty() {
+        if self.shows(&entry.place) {
             let shown = self.flow.group(p);
             place.push(
                 self.field_seg(Face::Place, &entry.place, TextCase::AsWritten),
@@ -205,7 +205,7 @@ impl Builder<'_> {
             || !entry.bullets.is_empty()
             || !entry.keywords.is_empty();
         let title_exists = self.flow.pieces.len() > first_piece;
-        if !place.is_empty() {
+        if !place.is_empty() || self.is_placeholder(&place) {
             let gap = if title_exists {
                 inner_gap
             } else {
@@ -223,7 +223,7 @@ impl Builder<'_> {
             );
         }
 
-        if !entry.description.text.is_empty() {
+        if self.shows(&entry.description) {
             let p = self.flow.node(Role::P, Some(node));
             let mut rich = Rich::default();
             rich.push(

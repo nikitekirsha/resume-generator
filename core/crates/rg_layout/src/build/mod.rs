@@ -112,6 +112,8 @@ pub(crate) struct Builder<'a> {
     /// Width between the page margins.
     pub width: f32,
     pub overflowing: Vec<FieldRef>,
+    /// The field being edited: it keeps a line and an empty run while it has no text.
+    pub editing: Option<FieldRef>,
 }
 
 impl<'a> Builder<'a> {
@@ -121,6 +123,7 @@ impl<'a> Builder<'a> {
         page_width: f32,
         shaper: &'a mut Shaper,
         phones: &'a mut HashMap<String, String>,
+        editing: Option<FieldRef>,
     ) -> Self {
         Self {
             theme,
@@ -130,7 +133,28 @@ impl<'a> Builder<'a> {
             flow: Flow::default(),
             width: page_width - 2.0 * theme.tokens.spacing.page_x,
             overflowing: Vec::new(),
+            editing,
         }
+    }
+
+    /// Whether `text` takes part in the layout: it has text, or it is the field being edited.
+    pub fn shows(&self, text: &rg_model::resolve::ResolvedText) -> bool {
+        !text.text.is_empty() || self.editing.as_ref() == Some(&text.field)
+    }
+
+    /// Whether `rich` holds only the empty text of the field being edited.
+    pub fn is_placeholder(&self, rich: &Rich) -> bool {
+        rich.is_empty() && self.placeholder_seg(rich).is_some()
+    }
+
+    fn placeholder_seg(&self, rich: &Rich) -> Option<usize> {
+        let editing = self.editing.as_ref()?;
+        rich.segs.iter().position(|seg| {
+            matches!(
+                &seg.origin,
+                Origin::Source { target: SourceTarget::Field { field }, .. } if field == editing
+            )
+        })
     }
 
     /// Builds the whole flow for `resume`.
@@ -288,7 +312,46 @@ impl<'a> Builder<'a> {
         align: Align,
     ) -> Vec<LineDraft> {
         let shaped = self.shaper.shape(&rich.segs, width);
+        if shaped.lines.is_empty()
+            && let Some(line) = self.placeholder_line(rich, x)
+        {
+            return vec![line];
+        }
         self.emit(rich, &shaped, x, width, align)
+    }
+
+    /// The line of an empty field that is being edited: as tall as a line of its text would be,
+    /// with an empty run that gives the caret a place and a source.
+    fn placeholder_line(&mut self, rich: &Rich, x: f32) -> Option<LineDraft> {
+        let index = self.placeholder_seg(rich)?;
+        let seg = &rich.segs[index];
+        let probe = Seg {
+            text: " ".to_owned(),
+            origin: Origin::Plain,
+            ..seg.clone()
+        };
+        let shaped = self.shaper.shape(&[probe], None);
+        let line = shaped.lines.first()?;
+        let ascent = line.baseline - line.top;
+        let descent = line.height - ascent;
+        let run = Item::Text(TextRun {
+            font: seg.font,
+            size: seg.size,
+            color: seg.color,
+            origin: Point::new(x, ascent),
+            ascent,
+            descent,
+            text: String::new(),
+            glyphs: Vec::new(),
+            source: text_source(seg, &(0..0)),
+        });
+        let draft = self.flow.draft(run, Layer::Front, rich.nodes[index]);
+        Some(LineDraft {
+            height: line.height,
+            ascent,
+            width: 0.0,
+            drafts: vec![draft],
+        })
     }
 
     /// Turns shaped lines into drafts: text runs, link areas and vector dots.
@@ -419,7 +482,7 @@ impl<'a> Builder<'a> {
         width: f32,
         stacking: Stacking,
     ) -> Range<usize> {
-        if rich.is_empty() {
+        if rich.is_empty() && !self.is_placeholder(rich) {
             return 0..0;
         }
         let lines = self.lines(rich, x, Some(width), Align::Left);
@@ -721,7 +784,7 @@ mod tests {
         let theme = rg_theme::builtin_by_id("standard").unwrap();
         let mut shaper = Shaper::new();
         let mut phones = HashMap::new();
-        let builder = Builder::new(theme, Language::En, 595.0, &mut shaper, &mut phones);
+        let builder = Builder::new(theme, Language::En, 595.0, &mut shaper, &mut phones, None);
         let mut rich = Rich::default();
         // A private-use character no bundled font has, and one every font has.
         builder.decor(&mut rich, Face::Body, " \u{E000} ", '\u{E000}', node);

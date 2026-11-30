@@ -20,7 +20,7 @@ impl Builder<'_> {
         self.heading(node, section);
         match &section.body {
             ResolvedBody::Prose(text) => {
-                if text.text.is_empty() {
+                if !self.shows(text) {
                     return;
                 }
                 let p = self.flow.node(Role::P, Some(node));

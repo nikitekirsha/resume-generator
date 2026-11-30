@@ -161,6 +161,7 @@ impl Session {
                 &self.resume,
                 &target.version,
                 &target.lang,
+                None,
             );
             self.counts.layouts += 1;
             let report = check_version(

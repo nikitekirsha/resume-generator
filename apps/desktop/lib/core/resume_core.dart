@@ -1,3 +1,4 @@
+import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -52,8 +53,55 @@ abstract interface class CoreSession {
   /// Opens another version.
   Future<ChangeView> selectVersion(String versionId);
 
-  /// Sets a text shared by every version; [field] is `<node id>.<field>`.
-  Future<ChangeView> setSharedText(String field, String value);
+  /// Sets the text of [field] (`<node id>.<field>`) in the open language: the open version's
+  /// own text when [own], else the text shared by every version. Typing in one field is one
+  /// undo step.
+  Future<ChangeView> setText(String field, String value, {required bool own});
+
+  /// Adds a bullet next to [anchor]; the change names the new bullet in `created`.
+  Future<ChangeView> insertBullet(
+    String anchor,
+    BulletPlacementView placement,
+    String text,
+  );
+
+  /// Return inside a bullet: it keeps [before] and a new bullet below it gets [after].
+  Future<ChangeView> splitBullet(
+    String bullet, {
+    required String before,
+    required String after,
+    required bool own,
+  });
+
+  /// Pastes [pasted] between [before] and [after] in a bullet; each line after the first becomes
+  /// a bullet, named in `created`.
+  Future<ChangeView> pasteIntoBullet(
+    String bullet, {
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  });
+
+  /// Deletes a node, such as an empty bullet, from every version.
+  Future<ChangeView> removeNode(String nodeId);
+
+  /// The text position under a point of page [page], in points from the page's top-left
+  /// corner; `null` when the point is not on text. Answers from the page the core has laid out.
+  TextHitView? hitTest(int page, double x, double y);
+
+  /// The caret rectangle before byte [offset] of the text of [target].
+  PageRectView? caretRect(TextTargetView target, int offset);
+
+  /// The rectangles that cover bytes [start] to [end] of the text of [target], one per line.
+  List<PageRectView> selectionRects(TextTargetView target, int start, int end);
+
+  /// [field] as the open version shows it, or `null` when it is not shown.
+  EditableFieldView? editableField(String field);
+
+  /// Names the field being edited (or `null`). The page keeps a line for it while it is empty,
+  /// so the caret has a place; read the page again after changing it.
+  void setEditingField(String? field);
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded(String nodeId, {required bool included});

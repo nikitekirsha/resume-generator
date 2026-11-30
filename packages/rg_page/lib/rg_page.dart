@@ -5,6 +5,8 @@
 /// the same positions.
 library;
 
+export 'src/editing/rg_text_overlay.dart';
+export 'src/editing/utf8_offsets.dart';
 export 'src/paint/glyph_outline_source.dart';
 export 'src/paint/json_glyph_outlines.dart';
 export 'src/paint/scene_page_painter.dart';

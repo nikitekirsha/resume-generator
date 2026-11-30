@@ -17,6 +17,15 @@ pub enum TextTarget {
     OwnToVersion,
 }
 
+/// Where a new bullet goes relative to an existing one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulletPlacement {
+    /// Directly above the anchor.
+    Before,
+    /// Directly below the anchor.
+    After,
+}
+
 /// Which end of an entry's dates is typed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DateField {
@@ -173,6 +182,44 @@ pub enum Intent {
         /// The new text.
         value: String,
         /// Shared or the version's own.
+        target: TextTarget,
+    },
+    /// Adds a bullet next to `anchor` in the same entry, with `text` (empty for a blank one).
+    /// Return at the end of a bullet adds one after it; Return at the start of a bullet with
+    /// text adds a blank one before it.
+    InsertBullet {
+        /// The bullet the new one goes next to.
+        anchor: NodeId,
+        /// Above or below the anchor.
+        placement: BulletPlacement,
+        /// The new bullet's text.
+        text: String,
+    },
+    /// Return inside a bullet: the bullet keeps `before` and a new bullet below it gets `after`.
+    SplitBullet {
+        /// The bullet.
+        bullet: NodeId,
+        /// The text that stays in the bullet.
+        before: String,
+        /// The text that moves to the new bullet.
+        after: String,
+        /// Shared or the version's own text for the bullet that stays.
+        target: TextTarget,
+    },
+    /// Pastes text that may have several lines into a bullet: `pasted` goes between `before`
+    /// and `after`, and each line after the first becomes a bullet of its own, in the same
+    /// undo step. List markers and empty lines are dropped. The bullets created are reported
+    /// in order; the last one ends with `after`.
+    PasteIntoBullet {
+        /// The bullet.
+        bullet: NodeId,
+        /// The text before the caret.
+        before: String,
+        /// The text pasted.
+        pasted: String,
+        /// The text after the caret.
+        after: String,
+        /// Shared or the version's own text for the bullet that stays.
         target: TextTarget,
     },
     /// Types a date of an entry ("mar 21", "3/2021", "now"). A value that is not a date, or

@@ -45,6 +45,9 @@ pub struct LayoutOptions {
     /// Whether the version shows its photo. Photos are not drawn yet: layout ignores the flag
     /// (the place where a photo box will be reserved is marked in the header builder).
     pub show_photo: bool,
+    /// The field the user is editing. While it has no text it still gets a line and an empty
+    /// text run, so the caret has a place; the exports leave it `None`.
+    pub editing: Option<FieldRef>,
 }
 
 impl LayoutOptions {
@@ -54,6 +57,7 @@ impl LayoutOptions {
             language: Language::from_tag(&resume.lang),
             fit_to_one_page: resume.design.fit_to_one_page,
             show_photo: resume.design.photo_visible,
+            editing: None,
         }
     }
 }
@@ -210,6 +214,7 @@ impl Layouter {
             size.width,
             &mut self.shaper,
             &mut self.phones,
+            options.editing.clone(),
         );
         let (flow, overflowing) = builder.build(resume);
         let t = &scaled.tokens;

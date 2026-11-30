@@ -115,7 +115,10 @@ void main() {
 
       await container
           .read(editorControllerProvider.notifier)
-          .setSharedText('header.name', 'Alexandra');
+          .edit(
+            (session) =>
+                session.setText('header.name', 'Alexandra', own: false),
+          );
 
       final requested = core.glyphBatches
           .expand((batch) => batch)

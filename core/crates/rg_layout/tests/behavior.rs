@@ -771,3 +771,71 @@ fn a_separator_is_drawn_between_the_runs_it_separates_on_the_line() {
     assert_eq!(email.text, "alex.morgan@example.com");
     assert!(location.origin.x < separator.origin.x && separator.origin.x < email.origin.x);
 }
+
+/// The first bullet of the first entry of `resolved` with its text removed; returns its field.
+fn blank_first_bullet(resolved: &mut ResolvedResume) -> rg_model::FieldRef {
+    for section in &mut resolved.sections {
+        if let ResolvedBody::Entries(entries) = &mut section.body
+            && let Some(bullet) = entries.iter_mut().find_map(|e| e.bullets.first_mut())
+        {
+            bullet.text.text.clear();
+            return bullet.text.field.clone();
+        }
+    }
+    panic!("the resume has a bullet");
+}
+
+fn runs_of_field<'a>(document: &'a Document, field: &rg_model::FieldRef) -> Vec<&'a TextRun> {
+    text_runs(document)
+        .into_iter()
+        .map(|(_, run)| run)
+        .filter(|run| {
+            matches!(
+                run.source.as_ref().map(|s| &s.target),
+                Some(SourceTarget::Field { field: f }) if f == field
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn an_empty_field_being_edited_keeps_a_line_with_an_empty_run_the_caret_can_use() {
+    let mut resolved = resolved(&design_resume(), "en");
+    let field = blank_first_bullet(&mut resolved);
+    let mut layouter = Layouter::new();
+    let plain = lay_out(&mut layouter, &resolved, standard(), PageSize::A4, "en");
+    assert_eq!(runs_of_field(&plain.document, &field).len(), 0);
+
+    let editing = LayoutOptions {
+        editing: Some(field.clone()),
+        ..options("en")
+    };
+    let laid = layouter.layout(&resolved, standard(), PageSize::A4, &editing);
+    validate(&laid.document).unwrap();
+    let runs = runs_of_field(&laid.document, &field);
+    assert_eq!(runs.len(), 1);
+    let run = runs[0];
+    assert!(run.text.is_empty() && run.glyphs.is_empty());
+    assert!(run.ascent + run.descent > 0.0);
+    let source = run.source.as_ref().unwrap();
+    assert_eq!(source.range, 0..0);
+    let position = rg_scene::hit::TextPosition {
+        target: source.target.clone(),
+        offset: 0,
+    };
+    assert!(rg_scene::hit::caret(&laid.document, &position).is_some());
+}
+
+#[test]
+fn the_field_being_edited_does_not_change_the_layout_of_fields_that_have_text() {
+    let resolved = resolved(&design_resume(), "en");
+    let mut layouter = Layouter::new();
+    let plain = lay_out(&mut layouter, &resolved, standard(), PageSize::A4, "en");
+    let field = resolved.header.name.field.clone();
+    let editing = LayoutOptions {
+        editing: Some(field),
+        ..options("en")
+    };
+    let laid = layouter.layout(&resolved, standard(), PageSize::A4, &editing);
+    assert_eq!(laid.document, plain.document);
+}

@@ -1,7 +1,7 @@
 //! Turning intents into ops: the rules of the editor, with no state of their own.
 
 use rg_check::{fit_to_job, match_job};
-use rg_model::{BodyKind, CoalesceKey};
+use rg_model::{BodyKind, CoalesceKey, NodeKind};
 use rg_model::{
     Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
     LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, PartialDate, Resume,
@@ -10,11 +10,12 @@ use rg_model::{
 };
 use rg_store::SnapshotReason;
 
+use crate::bullets;
 use crate::error::{Result, SessionError};
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
 };
-use crate::tree::{includable_ancestors, includable_kind, list_len, noun, place_of};
+use crate::tree::{Place, includable_ancestors, includable_kind, list_len, noun, place_of};
 use crate::versions;
 
 /// A value that cannot be stored yet, kept by the session outside the document.
@@ -113,6 +114,7 @@ pub(crate) struct Context<'a> {
 }
 
 /// Turns `intent` into an undo group against the current document.
+#[allow(clippy::too_many_lines)] // one match over the intents, clearer unsplit
 pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> {
     match intent {
         Intent::SetText {
@@ -120,6 +122,24 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             value,
             target,
         } => Ok(set_text(cx, field, value, target)),
+        Intent::InsertBullet {
+            anchor,
+            placement,
+            text,
+        } => bullets::insert_next_to(cx, &anchor, placement, text),
+        Intent::SplitBullet {
+            bullet,
+            before,
+            after,
+            target,
+        } => bullets::split(cx, &bullet, before, after, target),
+        Intent::PasteIntoBullet {
+            bullet,
+            before,
+            pasted,
+            after,
+            target,
+        } => bullets::paste(cx, &bullet, &before, &pasted, &after, target),
         Intent::SetDate { entry, field, text } => set_date(cx, &entry, field, &text),
         Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
         Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
@@ -244,7 +264,12 @@ fn stored_text(
     }
 }
 
-fn set_text(cx: &Context<'_>, field: FieldRef, value: String, target: TextTarget) -> Prepared {
+pub(crate) fn set_text(
+    cx: &Context<'_>,
+    field: FieldRef,
+    value: String,
+    target: TextTarget,
+) -> Prepared {
     let scope = match target {
         TextTarget::Shared => TextScope::Shared,
         TextTarget::OwnToVersion => TextScope::Version(cx.version.clone()),
@@ -547,7 +572,11 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
     }
 }
 
-fn insert(cx: &mut Context<'_>, content: NewContent, index: Option<usize>) -> Result<Prepared> {
+pub(crate) fn insert(
+    cx: &mut Context<'_>,
+    content: NewContent,
+    index: Option<usize>,
+) -> Result<Prepared> {
     let Insertion {
         label,
         parent,
@@ -578,16 +607,8 @@ fn insert(cx: &mut Context<'_>, content: NewContent, index: Option<usize>) -> Re
 
 fn step(cx: &Context<'_>, node: NodeId, down: bool) -> Result<Prepared> {
     let place = place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
-    let index = if down {
-        if place.index + 1 >= place.len {
-            return Ok(Prepared::unchanged());
-        }
-        place.index + 1
-    } else {
-        let Some(index) = place.index.checked_sub(1) else {
-            return Ok(Prepared::unchanged());
-        };
-        index
+    let Some(index) = neighbour_index(cx, &node, &place, down) else {
+        return Ok(Prepared::unchanged());
     };
     Ok(Prepared::of(Edit::new(
         format!("Move {}", noun(place.kind)),
@@ -597,6 +618,32 @@ fn step(cx: &Context<'_>, node: NodeId, down: bool) -> Result<Prepared> {
             index,
         }],
     )))
+}
+
+/// The position `node` takes when it moves one place up or down. Bullets the open version does
+/// not show are stepped over, so the move is visible on the page.
+fn neighbour_index(cx: &Context<'_>, node: &NodeId, place: &Place, down: bool) -> Option<usize> {
+    let hidden: Vec<NodeId> = if place.kind == NodeKind::Bullet {
+        bullets::hidden_siblings(cx, node)
+    } else {
+        Vec::new()
+    };
+    let siblings = bullets::sibling_ids(cx.resume, &place.parent);
+    let mut index = place.index;
+    loop {
+        index = if down {
+            index.checked_add(1).filter(|next| *next < place.len)?
+        } else {
+            index.checked_sub(1)?
+        };
+        let skipped = siblings
+            .as_ref()
+            .and_then(|ids| ids.get(index))
+            .is_some_and(|id| hidden.contains(id));
+        if !skipped {
+            return Some(index);
+        }
+    }
 }
 
 fn move_to(

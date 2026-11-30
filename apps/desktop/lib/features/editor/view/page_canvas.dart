@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
+import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/features/page_editing/model/page_editing_state.dart';
+import 'package:resume_generator/features/page_editing/view/page_editing_scope.dart';
+import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -86,6 +90,29 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     _jumping = false;
   }
 
+  /// Scrolls just far enough to bring the caret into view.
+  void _scrollToCaret(PageRect caret) {
+    if (!_vertical.hasClients ||
+        caret.page >= widget.editor.scene.pages.length) {
+      return;
+    }
+    final top = _pageTop(caret.page) + caret.rect.top * _scale;
+    final bottom = _pageTop(caret.page) + caret.rect.bottom * _scale;
+    final position = _vertical.position;
+    const margin = PageCanvas.scrollMargin * 6;
+    if (top - margin < position.pixels) {
+      _vertical.jumpTo(
+        (top - margin).clamp(0, position.maxScrollExtent).toDouble(),
+      );
+    } else if (bottom + margin > position.pixels + position.viewportDimension) {
+      _vertical.jumpTo(
+        (bottom + margin - position.viewportDimension)
+            .clamp(0, position.maxScrollExtent)
+            .toDouble(),
+      );
+    }
+  }
+
   void _selectSectionInView() {
     if (!_vertical.hasClients || _jumping) return;
     final offset = _vertical.offset + PageCanvas.scrollMargin * 2;
@@ -110,6 +137,16 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
         (_) => _selectSectionInView(),
       );
     }
+    ref.listen(pageEditingProvider.select((editing) => editing.caret), (
+      _,
+      caret,
+    ) {
+      if (caret != null) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _scrollToCaret(caret),
+        );
+      }
+    });
     ref.listen(editorUiProvider.select((ui) => ui.scrollRequest), (_, request) {
       if (request != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(request));
@@ -143,41 +180,47 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
             thumbColor: RgColors.borderDefault,
             radius: const Radius.circular(RgRadii.chipValue),
             thickness: _scrollbarThickness,
-            child: SingleChildScrollView(
-              controller: _vertical,
+            child: PageEditingScope(
               child: SingleChildScrollView(
-                controller: _horizontal,
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: PageCanvas.topPadding,
-                      bottom: PageCanvas.bottomPadding,
-                    ),
-                    child: Column(
-                      children: [
-                        if (widget.editor.views.untranslated
-                            case final missing?)
-                          UntranslatedBanner(
-                            missing: missing,
-                            width: paperWidth,
-                          ),
-                        if (empty)
-                          EmptyVersionPage(width: paperWidth, zoom: _zoom)
-                        else
-                          for (var i = 0; i < pages.length; i++) ...[
-                            if (i > 0)
-                              const SizedBox(height: PageCanvas.pageGap),
-                            RgPageView(
-                              page: pages[i],
-                              outlines: widget.editor.outlines,
-                              zoom: _zoom,
-                              semanticLabel:
-                                  'Page ${i + 1} of ${pages.length}: ${scene.title}',
+                controller: _vertical,
+                child: SingleChildScrollView(
+                  controller: _horizontal,
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        top: PageCanvas.topPadding,
+                        bottom: PageCanvas.bottomPadding,
+                      ),
+                      child: Column(
+                        children: [
+                          if (widget.editor.views.untranslated
+                              case final missing?)
+                            UntranslatedBanner(
+                              missing: missing,
+                              width: paperWidth,
                             ),
-                          ],
-                      ],
+                          if (empty)
+                            EmptyVersionPage(width: paperWidth, zoom: _zoom)
+                          else
+                            for (var i = 0; i < pages.length; i++) ...[
+                              if (i > 0)
+                                const SizedBox(height: PageCanvas.pageGap),
+                              RgPageView(
+                                page: pages[i],
+                                outlines: widget.editor.outlines,
+                                zoom: _zoom,
+                                overlay: PageEditingSurface(
+                                  page: i,
+                                  scale: _scale,
+                                ),
+                                semanticLabel:
+                                    'Page ${i + 1} of ${pages.length}: ${scene.title}',
+                              ),
+                            ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

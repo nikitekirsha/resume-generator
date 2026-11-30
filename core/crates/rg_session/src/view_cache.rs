@@ -7,7 +7,7 @@
 use jiff::Timestamp;
 use rg_check::{CheckReport, KeywordMatch, match_job};
 use rg_layout::Layout;
-use rg_model::{LangTag, NodeId, Resume, untranslated_fields};
+use rg_model::{FieldRef, LangTag, NodeId, Resume, untranslated_fields};
 
 use crate::pipeline::{check_version, layout_version};
 use crate::session::{Session, Shared};
@@ -30,6 +30,8 @@ struct Cached<T> {
 #[derive(Debug, Default)]
 pub(crate) struct Views {
     page: Option<Cached<Layout>>,
+    /// The field the page was laid out with a placeholder for.
+    page_editing: Option<FieldRef>,
     check: Option<Cached<CheckReport>>,
     keywords: Option<Cached<Option<KeywordMatch>>>,
     scores: Option<Cached<Vec<(NodeId, u8)>>>,
@@ -38,17 +40,23 @@ pub(crate) struct Views {
 /// The cached page, computed when missing or stale.
 fn page_slot<'a>(
     slot: &'a mut Option<Cached<Layout>>,
+    laid_out_for: &mut Option<FieldRef>,
+    editing: Option<&FieldRef>,
     counts: &mut ComputeCounts,
     shared: &Shared,
     resume: &Resume,
     key: &Key,
 ) -> &'a Layout {
     fresh(slot, key);
+    if laid_out_for.as_ref() != editing {
+        *slot = None;
+    }
     let cached = slot.get_or_insert_with(|| {
         counts.layouts += 1;
+        *laid_out_for = editing.cloned();
         Cached {
             key: key.clone(),
-            value: layout_version(&shared.layouter, resume, &key.version, &key.lang),
+            value: layout_version(&shared.layouter, resume, &key.version, &key.lang, editing),
         }
     });
     &cached.value
@@ -76,6 +84,8 @@ impl Session {
         let key = self.view_key();
         page_slot(
             &mut self.views.page,
+            &mut self.views.page_editing,
+            self.editing.as_ref(),
             &mut self.counts,
             &self.shared,
             &self.resume,
@@ -92,6 +102,8 @@ impl Session {
         let cached = self.views.check.get_or_insert_with(|| {
             let layout = page_slot(
                 &mut self.views.page,
+                &mut self.views.page_editing,
+                self.editing.as_ref(),
                 &mut self.counts,
                 &self.shared,
                 &self.resume,
@@ -153,7 +165,7 @@ impl Session {
                     self.counts.layouts += 1;
                     self.counts.checks += 1;
                     let layout =
-                        layout_version(&self.shared.layouter, &self.resume, &v.id, &key.lang);
+                        layout_version(&self.shared.layouter, &self.resume, &v.id, &key.lang, None);
                     let report = check_version(&self.resume, &v.id, &key.lang, now, &layout.report);
                     (v.id.clone(), report.score)
                 })

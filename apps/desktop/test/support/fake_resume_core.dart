@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -140,7 +141,7 @@ final class _FakeLibrary implements CoreLibrary {
   Future<CoreSession> openSession(String resumeId) async => _core.session;
 }
 
-final class FakeCoreSession implements CoreSession {
+base class FakeCoreSession implements CoreSession {
   FakeCoreSession({String? sceneJson, StatusBarView? status})
     : sceneJson = sceneJson ?? sampleSceneJson(),
       status = status ?? savedStatus;
@@ -291,8 +292,54 @@ final class FakeCoreSession implements CoreSession {
   }
 
   @override
-  Future<ChangeView> setSharedText(String field, String value) =>
-      _intent('setSharedText $field $value');
+  Future<ChangeView> setText(String field, String value, {required bool own}) =>
+      _intent('setText $field $value own=$own');
+
+  @override
+  Future<ChangeView> insertBullet(
+    String anchor,
+    BulletPlacementView placement,
+    String text,
+  ) => _intent('insertBullet $anchor ${placement.name} $text');
+
+  @override
+  Future<ChangeView> splitBullet(
+    String bullet, {
+    required String before,
+    required String after,
+    required bool own,
+  }) => _intent('splitBullet $bullet $before|$after');
+
+  @override
+  Future<ChangeView> pasteIntoBullet(
+    String bullet, {
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  }) => _intent('pasteIntoBullet $bullet');
+
+  @override
+  Future<ChangeView> removeNode(String nodeId) => _intent('removeNode $nodeId');
+
+  @override
+  TextHitView? hitTest(int page, double x, double y) => null;
+
+  @override
+  PageRectView? caretRect(TextTargetView target, int offset) => null;
+
+  @override
+  List<PageRectView> selectionRects(
+    TextTargetView target,
+    int start,
+    int end,
+  ) => const [];
+
+  @override
+  EditableFieldView? editableField(String field) => null;
+
+  @override
+  void setEditingField(String? field) {}
 
   @override
   Future<ChangeView> setIncluded(String nodeId, {required bool included}) {

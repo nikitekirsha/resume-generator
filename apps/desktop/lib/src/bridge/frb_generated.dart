@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/editing.dart';
 import 'api/error.dart';
 import 'api/glyphs.dart';
 import 'api/inspector.dart';
@@ -69,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1025666397;
+  int get rustContentHash => 1296312703;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -96,6 +97,12 @@ abstract class RustLibApi extends BaseApi {
     required String resumeId,
   });
 
+  PageRectView? crateApiSessionResumeSessionCaretRect({
+    required ResumeSession that,
+    required TextTargetView target,
+    required int offset,
+  });
+
   Future<CheckReportView> crateApiSessionResumeSessionCheckReport({
     required ResumeSession that,
   });
@@ -108,6 +115,11 @@ abstract class RustLibApi extends BaseApi {
     required ResumeSession that,
   });
 
+  EditableFieldView? crateApiSessionResumeSessionEditableField({
+    required ResumeSession that,
+    required String field,
+  });
+
   Future<ExportedPdfView> crateApiSessionResumeSessionExportPdf({
     required ResumeSession that,
     required String folder,
@@ -117,8 +129,22 @@ abstract class RustLibApi extends BaseApi {
     required ResumeSession that,
   });
 
+  TextHitView? crateApiSessionResumeSessionHitTest({
+    required ResumeSession that,
+    required int page,
+    required double x,
+    required double y,
+  });
+
   Future<IncludedTreeView> crateApiSessionResumeSessionIncludedTree({
     required ResumeSession that,
+  });
+
+  Future<ChangeView> crateApiSessionResumeSessionInsertBullet({
+    required ResumeSession that,
+    required String anchor,
+    required BulletPlacementView placement,
+    required String text,
   });
 
   Future<String> crateApiSessionResumeSessionJobText({
@@ -151,8 +177,22 @@ abstract class RustLibApi extends BaseApi {
     required ResumeSession that,
   });
 
+  Future<ChangeView> crateApiSessionResumeSessionPasteIntoBullet({
+    required ResumeSession that,
+    required String bullet,
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  });
+
   Future<ChangeView> crateApiSessionResumeSessionRedo({
     required ResumeSession that,
+  });
+
+  Future<ChangeView> crateApiSessionResumeSessionRemoveNode({
+    required ResumeSession that,
+    required String nodeId,
   });
 
   Future<SaveStatusView> crateApiSessionResumeSessionSaveStatus({
@@ -169,9 +209,21 @@ abstract class RustLibApi extends BaseApi {
     required String versionId,
   });
 
+  List<PageRectView> crateApiSessionResumeSessionSelectionRects({
+    required ResumeSession that,
+    required TextTargetView target,
+    required int start,
+    required int end,
+  });
+
   Future<ChangeView> crateApiSessionResumeSessionSetDesign({
     required ResumeSession that,
     required DesignPatchView patch,
+  });
+
+  void crateApiSessionResumeSessionSetEditingField({
+    required ResumeSession that,
+    String? field,
   });
 
   Future<ChangeView> crateApiSessionResumeSessionSetIncluded({
@@ -185,10 +237,19 @@ abstract class RustLibApi extends BaseApi {
     required String text,
   });
 
-  Future<ChangeView> crateApiSessionResumeSessionSetSharedText({
+  Future<ChangeView> crateApiSessionResumeSessionSetText({
     required ResumeSession that,
     required String field,
     required String value,
+    required bool own,
+  });
+
+  Future<ChangeView> crateApiSessionResumeSessionSplitBullet({
+    required ResumeSession that,
+    required String bullet,
+    required String before,
+    required String after,
+    required bool own,
   });
 
   Future<StatusBarView> crateApiSessionResumeSessionStatusBar({
@@ -375,6 +436,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  PageRectView? crateApiSessionResumeSessionCaretRect({
+    required ResumeSession that,
+    required TextTargetView target,
+    required int offset,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_text_target_view(target, serializer);
+          sse_encode_u_32(offset, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_page_rect_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionCaretRectConstMeta,
+        argValues: [that, target, offset],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionCaretRectConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_caret_rect",
+        argNames: ["that", "target", "offset"],
+      );
+
+  @override
   Future<CheckReportView> crateApiSessionResumeSessionCheckReport({
     required ResumeSession that,
   }) {
@@ -389,7 +485,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -425,7 +521,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -461,7 +557,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -483,6 +579,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  EditableFieldView? crateApiSessionResumeSessionEditableField({
+    required ResumeSession that,
+    required String field,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_String(field, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_editable_field_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionEditableFieldConstMeta,
+        argValues: [that, field],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionEditableFieldConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_editable_field",
+        argNames: ["that", "field"],
+      );
+
+  @override
   Future<ExportedPdfView> crateApiSessionResumeSessionExportPdf({
     required ResumeSession that,
     required String folder,
@@ -499,7 +628,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 10,
             port: port_,
           );
         },
@@ -535,7 +664,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -557,6 +686,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  TextHitView? crateApiSessionResumeSessionHitTest({
+    required ResumeSession that,
+    required int page,
+    required double x,
+    required double y,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_u_32(page, serializer);
+          sse_encode_f_32(x, serializer);
+          sse_encode_f_32(y, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_text_hit_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionHitTestConstMeta,
+        argValues: [that, page, x, y],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionHitTestConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_hit_test",
+        argNames: ["that", "page", "x", "y"],
+      );
+
+  @override
   Future<IncludedTreeView> crateApiSessionResumeSessionIncludedTree({
     required ResumeSession that,
   }) {
@@ -571,7 +737,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 13,
             port: port_,
           );
         },
@@ -593,6 +759,48 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<ChangeView> crateApiSessionResumeSessionInsertBullet({
+    required ResumeSession that,
+    required String anchor,
+    required BulletPlacementView placement,
+    required String text,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_String(anchor, serializer);
+          sse_encode_bullet_placement_view(placement, serializer);
+          sse_encode_String(text, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_change_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionInsertBulletConstMeta,
+        argValues: [that, anchor, placement, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionInsertBulletConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_insert_bullet",
+        argNames: ["that", "anchor", "placement", "text"],
+      );
+
+  @override
   Future<String> crateApiSessionResumeSessionJobText({
     required ResumeSession that,
   }) {
@@ -607,7 +815,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 15,
             port: port_,
           );
         },
@@ -643,7 +851,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 16,
             port: port_,
           );
         },
@@ -679,7 +887,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 17,
             port: port_,
           );
         },
@@ -717,7 +925,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 18,
             port: port_,
           );
         },
@@ -755,7 +963,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 19,
             port: port_,
           );
         },
@@ -791,7 +999,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 20,
             port: port_,
           );
         },
@@ -827,7 +1035,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 21,
             port: port_,
           );
         },
@@ -846,6 +1054,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "ResumeSession_page", argNames: ["that"]);
 
   @override
+  Future<ChangeView> crateApiSessionResumeSessionPasteIntoBullet({
+    required ResumeSession that,
+    required String bullet,
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_String(bullet, serializer);
+          sse_encode_String(before, serializer);
+          sse_encode_String(pasted, serializer);
+          sse_encode_String(after, serializer);
+          sse_encode_bool(own, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_change_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionPasteIntoBulletConstMeta,
+        argValues: [that, bullet, before, pasted, after, own],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionPasteIntoBulletConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_paste_into_bullet",
+        argNames: ["that", "bullet", "before", "pasted", "after", "own"],
+      );
+
+  @override
   Future<ChangeView> crateApiSessionResumeSessionRedo({
     required ResumeSession that,
   }) {
@@ -860,7 +1114,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 23,
             port: port_,
           );
         },
@@ -879,6 +1133,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "ResumeSession_redo", argNames: ["that"]);
 
   @override
+  Future<ChangeView> crateApiSessionResumeSessionRemoveNode({
+    required ResumeSession that,
+    required String nodeId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_String(nodeId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 24,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_change_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionRemoveNodeConstMeta,
+        argValues: [that, nodeId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionRemoveNodeConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_remove_node",
+        argNames: ["that", "nodeId"],
+      );
+
+  @override
   Future<SaveStatusView> crateApiSessionResumeSessionSaveStatus({
     required ResumeSession that,
   }) {
@@ -893,7 +1185,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 25,
             port: port_,
           );
         },
@@ -931,7 +1223,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 26,
             port: port_,
           );
         },
@@ -969,7 +1261,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 27,
             port: port_,
           );
         },
@@ -991,6 +1283,43 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  List<PageRectView> crateApiSessionResumeSessionSelectionRects({
+    required ResumeSession that,
+    required TextTargetView target,
+    required int start,
+    required int end,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_text_target_view(target, serializer);
+          sse_encode_u_32(start, serializer);
+          sse_encode_u_32(end, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_page_rect_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionSelectionRectsConstMeta,
+        argValues: [that, target, start, end],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionSelectionRectsConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_selection_rects",
+        argNames: ["that", "target", "start", "end"],
+      );
+
+  @override
   Future<ChangeView> crateApiSessionResumeSessionSetDesign({
     required ResumeSession that,
     required DesignPatchView patch,
@@ -1007,7 +1336,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 22,
+            funcId: 29,
             port: port_,
           );
         },
@@ -1029,6 +1358,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  void crateApiSessionResumeSessionSetEditingField({
+    required ResumeSession that,
+    String? field,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_opt_String(field, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionSetEditingFieldConstMeta,
+        argValues: [that, field],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionSetEditingFieldConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_set_editing_field",
+        argNames: ["that", "field"],
+      );
+
+  @override
   Future<ChangeView> crateApiSessionResumeSessionSetIncluded({
     required ResumeSession that,
     required String nodeId,
@@ -1047,7 +1409,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 23,
+            funcId: 31,
             port: port_,
           );
         },
@@ -1085,7 +1447,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 24,
+            funcId: 32,
             port: port_,
           );
         },
@@ -1107,10 +1469,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<ChangeView> crateApiSessionResumeSessionSetSharedText({
+  Future<ChangeView> crateApiSessionResumeSessionSetText({
     required ResumeSession that,
     required String field,
     required String value,
+    required bool own,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1122,10 +1485,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(field, serializer);
           sse_encode_String(value, serializer);
+          sse_encode_bool(own, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 25,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1133,17 +1497,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_change_view,
           decodeErrorData: sse_decode_bridge_error,
         ),
-        constMeta: kCrateApiSessionResumeSessionSetSharedTextConstMeta,
-        argValues: [that, field, value],
+        constMeta: kCrateApiSessionResumeSessionSetTextConstMeta,
+        argValues: [that, field, value, own],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiSessionResumeSessionSetSharedTextConstMeta =>
+  TaskConstMeta get kCrateApiSessionResumeSessionSetTextConstMeta =>
       const TaskConstMeta(
-        debugName: "ResumeSession_set_shared_text",
-        argNames: ["that", "field", "value"],
+        debugName: "ResumeSession_set_text",
+        argNames: ["that", "field", "value", "own"],
+      );
+
+  @override
+  Future<ChangeView> crateApiSessionResumeSessionSplitBullet({
+    required ResumeSession that,
+    required String bullet,
+    required String before,
+    required String after,
+    required bool own,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+            that,
+            serializer,
+          );
+          sse_encode_String(bullet, serializer);
+          sse_encode_String(before, serializer);
+          sse_encode_String(after, serializer);
+          sse_encode_bool(own, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 34,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_change_view,
+          decodeErrorData: sse_decode_bridge_error,
+        ),
+        constMeta: kCrateApiSessionResumeSessionSplitBulletConstMeta,
+        argValues: [that, bullet, before, after, own],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSessionResumeSessionSplitBulletConstMeta =>
+      const TaskConstMeta(
+        debugName: "ResumeSession_split_bullet",
+        argNames: ["that", "bullet", "before", "after", "own"],
       );
 
   @override
@@ -1161,7 +1569,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 26,
+            funcId: 35,
             port: port_,
           );
         },
@@ -1197,7 +1605,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 27,
+            funcId: 36,
             port: port_,
           );
         },
@@ -1230,7 +1638,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 28,
+            funcId: 37,
             port: port_,
           );
         },
@@ -1260,7 +1668,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 29,
+            funcId: 38,
             port: port_,
           );
         },
@@ -1287,7 +1695,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 39,
             port: port_,
           );
         },
@@ -1314,7 +1722,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 31,
+            funcId: 40,
             port: port_,
           );
         },
@@ -1344,7 +1752,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 32,
+            funcId: 41,
             port: port_,
           );
         },
@@ -1475,15 +1883,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EditableFieldView dco_decode_box_autoadd_editable_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_editable_field_view(raw);
+  }
+
+  @protected
   KeywordMatchView dco_decode_box_autoadd_keyword_match_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_keyword_match_view(raw);
   }
 
   @protected
+  PageRectView dco_decode_box_autoadd_page_rect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_page_rect_view(raw);
+  }
+
+  @protected
   PageSizeView dco_decode_box_autoadd_page_size_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_page_size_view(raw);
+  }
+
+  @protected
+  TextHitView dco_decode_box_autoadd_text_hit_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_text_hit_view(raw);
+  }
+
+  @protected
+  TextTargetView dco_decode_box_autoadd_text_target_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_text_target_view(raw);
   }
 
   @protected
@@ -1496,6 +1928,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   UntranslatedView dco_decode_box_autoadd_untranslated_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_untranslated_view(raw);
+  }
+
+  @protected
+  ValueKindView dco_decode_box_autoadd_value_kind_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_value_kind_view(raw);
   }
 
   @protected
@@ -1514,6 +1952,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BridgeErrorKind dco_decode_bridge_error_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return BridgeErrorKind.values[raw as int];
+  }
+
+  @protected
+  BulletPlacementView dco_decode_bullet_placement_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return BulletPlacementView.values[raw as int];
   }
 
   @protected
@@ -1600,6 +2044,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       font: dco_decode_opt_String(arr[5]),
       accent: dco_decode_accent_view(arr[6]),
       customAccent: dco_decode_opt_String(arr[7]),
+    );
+  }
+
+  @protected
+  EditableFieldView dco_decode_editable_field_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return EditableFieldView(
+      field: dco_decode_String(arr[0]),
+      text: dco_decode_String(arr[1]),
+      own: dco_decode_bool(arr[2]),
+      fallback: dco_decode_bool(arr[3]),
+      generated: dco_decode_bool(arr[4]),
+      multiline: dco_decode_bool(arr[5]),
+      previousBullet: dco_decode_opt_String(arr[6]),
+      nextBullet: dco_decode_opt_String(arr[7]),
     );
   }
 
@@ -1826,6 +2288,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PageRectView> dco_decode_list_page_rect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_page_rect_view).toList();
+  }
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Float32List;
@@ -1880,15 +2348,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EditableFieldView? dco_decode_opt_box_autoadd_editable_field_view(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_editable_field_view(raw);
+  }
+
+  @protected
   KeywordMatchView? dco_decode_opt_box_autoadd_keyword_match_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_keyword_match_view(raw);
   }
 
   @protected
+  PageRectView? dco_decode_opt_box_autoadd_page_rect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_page_rect_view(raw);
+  }
+
+  @protected
   PageSizeView? dco_decode_opt_box_autoadd_page_size_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_page_size_view(raw);
+  }
+
+  @protected
+  TextHitView? dco_decode_opt_box_autoadd_text_hit_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_text_hit_view(raw);
   }
 
   @protected
@@ -1904,6 +2392,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ValueKindView? dco_decode_opt_box_autoadd_value_kind_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_value_kind_view(raw);
+  }
+
+  @protected
   OutlineView dco_decode_outline_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1914,6 +2408,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       contactsHidden: dco_decode_bool(arr[1]),
       sections: dco_decode_list_section_row_view(arr[2]),
       versions: dco_decode_list_version_row_view(arr[3]),
+    );
+  }
+
+  @protected
+  PageRectView dco_decode_page_rect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PageRectView(
+      page: dco_decode_u_32(arr[0]),
+      rect: dco_decode_rect_view(arr[1]),
     );
   }
 
@@ -1936,6 +2442,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       fit: dco_decode_opt_box_autoadd_bool(arr[3]),
       overflowingFields: dco_decode_u_32(arr[4]),
       documentRevision: dco_decode_i_64(arr[5]),
+    );
+  }
+
+  @protected
+  RectView dco_decode_rect_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return RectView(
+      x: dco_decode_f_32(arr[0]),
+      y: dco_decode_f_32(arr[1]),
+      width: dco_decode_f_32(arr[2]),
+      height: dco_decode_f_32(arr[3]),
     );
   }
 
@@ -1993,6 +2513,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TextHitView dco_decode_text_hit_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return TextHitView(
+      page: dco_decode_u_32(arr[0]),
+      target: dco_decode_text_target_view(arr[1]),
+      offset: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  TextTargetView dco_decode_text_target_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return TextTargetView(
+      reference: dco_decode_String(arr[0]),
+      value: dco_decode_opt_box_autoadd_value_kind_view(arr[1]),
+    );
+  }
+
+  @protected
   ThemeOption dco_decode_theme_option(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2038,6 +2583,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt dco_decode_usize(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dcoDecodeU64(raw);
+  }
+
+  @protected
+  ValueKindView dco_decode_value_kind_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ValueKindView.values[raw as int];
   }
 
   @protected
@@ -2175,6 +2726,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EditableFieldView sse_decode_box_autoadd_editable_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_editable_field_view(deserializer));
+  }
+
+  @protected
   KeywordMatchView sse_decode_box_autoadd_keyword_match_view(
     SseDeserializer deserializer,
   ) {
@@ -2183,11 +2742,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PageRectView sse_decode_box_autoadd_page_rect_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_page_rect_view(deserializer));
+  }
+
+  @protected
   PageSizeView sse_decode_box_autoadd_page_size_view(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_page_size_view(deserializer));
+  }
+
+  @protected
+  TextHitView sse_decode_box_autoadd_text_hit_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_text_hit_view(deserializer));
+  }
+
+  @protected
+  TextTargetView sse_decode_box_autoadd_text_target_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_text_target_view(deserializer));
   }
 
   @protected
@@ -2205,6 +2788,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ValueKindView sse_decode_box_autoadd_value_kind_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_value_kind_view(deserializer));
+  }
+
+  @protected
   BridgeError sse_decode_bridge_error(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_kind = sse_decode_bridge_error_kind(deserializer);
@@ -2217,6 +2808,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return BridgeErrorKind.values[inner];
+  }
+
+  @protected
+  BulletPlacementView sse_decode_bullet_placement_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return BulletPlacementView.values[inner];
   }
 
   @protected
@@ -2320,6 +2920,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       font: var_font,
       accent: var_accent,
       customAccent: var_customAccent,
+    );
+  }
+
+  @protected
+  EditableFieldView sse_decode_editable_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_field = sse_decode_String(deserializer);
+    var var_text = sse_decode_String(deserializer);
+    var var_own = sse_decode_bool(deserializer);
+    var var_fallback = sse_decode_bool(deserializer);
+    var var_generated = sse_decode_bool(deserializer);
+    var var_multiline = sse_decode_bool(deserializer);
+    var var_previousBullet = sse_decode_opt_String(deserializer);
+    var var_nextBullet = sse_decode_opt_String(deserializer);
+    return EditableFieldView(
+      field: var_field,
+      text: var_text,
+      own: var_own,
+      fallback: var_fallback,
+      generated: var_generated,
+      multiline: var_multiline,
+      previousBullet: var_previousBullet,
+      nextBullet: var_nextBullet,
     );
   }
 
@@ -2603,6 +3228,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PageRectView> sse_decode_list_page_rect_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PageRectView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_page_rect_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -2705,6 +3344,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  EditableFieldView? sse_decode_opt_box_autoadd_editable_field_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_editable_field_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   KeywordMatchView? sse_decode_opt_box_autoadd_keyword_match_view(
     SseDeserializer deserializer,
   ) {
@@ -2718,6 +3370,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PageRectView? sse_decode_opt_box_autoadd_page_rect_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_page_rect_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   PageSizeView? sse_decode_opt_box_autoadd_page_size_view(
     SseDeserializer deserializer,
   ) {
@@ -2725,6 +3390,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_page_size_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  TextHitView? sse_decode_opt_box_autoadd_text_hit_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_text_hit_view(deserializer));
     } else {
       return null;
     }
@@ -2755,6 +3433,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ValueKindView? sse_decode_opt_box_autoadd_value_kind_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_value_kind_view(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   OutlineView sse_decode_outline_view(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_contactsCount = sse_decode_u_32(deserializer);
@@ -2767,6 +3458,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       sections: var_sections,
       versions: var_versions,
     );
+  }
+
+  @protected
+  PageRectView sse_decode_page_rect_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_page = sse_decode_u_32(deserializer);
+    var var_rect = sse_decode_rect_view(deserializer);
+    return PageRectView(page: var_page, rect: var_rect);
   }
 
   @protected
@@ -2793,6 +3492,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       overflowingFields: var_overflowingFields,
       documentRevision: var_documentRevision,
     );
+  }
+
+  @protected
+  RectView sse_decode_rect_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_x = sse_decode_f_32(deserializer);
+    var var_y = sse_decode_f_32(deserializer);
+    var var_width = sse_decode_f_32(deserializer);
+    var var_height = sse_decode_f_32(deserializer);
+    return RectView(x: var_x, y: var_y, width: var_width, height: var_height);
   }
 
   @protected
@@ -2850,6 +3559,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TextHitView sse_decode_text_hit_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_page = sse_decode_u_32(deserializer);
+    var var_target = sse_decode_text_target_view(deserializer);
+    var var_offset = sse_decode_u_32(deserializer);
+    return TextHitView(page: var_page, target: var_target, offset: var_offset);
+  }
+
+  @protected
+  TextTargetView sse_decode_text_target_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_reference = sse_decode_String(deserializer);
+    var var_value = sse_decode_opt_box_autoadd_value_kind_view(deserializer);
+    return TextTargetView(reference: var_reference, value: var_value);
+  }
+
+  @protected
   ThemeOption sse_decode_theme_option(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
@@ -2886,6 +3612,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   BigInt sse_decode_usize(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getBigUint64();
+  }
+
+  @protected
+  ValueKindView sse_decode_value_kind_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ValueKindView.values[inner];
   }
 
   @protected
@@ -3033,6 +3766,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_editable_field_view(
+    EditableFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_editable_field_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_keyword_match_view(
     KeywordMatchView self,
     SseSerializer serializer,
@@ -3042,12 +3784,39 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_page_rect_view(
+    PageRectView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_page_rect_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_page_size_view(
     PageSizeView self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_page_size_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_text_hit_view(
+    TextHitView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_text_hit_view(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_text_target_view(
+    TextTargetView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_text_target_view(self, serializer);
   }
 
   @protected
@@ -3066,6 +3835,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_value_kind_view(
+    ValueKindView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_value_kind_view(self, serializer);
+  }
+
+  @protected
   void sse_encode_bridge_error(BridgeError self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bridge_error_kind(self.kind, serializer);
@@ -3075,6 +3853,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_bridge_error_kind(
     BridgeErrorKind self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_bullet_placement_view(
+    BulletPlacementView self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -3147,6 +3934,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.font, serializer);
     sse_encode_accent_view(self.accent, serializer);
     sse_encode_opt_String(self.customAccent, serializer);
+  }
+
+  @protected
+  void sse_encode_editable_field_view(
+    EditableFieldView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.field, serializer);
+    sse_encode_String(self.text, serializer);
+    sse_encode_bool(self.own, serializer);
+    sse_encode_bool(self.fallback, serializer);
+    sse_encode_bool(self.generated, serializer);
+    sse_encode_bool(self.multiline, serializer);
+    sse_encode_opt_String(self.previousBullet, serializer);
+    sse_encode_opt_String(self.nextBullet, serializer);
   }
 
   @protected
@@ -3380,6 +4183,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_page_rect_view(
+    List<PageRectView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_page_rect_view(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
     SseSerializer serializer,
@@ -3482,6 +4297,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_editable_field_view(
+    EditableFieldView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_editable_field_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_keyword_match_view(
     KeywordMatchView? self,
     SseSerializer serializer,
@@ -3495,6 +4323,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_page_rect_view(
+    PageRectView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_page_rect_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_page_size_view(
     PageSizeView? self,
     SseSerializer serializer,
@@ -3504,6 +4345,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_page_size_view(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_text_hit_view(
+    TextHitView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_text_hit_view(self, serializer);
     }
   }
 
@@ -3531,12 +4385,32 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_value_kind_view(
+    ValueKindView? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_value_kind_view(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_outline_view(OutlineView self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.contactsCount, serializer);
     sse_encode_bool(self.contactsHidden, serializer);
     sse_encode_list_section_row_view(self.sections, serializer);
     sse_encode_list_version_row_view(self.versions, serializer);
+  }
+
+  @protected
+  void sse_encode_page_rect_view(PageRectView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.page, serializer);
+    sse_encode_rect_view(self.rect, serializer);
   }
 
   @protected
@@ -3554,6 +4428,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_bool(self.fit, serializer);
     sse_encode_u_32(self.overflowingFields, serializer);
     sse_encode_i_64(self.documentRevision, serializer);
+  }
+
+  @protected
+  void sse_encode_rect_view(RectView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_32(self.x, serializer);
+    sse_encode_f_32(self.y, serializer);
+    sse_encode_f_32(self.width, serializer);
+    sse_encode_f_32(self.height, serializer);
   }
 
   @protected
@@ -3607,6 +4490,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_text_hit_view(TextHitView self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.page, serializer);
+    sse_encode_text_target_view(self.target, serializer);
+    sse_encode_u_32(self.offset, serializer);
+  }
+
+  @protected
+  void sse_encode_text_target_view(
+    TextTargetView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.reference, serializer);
+    sse_encode_opt_box_autoadd_value_kind_view(self.value, serializer);
+  }
+
+  @protected
   void sse_encode_theme_option(ThemeOption self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
@@ -3644,6 +4545,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_usize(BigInt self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putBigUint64(self);
+  }
+
+  @protected
+  void sse_encode_value_kind_view(
+    ValueKindView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
   }
 
   @protected
@@ -3713,6 +4623,16 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
         RustLib.instance.api.rust_arc_decrement_strong_count_ResumeSessionPtr,
   );
 
+  /// The caret rectangle before byte `offset` of the text of `target`.
+  PageRectView? caretRect({
+    required TextTargetView target,
+    required int offset,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionCaretRect(
+    that: this,
+    target: target,
+    offset: offset,
+  );
+
   /// The screening check of the open version with its findings.
   Future<CheckReportView> checkReport() =>
       RustLib.instance.api.crateApiSessionResumeSessionCheckReport(that: this);
@@ -3725,6 +4645,13 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
   Future<DesignView> design() =>
       RustLib.instance.api.crateApiSessionResumeSessionDesign(that: this);
 
+  /// A text field as the open version shows it in the open language; `None` when it is not
+  /// shown.
+  EditableFieldView? editableField({required String field}) => RustLib
+      .instance
+      .api
+      .crateApiSessionResumeSessionEditableField(that: this, field: field);
+
   /// Writes the PDF of the open version into `folder` under the name the export template
   /// gives it. Fails with kind `NotReady` while the screening check has errors.
   Future<ExportedPdfView> exportPdf({required String folder}) => RustLib
@@ -3736,9 +4663,35 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
   Future<FlushOutcome> flushIfDue() =>
       RustLib.instance.api.crateApiSessionResumeSessionFlushIfDue(that: this);
 
+  /// The text position under a point of page `page`, in points from the page's top-left
+  /// corner; a point beside a line of text maps to the end of that line. `None` when the
+  /// point is not on a line of text.
+  TextHitView? hitTest({
+    required int page,
+    required double x,
+    required double y,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionHitTest(
+    that: this,
+    page: page,
+    x: x,
+    y: y,
+  );
+
   /// The "Included in" tree of the open version, flattened.
   Future<IncludedTreeView> includedTree() =>
       RustLib.instance.api.crateApiSessionResumeSessionIncludedTree(that: this);
+
+  /// Adds a bullet next to `anchor` with `text`; the change names it in `created`.
+  Future<ChangeView> insertBullet({
+    required String anchor,
+    required BulletPlacementView placement,
+    required String text,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionInsertBullet(
+    that: this,
+    anchor: anchor,
+    placement: placement,
+    text: text,
+  );
 
   /// The job post of the open version; empty when there is none.
   Future<String> jobText() =>
@@ -3768,9 +4721,32 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
   Future<PageSnapshot> page() =>
       RustLib.instance.api.crateApiSessionResumeSessionPage(that: this);
 
+  /// Pastes `pasted` between `before` and `after` in a bullet; every line after the first
+  /// becomes a bullet, listed in `created`.
+  Future<ChangeView> pasteIntoBullet({
+    required String bullet,
+    required String before,
+    required String pasted,
+    required String after,
+    required bool own,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionPasteIntoBullet(
+    that: this,
+    bullet: bullet,
+    before: before,
+    pasted: pasted,
+    after: after,
+    own: own,
+  );
+
   /// Reapplies the last undone step.
   Future<ChangeView> redo() =>
       RustLib.instance.api.crateApiSessionResumeSessionRedo(that: this);
+
+  /// Deletes a node, such as an empty bullet, from every version.
+  Future<ChangeView> removeNode({required String nodeId}) => RustLib
+      .instance
+      .api
+      .crateApiSessionResumeSessionRemoveNode(that: this, nodeId: nodeId);
 
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus() =>
@@ -3790,11 +4766,28 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
         versionId: versionId,
       );
 
+  /// The rectangles that cover bytes `start..end` of the text of `target`, one per line.
+  List<PageRectView> selectionRects({
+    required TextTargetView target,
+    required int start,
+    required int end,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionSelectionRects(
+    that: this,
+    target: target,
+    start: start,
+    end: end,
+  );
+
   /// Changes the design of the open version; the page is laid out again.
   Future<ChangeView> setDesign({required DesignPatchView patch}) => RustLib
       .instance
       .api
       .crateApiSessionResumeSessionSetDesign(that: this, patch: patch);
+
+  /// Names the field being edited, or none. The page keeps a line for it while it is empty,
+  /// so the caret has a place.
+  void setEditingField({String? field}) => RustLib.instance.api
+      .crateApiSessionResumeSessionSetEditingField(that: this, field: field);
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded({
@@ -3810,15 +4803,32 @@ class ResumeSessionImpl extends RustOpaque implements ResumeSession {
   Future<ChangeView> setJobText({required String text}) => RustLib.instance.api
       .crateApiSessionResumeSessionSetJobText(that: this, text: text);
 
-  /// Sets a text shared by every version. `field` is a field reference as written in the
-  /// scene's text sources (`<node id>.<field>`); typing in one field is one undo step.
-  Future<ChangeView> setSharedText({
+  /// Sets a text in the open language: the open version's own text when `own`, else the text
+  /// shared by every version. `field` is a field reference as written in the scene's text
+  /// sources (`<node id>.<field>`); typing in one field is one undo step.
+  Future<ChangeView> setText({
     required String field,
     required String value,
-  }) => RustLib.instance.api.crateApiSessionResumeSessionSetSharedText(
+    required bool own,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionSetText(
     that: this,
     field: field,
     value: value,
+    own: own,
+  );
+
+  /// Return inside a bullet: it keeps `before`, a new bullet below gets `after`.
+  Future<ChangeView> splitBullet({
+    required String bullet,
+    required String before,
+    required String after,
+    required bool own,
+  }) => RustLib.instance.api.crateApiSessionResumeSessionSplitBullet(
+    that: this,
+    bullet: bullet,
+    before: before,
+    after: after,
+    own: own,
   );
 
   /// The status bar: save status, pages, words and screening score.
