@@ -468,7 +468,7 @@ counter of the paste dialog.
   finding). Shortcuts: ⌘\ outline, ⌥⌘\ inspector, ⌘− ⌘+ ⌘0 ⌘9 zoom (Ctrl and Alt elsewhere).
 - Export PDF writes into `<data folder>/exports` through the bridge and shows a toast with "Show
   in Finder"; a check that blocks the export comes back as a result and shows an error toast.
-- `EditorController` (`AsyncNotifier`) opens the first resume of the library, reads the page, the
+- `EditorController` (`AsyncNotifier`) opens the resume the route names (`EditorRoute`), reads the page, the
   outline and the status bar, and sends intents to the core one at a time; a 100 ms timer calls
   `flush_if_due` and refreshes the status. After every intent it reads the views together
   (`EditorViews`: status, outline, design, languages, untranslated texts, the included tree, the
@@ -521,6 +521,28 @@ counter of the paste dialog.
   asks first, then restores as one undo step and offers "Undo" in a toast. ⌘S keeps a state
   ("Saved · Marked with ⌘S") after the text being typed has been sent. Dialogs sit above the
   toast host, so a flow takes its `RgToaster` from the caller's context before it opens one.
+
+- **Library, import and navigation** (`features/library/`, `features/import/`, `lib/shell/app_route.dart`).
+  The main window shows one of three screens, named by `appRouteProvider`: `LibraryRoute`,
+  `EditorRoute(resumeId)` or `ImportRoute`. `startRouteProvider` is the single place that decides
+  the start screen (the library; the first-run onboarding goes in front of it). `AppNavigation`
+  (`navigationProvider`) moves between screens: leaving the editor lets the page editor finish
+  what was typed, saves the resume (`CoreSession.saveNow`), and resets the state that belongs to
+  the open resume. The editor's title bar breadcrumb and ⇧⌘L go back to the library. The library
+  (`LibraryController`) holds the sidebar filter, the search text, the core's list (`listView`)
+  and the selected card; the core does the filtering, searching and counting. Cards are one focus
+  stop (a list box): the arrow keys move the selection, Return opens, ⌘D duplicates, ⌘E exports
+  the PDF, ⌘⌫ asks and moves to the trash, 1, 2, 3 and 5 start an import, a paste, a LinkedIn
+  import and a blank resume, ⌘F focuses the search. Thumbnails are the core's PNGs
+  (`thumbnailProvider`); an import that is not a resume yet and a page that is loading show the
+  design's sketch. The import (`ImportFlow`, `importFlowProvider`) is a state machine over the
+  core's event stream (`readImportFile`, `readImportText`): drop, paste, LinkedIn data, reading,
+  review and the can't-read screen are shown in the main window under a title bar "Import · name";
+  Esc or the back button return to the library. A draft the user just read is discarded by
+  Cancel; one opened from its card stays in the library as "needs review". A file dropped on the
+  library or on the import (`desktop_drop`) starts an import. The review settles doubts through
+  the core (`confirm`, typed dates, dropping a proposed skill group, `create_from_import`).
+  The original on the review's left is the text the core extracted (`pending_import_text`).
 
 ## Session
 

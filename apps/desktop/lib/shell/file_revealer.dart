@@ -18,3 +18,11 @@ final fileRevealerProvider = Provider<FileRevealer>(
     }
   },
 );
+
+/// What "show the file in the file manager" says on this platform: "Show in Finder", "Show in
+/// Explorer" or "Show in folder".
+String get revealLabel {
+  if (Platform.isMacOS) return 'Show in Finder';
+  if (Platform.isWindows) return 'Show in Explorer';
+  return 'Show in folder';
+}

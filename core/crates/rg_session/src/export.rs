@@ -234,9 +234,20 @@ impl Session {
         let mut json = self.resume.to_json_pretty()?;
         json.push('\n');
         Ok(ExportedFile {
-            file_name: sanitize(&format!("{}.json", self.resume.name)),
+            file_name: self.json_file_name(),
             bytes: json.into_bytes(),
         })
+    }
+
+    /// The name [`Session::export_json`] gives the file.
+    pub fn json_file_name(&self) -> String {
+        sanitize(&format!("{}.json", self.resume.name))
+    }
+
+    /// Writes the JSON copy to `path`.
+    pub fn export_json_to(&self, path: &Path) -> Result<()> {
+        let file = self.export_json()?;
+        write_file(path, &file.bytes)
     }
 }
 

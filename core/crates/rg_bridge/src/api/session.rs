@@ -15,8 +15,8 @@ use super::editing::{
 
 use super::error::BridgeError;
 use super::inspector::{
-    CheckReportView, DesignPatchView, DesignView, ExportedPdfView, IncludedTreeView,
-    KeywordMatchView, LanguagesView, UntranslatedView, design_of, languages_of,
+    CheckReportView, DesignPatchView, DesignView, ExportedFileView, ExportedPdfView,
+    IncludedTreeView, KeywordMatchView, LanguagesView, UntranslatedView, design_of, languages_of,
 };
 use super::on_page::{
     ContactInput, ContactView, DateFieldView, EntryDatesView, PageBlocksView, SectionInfoView,
@@ -162,6 +162,18 @@ impl ResumeSession {
         let path = Path::new(&folder).join(&file_name);
         session.export_pdf_to(&path, &options)?;
         Ok(ExportedPdfView {
+            file_name,
+            path: path.display().to_string(),
+        })
+    }
+
+    /// Writes a JSON copy of the whole resume, every version and language, into `folder`.
+    pub fn export_json(&self, folder: String) -> Result<ExportedFileView, BridgeError> {
+        let session = self.lock()?;
+        let file_name = session.json_file_name();
+        let path = Path::new(&folder).join(&file_name);
+        session.export_json_to(&path)?;
+        Ok(ExportedFileView {
             file_name,
             path: path.display().to_string(),
         })
@@ -587,6 +599,12 @@ impl ResumeSession {
         Ok(self.lock()?.flush_if_due(SystemClock.now()).into())
     }
 
+    /// Saves now whatever the autosave timing says: the app calls it before it leaves the
+    /// resume. Does nothing when nothing is unsaved.
+    pub fn save_now(&self) -> Result<FlushOutcome, BridgeError> {
+        Ok(self.lock()?.save_now(SystemClock.now()).into())
+    }
+
     /// The save status as the status bar shows it.
     pub fn save_status(&self) -> Result<SaveStatusView, BridgeError> {
         Ok(self.lock()?.save_status(SystemClock.now()).into())
@@ -727,6 +745,28 @@ mod tests {
         assert_eq!(
             fixture.session.flush_if_due().expect("flushes"),
             FlushOutcome::NotDue
+        );
+    }
+
+    #[test]
+    fn saving_now_does_not_wait_for_the_timer() {
+        let fixture = fixture();
+        assert_eq!(
+            fixture.session.save_now().expect("saves"),
+            FlushOutcome::NotDue
+        );
+        let field = FieldRef::new(NodeId::header(), FieldKind::Name).to_string();
+        fixture
+            .session
+            .set_text(field, "Alexandra Morgan".to_owned(), false)
+            .expect("sets the name");
+        assert_eq!(
+            fixture.session.save_now().expect("saves"),
+            FlushOutcome::Saved
+        );
+        assert_eq!(
+            fixture.session.save_status().expect("status").state,
+            SaveState::Saved
         );
     }
 

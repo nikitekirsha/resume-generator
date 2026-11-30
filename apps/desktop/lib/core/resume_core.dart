@@ -1,5 +1,8 @@
 import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'dart:typed_data';
+
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -29,6 +32,9 @@ abstract interface class ResumeCore {
   /// number without a country code is read in [region] (an ISO 3166 code).
   PhoneInputView readPhone(String text, {String? region});
 
+  /// What pasted text would be read as so far: words, sections and jobs.
+  RecognitionView recognizeImportText(String text);
+
   /// Terms of the vocabulary that start with [prefix] or have a word that does, at most
   /// [limit]: the suggestions of a tag input.
   List<SuggestionView> suggestTerms(String prefix, {int limit = 6});
@@ -42,6 +48,81 @@ abstract interface class CoreLibrary {
   /// Creates the sample resume when the library is empty and returns its id; `null` when the
   /// library has resumes already or the core was built without the sample.
   Future<String?> createSampleIfEmpty();
+
+  /// A list of the sidebar narrowed by [query] (case and diacritics are ignored; every word
+  /// must be found), with the numbers beside "All resumes" and "Archived".
+  Future<LibraryListing> listView(LibraryFilterView filter, String query);
+
+  /// A new blank resume with the person's [name] (empty: "Untitled resume") written in
+  /// [language]; returns its id. New resumes take the settings' defaults.
+  Future<String> createBlank({String name = '', String language = 'en'});
+
+  /// Copies a resume as "<title> copy"; returns the copy's id.
+  Future<String> duplicate(String resumeId);
+
+  /// Archives a resume or brings it back to "All resumes".
+  Future<void> setArchived(String resumeId, {required bool archived});
+
+  /// Moves a resume to the trash, where it stays 30 days.
+  Future<void> moveToTrash(String resumeId);
+
+  /// The first page of a resume as a PNG [width] pixels wide.
+  Future<Uint8List> thumbnail(String resumeId, int width);
+
+  /// Writes the PDF of a resume into [folder] and says where it went.
+  Future<ExportedPdfView> exportPdf(String resumeId, String folder);
+
+  /// Writes a JSON copy of a resume, with every version and language, into [folder].
+  Future<ExportedFileView> exportJson(String resumeId, String folder);
+
+  /// Reads pasted text into a pending import. The stream reports the steps of reading and ends
+  /// with the draft or with the failure.
+  Stream<ImportEventView> readImportText(String text);
+
+  /// Reads the file at [path] into a pending import like [readImportText].
+  Stream<ImportEventView> readImportFile(String path);
+
+  /// The pending import for the review.
+  Future<PendingImportView> pendingImport(String id);
+
+  /// The text the pending import was read from.
+  Future<String> pendingImportText(String id);
+
+  /// Accepts what the importer proposes for a doubt.
+  Future<PendingImportView> confirmDoubt(String id, int doubt);
+
+  /// Settles a doubt about dates with dates typed as text ("Feb 2021", "now"); an empty text
+  /// leaves that date out. A text that is not a date fails and the doubt stays open.
+  Future<PendingImportView> resolveDoubtDates(
+    String id,
+    int doubt, {
+    required String start,
+    required String end,
+  });
+
+  /// Settles a doubt about a missing text with what was typed.
+  Future<PendingImportView> resolveDoubtText(
+    String id,
+    int doubt,
+    String value,
+  );
+
+  /// Accepts a doubt as it is: a proposed grouping is not applied, a date stays as read.
+  Future<PendingImportView> dismissDoubt(String id, int doubt);
+
+  /// Drops the [index]-th group proposed for a doubt about grouping skills; its skills join a
+  /// group called "Other".
+  Future<PendingImportView> removeProposedGroup(
+    String id,
+    int doubt,
+    int index,
+  );
+
+  /// Creates the resume from a pending import and returns its id.
+  Future<String> createFromImport(String id);
+
+  /// Throws a pending import away.
+  Future<void> discardImport(String id);
 
   /// Opens the resume with [resumeId] for editing.
   Future<CoreSession> openSession(String resumeId);
@@ -180,6 +261,9 @@ abstract interface class CoreSession {
 
   /// Moves a node one place down.
   Future<ChangeView> moveDown(String nodeId);
+
+  /// Saves now whatever the autosave timing says; call it before leaving the resume.
+  Future<FlushOutcome> saveNow();
 
   /// Reverts the last undo step.
   Future<ChangeView> undo();

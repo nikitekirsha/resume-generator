@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -11,6 +12,8 @@ import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
+
+import 'fake_library.dart';
 
 /// A scene with one page and one run that has [glyphCount] glyphs (ids 1 and up).
 String sampleSceneJson({String name = 'Alex Morgan', int glyphCount = 3}) =>
@@ -71,22 +74,37 @@ ChangeView changeOf({
 
 /// A core that answers from memory; no native library is involved.
 final class FakeResumeCore implements ResumeCore {
-  FakeResumeCore({FakeCoreSession? session, this.entries, this.outlineSource})
-    : session = session ?? FakeCoreSession();
+  FakeResumeCore({
+    FakeCoreSession? session,
+    List<LibraryEntry>? entries,
+    this.outlineSource,
+  }) : session = session ?? FakeCoreSession() {
+    library = FakeLibrary(entries ?? [defaultResume]);
+    library.sessionFor = (_) => this.session;
+  }
+
+  /// The resume the library holds unless the test gives others.
+  static final LibraryEntry defaultResume = fakeResume(
+    'resume000001',
+    'Data engineer',
+    versions: 3,
+  );
 
   final FakeCoreSession session;
-  final List<LibraryEntry>? entries;
+
+  /// The library the core opens.
+  late final FakeLibrary library;
 
   /// Serves outlines instead of the default square.
   final Future<List<GlyphOutline>> Function(List<GlyphRequest>)? outlineSource;
   final List<String> openedFolders = [];
   final List<List<GlyphRequest>> glyphBatches = [];
-  bool sampleRequested = false;
+  bool get sampleRequested => library.sampleRequested;
 
   @override
   Future<CoreLibrary> openLibrary(String folder) async {
     openedFolders.add(folder);
-    return _FakeLibrary(this);
+    return library;
   }
 
   @override
@@ -132,6 +150,21 @@ final class FakeResumeCore implements ResumeCore {
   }
 
   @override
+  RecognitionView recognizeImportText(String text) {
+    final lines = text.split('\n').where((l) => l.trim().isNotEmpty).length;
+    final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final sections = RegExp(
+      '^[A-Z]{4,}\$',
+      multiLine: true,
+    ).allMatches(text).length;
+    return RecognitionView(
+      words: lines == 0 ? 0 : words,
+      sections: sections,
+      jobs: sections > 0 ? 1 : 0,
+    );
+  }
+
+  @override
   List<SuggestionView> suggestTerms(String prefix, {int limit = 6}) => [
     for (final term in vocabulary)
       if (term.toLowerCase().startsWith(prefix.toLowerCase()))
@@ -147,37 +180,6 @@ final class FakeResumeCore implements ResumeCore {
 
   @override
   Future<List<String>> bundledFonts() async => const ['Arimo', 'Inter'];
-}
-
-final class _FakeLibrary implements CoreLibrary {
-  const _FakeLibrary(this._core);
-
-  final FakeResumeCore _core;
-
-  @override
-  Future<List<LibraryEntry>> list() async =>
-      _core.entries ??
-      [
-        const LibraryEntry(
-          id: 'resume000001',
-          name: 'Data engineer',
-          file: 'data-engineer.json',
-          damaged: false,
-          modifiedUnixMs: 1,
-          versions: [],
-          archived: false,
-          pendingImport: false,
-        ),
-      ];
-
-  @override
-  Future<String?> createSampleIfEmpty() async {
-    _core.sampleRequested = true;
-    return null;
-  }
-
-  @override
-  Future<CoreSession> openSession(String resumeId) async => _core.session;
 }
 
 base class FakeCoreSession implements CoreSession {
@@ -515,6 +517,12 @@ base class FakeCoreSession implements CoreSession {
 
   @override
   Future<ChangeView> moveDown(String nodeId) => _intent('moveDown $nodeId');
+
+  @override
+  Future<FlushOutcome> saveNow() async {
+    calls.add('saveNow');
+    return FlushOutcome.saved;
+  }
 
   @override
   Future<ChangeView> undo() => _intent('undo');

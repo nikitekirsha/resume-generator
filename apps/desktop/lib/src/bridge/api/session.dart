@@ -84,6 +84,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The dates of an entry and what was typed that is not a date yet.
   EntryDatesView entryDates({required String entryId});
 
+  /// Writes a JSON copy of the whole resume, every version and language, into `folder`.
+  Future<ExportedFileView> exportJson({required String folder});
+
   /// Writes the PDF of the open version into `folder` under the name the export template
   /// gives it. Fails with kind `NotReady` while the screening check has errors.
   Future<ExportedPdfView> exportPdf({required String folder});
@@ -217,6 +220,10 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// Goes back to a saved state as one undo step; the current state is kept first.
   Future<ChangeView> restoreState({required String snapshotId});
+
+  /// Saves now whatever the autosave timing says: the app calls it before it leaves the
+  /// resume. Does nothing when nothing is unsaved.
+  Future<FlushOutcome> saveNow();
 
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();

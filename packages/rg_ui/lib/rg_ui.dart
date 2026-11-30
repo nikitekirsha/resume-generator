@@ -15,6 +15,7 @@ export 'src/interaction/rg_focus_ring.dart';
 export 'src/interaction/rg_interaction.dart';
 export 'src/interaction/rg_pressable.dart';
 
+export 'src/components/rg_action_card.dart';
 export 'src/components/rg_badge.dart';
 export 'src/components/rg_banner.dart';
 export 'src/components/rg_button.dart';
@@ -22,6 +23,8 @@ export 'src/components/rg_checkbox.dart';
 export 'src/components/rg_date_picker.dart';
 export 'src/components/rg_date_value.dart';
 export 'src/components/rg_divider.dart';
+export 'src/components/rg_drop_zone.dart';
+export 'src/components/rg_empty_state.dart';
 export 'src/components/rg_floating_toolbar.dart';
 export 'src/components/rg_group_header.dart';
 export 'src/components/rg_icon_button.dart';
@@ -55,6 +58,7 @@ export 'src/components/rg_text_field.dart';
 export 'src/components/rg_toast.dart';
 export 'src/components/rg_toast_data.dart';
 export 'src/components/rg_toolbar_divider.dart';
+export 'src/components/rg_thumbnail_card.dart';
 export 'src/components/rg_tooltip.dart';
 export 'src/components/rg_tooltip_bubble.dart';
 

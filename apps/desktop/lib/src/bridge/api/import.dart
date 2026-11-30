@@ -4,12 +4,18 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'error.dart';
 import 'on_page.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'views.dart';
 
-// These functions are ignored because they are not marked as `pub`: `date_of`, `doubt_view`, `find_doubt`, `pending_view`, `read_import_with`, `read_source`, `review_summary`, `row_view`, `settle`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `date_of`, `doubt_view`, `find_doubt`, `outcome`, `pending_view`, `progress`, `read_import_events`, `read_import_with`, `read_source`, `review_summary`, `row_view`, `settle`, `today_month`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
+
+/// Counts what the importer would recognize in `text`, for the line under the paste box. Cheap
+/// enough to call on every keystroke.
+RecognitionView recognizeImportText({required String text}) =>
+    RustLib.instance.api.crateApiImportRecognizeImportText(text: text);
 
 /// The dates of an entry.
 class DateRangeView {
@@ -113,6 +119,33 @@ class DoubtView {
           node == other.node &&
           suggestedDates == other.suggestedDates &&
           suggestedGroups == other.suggestedGroups;
+}
+
+/// One message of the stream that reads a source: a step starting or finishing, then either the
+/// draft that was read or why it could not be. Exactly one field is set.
+class ImportEventView {
+  /// A step of reading started or finished.
+  final ImportProgressView? progress;
+
+  /// The draft, saved as a pending import; the last message of a successful read.
+  final PendingImportView? finished;
+
+  /// Why the source could not be read; the last message of a failed read.
+  final BridgeError? failure;
+
+  const ImportEventView({this.progress, this.finished, this.failure});
+
+  @override
+  int get hashCode => progress.hashCode ^ finished.hashCode ^ failure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ImportEventView &&
+          runtimeType == other.runtimeType &&
+          progress == other.progress &&
+          finished == other.finished &&
+          failure == other.failure;
 }
 
 /// A step starting or finishing.
@@ -248,6 +281,36 @@ class PendingImportView {
           words == other.words &&
           rows == other.rows &&
           notes == other.notes;
+}
+
+/// What pasted text would be read as, so far.
+class RecognitionView {
+  /// Words in the text.
+  final int words;
+
+  /// Sections found.
+  final int sections;
+
+  /// Jobs found: entries of the experience sections.
+  final int jobs;
+
+  const RecognitionView({
+    required this.words,
+    required this.sections,
+    required this.jobs,
+  });
+
+  @override
+  int get hashCode => words.hashCode ^ sections.hashCode ^ jobs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RecognitionView &&
+          runtimeType == other.runtimeType &&
+          words == other.words &&
+          sections == other.sections &&
+          jobs == other.jobs;
 }
 
 /// What a row of the review is about.

@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/import.dart';
+import 'package:resume_generator/src/bridge/api/import.dart' as import_api;
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart' as inspector;
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
@@ -47,6 +51,10 @@ final class NativeResumeCore implements ResumeCore {
       on_page.readPhone(text: text, region: region);
 
   @override
+  RecognitionView recognizeImportText(String text) =>
+      import_api.recognizeImportText(text: text);
+
+  @override
   List<SuggestionView> suggestTerms(String prefix, {int limit = 6}) =>
       on_page.suggestTerms(prefix: prefix, limit: limit);
 }
@@ -61,6 +69,96 @@ final class _NativeLibrary implements CoreLibrary {
 
   @override
   Future<String?> createSampleIfEmpty() => _library.createSampleIfEmpty();
+
+  @override
+  Future<LibraryListing> listView(LibraryFilterView filter, String query) =>
+      _library.listView(filter: filter, query: query);
+
+  @override
+  Future<String> createBlank({String name = '', String language = 'en'}) =>
+      _library.createBlank(name: name, language: language);
+
+  @override
+  Future<String> duplicate(String resumeId) =>
+      _library.duplicate(resumeId: resumeId);
+
+  @override
+  Future<void> setArchived(String resumeId, {required bool archived}) =>
+      _library.setArchived(resumeId: resumeId, archived: archived);
+
+  @override
+  Future<void> moveToTrash(String resumeId) =>
+      _library.moveToTrash(resumeId: resumeId);
+
+  @override
+  Future<Uint8List> thumbnail(String resumeId, int width) =>
+      _library.thumbnail(resumeId: resumeId, width: width);
+
+  @override
+  Future<ExportedPdfView> exportPdf(String resumeId, String folder) =>
+      _library.exportPdf(resumeId: resumeId, folder: folder);
+
+  @override
+  Future<ExportedFileView> exportJson(String resumeId, String folder) =>
+      _library.exportJson(resumeId: resumeId, folder: folder);
+
+  @override
+  Stream<ImportEventView> readImportText(String text) =>
+      _library.readImportText(text: text);
+
+  @override
+  Stream<ImportEventView> readImportFile(String path) =>
+      _library.readImportFile(path: path);
+
+  @override
+  Future<PendingImportView> pendingImport(String id) =>
+      _library.pendingImport(id: id);
+
+  @override
+  Future<String> pendingImportText(String id) =>
+      _library.pendingImportText(id: id);
+
+  @override
+  Future<PendingImportView> confirmDoubt(String id, int doubt) =>
+      _library.confirmDoubt(id: id, doubt: doubt);
+
+  @override
+  Future<PendingImportView> resolveDoubtDates(
+    String id,
+    int doubt, {
+    required String start,
+    required String end,
+  }) => _library.resolveDoubtDatesText(
+    id: id,
+    doubt: doubt,
+    start: start,
+    end: end,
+  );
+
+  @override
+  Future<PendingImportView> resolveDoubtText(
+    String id,
+    int doubt,
+    String value,
+  ) => _library.resolveDoubtText(id: id, doubt: doubt, value: value);
+
+  @override
+  Future<PendingImportView> dismissDoubt(String id, int doubt) =>
+      _library.dismissDoubt(id: id, doubt: doubt);
+
+  @override
+  Future<PendingImportView> removeProposedGroup(
+    String id,
+    int doubt,
+    int index,
+  ) => _library.removeProposedGroup(id: id, doubt: doubt, index: index);
+
+  @override
+  Future<String> createFromImport(String id) =>
+      _library.createFromImport(id: id);
+
+  @override
+  Future<void> discardImport(String id) => _library.discardImport(id: id);
 
   @override
   Future<CoreSession> openSession(String resumeId) async =>
@@ -234,6 +332,9 @@ final class _NativeSession implements CoreSession {
   @override
   Future<ChangeView> moveDown(String nodeId) =>
       _session.moveDown(nodeId: nodeId);
+
+  @override
+  Future<FlushOutcome> saveNow() => _session.saveNow();
 
   @override
   Future<ChangeView> undo() => _session.undo();

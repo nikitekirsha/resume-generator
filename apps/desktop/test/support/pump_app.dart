@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/app/app.dart';
 import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:resume_generator/shell/window_chrome.dart';
 
 import 'fake_resume_core.dart';
 
-/// Shows the whole window at 1440 by 900 on the fake [core] and waits for it to load.
+/// Shows the whole window at 1440 by 900 on the fake [core] and waits for it to load. The window
+/// starts on the editor of the fake core's first resume; pass [start] for another screen.
 ///
 /// The platform reads as macOS, so shortcuts and key chips use ⌘. [revealed] collects the paths
 /// "Show in Finder" was asked to show.
@@ -21,6 +23,7 @@ Future<ProviderContainer> pumpApp(
   WindowChrome chrome = WindowChrome.macos,
   List<String>? revealed,
   List<Override> overrides = const [],
+  AppRoute start = const EditorRoute('resume000001'),
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -35,6 +38,7 @@ Future<ProviderContainer> pumpApp(
           const AppConfig(dataFolder: '/data', manageWindow: false),
         ),
         resumeCoreProvider.overrideWithValue(core),
+        startRouteProvider.overrideWithValue(start),
         fileRevealerProvider.overrideWithValue((path) async {
           revealed?.add(path);
         }),

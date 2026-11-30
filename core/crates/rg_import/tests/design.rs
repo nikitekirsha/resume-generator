@@ -457,3 +457,47 @@ fn benchmark_recognizing_the_review_text_takes_well_under_a_frame() {
     // 50 calls in well under a frame each (16 ms).
     assert!(started.elapsed() < std::time::Duration::from_millis(50 * 16));
 }
+
+#[test]
+fn dropping_a_proposed_group_keeps_its_skills_in_another_group_until_the_proposal_is_gone() {
+    let mut draft = import_source(ImportSource::Text(SCANNED.to_owned()));
+    let doubt = draft
+        .doubts()
+        .find(|d| d.kind == DoubtKind::GroupedSkills)
+        .unwrap()
+        .id;
+    let groups = |draft: &rg_import::ImportDraft| -> Vec<(String, usize)> {
+        let doubt = draft.doubts().find(|d| d.id == doubt).unwrap();
+        match &doubt.suggestion {
+            Some(Resolution::GroupSkills { groups, .. }) => groups
+                .iter()
+                .map(|g| (g.label.clone(), g.skills.len()))
+                .collect(),
+            _ => Vec::new(),
+        }
+    };
+    draft.remove_proposed_group(doubt, 2).unwrap();
+    assert_eq!(
+        groups(&draft),
+        [
+            ("Languages".into(), 4),
+            ("Data".into(), 5),
+            ("Other".into(), 5)
+        ]
+    );
+    draft.remove_proposed_group(doubt, 0).unwrap();
+    assert_eq!(groups(&draft), [("Data".into(), 5), ("Other".into(), 9)]);
+    draft.remove_proposed_group(doubt, 1).unwrap();
+    assert_eq!(groups(&draft), Vec::new());
+    assert!(
+        draft
+            .doubts()
+            .any(|d| d.id == doubt && d.suggestion.is_none())
+    );
+    assert_eq!(
+        draft.remove_proposed_group(rg_import::DoubtId(9999), 0),
+        Err(rg_import::ResolveError::UnknownDoubt(rg_import::DoubtId(
+            9999
+        )))
+    );
+}

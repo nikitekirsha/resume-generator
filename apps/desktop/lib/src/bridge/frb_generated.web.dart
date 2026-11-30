@@ -83,8 +83,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<ImportProgressView>
-  dco_decode_StreamSink_import_progress_view_Sse(dynamic raw);
+  RustStreamSink<ImportEventView> dco_decode_StreamSink_import_event_view_Sse(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -121,6 +122,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
+  BridgeError dco_decode_box_autoadd_bridge_error(dynamic raw);
 
   @protected
   BulletView dco_decode_box_autoadd_bullet_view(dynamic raw);
@@ -164,6 +168,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
 
   @protected
+  ImportProgressView dco_decode_box_autoadd_import_progress_view(dynamic raw);
+
+  @protected
   ImportSourceKindView dco_decode_box_autoadd_import_source_kind_view(
     dynamic raw,
   );
@@ -182,6 +189,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PartialDateView dco_decode_box_autoadd_partial_date_view(dynamic raw);
+
+  @protected
+  PendingImportView dco_decode_box_autoadd_pending_import_view(dynamic raw);
 
   @protected
   SectionInfoView dco_decode_box_autoadd_section_info_view(dynamic raw);
@@ -298,6 +308,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ExportSettingsView dco_decode_export_settings_view(dynamic raw);
 
   @protected
+  ExportedFileView dco_decode_exported_file_view(dynamic raw);
+
+  @protected
   ExportedPdfView dco_decode_exported_pdf_view(dynamic raw);
 
   @protected
@@ -332,6 +345,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  ImportEventView dco_decode_import_event_view(dynamic raw);
 
   @protected
   ImportProgressView dco_decode_import_progress_view(dynamic raw);
@@ -477,6 +493,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
 
   @protected
+  BridgeError? dco_decode_opt_box_autoadd_bridge_error(dynamic raw);
+
+  @protected
   BulletView? dco_decode_opt_box_autoadd_bullet_view(dynamic raw);
 
   @protected
@@ -511,6 +530,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
 
   @protected
+  ImportProgressView? dco_decode_opt_box_autoadd_import_progress_view(
+    dynamic raw,
+  );
+
+  @protected
   ImportSourceKindView? dco_decode_opt_box_autoadd_import_source_kind_view(
     dynamic raw,
   );
@@ -529,6 +553,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PartialDateView? dco_decode_opt_box_autoadd_partial_date_view(dynamic raw);
+
+  @protected
+  PendingImportView? dco_decode_opt_box_autoadd_pending_import_view(
+    dynamic raw,
+  );
 
   @protected
   SectionInfoView? dco_decode_opt_box_autoadd_section_info_view(dynamic raw);
@@ -580,6 +609,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneInputView dco_decode_phone_input_view(dynamic raw);
+
+  @protected
+  RecognitionView dco_decode_recognition_view(dynamic raw);
 
   @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
@@ -737,8 +769,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<ImportProgressView>
-  sse_decode_StreamSink_import_progress_view_Sse(SseDeserializer deserializer);
+  RustStreamSink<ImportEventView> sse_decode_StreamSink_import_event_view_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -781,6 +814,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  BridgeError sse_decode_box_autoadd_bridge_error(SseDeserializer deserializer);
 
   @protected
   BulletView sse_decode_box_autoadd_bullet_view(SseDeserializer deserializer);
@@ -836,6 +872,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  ImportProgressView sse_decode_box_autoadd_import_progress_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportSourceKindView sse_decode_box_autoadd_import_source_kind_view(
     SseDeserializer deserializer,
   );
@@ -862,6 +903,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PartialDateView sse_decode_box_autoadd_partial_date_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PendingImportView sse_decode_box_autoadd_pending_import_view(
     SseDeserializer deserializer,
   );
 
@@ -1006,6 +1052,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ExportedFileView sse_decode_exported_file_view(SseDeserializer deserializer);
+
+  @protected
   ExportedPdfView sse_decode_exported_pdf_view(SseDeserializer deserializer);
 
   @protected
@@ -1046,6 +1095,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  ImportEventView sse_decode_import_event_view(SseDeserializer deserializer);
 
   @protected
   ImportProgressView sse_decode_import_progress_view(
@@ -1241,6 +1293,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  BridgeError? sse_decode_opt_box_autoadd_bridge_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BulletView? sse_decode_opt_box_autoadd_bullet_view(
     SseDeserializer deserializer,
   );
@@ -1287,6 +1344,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
 
   @protected
+  ImportProgressView? sse_decode_opt_box_autoadd_import_progress_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ImportSourceKindView? sse_decode_opt_box_autoadd_import_source_kind_view(
     SseDeserializer deserializer,
   );
@@ -1313,6 +1375,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PartialDateView? sse_decode_opt_box_autoadd_partial_date_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PendingImportView? sse_decode_opt_box_autoadd_pending_import_view(
     SseDeserializer deserializer,
   );
 
@@ -1380,6 +1447,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneInputView sse_decode_phone_input_view(SseDeserializer deserializer);
+
+  @protected
+  RecognitionView sse_decode_recognition_view(SseDeserializer deserializer);
 
   @protected
   (String, String) sse_decode_record_string_string(
@@ -1561,8 +1631,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_import_progress_view_Sse(
-    RustStreamSink<ImportProgressView> self,
+  void sse_encode_StreamSink_import_event_view_Sse(
+    RustStreamSink<ImportEventView> self,
     SseSerializer serializer,
   );
 
@@ -1613,6 +1683,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_bridge_error(
+    BridgeError self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_bullet_view(
@@ -1690,6 +1766,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_import_progress_view(
+    ImportProgressView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_import_source_kind_view(
     ImportSourceKindView self,
     SseSerializer serializer,
@@ -1722,6 +1804,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_partial_date_view(
     PartialDateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pending_import_view(
+    PendingImportView self,
     SseSerializer serializer,
   );
 
@@ -1900,6 +1988,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_exported_file_view(
+    ExportedFileView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_exported_pdf_view(
     ExportedPdfView self,
     SseSerializer serializer,
@@ -1946,6 +2040,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_event_view(
+    ImportEventView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_import_progress_view(
@@ -2209,6 +2309,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_bridge_error(
+    BridgeError? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bullet_view(
     BulletView? self,
     SseSerializer serializer,
@@ -2266,6 +2372,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_import_progress_view(
+    ImportProgressView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_import_source_kind_view(
     ImportSourceKindView? self,
     SseSerializer serializer,
@@ -2298,6 +2410,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_partial_date_view(
     PartialDateView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pending_import_view(
+    PendingImportView? self,
     SseSerializer serializer,
   );
 
@@ -2379,6 +2497,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_phone_input_view(
     PhoneInputView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_recognition_view(
+    RecognitionView self,
     SseSerializer serializer,
   );
 

@@ -6,7 +6,7 @@ use std::io::{Cursor, Write};
 
 use common::{en, import_source, options};
 use pretty_assertions::assert_eq;
-use rg_import::{DoubtKind, ImportError, ImportSource, import};
+use rg_import::{DoubtKind, ImportError, ImportSource, import, original_text};
 use rg_model::fixtures::alex_morgan;
 use rg_model::{
     Contact, DateEnd, DateRange, LinkKind, PartialDate, SectionBody, SectionKind, SeededIds,
@@ -361,4 +361,24 @@ fn a_json_backup_of_a_newer_schema_or_of_another_shape_is_refused() {
         &options(),
     );
     assert!(matches!(result, Err(ImportError::InvalidJson(_))));
+}
+
+#[test]
+fn the_original_text_of_each_kind_of_source_is_what_was_read() {
+    let now = options().now;
+    let draft = import_source(ImportSource::Docx(docx()));
+    let text = original_text(draft.original.as_ref().unwrap(), now).unwrap();
+    assert!(text.lines().next().unwrap().contains("Alex Morgan"));
+    assert!(text.contains("EXPERIENCE") || text.contains("Experience"));
+
+    let draft = import_source(ImportSource::Text("Alex Morgan\nEXPERIENCE\n".to_owned()));
+    let text = original_text(draft.original.as_ref().unwrap(), now).unwrap();
+    assert_eq!(text, "Alex Morgan\nEXPERIENCE\n");
+
+    let original = rg_import::OriginalFile {
+        kind: SourceKind::Json,
+        file_name: "original.json".to_owned(),
+        bytes: Vec::new(),
+    };
+    assert_eq!(original_text(&original, now).unwrap(), "");
 }

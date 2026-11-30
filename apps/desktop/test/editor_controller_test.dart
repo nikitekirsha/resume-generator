@@ -4,6 +4,7 @@ import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -24,6 +25,7 @@ ProviderContainer containerFor(
         ),
       ),
       resumeCoreProvider.overrideWithValue(core),
+      startRouteProvider.overrideWithValue(const EditorRoute('resume000001')),
     ],
   );
   addTearDown(container.dispose);

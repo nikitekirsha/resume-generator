@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
@@ -54,6 +55,7 @@ final class PageEditingHarness {
           const AppConfig(dataFolder: '/data', manageWindow: false),
         ),
         resumeCoreProvider.overrideWithValue(FakeResumeCore(session: session)),
+        startRouteProvider.overrideWithValue(const EditorRoute('resume000001')),
         clipboardProvider.overrideWithValue(clipboard),
       ],
     );

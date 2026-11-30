@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
@@ -37,23 +38,23 @@ class EditorController extends AsyncNotifier<EditorState> {
 
   @override
   Future<EditorState> build() async {
-    final config = ref.read(appConfigProvider);
     final core = ref.read(resumeCoreProvider);
     ref.onDispose(() => _autosave?.cancel());
 
-    final library = await core.openLibrary(config.dataFolder);
-    if (config.createSample) await library.createSampleIfEmpty();
-    final entries = await library.list();
-    final first = entries.where((entry) => !entry.damaged).firstOrNull;
-    final id = first?.id;
-    if (first == null || id == null) throw const NoResumeToOpen();
+    final id = ref.watch(editorResumeIdProvider);
+    if (id == null) throw const NoResumeToOpen();
+    final library = await ref.watch(libraryProvider.future);
+    final entry = (await library.list())
+        .where((entry) => !entry.damaged && entry.id == id)
+        .firstOrNull;
+    if (entry == null) throw const NoResumeToOpen();
 
     final session = await library.openSession(id);
     final outlines = GlyphOutlineCache(core.glyphOutlines);
     final snapshot = await _readPage(session, outlines);
     final loaded = EditorState(
       session: session,
-      resumeName: first.name,
+      resumeName: entry.name,
       scene: snapshot.scene,
       outlines: outlines,
       revision: snapshot.revision,
@@ -197,6 +198,13 @@ class EditorController extends AsyncNotifier<EditorState> {
 
   /// Reapplies the last undone step.
   Future<void> redo() => _edit((session) => session.redo());
+
+  /// Saves the open resume now and stops the autosave timer: the resume is about to be left.
+  /// Waits for the calls queued before it.
+  Future<void> close() => _exclusive(() async {
+    _autosave?.cancel();
+    await _current?.session.saveNow();
+  });
 
   /// Keeps the current state in the history ("Saved · Marked with ⌘S").
   Future<void> markState() => _edit((session) async {

@@ -28,21 +28,7 @@ import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// Pumps until [done] holds; fails after [timeout].
-Future<void> pumpUntil(
-  WidgetTester tester,
-  bool Function() done, {
-  Duration timeout = const Duration(seconds: 30),
-  String reason = 'the condition',
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (!done()) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail('Timed out waiting for $reason.');
-    }
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
+import 'support/open_resume.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -61,6 +47,7 @@ void main() {
         config: AppConfig(dataFolder: folder.path, createSample: true),
       ),
     );
+    await openFirstResume(tester);
     final pageLabel = find.bySemanticsLabel(
       RegExp(r'^Page 1 of \d+: Alex Morgan'),
     );
@@ -127,6 +114,7 @@ void main() {
         config: AppConfig(dataFolder: folder.path, createSample: true),
       ),
     );
+    await openFirstResume(tester);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppShell)),
     );
@@ -181,6 +169,7 @@ void main() {
           config: AppConfig(dataFolder: folder.path, createSample: true),
         ),
       );
+      await openFirstResume(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AppShell)),
       );
@@ -291,6 +280,7 @@ void editingTests() {
           config: AppConfig(dataFolder: folder.path, createSample: true),
         ),
       );
+      await openFirstResume(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AppShell)),
       );
@@ -515,6 +505,7 @@ Future<ProviderContainer> openSample(WidgetTester tester) async {
       config: AppConfig(dataFolder: folder.path, createSample: true),
     ),
   );
+  await openFirstResume(tester);
   final container = ProviderScope.containerOf(
     tester.element(find.byType(AppShell)),
   );

@@ -65,6 +65,19 @@ abstract class Library implements RustOpaqueInterface {
   /// Copies a resume as "<title> copy"; returns the copy's id.
   Future<String> duplicate({required String resumeId});
 
+  /// Writes a JSON copy of a resume, every version and language, into `folder`.
+  Future<ExportedFileView> exportJson({
+    required String resumeId,
+    required String folder,
+  });
+
+  /// Writes the PDF of a resume's open version into `folder`, like the session's export. Fails
+  /// with kind `NotReady` while the screening check has errors.
+  Future<ExportedPdfView> exportPdf({
+    required String resumeId,
+    required String folder,
+  });
+
   /// The resumes of the folder, newest first, then the files that cannot be used.
   Future<List<LibraryEntry>> list();
 
@@ -93,15 +106,27 @@ abstract class Library implements RustOpaqueInterface {
   /// The pending import for the review screen.
   Future<PendingImportView> pendingImport({required String id});
 
+  /// The text of the file or the pasted text a pending import was read from, for the review's
+  /// left side; empty when the source has no text (a JSON backup).
+  Future<String> pendingImportText({required String id});
+
   /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
   /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
   /// `.txt`).
-  Stream<ImportProgressView> readImportFile({required String path});
+  Stream<ImportEventView> readImportFile({required String path});
 
-  /// Reads pasted text into a draft and saves it as a pending import. `progress` receives the
-  /// steps of reading (with the page count of a PDF). Fails with kind `ImportNoTextLayer`
-  /// (a scan), `ImportUnreadable` or `ImportEmpty`.
-  Stream<ImportProgressView> readImportText({required String text});
+  /// Reads pasted text into a draft and saves it as a pending import. `events` receives the
+  /// steps of reading (with the page count of a PDF) and ends with the draft or with the
+  /// failure, whose kind is `ImportNoTextLayer` (a scan), `ImportUnreadable` or `ImportEmpty`.
+  Stream<ImportEventView> readImportText({required String text});
+
+  /// Drops the `index`-th group the importer proposes for a long list of skills; its skills
+  /// join a group called "Other", and dropping that one drops the whole proposal.
+  Future<PendingImportView> removeProposedGroup({
+    required String id,
+    required int doubt,
+    required int index,
+  });
 
   /// Renames a resume in the library. Do not rename one that is open.
   Future<void> rename({required String resumeId, required String name});
@@ -111,6 +136,16 @@ abstract class Library implements RustOpaqueInterface {
     required String id,
     required int doubt,
     required DateRangeView dates,
+  });
+
+  /// Settles a doubt about dates with dates the user typed ("Mar 2021", "3/21", "now"); an empty
+  /// text leaves that date out. A text that is not a date, or "now" as a start, is an invalid
+  /// argument and the doubt stays open.
+  Future<PendingImportView> resolveDoubtDatesText({
+    required String id,
+    required int doubt,
+    required String start,
+    required String end,
   });
 
   /// Settles a doubt about a missing text (the name) with what the user typed.

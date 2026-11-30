@@ -42,8 +42,9 @@ final pageEditingProvider =
 /// order they arrived even when one of them waits for the core.
 class PageEditingController extends Notifier<PageEditingState>
     implements PageTextInputHost {
-  /// The focus the page editor takes while a field is edited; key events reach it from here.
-  final FocusNode focusNode = FocusNode(debugLabel: 'Page editing');
+  /// The focus the page editor takes while a field is edited; key events reach it from here. A
+  /// new node is made each time the provider builds, because the old one goes with it.
+  late FocusNode focusNode;
 
   late final PageTextInput _input = PageTextInput(this);
   TextInputConnection? _connection;
@@ -63,10 +64,11 @@ class PageEditingController extends Notifier<PageEditingState>
 
   @override
   PageEditingState build() {
-    focusNode.addListener(_focusChanged);
+    final node = focusNode = FocusNode(debugLabel: 'Page editing')
+      ..addListener(_focusChanged);
     ref.onDispose(() {
       _connection?.close();
-      focusNode.dispose();
+      node.dispose();
     });
     ref.listen(
       editorControllerProvider.select((editor) => editor.value?.scene),

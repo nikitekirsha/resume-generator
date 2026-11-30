@@ -84,6 +84,9 @@ pub enum DoubtKind {
     MissingName,
 }
 
+/// The label of the group that takes the skills of a proposed group the user dropped.
+pub const OTHER_SKILLS: &str = "Other";
+
 /// A skill group proposed for a list of skills.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillGrouping {
@@ -280,6 +283,43 @@ impl ImportDraft {
             .ok_or(ResolveError::UnknownDoubt(doubt))?;
         resolve::apply_resolution(&mut self.resume, &mut self.notes, resolution, ids)?;
         self.doubts.remove(position);
+        self.rebuild_review();
+        Ok(())
+    }
+
+    /// Drops one of the groups proposed for a long list of skills, the `index`-th of the doubt's
+    /// suggestion. Its skills are not lost: they join a group labelled [`OTHER_SKILLS`], added
+    /// at the end of the proposal. Dropping that group, or the last group left, drops the whole
+    /// proposal, and the skills stay in one list. The review is regenerated.
+    pub fn remove_proposed_group(
+        &mut self,
+        doubt: DoubtId,
+        index: usize,
+    ) -> Result<(), ResolveError> {
+        let doubt = self
+            .doubts
+            .iter_mut()
+            .find(|d| d.id == doubt)
+            .ok_or(ResolveError::UnknownDoubt(doubt))?;
+        let Some(Resolution::GroupSkills { groups, .. }) = &mut doubt.suggestion else {
+            return Ok(());
+        };
+        if index >= groups.len() {
+            return Ok(());
+        }
+        let removed = groups.remove(index);
+        if removed.label == OTHER_SKILLS {
+            doubt.suggestion = None;
+        } else if let Some(other) = groups.iter_mut().find(|g| g.label == OTHER_SKILLS) {
+            other.skills.extend(removed.skills);
+        } else if groups.is_empty() {
+            doubt.suggestion = None;
+        } else {
+            groups.push(SkillGrouping {
+                label: OTHER_SKILLS.to_owned(),
+                skills: removed.skills,
+            });
+        }
         self.rebuild_review();
         Ok(())
     }

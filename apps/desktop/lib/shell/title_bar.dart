@@ -6,12 +6,13 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/history/view/version_history_dialog.dart';
 import 'package:resume_generator/features/languages/view/language_chip.dart';
 import 'package:rg_ui/rg_ui.dart';
-import 'package:window_manager/window_manager.dart';
 
-import 'caption_buttons.dart';
+import 'app_route.dart';
 import 'commands/command_palette.dart';
+import 'commands/command_registry.dart';
 import 'commands/export_pdf.dart';
 import 'window_chrome.dart';
+import 'window_title_bar.dart';
 
 /// The title bar of the editor window: outline toggle, breadcrumb, language, command bar, undo,
 /// redo, inspector toggle and "Export PDF".
@@ -29,14 +30,10 @@ class TitleBar extends ConsumerStatefulWidget {
   });
 
   /// Height from the design (`Title bar`).
-  static const double height = 44;
+  static const double height = WindowTitleBar.height;
 
-  /// Where the content starts on macOS: the native traffic lights end before it (the design's
-  /// 14 px padding, three lights, and the gaps after them).
-  static const double trafficLightsInset = 88;
-
-  /// Left padding where there are no traffic lights.
-  static const double framelessInset = RgSpacing.x3;
+  /// Where the content starts on macOS, to the right of the traffic lights.
+  static const double trafficLightsInset = WindowTitleBar.trafficLightsInset;
 
   /// Width of the command bar.
   static const double commandBarWidth = 320;
@@ -77,7 +74,6 @@ class _TitleBarState extends ConsumerState<TitleBar> {
     final ui = ref.watch(editorUiProvider);
     final uiController = ref.read(editorUiProvider.notifier);
     final controller = ref.read(editorControllerProvider.notifier);
-    final macos = widget.chrome == WindowChrome.macos;
     final content = Row(
       spacing: RgSpacing.x2,
       children: [
@@ -91,7 +87,10 @@ class _TitleBarState extends ConsumerState<TitleBar> {
           ),
         ),
         if (editor != null) ...[
-          _Breadcrumb(editor: editor),
+          _Breadcrumb(
+            editor: editor,
+            onBack: () => ref.read(navigationProvider).showLibrary(),
+          ),
           LanguageChip(editor: editor),
         ],
         const Spacer(),
@@ -174,53 +173,21 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         ),
       ],
     );
-    return Container(
-      height: TitleBar.height,
-      decoration: const BoxDecoration(
-        color: RgColors.bgWindow,
-        border: Border(bottom: BorderSide(color: RgColors.borderSubtle)),
-      ),
-      child: Stack(
-        children: [
-          // Behind the controls, so only the space between them moves the window.
-          Positioned.fill(
-            child: widget.draggable
-                // Not const: the package's constructor does not compile as one.
-                // ignore: prefer_const_constructors
-                ? DragToMoveArea(child: const SizedBox.expand())
-                : const SizedBox.expand(),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: macos
-                    ? TitleBar.trafficLightsInset
-                    : TitleBar.framelessInset,
-                right: widget.chrome == WindowChrome.frameless
-                    ? 0
-                    : RgSpacing.x3,
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: content),
-                  if (widget.chrome == WindowChrome.frameless) ...[
-                    const SizedBox(width: RgSpacing.x3),
-                    const CaptionButtons(),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    return WindowTitleBar(
+      chrome: widget.chrome,
+      draggable: widget.draggable,
+      content: content,
     );
   }
 }
 
 class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.editor});
+  const _Breadcrumb({required this.editor, required this.onBack});
 
   final EditorState editor;
+
+  /// Goes back to the library.
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -230,10 +197,22 @@ class _Breadcrumb extends StatelessWidget {
       child: Row(
         spacing: 6,
         children: [
-          Text(
-            editor.resumeName,
-            style: RgTextStyles.bodyStrong.copyWith(
-              color: RgColors.textPrimary,
+          RgTooltip(
+            message: 'Back to the library',
+            shortcut: goToLibraryShortcut.combo,
+            child: RgPressable(
+              onPressed: onBack,
+              semanticLabel: 'Back to the library from ${editor.resumeName}',
+              builder: (context, interaction) => Text(
+                editor.resumeName,
+                style: RgTextStyles.bodyStrong.copyWith(
+                  color: RgColors.textPrimary,
+                  decoration: interaction.hovered
+                      ? TextDecoration.underline
+                      : TextDecoration.none,
+                  decorationColor: RgColors.textTertiary,
+                ),
+              ),
             ),
           ),
           if (version != null) ...[

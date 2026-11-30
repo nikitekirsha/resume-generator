@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'app_command.dart';
@@ -11,7 +13,18 @@ import 'fuzzy_match.dart';
 /// Opens the command palette over the window and runs the command the user picks, after the
 /// palette has closed so the command's toasts and dialogs belong to the window.
 Future<void> showCommandPalette(BuildContext context, WidgetRef ref) async {
-  final commands = appCommands(ref, openPalette: () {});
+  var resumes = <LibraryEntry>[];
+  try {
+    final library = await ref.read(libraryProvider.future);
+    resumes = [
+      for (final entry in await library.list())
+        if (!entry.damaged && !entry.pendingImport) entry,
+    ];
+  } on Object {
+    // The palette still lists its commands without the resumes.
+  }
+  if (!context.mounted) return;
+  final commands = appCommands(ref, openPalette: () {}, resumes: resumes);
   final host = CommandHost(ref, context);
   final picked = await showRgDialog<AppCommand>(
     context,

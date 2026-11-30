@@ -7,6 +7,7 @@ use rg_session::{
 
 use super::error::BridgeError;
 use super::import::{ImportSourceKindView, review_summary};
+use super::inspector::{ExportedFileView, ExportedPdfView};
 use super::session::ResumeSession;
 use super::settings::SettingsView;
 use super::views::{count, parse_id};
@@ -297,6 +298,25 @@ impl Library {
         Ok(None)
     }
 
+    /// Writes the PDF of a resume's open version into `folder`, like the session's export. Fails
+    /// with kind `NotReady` while the screening check has errors.
+    pub fn export_pdf(
+        &self,
+        resume_id: String,
+        folder: String,
+    ) -> Result<ExportedPdfView, BridgeError> {
+        self.open_session(resume_id)?.export_pdf(folder)
+    }
+
+    /// Writes a JSON copy of a resume, every version and language, into `folder`.
+    pub fn export_json(
+        &self,
+        resume_id: String,
+        folder: String,
+    ) -> Result<ExportedFileView, BridgeError> {
+        self.open_session(resume_id)?.export_json(folder)
+    }
+
     /// Opens a resume for editing.
     pub fn open_session(&self, resume_id: String) -> Result<ResumeSession, BridgeError> {
         let id = parse_id(&resume_id)?;
@@ -423,6 +443,25 @@ mod tests {
             .export_pdf(folder.path().display().to_string())
             .expect("exports");
         assert_eq!(pdf.file_name, "Alex Morgan.pdf");
+    }
+
+    #[test]
+    fn a_resume_is_exported_from_the_library_as_pdf_and_as_json() {
+        let (_folder, library, id) = library_with_sample();
+        let out = tempfile::tempdir().expect("a temporary folder");
+        let folder = out.path().join("exports").display().to_string();
+        let pdf = library
+            .export_pdf(id.clone(), folder.clone())
+            .expect("exports the PDF");
+        assert!(
+            std::fs::read(&pdf.path)
+                .expect("the file")
+                .starts_with(b"%PDF")
+        );
+        let json = library.export_json(id, folder).expect("exports the JSON");
+        assert_eq!(json.file_name, "Data engineer.json");
+        let text = std::fs::read_to_string(&json.path).expect("the file");
+        assert!(text.contains("Alex Morgan"));
     }
 
     #[test]

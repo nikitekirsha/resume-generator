@@ -16,21 +16,7 @@ import 'package:resume_generator/features/page_editing/controller/page_editing_c
 import 'package:resume_generator/shell/app_shell.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// Pumps until [done] holds; fails after [timeout].
-Future<void> pumpUntil(
-  WidgetTester tester,
-  bool Function() done, {
-  Duration timeout = const Duration(seconds: 30),
-  String reason = 'the condition',
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (!done()) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail('Timed out waiting for $reason.');
-    }
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-}
+import 'support/open_resume.dart';
 
 Finder _inOutline(Finder finder) =>
     find.descendant(of: find.byType(OutlinePanel), matching: finder);
@@ -49,6 +35,7 @@ void main() {
           config: AppConfig(dataFolder: folder.path, createSample: true),
         ),
       );
+      await openFirstResume(tester);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(AppShell)),
       );

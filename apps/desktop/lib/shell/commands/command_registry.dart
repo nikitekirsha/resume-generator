@@ -3,16 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/language_names.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/import/controller/import_controller.dart';
 import 'package:resume_generator/features/inspector/controller/fit_to_job.dart';
 import 'package:resume_generator/features/inspector/view/customize_panel.dart';
 import 'package:resume_generator/features/inspector/view/parser_view_dialog.dart';
 import 'package:resume_generator/features/languages/controller/language_flows.dart';
+import 'package:resume_generator/features/library/controller/library_flows.dart';
 import 'package:resume_generator/features/outline/view/section_icons.dart';
 import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
 import 'package:resume_generator/features/page_controls/model/page_blocks.dart';
 import 'package:resume_generator/features/page_editing/controller/clipboard_access.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
+import 'package:resume_generator/shell/app_route.dart';
+import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -53,13 +57,90 @@ String? entryNoun(SectionKindView kind) => switch (kind) {
   SectionKindView.summary || SectionKindView.textBlock => null,
 };
 
+/// The palette group of "New resume", "Import…" and "Go to library".
+const String libraryGroup = 'Library';
+
+/// The palette group that opens a resume by its name.
+const String resumesGroup = 'Resumes';
+
+/// The shortcut of "Go to library" and of the title bar's breadcrumb.
+const CommandShortcut goToLibraryShortcut = CommandShortcut(
+  LogicalKeyboardKey.keyL,
+  'L',
+  shift: true,
+);
+
 /// Every command of the window, in the order the palette lists them. The keyboard shortcuts of
 /// [EditorShortcuts] are built from the same list.
 ///
-/// Commands that depend on the open resume (jump to a section, open a version, write in a
-/// language) are generated from what the controllers hold now, so call this again when the
-/// window's state changes; [openPalette] runs the palette.
+/// In the editor these are the commands of the open resume (jump to a section, open a version,
+/// write in a language, generated from what the controllers hold now, so call this again when
+/// the window's state changes); in the library and the import only the palette. Every window
+/// adds the library's commands: a new resume, an import and, for [resumes] (the library's
+/// entries; the palette passes them), opening one by name. [openPalette] runs the palette.
 List<AppCommand> appCommands(
+  WidgetRef ref, {
+  required VoidCallback openPalette,
+  List<LibraryEntry> resumes = const [],
+}) {
+  final route = ref.read(appRouteProvider);
+  return [
+    if (route is EditorRoute)
+      ..._editorCommands(ref, openPalette: openPalette)
+    else
+      AppCommand(
+        id: 'search',
+        title: 'Search commands, resumes and sections',
+        group: commandsGroup,
+        icon: RgIcons.search,
+        shortcut: openPaletteShortcut,
+        inPalette: false,
+        run: (_) => openPalette(),
+      ),
+    ..._libraryCommands(route, resumes),
+  ];
+}
+
+List<AppCommand> _libraryCommands(AppRoute route, List<LibraryEntry> resumes) {
+  final openId = route is EditorRoute ? route.resumeId : null;
+  return [
+    AppCommand(
+      id: 'new-resume',
+      title: 'New resume',
+      group: libraryGroup,
+      icon: RgIcons.plus,
+      run: (host) => LibraryFlows.newResume(host.context, host.ref),
+    ),
+    AppCommand(
+      id: 'import',
+      title: 'Import…',
+      group: libraryGroup,
+      icon: RgIcons.upload,
+      run: (host) => host.ref.read(importFlowProvider.notifier).showDrop(),
+    ),
+    AppCommand(
+      id: 'go-to-library',
+      title: 'Go to library',
+      group: libraryGroup,
+      icon: RgIcons.folder,
+      shortcut: route is EditorRoute ? goToLibraryShortcut : null,
+      enabled: route is! LibraryRoute,
+      run: (host) => host.ref.read(navigationProvider).showLibrary(),
+    ),
+    for (final entry in resumes)
+      if (entry.id != null && entry.id != openId)
+        AppCommand(
+          id: 'open-resume-${entry.id}',
+          title: 'Open ${entry.name}',
+          group: resumesGroup,
+          icon: RgIcons.doc,
+          run: (host) =>
+              host.ref.read(navigationProvider).openResume(entry.id!),
+        ),
+  ];
+}
+
+List<AppCommand> _editorCommands(
   WidgetRef ref, {
   required VoidCallback openPalette,
 }) {

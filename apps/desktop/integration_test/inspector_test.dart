@@ -10,7 +10,8 @@ import 'package:resume_generator/shell/commands/command_palette.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'app_test.dart' show openSample, pumpUntil;
+import 'app_test.dart' show openSample;
+import 'support/open_resume.dart' show pumpUntil;
 
 /// Fit to the job with Undo from the toast, the parser view, Customize and the command palette,
 /// all on the real core.

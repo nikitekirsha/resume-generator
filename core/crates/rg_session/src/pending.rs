@@ -216,6 +216,21 @@ impl Workspace {
         self.resolve_doubt(id, doubt, Resolution::Dismiss)
     }
 
+    /// Drops the `index`-th group proposed for a doubt about grouping skills and saves the draft.
+    /// The skills of the dropped group join a group called "Other"; see
+    /// [`rg_import::ImportDraft::remove_proposed_group`].
+    pub fn remove_proposed_group(
+        &self,
+        id: &NodeId,
+        doubt: DoubtId,
+        index: usize,
+    ) -> Result<PendingImport> {
+        let mut pending = self.load_pending(id)?;
+        pending.draft.remove_proposed_group(doubt, index)?;
+        self.save_pending(&pending)?;
+        Ok(pending)
+    }
+
     /// Makes the resume from a pending import and deletes the draft. Doubts the user has not
     /// settled take their suggestion (or are accepted as they are when there is none). The new
     /// resume gets the paper size, theme and date style of the settings, except a restored JSON

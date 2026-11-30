@@ -120,6 +120,16 @@ class EditorUiController extends Notifier<EditorUiState> {
   @override
   EditorUiState build() => const EditorUiState();
 
+  /// Forgets what belongs to the resume that was open (the section in view, the Customize
+  /// panel, the keyword match) and keeps how the window is laid out.
+  void startResume() => state = EditorUiState(
+    outlineOpen: state.outlineOpen,
+    inspectorOpen: state.inspectorOpen,
+    tab: state.tab,
+    zoom: state.zoom,
+    fitWidth: state.fitWidth,
+  );
+
   /// Shows or hides the outline.
   void toggleOutline() =>
       state = state.copyWith(outlineOpen: !state.outlineOpen);

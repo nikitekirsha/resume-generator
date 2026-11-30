@@ -6,7 +6,7 @@ use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportProgress, ImportSource, ImportStep, Resolution,
     ReviewItem, ReviewSection, ReviewStatus,
 };
-use rg_model::{DateEnd, DateRange, PartialDate, SourceKind};
+use rg_model::{DateEnd, DateInput, DateRange, PartialDate, SourceKind, parse_date};
 use rg_session::PendingImport;
 
 use super::error::BridgeError;
@@ -91,6 +91,43 @@ impl From<ImportProgress> for ImportProgressView {
     }
 }
 
+/// One message of the stream that reads a source: a step starting or finishing, then either the
+/// draft that was read or why it could not be. Exactly one field is set.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportEventView {
+    /// A step of reading started or finished.
+    pub progress: Option<ImportProgressView>,
+    /// The draft, saved as a pending import; the last message of a successful read.
+    pub finished: Option<PendingImportView>,
+    /// Why the source could not be read; the last message of a failed read.
+    pub failure: Option<BridgeError>,
+}
+
+impl ImportEventView {
+    fn progress(progress: ImportProgressView) -> Self {
+        Self {
+            progress: Some(progress),
+            finished: None,
+            failure: None,
+        }
+    }
+
+    fn outcome(outcome: Result<PendingImportView, BridgeError>) -> Self {
+        match outcome {
+            Ok(pending) => Self {
+                progress: None,
+                finished: Some(pending),
+                failure: None,
+            },
+            Err(error) => Self {
+                progress: None,
+                finished: None,
+                failure: Some(error),
+            },
+        }
+    }
+}
+
 /// The dates of an entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateRangeView {
@@ -100,6 +137,15 @@ pub struct DateRangeView {
     pub end_kind: DateEndView,
     /// The end date when `end_kind` is `Date`.
     pub end: Option<PartialDateView>,
+}
+
+/// The current month, which decides how a two-digit year is read.
+fn today_month() -> PartialDate {
+    let now = jiff::tz::TimeZone::UTC.to_datetime(jiff::Timestamp::now());
+    PartialDate {
+        year: u16::try_from(now.year()).unwrap_or(2026),
+        month: u8::try_from(now.month()).ok(),
+    }
 }
 
 fn date_of(view: PartialDateView) -> PartialDate {
@@ -254,6 +300,29 @@ pub struct PendingImportView {
     pub notes: Vec<String>,
 }
 
+/// What pasted text would be read as, so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecognitionView {
+    /// Words in the text.
+    pub words: u32,
+    /// Sections found.
+    pub sections: u32,
+    /// Jobs found: entries of the experience sections.
+    pub jobs: u32,
+}
+
+/// Counts what the importer would recognize in `text`, for the line under the paste box. Cheap
+/// enough to call on every keystroke.
+#[flutter_rust_bridge::frb(sync)]
+pub fn recognize_import_text(text: String) -> RecognitionView {
+    let found = rg_import::recognize(&text);
+    RecognitionView {
+        words: count(found.words),
+        sections: count(found.sections),
+        jobs: count(found.jobs),
+    }
+}
+
 /// "6 sections, 2 need a look".
 pub(crate) fn review_summary(sections: usize, to_check: usize) -> String {
     let sections_text = match sections {
@@ -367,30 +436,35 @@ fn read_source(path: &str) -> Result<(ImportSource, Option<String>), BridgeError
 }
 
 impl Library {
-    /// Reads pasted text into a draft and saves it as a pending import. `progress` receives the
-    /// steps of reading (with the page count of a PDF). Fails with kind `ImportNoTextLayer`
-    /// (a scan), `ImportUnreadable` or `ImportEmpty`.
-    pub fn read_import_text(
-        &self,
-        text: String,
-        progress: StreamSink<ImportProgressView>,
-    ) -> Result<PendingImportView, BridgeError> {
-        self.read_import_with((ImportSource::Text(text), None), &mut |step| {
-            let _ = progress.add(step);
-        })
+    /// Reads pasted text into a draft and saves it as a pending import. `events` receives the
+    /// steps of reading (with the page count of a PDF) and ends with the draft or with the
+    /// failure, whose kind is `ImportNoTextLayer` (a scan), `ImportUnreadable` or `ImportEmpty`.
+    pub fn read_import_text(&self, text: String, events: StreamSink<ImportEventView>) {
+        self.read_import_events(Ok((ImportSource::Text(text), None)), &mut |event| {
+            let _ = events.add(event);
+        });
     }
 
     /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
     /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
     /// `.txt`).
-    pub fn read_import_file(
+    pub fn read_import_file(&self, path: String, events: StreamSink<ImportEventView>) {
+        self.read_import_events(read_source(&path), &mut |event| {
+            let _ = events.add(event);
+        });
+    }
+
+    fn read_import_events(
         &self,
-        path: String,
-        progress: StreamSink<ImportProgressView>,
-    ) -> Result<PendingImportView, BridgeError> {
-        self.read_import_with(read_source(&path)?, &mut |step| {
-            let _ = progress.add(step);
-        })
+        source: Result<(ImportSource, Option<String>), BridgeError>,
+        emit: &mut dyn FnMut(ImportEventView),
+    ) {
+        let outcome = source.and_then(|source| {
+            self.read_import_with(source, &mut |step| {
+                emit(ImportEventView::progress(step));
+            })
+        });
+        emit(ImportEventView::outcome(outcome));
     }
 
     fn read_import_with(
@@ -411,6 +485,17 @@ impl Library {
         Ok(pending_view(
             &self.workspace.pending_import(&parse_id(&id)?)?,
         ))
+    }
+
+    /// The text of the file or the pasted text a pending import was read from, for the review's
+    /// left side; empty when the source has no text (a JSON backup).
+    pub fn pending_import_text(&self, id: String) -> Result<String, BridgeError> {
+        let pending = self.workspace.pending_import(&parse_id(&id)?)?;
+        let Some(original) = &pending.draft.original else {
+            return Ok(String::new());
+        };
+        rg_import::original_text(original, jiff::Timestamp::now())
+            .map_err(|error| BridgeError::core(error.to_string()))
     }
 
     /// Confirms what the importer proposes for a doubt (the dates it read, the groups it
@@ -446,6 +531,39 @@ impl Library {
         self.settle(&id, doubt, resolution)
     }
 
+    /// Settles a doubt about dates with dates the user typed ("Mar 2021", "3/21", "now"); an empty
+    /// text leaves that date out. A text that is not a date, or "now" as a start, is an invalid
+    /// argument and the doubt stays open.
+    pub fn resolve_doubt_dates_text(
+        &self,
+        id: String,
+        doubt: u32,
+        start: String,
+        end: String,
+    ) -> Result<PendingImportView, BridgeError> {
+        let today = today_month();
+        let start = match start.trim() {
+            "" => None,
+            text => match parse_date(text, today)? {
+                DateInput::Date(date) => Some(date),
+                DateInput::Present => {
+                    return Err(BridgeError::invalid_argument(
+                        "a job cannot start “now”; type the month and year".to_owned(),
+                    ));
+                }
+            },
+        };
+        let end = match end.trim() {
+            "" => DateEnd::None,
+            text => match parse_date(text, today)? {
+                DateInput::Date(date) => DateEnd::Date(date),
+                DateInput::Present => DateEnd::Present,
+            },
+        };
+        let view = DateRangeView::from(DateRange { start, end });
+        self.resolve_doubt_dates(id, doubt, view)
+    }
+
     /// Settles a doubt about a missing text (the name) with what the user typed.
     pub fn resolve_doubt_text(
         &self,
@@ -472,6 +590,22 @@ impl Library {
         let pending = self
             .workspace
             .dismiss_doubt(&parse_id(&id)?, DoubtId(doubt))?;
+        Ok(pending_view(&pending))
+    }
+
+    /// Drops the `index`-th group the importer proposes for a long list of skills; its skills
+    /// join a group called "Other", and dropping that one drops the whole proposal.
+    pub fn remove_proposed_group(
+        &self,
+        id: String,
+        doubt: u32,
+        index: u32,
+    ) -> Result<PendingImportView, BridgeError> {
+        let pending = self.workspace.remove_proposed_group(
+            &parse_id(&id)?,
+            DoubtId(doubt),
+            index as usize,
+        )?;
         Ok(pending_view(&pending))
     }
 
@@ -586,6 +720,55 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
     }
 
     #[test]
+    fn reading_ends_with_the_draft_or_with_the_failure() {
+        let (_folder, library) = library();
+        let mut events = Vec::new();
+        library.read_import_events(
+            Ok((ImportSource::Text(TEXT.to_owned()), None)),
+            &mut |event| {
+                events.push(event);
+            },
+        );
+        let last = events.pop().expect("an outcome");
+        assert!(events.iter().all(|event| event.progress.is_some()));
+        assert_eq!(events.len(), 6);
+        let pending = last.finished.expect("the draft");
+        assert!(last.failure.is_none());
+        assert_eq!(
+            library.pending_import_text(pending.id).expect("the text"),
+            TEXT
+        );
+
+        let mut failed = Vec::new();
+        library.read_import_events(
+            Ok((ImportSource::Text("  ".to_owned()), None)),
+            &mut |event| failed.push(event),
+        );
+        let failure = failed
+            .last()
+            .and_then(|event| event.failure.as_ref())
+            .expect("a failure");
+        assert_eq!(failure.kind, BridgeErrorKind::ImportEmpty);
+        assert!(failed.last().expect("an event").finished.is_none());
+    }
+
+    #[test]
+    fn pasted_text_is_counted_as_it_would_be_read() {
+        let found = recognize_import_text(TEXT.to_owned());
+        assert_eq!(found.sections, 2);
+        assert_eq!(found.jobs, 2);
+        assert!(found.words > 20);
+        assert_eq!(
+            recognize_import_text(String::new()),
+            RecognitionView {
+                words: 0,
+                sections: 0,
+                jobs: 0
+            }
+        );
+    }
+
+    #[test]
     fn a_date_doubt_is_confirmed_edited_or_dismissed_and_the_resume_is_created() {
         let (_folder, library) = library();
         let (view, _) = read(&library);
@@ -636,6 +819,82 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         assert_eq!(entries.len(), 1);
         assert!(!entries[0].pending_import);
         assert_eq!(entries[0].id.as_deref(), Some(resume_id.as_str()));
+    }
+
+    #[test]
+    fn a_dropped_skill_group_changes_the_proposal_the_review_shows() {
+        let (_folder, library) = library();
+        let text = format!(
+            "{TEXT}\n\nSKILLS\nPython, SQL, Scala, Go, Spark, Flink, Kafka, dbt, Airflow, \
+             Snowflake, BigQuery, AWS, GCP, Terraform, Docker"
+        );
+        let mut events = Vec::new();
+        library.read_import_events(Ok((ImportSource::Text(text), None)), &mut |event| {
+            events.push(event);
+        });
+        let view = events
+            .pop()
+            .and_then(|event| event.finished)
+            .expect("the draft");
+        let doubt = view
+            .rows
+            .iter()
+            .flat_map(|row| &row.doubts)
+            .find(|d| d.kind == DoubtKindView::GroupedSkills)
+            .expect("a grouping")
+            .clone();
+        let before = doubt.suggested_groups.len();
+        assert!(before >= 2);
+        let after = library
+            .remove_proposed_group(view.id, doubt.id, 0)
+            .expect("drops a group");
+        let changed = after
+            .rows
+            .iter()
+            .flat_map(|row| &row.doubts)
+            .find(|d| d.id == doubt.id)
+            .expect("still open");
+        assert!(changed.suggested_groups.iter().any(|g| g.label == "Other"));
+    }
+
+    #[test]
+    fn typed_dates_settle_a_date_doubt_and_a_typo_leaves_it_open() {
+        let (_folder, library) = library();
+        let (view, _) = read(&library);
+        let doubt = view
+            .rows
+            .iter()
+            .flat_map(|row| &row.doubts)
+            .find(|d| d.kind == DoubtKindView::AmbiguousDate)
+            .expect("an ambiguous date")
+            .id;
+        let typo = library
+            .resolve_doubt_dates_text(
+                view.id.clone(),
+                doubt,
+                "Jun 2018".to_owned(),
+                "soon".to_owned(),
+            )
+            .expect_err("not a date");
+        assert_eq!(typo.kind, BridgeErrorKind::InvalidArgument);
+        let still_open = library.pending_import(view.id.clone()).expect("reads");
+        assert!(
+            still_open
+                .rows
+                .iter()
+                .flat_map(|row| &row.doubts)
+                .any(|d| d.id == doubt)
+        );
+        let settled = library
+            .resolve_doubt_dates_text(view.id, doubt, "Jun 2018".to_owned(), "12/20".to_owned())
+            .expect("resolves");
+        assert!(
+            settled
+                .rows
+                .iter()
+                .flat_map(|row| &row.doubts)
+                .all(|d| d.id != doubt)
+        );
     }
 
     #[test]

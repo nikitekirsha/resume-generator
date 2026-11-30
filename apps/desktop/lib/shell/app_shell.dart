@@ -1,14 +1,17 @@
 import 'package:flutter/widgets.dart';
-import 'package:resume_generator/features/editor/view/editor_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/import/view/import_drop_target.dart';
+import 'package:resume_generator/features/import/view/import_window.dart';
+import 'package:resume_generator/features/library/view/library_window.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'editor_shortcuts.dart';
-import 'status_bar.dart';
-import 'title_bar.dart';
+import 'app_route.dart';
+import 'editor_window.dart';
 import 'window_chrome.dart';
 
-/// The frame of the main window: title bar, the editor, the status bar, with toasts above.
-class AppShell extends StatelessWidget {
+/// The frame of the main window: the screen of the current route (the library, the editor or the
+/// import) with toasts above it. A file dropped on the library or the import starts an import.
+class AppShell extends ConsumerWidget {
   /// Creates the shell; [chrome] says who draws the title bar.
   const AppShell({
     this.chrome = WindowChrome.system,
@@ -23,17 +26,21 @@ class AppShell extends StatelessWidget {
   final bool draggableTitleBar;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final route = ref.watch(appRouteProvider);
     return RgToasterHost(
-      child: EditorShortcuts(
-        child: Column(
-          children: [
-            TitleBar(chrome: chrome, draggable: draggableTitleBar),
-            const Expanded(child: EditorScreen()),
-            const StatusBar(),
-          ],
+      child: switch (route) {
+        LibraryRoute() => ImportDropTarget(
+          child: LibraryWindow(chrome: chrome, draggable: draggableTitleBar),
         ),
-      ),
+        EditorRoute() => EditorWindow(
+          chrome: chrome,
+          draggable: draggableTitleBar,
+        ),
+        ImportRoute() => ImportDropTarget(
+          child: ImportWindow(chrome: chrome, draggable: draggableTitleBar),
+        ),
+      },
     );
   }
 }

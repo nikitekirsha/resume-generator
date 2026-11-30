@@ -49,6 +49,14 @@ abstract final class RgTextStyles {
     fontWeight: FontWeight.w600,
   );
 
+  /// Title of a notice that fills a region (no resumes, no results): Inter 18 SemiBold.
+  static const TextStyle noticeTitle = TextStyle(
+    package: _package,
+    fontFamily: _inter,
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+  );
+
   /// Card or headline title: Inter 14 SemiBold.
   static const TextStyle cardTitle = TextStyle(
     package: _package,

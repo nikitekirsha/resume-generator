@@ -430,6 +430,15 @@ impl From<&CheckReport> for CheckReportView {
     }
 }
 
+/// A file written to disk that is not a PDF: the JSON copy of a resume.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportedFileView {
+    /// The file's name.
+    pub file_name: String,
+    /// The full path.
+    pub path: String,
+}
+
 /// A PDF written to disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportedPdfView {
