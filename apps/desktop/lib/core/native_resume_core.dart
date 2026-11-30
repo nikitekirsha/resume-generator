@@ -1,5 +1,7 @@
 import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart' as inspector;
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/session.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -28,6 +30,12 @@ final class NativeResumeCore implements ResumeCore {
   @override
   Future<List<GlyphOutline>> glyphOutlines(List<GlyphRequest> requests) =>
       bridge.glyphOutlines(requests: requests);
+
+  @override
+  Future<List<ThemeOption>> builtInThemes() => inspector.builtInThemes();
+
+  @override
+  Future<List<String>> bundledFonts() => inspector.bundledFonts();
 }
 
 final class _NativeLibrary implements CoreLibrary {
@@ -93,4 +101,40 @@ final class _NativeSession implements CoreSession {
 
   @override
   Future<SaveStatusView> saveStatus() => _session.saveStatus();
+
+  @override
+  Future<CheckReportView> checkReport() => _session.checkReport();
+
+  @override
+  Future<DesignView> design() => _session.design();
+
+  @override
+  Future<ChangeView> setDesign(DesignPatchView patch) =>
+      _session.setDesign(patch: patch);
+
+  @override
+  Future<LanguagesView> languages() => _session.languages();
+
+  @override
+  Future<ChangeView> selectLanguage(String language) =>
+      _session.selectLanguage(language: language);
+
+  @override
+  Future<UntranslatedView?> untranslated() => _session.untranslated();
+
+  @override
+  Future<IncludedTreeView> includedTree() => _session.includedTree();
+
+  @override
+  Future<String> jobText() => _session.jobText();
+
+  @override
+  Future<ChangeView> setJobText(String text) => _session.setJobText(text: text);
+
+  @override
+  Future<KeywordMatchView?> keywordMatch() => _session.keywordMatch();
+
+  @override
+  Future<ExportedPdfView> exportPdf(String folder) =>
+      _session.exportPdf(folder: folder);
 }

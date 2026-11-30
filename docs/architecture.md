@@ -348,19 +348,35 @@ counter of the paste dialog.
 - Windows: the main window uses a hidden native title bar (`window_manager`); the Fill a form
   window is a separate always-on-top window. On macOS the title bar is hidden, the window
   background is transparent and the native traffic lights stay; the application's own title bar
-  starts 80 px from the left edge, to their right. Windows and Linux keep the system title bar
-  until the frameless window with caption buttons on the right is built. The window opens at
-  1440 × 900 and cannot be smaller than 1120 × 720.
+  starts 88 px from the left edge, to their right. On Windows and Linux the window is frameless
+  (`WindowChrome.frameless`): the same bar ends in caption buttons (minimize, maximize, close)
+  drawn from `rg_ui` icons; that path is written but has not been run. The bar sits on a
+  `DragToMoveArea` behind its controls, so only the space between them moves the window and a
+  double click zooms it. The window opens at 1440 × 900 and cannot be smaller than 1120 × 720.
 - What exists: `lib/app/` (entry, configuration, data folder, window setup), `lib/core/`
-  (`ResumeCore` interfaces, the native implementation, `GlyphOutlineCache`), `lib/features/editor/`
-  (`EditorController`, the page canvas) and `lib/shell/` (title bar, status bar, `AppShell`);
-  the generated bindings are in `lib/src/bridge/`.
+  (`ResumeCore` interfaces, the native implementation, `GlyphOutlineCache`, language names),
+  `lib/features/editor/` (`EditorController`, `EditorUiController`, the canvas), `lib/features/outline/`
+  (outline and its closed rail), `lib/features/inspector/` (Design, Content, Check and Agent tabs)
+  and `lib/shell/` (title bar, status bar, shortcuts, `AppShell`); the generated bindings are in
+  `lib/src/bridge/`.
+- The window is the title bar, a row of outline (232 px, or a 52 px icon rail while closed), canvas
+  and inspector (288 px), and the status bar. `EditorUiController` holds what only the window
+  knows: which panels are open, the inspector tab, the zoom (steps from 25 % to 300 %, or "Fit",
+  which the canvas turns into the zoom that fits the page width), the section in view and the
+  last scroll request. The canvas finds a node on the pages from the sources of the scene's text
+  runs (`ScenePositions`; a section by its title run, the contacts by the header), selects the
+  section in view while scrolling and scrolls to a node on request (outline click, "Open" on a
+  finding). Shortcuts: ⌘\ outline, ⌥⌘\ inspector, ⌘− ⌘+ ⌘0 ⌘9 zoom (Ctrl and Alt elsewhere).
+- Export PDF writes into `<data folder>/exports` through the bridge and shows a toast with "Show
+  in Finder"; a check that blocks the export comes back as a result and shows an error toast.
 - `EditorController` (`AsyncNotifier`) opens the first resume of the library, reads the page, the
   outline and the status bar, and sends intents to the core one at a time; a 100 ms timer calls
-  `flush_if_due` and refreshes the status. `GlyphOutlineCache` fetches the outlines of every glyph
+  `flush_if_due` and refreshes the status. After every intent it reads the views together
+  (`EditorViews`: status, outline, design, languages, untranslated texts, the included tree, the
+  check, the job post and its keyword match). `GlyphOutlineCache` fetches the outlines of every glyph
   of a scene in batches of at most 512 before the page is published, because the painter asks for a
   glyph once and keeps the answer. Scene JSON of all pages is parsed into `SceneDocument` on each
-  change; the canvas shows all pages at 100 % and scrolls.
+  change; the canvas shows all pages at the window's zoom and scrolls.
 - Data folder: debug builds use `<repository>/.devdata/` (found from the executable or the working
   directory; a temporary folder outside a checkout), release builds the platform's
   application-support folder named "Resume Generator" (`~/Library/Application Support`,

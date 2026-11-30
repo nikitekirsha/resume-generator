@@ -5,6 +5,8 @@ import 'package:resume_generator/core/native_resume_core.dart';
 import 'package:resume_generator/core/resume_core.dart';
 
 import 'app.dart';
+import 'package:resume_generator/shell/window_chrome.dart';
+
 import 'app_config.dart';
 import 'window_setup.dart';
 
@@ -26,7 +28,7 @@ Future<Widget> prepareApp({AppConfig? config, ResumeCore? core}) async {
       resumeCoreProvider.overrideWithValue(resumeCore),
     ],
     child: ResumeGeneratorApp(
-      customTitleBar: appConfig.manageWindow && WindowSetup.customTitleBar,
+      chrome: appConfig.manageWindow ? WindowSetup.chrome : WindowChrome.system,
     ),
   );
 }

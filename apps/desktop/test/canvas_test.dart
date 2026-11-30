@@ -1,0 +1,85 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resume_generator/features/editor/view/empty_version_page.dart';
+import 'package:resume_generator/features/editor/view/untranslated_banner.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/editor/view/page_canvas.dart';
+
+import 'support/fake_resume_core.dart';
+import 'support/pump_app.dart';
+
+void main() {
+  testWidgets(
+    'the first page starts 28 px below the top of the canvas, centered',
+    (tester) async {
+      await pumpApp(tester, FakeResumeCore());
+
+      final page = find.bySemanticsLabel(RegExp('^Page 1')).first;
+      final canvasTop = tester.getTopLeft(find.byType(PageCanvas)).dy;
+      expect(tester.getTopLeft(page).dy - canvasTop, 28);
+      const canvasCenter = 232 + (1440 - 232 - 288) / 2;
+      expect(tester.getCenter(page).dx, closeTo(canvasCenter, 1));
+
+      await closeApp(tester);
+    },
+  );
+
+  testWidgets(
+    'the page is as large as the paper at 100 percent and scales with the zoom',
+    (tester) async {
+      final container = await pumpApp(tester, FakeResumeCore());
+      final page = find.bySemanticsLabel(RegExp('^Page 1')).first;
+      expect(tester.getSize(page).width, closeTo(595.276 * 4 / 3, 0.5));
+
+      container.read(editorUiProvider.notifier).zoomOut();
+      await settle(tester);
+
+      expect(tester.getSize(page).width, closeTo(595.276 * 4 / 3 * 0.75, 0.5));
+
+      await closeApp(tester);
+    },
+  );
+
+  testWidgets(
+    'a version without sections shows the empty page with its two actions',
+    (tester) async {
+      final core = FakeResumeCore();
+      core.session.hiddenNodes.addAll(['section0001', 'section0002']);
+      final container = await pumpApp(tester, core);
+
+      expect(find.byType(EmptyVersionPage), findsOneWidget);
+      expect(find.text('This version has no sections yet'), findsOneWidget);
+      expect(find.text('Add a section'), findsOneWidget);
+
+      await tester.tap(find.text('Include sections…'));
+      await settle(tester);
+
+      expect(container.read(editorUiProvider).tab, InspectorTab.content);
+
+      await closeApp(tester);
+    },
+  );
+
+  testWidgets(
+    'a language that lacks texts gets a warning banner above the page',
+    (tester) async {
+      final core = FakeResumeCore();
+      core.session.languagesValue = const LanguagesView(
+        current: 'de',
+        primary: 'en',
+        all: ['en', 'de'],
+      );
+      core.session.untranslatedValue = const UntranslatedView(
+        language: 'de',
+        count: 3,
+      );
+      await pumpApp(tester, core);
+
+      expect(find.byType(UntranslatedBanner), findsOneWidget);
+      expect(find.text('3 texts are not translated to German'), findsOneWidget);
+      expect(find.text('DE'), findsOneWidget);
+
+      await closeApp(tester);
+    },
+  );
+}

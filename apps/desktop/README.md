@@ -28,7 +28,8 @@ folder ("Resume Generator").
 
 The window opens at 1440 × 900 (the design frame) and cannot be made smaller than 1120 × 720.
 On macOS the title bar is hidden and the native traffic lights stay; the application draws its
-own title bar to their right. Windows and Linux keep the system title bar for now.
+own title bar to their right. On Windows and Linux the window is frameless and the same bar ends
+in caption buttons (not run yet).
 
 ## Tests
 

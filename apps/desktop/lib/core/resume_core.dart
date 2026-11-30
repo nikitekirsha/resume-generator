@@ -1,4 +1,5 @@
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
@@ -13,6 +14,12 @@ abstract interface class ResumeCore {
 
   /// The outlines of the glyphs in [requests], in the same order.
   Future<List<GlyphOutline>> glyphOutlines(List<GlyphRequest> requests);
+
+  /// The built-in themes in display order.
+  Future<List<ThemeOption>> builtInThemes();
+
+  /// The bundled font families a version can use.
+  Future<List<String>> bundledFonts();
 }
 
 /// The data folder with its resumes.
@@ -68,4 +75,37 @@ abstract interface class CoreSession {
 
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();
+
+  /// The screening check with its findings.
+  Future<CheckReportView> checkReport();
+
+  /// The design of the open version.
+  Future<DesignView> design();
+
+  /// Changes the design of the open version.
+  Future<ChangeView> setDesign(DesignPatchView patch);
+
+  /// The languages of the resume and the open one.
+  Future<LanguagesView> languages();
+
+  /// Switches the editing language.
+  Future<ChangeView> selectLanguage(String language);
+
+  /// The texts the open language lacks, if any.
+  Future<UntranslatedView?> untranslated();
+
+  /// The "Included in" tree of the open version.
+  Future<IncludedTreeView> includedTree();
+
+  /// The job post of the open version; empty when there is none.
+  Future<String> jobText();
+
+  /// Sets the job post of the open version.
+  Future<ChangeView> setJobText(String text);
+
+  /// How the open version matches its job post; `null` without one.
+  Future<KeywordMatchView?> keywordMatch();
+
+  /// Writes the PDF of the open version into [folder] and says where it went.
+  Future<ExportedPdfView> exportPdf(String folder);
 }

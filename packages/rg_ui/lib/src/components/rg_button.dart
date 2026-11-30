@@ -43,6 +43,7 @@ class RgButton extends StatelessWidget {
     required this.onPressed,
     this.kind = RgButtonKind.secondary,
     this.icon,
+    this.expand = false,
     super.key,
   });
 
@@ -57,6 +58,10 @@ class RgButton extends StatelessWidget {
 
   /// An icon shown before the label.
   final RgIcons? icon;
+
+  /// Whether the button fills the width its parent allows instead of fitting its content, as
+  /// the full-width actions of the inspector do.
+  final bool expand;
 
   static const double _iconGap = 6;
   static const double _horizontalPadding = 10;
@@ -73,6 +78,7 @@ class RgButton extends StatelessWidget {
           radius: RgRadii.controlValue,
           child: Container(
             height: RgSpacing.control,
+            width: expand ? double.infinity : null,
             padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),
             decoration: BoxDecoration(
               color: style.fill,

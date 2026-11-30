@@ -39,6 +39,9 @@ enum BridgeErrorKind {
   /// The core refused the call: a missing or damaged file, an edit that does not apply.
   core,
 
+  /// The check has errors, so the PDF is refused; the message names them.
+  notReady,
+
   /// A session was used after a call on it panicked; open the resume again.
   sessionPoisoned,
 }

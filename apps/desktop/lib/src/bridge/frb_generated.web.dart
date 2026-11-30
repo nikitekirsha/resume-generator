@@ -8,6 +8,7 @@
 
 import 'api/error.dart';
 import 'api/glyphs.dart';
+import 'api/inspector.dart';
 import 'api/library.dart';
 import 'api/session.dart';
 import 'api/views.dart';
@@ -72,13 +73,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  AccentView dco_decode_accent_view(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AccentView dco_decode_box_autoadd_accent_view(dynamic raw);
 
   @protected
   bool dco_decode_box_autoadd_bool(dynamic raw);
 
   @protected
+  DensityView dco_decode_box_autoadd_density_view(dynamic raw);
+
+  @protected
+  DesignPatchView dco_decode_box_autoadd_design_patch_view(dynamic raw);
+
+  @protected
+  KeywordMatchView dco_decode_box_autoadd_keyword_match_view(dynamic raw);
+
+  @protected
+  PageSizeView dco_decode_box_autoadd_page_size_view(dynamic raw);
+
+  @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  UntranslatedView dco_decode_box_autoadd_untranslated_view(dynamic raw);
 
   @protected
   BridgeError dco_decode_bridge_error(dynamic raw);
@@ -90,10 +112,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChangeView dco_decode_change_view(dynamic raw);
 
   @protected
+  CheckReportView dco_decode_check_report_view(dynamic raw);
+
+  @protected
   CheckSummary dco_decode_check_summary(dynamic raw);
 
   @protected
+  DensityView dco_decode_density_view(dynamic raw);
+
+  @protected
+  DesignPatchView dco_decode_design_patch_view(dynamic raw);
+
+  @protected
+  DesignView dco_decode_design_view(dynamic raw);
+
+  @protected
+  ExportedPdfView dco_decode_exported_pdf_view(dynamic raw);
+
+  @protected
   double dco_decode_f_32(dynamic raw);
+
+  @protected
+  FindingView dco_decode_finding_view(dynamic raw);
 
   @protected
   FlushOutcome dco_decode_flush_outcome(dynamic raw);
@@ -105,10 +145,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GlyphRequest dco_decode_glyph_request(dynamic raw);
 
   @protected
+  HiddenKeywordView dco_decode_hidden_keyword_view(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
+  IncludedNodeView dco_decode_included_node_view(dynamic raw);
+
+  @protected
+  IncludedTreeView dco_decode_included_tree_view(dynamic raw);
+
+  @protected
+  KeywordMatchView dco_decode_keyword_match_view(dynamic raw);
+
+  @protected
+  LanguagesView dco_decode_languages_view(dynamic raw);
 
   @protected
   LibraryEntry dco_decode_library_entry(dynamic raw);
@@ -120,10 +175,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<FindingView> dco_decode_list_finding_view(dynamic raw);
+
+  @protected
   List<GlyphOutline> dco_decode_list_glyph_outline(dynamic raw);
 
   @protected
   List<GlyphRequest> dco_decode_list_glyph_request(dynamic raw);
+
+  @protected
+  List<HiddenKeywordView> dco_decode_list_hidden_keyword_view(dynamic raw);
+
+  @protected
+  List<IncludedNodeView> dco_decode_list_included_node_view(dynamic raw);
 
   @protected
   List<LibraryEntry> dco_decode_list_library_entry(dynamic raw);
@@ -141,19 +205,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SectionRowView> dco_decode_list_section_row_view(dynamic raw);
 
   @protected
+  List<ThemeOption> dco_decode_list_theme_option(dynamic raw);
+
+  @protected
   List<VersionRowView> dco_decode_list_version_row_view(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AccentView? dco_decode_opt_box_autoadd_accent_view(dynamic raw);
+
+  @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  DensityView? dco_decode_opt_box_autoadd_density_view(dynamic raw);
+
+  @protected
+  KeywordMatchView? dco_decode_opt_box_autoadd_keyword_match_view(dynamic raw);
+
+  @protected
+  PageSizeView? dco_decode_opt_box_autoadd_page_size_view(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
+  UntranslatedView? dco_decode_opt_box_autoadd_untranslated_view(dynamic raw);
+
+  @protected
   OutlineView dco_decode_outline_view(dynamic raw);
+
+  @protected
+  PageSizeView dco_decode_page_size_view(dynamic raw);
 
   @protected
   PageSnapshot dco_decode_page_snapshot(dynamic raw);
@@ -174,6 +259,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StatusBarView dco_decode_status_bar_view(dynamic raw);
 
   @protected
+  ThemeOption dco_decode_theme_option(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
 
   @protected
@@ -181,6 +269,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void dco_decode_unit(dynamic raw);
+
+  @protected
+  UntranslatedView dco_decode_untranslated_view(dynamic raw);
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
@@ -228,13 +319,42 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  AccentView sse_decode_accent_view(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AccentView sse_decode_box_autoadd_accent_view(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
+  DensityView sse_decode_box_autoadd_density_view(SseDeserializer deserializer);
+
+  @protected
+  DesignPatchView sse_decode_box_autoadd_design_patch_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  KeywordMatchView sse_decode_box_autoadd_keyword_match_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PageSizeView sse_decode_box_autoadd_page_size_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  UntranslatedView sse_decode_box_autoadd_untranslated_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeError sse_decode_bridge_error(SseDeserializer deserializer);
@@ -246,10 +366,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChangeView sse_decode_change_view(SseDeserializer deserializer);
 
   @protected
+  CheckReportView sse_decode_check_report_view(SseDeserializer deserializer);
+
+  @protected
   CheckSummary sse_decode_check_summary(SseDeserializer deserializer);
 
   @protected
+  DensityView sse_decode_density_view(SseDeserializer deserializer);
+
+  @protected
+  DesignPatchView sse_decode_design_patch_view(SseDeserializer deserializer);
+
+  @protected
+  DesignView sse_decode_design_view(SseDeserializer deserializer);
+
+  @protected
+  ExportedPdfView sse_decode_exported_pdf_view(SseDeserializer deserializer);
+
+  @protected
   double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
+  FindingView sse_decode_finding_view(SseDeserializer deserializer);
 
   @protected
   FlushOutcome sse_decode_flush_outcome(SseDeserializer deserializer);
@@ -261,10 +399,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GlyphRequest sse_decode_glyph_request(SseDeserializer deserializer);
 
   @protected
+  HiddenKeywordView sse_decode_hidden_keyword_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
+  IncludedNodeView sse_decode_included_node_view(SseDeserializer deserializer);
+
+  @protected
+  IncludedTreeView sse_decode_included_tree_view(SseDeserializer deserializer);
+
+  @protected
+  KeywordMatchView sse_decode_keyword_match_view(SseDeserializer deserializer);
+
+  @protected
+  LanguagesView sse_decode_languages_view(SseDeserializer deserializer);
 
   @protected
   LibraryEntry sse_decode_library_entry(SseDeserializer deserializer);
@@ -276,12 +431,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<FindingView> sse_decode_list_finding_view(SseDeserializer deserializer);
+
+  @protected
   List<GlyphOutline> sse_decode_list_glyph_outline(
     SseDeserializer deserializer,
   );
 
   @protected
   List<GlyphRequest> sse_decode_list_glyph_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<HiddenKeywordView> sse_decode_list_hidden_keyword_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<IncludedNodeView> sse_decode_list_included_node_view(
     SseDeserializer deserializer,
   );
 
@@ -307,6 +475,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ThemeOption> sse_decode_list_theme_option(SseDeserializer deserializer);
+
+  @protected
   List<VersionRowView> sse_decode_list_version_row_view(
     SseDeserializer deserializer,
   );
@@ -315,13 +486,41 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AccentView? sse_decode_opt_box_autoadd_accent_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  DensityView? sse_decode_opt_box_autoadd_density_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  KeywordMatchView? sse_decode_opt_box_autoadd_keyword_match_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PageSizeView? sse_decode_opt_box_autoadd_page_size_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  UntranslatedView? sse_decode_opt_box_autoadd_untranslated_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   OutlineView sse_decode_outline_view(SseDeserializer deserializer);
+
+  @protected
+  PageSizeView sse_decode_page_size_view(SseDeserializer deserializer);
 
   @protected
   PageSnapshot sse_decode_page_snapshot(SseDeserializer deserializer);
@@ -342,6 +541,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   StatusBarView sse_decode_status_bar_view(SseDeserializer deserializer);
 
   @protected
+  ThemeOption sse_decode_theme_option(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
@@ -349,6 +551,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
+
+  @protected
+  UntranslatedView sse_decode_untranslated_view(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
@@ -402,13 +607,52 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_accent_view(AccentView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_accent_view(
+    AccentView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_density_view(
+    DensityView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_design_patch_view(
+    DesignPatchView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_keyword_match_view(
+    KeywordMatchView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_page_size_view(
+    PageSizeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_untranslated_view(
+    UntranslatedView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_bridge_error(BridgeError self, SseSerializer serializer);
@@ -423,10 +667,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_change_view(ChangeView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_check_report_view(
+    CheckReportView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_check_summary(CheckSummary self, SseSerializer serializer);
 
   @protected
+  void sse_encode_density_view(DensityView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_design_patch_view(
+    DesignPatchView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_design_view(DesignView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_exported_pdf_view(
+    ExportedPdfView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_finding_view(FindingView self, SseSerializer serializer);
 
   @protected
   void sse_encode_flush_outcome(FlushOutcome self, SseSerializer serializer);
@@ -438,10 +709,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_glyph_request(GlyphRequest self, SseSerializer serializer);
 
   @protected
+  void sse_encode_hidden_keyword_view(
+    HiddenKeywordView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_included_node_view(
+    IncludedNodeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_included_tree_view(
+    IncludedTreeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_keyword_match_view(
+    KeywordMatchView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_languages_view(LanguagesView self, SseSerializer serializer);
 
   @protected
   void sse_encode_library_entry(LibraryEntry self, SseSerializer serializer);
@@ -456,6 +754,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_finding_view(
+    List<FindingView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_glyph_outline(
     List<GlyphOutline> self,
     SseSerializer serializer,
@@ -464,6 +768,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_glyph_request(
     List<GlyphRequest> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_hidden_keyword_view(
+    List<HiddenKeywordView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_included_node_view(
+    List<IncludedNodeView> self,
     SseSerializer serializer,
   );
 
@@ -498,6 +814,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_theme_option(
+    List<ThemeOption> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_version_row_view(
     List<VersionRowView> self,
     SseSerializer serializer,
@@ -507,13 +829,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_accent_view(
+    AccentView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_density_view(
+    DensityView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_keyword_match_view(
+    KeywordMatchView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_page_size_view(
+    PageSizeView? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_untranslated_view(
+    UntranslatedView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_outline_view(OutlineView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_page_size_view(PageSizeView self, SseSerializer serializer);
 
   @protected
   void sse_encode_page_snapshot(PageSnapshot self, SseSerializer serializer);
@@ -543,6 +898,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_status_bar_view(StatusBarView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_theme_option(ThemeOption self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
@@ -550,6 +908,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_untranslated_view(
+    UntranslatedView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);

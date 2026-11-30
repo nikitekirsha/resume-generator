@@ -1,12 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/inspector/view/inspector_panel.dart';
+import 'package:resume_generator/features/outline/view/outline_panel.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'page_canvas.dart';
 
-/// The editor: the page canvas of the open resume. The outline and the inspector join it in the
-/// next steps.
+/// The editor: the outline on the left, the canvas with the pages of the open version in the
+/// middle and the inspector on the right. While the resume opens, the design's skeleton stands
+/// in for them.
 class EditorScreen extends ConsumerWidget {
   /// Creates the editor screen.
   const EditorScreen({super.key});
@@ -14,9 +18,19 @@ class EditorScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final editor = ref.watch(editorControllerProvider);
+    final ui = ref.watch(editorUiProvider);
     return editor.when(
-      data: (state) => PageCanvas(scene: state.scene, outlines: state.outlines),
-      loading: () => const ColoredBox(color: RgColors.bgCanvas),
+      data: (state) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ui.outlineOpen
+              ? OutlinePanel(editor: state)
+              : OutlineRail(editor: state),
+          Expanded(child: PageCanvas(editor: state)),
+          if (ui.inspectorOpen) InspectorPanel(editor: state),
+        ],
+      ),
+      loading: () => const _Opening(),
       error: (error, _) => ColoredBox(
         color: RgColors.bgCanvas,
         child: Center(
@@ -25,6 +39,28 @@ class EditorScreen extends ConsumerWidget {
             style: RgTextStyles.body.copyWith(color: RgColors.textSecondary),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The skeleton shown while the resume opens (states board, `Opening a resume`).
+class _Opening extends StatelessWidget {
+  const _Opening();
+
+  static const double _outlineWidth = 150;
+  static const double _padding = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.all(_padding),
+      child: Row(
+        spacing: RgSpacing.x6,
+        children: [
+          SizedBox(width: _outlineWidth, child: RgSkeleton.outline()),
+          Expanded(child: RgSkeleton.page(message: 'Opening…')),
+        ],
       ),
     );
   }

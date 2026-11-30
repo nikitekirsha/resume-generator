@@ -172,4 +172,35 @@ void main() {
       name: 'button',
     );
   });
+
+  testWidgets('an expanding button fills the width it is given', (
+    tester,
+  ) async {
+    Size surface() => tester.getSize(
+      find
+          .descendant(
+            of: find.byType(RgButton),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+
+    await pumpComponent(
+      tester,
+      SizedBox(
+        width: 255,
+        child: RgButton(label: 'Save', expand: true, onPressed: () {}),
+      ),
+    );
+    expect(surface().width, 255);
+
+    await pumpComponent(
+      tester,
+      SizedBox(
+        width: 255,
+        child: RgButton(label: 'Save', onPressed: () {}),
+      ),
+    );
+    expect(surface().width, lessThan(100));
+  });
 }

@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/src/bridge/api/error.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_page/rg_page.dart';
 
@@ -52,8 +55,9 @@ class EditorController extends AsyncNotifier<EditorState> {
       scene: snapshot.scene,
       outlines: outlines,
       revision: snapshot.revision,
-      status: await session.statusBar(),
-      outline: await session.outline(),
+      views: await EditorViews.read(session),
+      themes: await core.builtInThemes(),
+      fonts: await core.bundledFonts(),
     );
     _autosave = Timer.periodic(autosaveInterval, (_) => unawaited(_tick()));
     return loaded;
@@ -79,6 +83,40 @@ class EditorController extends AsyncNotifier<EditorState> {
   Future<void> selectVersion(String versionId) =>
       _edit((session) => session.selectVersion(versionId));
 
+  /// Switches the editing language.
+  Future<void> selectLanguage(String language) =>
+      _edit((session) => session.selectLanguage(language));
+
+  /// Changes the design of the open version.
+  Future<void> setDesign(DesignPatchView patch) =>
+      _edit((session) => session.setDesign(patch));
+
+  /// Sets the job post of the open version.
+  Future<void> setJobText(String text) =>
+      _edit((session) => session.setJobText(text));
+
+  /// Writes the PDF of the open version into the `exports` folder of the data folder.
+  ///
+  /// A check that blocks the export is a result, not an exception.
+  Future<ExportOutcome> exportPdf() async {
+    final folder = p.join(ref.read(appConfigProvider).dataFolder, 'exports');
+    late ExportOutcome outcome;
+    await _exclusive(() async {
+      final current = _current;
+      if (current == null) {
+        outcome = const ExportBlocked('There is no resume to export.');
+        return;
+      }
+      try {
+        final file = await current.session.exportPdf(folder);
+        outcome = ExportDone(fileName: file.fileName, path: file.path);
+      } on BridgeError catch (error) {
+        outcome = ExportBlocked(error.message);
+      }
+    });
+    return outcome;
+  }
+
   /// Reverts the last undo step.
   Future<void> undo() => _edit((session) => session.undo());
 
@@ -97,8 +135,7 @@ class EditorController extends AsyncNotifier<EditorState> {
             .copyWith(
               scene: page?.scene,
               revision: page?.revision,
-              status: await current.session.statusBar(),
-              outline: await current.session.outline(),
+              views: await EditorViews.read(current.session),
             )
             .withHistory(
               undoLabel: change.undoLabel,
@@ -116,7 +153,9 @@ class EditorController extends AsyncNotifier<EditorState> {
       if (current == null) return;
       await current.session.flushIfDue();
       final status = await current.session.statusBar();
-      if (status != current.status) _publish(current.copyWith(status: status));
+      if (status != current.status) {
+        _publish(current.copyWith(views: current.views.withStatus(status)));
+      }
     });
   }
 
@@ -143,4 +182,30 @@ class EditorController extends AsyncNotifier<EditorState> {
     await outlines.prepare(scene);
     return (scene: scene, revision: snapshot.documentRevision);
   }
+}
+
+/// How an export ended.
+sealed class ExportOutcome {
+  const ExportOutcome();
+}
+
+/// The PDF is on disk.
+final class ExportDone extends ExportOutcome {
+  /// The file written at [path].
+  const ExportDone({required this.fileName, required this.path});
+
+  /// The file's name.
+  final String fileName;
+
+  /// The full path.
+  final String path;
+}
+
+/// The check has errors or the file could not be written.
+final class ExportBlocked extends ExportOutcome {
+  /// Blocked for [message].
+  const ExportBlocked(this.message);
+
+  /// Why, for the user.
+  final String message;
 }

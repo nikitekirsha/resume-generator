@@ -4,6 +4,8 @@ import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/src/bridge/api/error.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 import 'support/fake_resume_core.dart';
@@ -41,7 +43,7 @@ void main() {
       expect(state.resumeName, 'Data engineer');
       expect(state.scene.pages, hasLength(1));
       expect(state.status, savedStatus);
-      expect(state.outline.versions.single.name, 'Senior');
+      expect(state.openVersion?.name, 'Senior');
     },
   );
 
@@ -163,6 +165,105 @@ void main() {
       expect(
         container.read(editorControllerProvider).requireValue.status.save.state,
         SaveState.saving,
+      );
+    },
+  );
+
+  test(
+    'opening reads the design, languages, included tree, check and the lists',
+    () async {
+      final container = containerFor(FakeResumeCore());
+
+      final state = await container.read(editorControllerProvider.future);
+
+      expect(state.views.design.themeId, 'standard');
+      expect(state.views.languages.current, 'en');
+      expect(state.views.included.total, 3);
+      expect(state.views.check.score, 92);
+      expect(state.themes.map((theme) => theme.name), [
+        'Standard',
+        'Classic',
+        'Minimal',
+      ]);
+      expect(state.fonts, ['Arimo', 'Inter']);
+    },
+  );
+
+  test('a design change reads the design and the page again', () async {
+    final core = FakeResumeCore();
+    final container = containerFor(core);
+    await container.read(editorControllerProvider.future);
+
+    await container
+        .read(editorControllerProvider.notifier)
+        .setDesign(const DesignPatchView(page: PageSizeView.usLetter));
+
+    final state = container.read(editorControllerProvider).requireValue;
+    expect(state.views.design.page, PageSizeView.usLetter);
+    expect(state.revision, 1);
+    expect(state.undoLabel, 'Change design');
+  });
+
+  test(
+    'switching the language sends the tag and reads the views of the new language',
+    () async {
+      final core = FakeResumeCore();
+      final container = containerFor(core);
+      await container.read(editorControllerProvider.future);
+
+      await container
+          .read(editorControllerProvider.notifier)
+          .selectLanguage('de');
+
+      expect(core.session.calls, contains('selectLanguage de'));
+      expect(
+        container
+            .read(editorControllerProvider)
+            .requireValue
+            .views
+            .languages
+            .current,
+        'de',
+      );
+    },
+  );
+
+  test('exporting writes into the exports folder of the data folder', () async {
+    final core = FakeResumeCore();
+    final container = containerFor(core);
+    await container.read(editorControllerProvider.future);
+
+    final outcome = await container
+        .read(editorControllerProvider.notifier)
+        .exportPdf();
+
+    expect(outcome, isA<ExportDone>());
+    expect(
+      (outcome as ExportDone).path,
+      '/data/exports/Alex Morgan - Senior.pdf',
+    );
+    expect(core.session.calls, contains('exportPdf /data/exports'));
+  });
+
+  test(
+    'a blocked export is an outcome with the reason, not an exception',
+    () async {
+      final core = FakeResumeCore();
+      core.session.exportError = const BridgeError(
+        kind: BridgeErrorKind.notReady,
+        message: 'not ready to export: Add your name',
+      );
+      final container = containerFor(core);
+      await container.read(editorControllerProvider.future);
+
+      final outcome = await container
+          .read(editorControllerProvider.notifier)
+          .exportPdf();
+
+      expect(outcome, isA<ExportBlocked>());
+      expect(
+        (outcome as ExportBlocked).message,
+        'not ready to export: Add your name',
       );
     },
   );

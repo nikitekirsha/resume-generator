@@ -2,10 +2,16 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use rg_model::FieldRef;
-use rg_session::{Clock, Intent, Session, SystemClock, TextTarget};
+use std::path::Path;
+
+use rg_model::{FieldRef, LangTag};
+use rg_session::{Clock, ExportOptions, Intent, Session, SystemClock, TextTarget};
 
 use super::error::BridgeError;
+use super::inspector::{
+    CheckReportView, DesignPatchView, DesignView, ExportedPdfView, IncludedTreeView,
+    KeywordMatchView, LanguagesView, UntranslatedView, design_of, languages_of,
+};
 use super::views::{
     ChangeView, CheckSummary, FlushOutcome, OutlineView, PageSnapshot, SaveStatusView,
     StatusBarView, count, number, parse_id,
@@ -75,6 +81,82 @@ impl ResumeSession {
         })
     }
 
+    /// The screening check of the open version with its findings.
+    pub fn check_report(&self) -> Result<CheckReportView, BridgeError> {
+        let mut session = self.lock()?;
+        Ok(CheckReportView::from(session.check()))
+    }
+
+    /// The design of the open version.
+    pub fn design(&self) -> Result<DesignView, BridgeError> {
+        Ok(design_of(&*self.lock()?))
+    }
+
+    /// Changes the design of the open version; the page is laid out again.
+    pub fn set_design(&self, patch: DesignPatchView) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::SetDesign(patch.into_patch()))
+    }
+
+    /// The languages of the resume and the open one.
+    pub fn languages(&self) -> Result<LanguagesView, BridgeError> {
+        Ok(languages_of(&*self.lock()?))
+    }
+
+    /// Switches the editing language.
+    pub fn select_language(&self, language: String) -> Result<ChangeView, BridgeError> {
+        let tag = LangTag::parse(&language)?;
+        Ok(self.lock()?.select_language(&tag)?.into())
+    }
+
+    /// The texts the open language lacks; `None` for the main language and when nothing is missing.
+    pub fn untranslated(&self) -> Result<Option<UntranslatedView>, BridgeError> {
+        Ok(self.lock()?.untranslated().map(|missing| UntranslatedView {
+            language: missing.language.as_str().to_owned(),
+            count: count(missing.fields.len()),
+        }))
+    }
+
+    /// The "Included in" tree of the open version, flattened.
+    pub fn included_tree(&self) -> Result<IncludedTreeView, BridgeError> {
+        Ok(self.lock()?.included_tree().into())
+    }
+
+    /// The job post of the open version; empty when there is none.
+    pub fn job_text(&self) -> Result<String, BridgeError> {
+        let session = self.lock()?;
+        Ok(session
+            .resume()
+            .version(session.version())
+            .and_then(|version| version.job.as_ref())
+            .map(|job| job.text.clone())
+            .unwrap_or_default())
+    }
+
+    /// Sets the job post of the open version; an empty text removes it. Typing is one undo step.
+    pub fn set_job_text(&self, text: String) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::SetJobText { text })
+    }
+
+    /// How the open version matches its job post; `None` when it has none.
+    pub fn keyword_match(&self) -> Result<Option<KeywordMatchView>, BridgeError> {
+        let mut session = self.lock()?;
+        Ok(session.keyword_match().map(KeywordMatchView::from))
+    }
+
+    /// Writes the PDF of the open version into `folder` under the name the export template
+    /// gives it. Fails with kind `NotReady` while the screening check has errors.
+    pub fn export_pdf(&self, folder: String) -> Result<ExportedPdfView, BridgeError> {
+        let options = ExportOptions::default();
+        let mut session = self.lock()?;
+        let file_name = session.pdf_file_name(&options);
+        let path = Path::new(&folder).join(&file_name);
+        session.export_pdf_to(&path, &options)?;
+        Ok(ExportedPdfView {
+            file_name,
+            path: path.display().to_string(),
+        })
+    }
+
     /// Opens another version of the resume.
     pub fn select_version(&self, version_id: String) -> Result<ChangeView, BridgeError> {
         let version = parse_id(&version_id)?;
@@ -140,12 +222,13 @@ mod tests {
     use super::super::error::BridgeErrorKind;
     use rg_model::{FieldKind, NodeId};
 
+    use super::super::inspector::{AccentView, PageSizeView};
     use super::super::library::Library;
     use super::super::views::SaveState;
     use super::*;
 
     struct Fixture {
-        _folder: tempfile::TempDir,
+        folder: tempfile::TempDir,
         library: Library,
         session: ResumeSession,
     }
@@ -159,7 +242,7 @@ mod tests {
             .expect("the sample is valid");
         let session = library.open_session(id.to_string()).expect("opens");
         Fixture {
-            _folder: folder,
+            folder,
             library,
             session,
         }
@@ -283,6 +366,131 @@ mod tests {
             .map(|row| row.id)
             .collect();
         assert_eq!(open, vec![other.id.clone()]);
+    }
+
+    #[test]
+    fn a_design_change_changes_the_page_and_is_read_back() {
+        let fixture = fixture();
+        let before = fixture.session.page().expect("page");
+        let design = fixture.session.design().expect("design");
+        assert_eq!(design.page, PageSizeView::A4);
+        let change = fixture
+            .session
+            .set_design(DesignPatchView {
+                page: Some(PageSizeView::UsLetter),
+                theme_id: Some("classic".to_owned()),
+                accent: Some(AccentView::Teal),
+                ..DesignPatchView::default()
+            })
+            .expect("changes the design");
+        assert!(change.document_changed);
+        assert_eq!(change.undo_label.as_deref(), Some("Change design"));
+        let after = fixture.session.design().expect("design");
+        assert_eq!(after.page, PageSizeView::UsLetter);
+        assert_eq!(after.theme_id.as_deref(), Some("classic"));
+        assert_eq!(after.accent, AccentView::Teal);
+        assert_ne!(
+            before.scene_json,
+            fixture.session.page().expect("page").scene_json
+        );
+    }
+
+    #[test]
+    fn the_languages_of_the_resume_are_listed_with_the_open_one() {
+        let fixture = fixture();
+        let languages = fixture.session.languages().expect("languages");
+        assert_eq!(languages.current, languages.primary);
+        assert!(languages.all.contains(&languages.primary));
+        let unknown = fixture.session.select_language("xx".to_owned());
+        assert!(unknown.is_err());
+    }
+
+    #[test]
+    fn the_included_tree_follows_the_eye_of_a_section() {
+        let fixture = fixture();
+        let before = fixture.session.included_tree().expect("tree");
+        assert!(before.total > 0 && before.shown <= before.total);
+        let id = before
+            .nodes
+            .iter()
+            .find(|node| node.depth == 0 && node.ticked)
+            .expect("a section the version shows")
+            .id
+            .clone();
+        fixture
+            .session
+            .set_included(id.clone(), false)
+            .expect("hides");
+        let after = fixture.session.included_tree().expect("tree");
+        assert!(after.shown < before.shown);
+        let row = after.nodes.iter().find(|node| node.id == id).expect("row");
+        assert!(!row.ticked && row.depth == 0);
+    }
+
+    #[test]
+    fn a_job_post_is_stored_and_matched_against_the_version() {
+        let fixture = fixture();
+        assert_eq!(fixture.session.job_text().expect("job"), "");
+        assert_eq!(fixture.session.keyword_match().expect("match"), None);
+        let change = fixture
+            .session
+            .set_job_text("Data Engineer. You will use Python, Spark and Kafka.".to_owned())
+            .expect("sets the job");
+        assert!(change.document_changed);
+        assert!(fixture.session.job_text().expect("job").contains("Kafka"));
+        let found = fixture
+            .session
+            .keyword_match()
+            .expect("match")
+            .expect("a match for a job post");
+        assert!(found.total >= found.matched && found.total > 0);
+    }
+
+    #[test]
+    fn the_check_report_lists_findings_with_the_score_of_the_status_bar() {
+        let fixture = fixture();
+        let report = fixture.session.check_report().expect("check");
+        let bar = fixture.session.status_bar().expect("status");
+        assert_eq!(report.score, bar.screening_score);
+        assert!(report.ready && report.errors.is_empty());
+        assert!(report.passes.len() > 1);
+    }
+
+    #[test]
+    fn a_pdf_is_written_into_thefolder_under_the_template_name() {
+        let fixture = fixture();
+        let exports = fixture.folder.path().join("exports");
+        let exported = fixture
+            .session
+            .export_pdf(exports.display().to_string())
+            .expect("exports");
+        assert!(
+            Path::new(&exported.file_name)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+        );
+        let bytes = std::fs::read(&exported.path).expect("the file exists");
+        assert!(bytes.starts_with(b"%PDF"));
+    }
+
+    #[test]
+    fn a_pdf_is_refused_while_the_check_has_errors() {
+        let fixture = fixture();
+        let field = FieldRef::new(NodeId::header(), FieldKind::Name).to_string();
+        fixture
+            .session
+            .set_shared_text(field, String::new())
+            .expect("clears the name");
+        let exports = fixture.folder.path().join("exports");
+        let refused = fixture.session.export_pdf(exports.display().to_string());
+        assert!(matches!(
+            refused,
+            Err(BridgeError {
+                kind: BridgeErrorKind::NotReady,
+                ..
+            })
+        ));
+        assert!(!exports.exists());
     }
 
     #[test]

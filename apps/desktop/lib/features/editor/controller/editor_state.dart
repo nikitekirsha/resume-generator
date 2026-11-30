@@ -1,8 +1,79 @@
 import 'package:flutter/foundation.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_page/rg_page.dart';
+
+/// The views of the open resume that change with every edit, read from the core together.
+@immutable
+final class EditorViews {
+  /// Bundles the views.
+  const EditorViews({
+    required this.status,
+    required this.outline,
+    required this.design,
+    required this.languages,
+    required this.untranslated,
+    required this.included,
+    required this.check,
+    required this.jobText,
+    required this.keywords,
+  });
+
+  /// Save status, pages, words and screening score.
+  final StatusBarView status;
+
+  /// The sections and versions.
+  final OutlineView outline;
+
+  /// The design of the open version.
+  final DesignView design;
+
+  /// The languages and the open one.
+  final LanguagesView languages;
+
+  /// The texts the open language lacks, if any.
+  final UntranslatedView? untranslated;
+
+  /// The "Included in" tree.
+  final IncludedTreeView included;
+
+  /// The screening check.
+  final CheckReportView check;
+
+  /// The job post of the open version.
+  final String jobText;
+
+  /// The keyword match of the job post, if there is one.
+  final KeywordMatchView? keywords;
+
+  /// These views with the status replaced.
+  EditorViews withStatus(StatusBarView status) => EditorViews(
+    status: status,
+    outline: outline,
+    design: design,
+    languages: languages,
+    untranslated: untranslated,
+    included: included,
+    check: check,
+    jobText: jobText,
+    keywords: keywords,
+  );
+
+  /// Reads every view from [session].
+  static Future<EditorViews> read(CoreSession session) async => EditorViews(
+    status: await session.statusBar(),
+    outline: await session.outline(),
+    design: await session.design(),
+    languages: await session.languages(),
+    untranslated: await session.untranslated(),
+    included: await session.includedTree(),
+    check: await session.checkReport(),
+    jobText: await session.jobText(),
+    keywords: await session.keywordMatch(),
+  );
+}
 
 /// What the editor shows of the open resume.
 @immutable
@@ -14,8 +85,9 @@ final class EditorState {
     required this.scene,
     required this.outlines,
     required this.revision,
-    required this.status,
-    required this.outline,
+    required this.views,
+    required this.themes,
+    required this.fonts,
     this.undoLabel,
     this.redoLabel,
   });
@@ -35,11 +107,14 @@ final class EditorState {
   /// The document revision [scene] was laid out for.
   final int revision;
 
-  /// Save status, pages, words and screening score.
-  final StatusBarView status;
+  /// The views derived from the document.
+  final EditorViews views;
 
-  /// The sections and versions.
-  final OutlineView outline;
+  /// The built-in themes.
+  final List<ThemeOption> themes;
+
+  /// The bundled font families.
+  final List<String> fonts;
 
   /// Label of the step undo would revert, if any.
   final String? undoLabel;
@@ -47,20 +122,30 @@ final class EditorState {
   /// Label of the step redo would reapply, if any.
   final String? redoLabel;
 
-  /// This state with the page, status or outline replaced.
+  /// Save status, pages, words and screening score.
+  StatusBarView get status => views.status;
+
+  /// The sections and versions.
+  OutlineView get outline => views.outline;
+
+  /// The open version's row, if the outline has one.
+  VersionRowView? get openVersion =>
+      outline.versions.where((version) => version.open).firstOrNull;
+
+  /// This state with the page and views replaced.
   EditorState copyWith({
     SceneDocument? scene,
     int? revision,
-    StatusBarView? status,
-    OutlineView? outline,
+    EditorViews? views,
   }) => EditorState(
     session: session,
     resumeName: resumeName,
     scene: scene ?? this.scene,
     outlines: outlines,
     revision: revision ?? this.revision,
-    status: status ?? this.status,
-    outline: outline ?? this.outline,
+    views: views ?? this.views,
+    themes: themes,
+    fonts: fonts,
     undoLabel: undoLabel,
     redoLabel: redoLabel,
   );
@@ -73,8 +158,9 @@ final class EditorState {
         scene: scene,
         outlines: outlines,
         revision: revision,
-        status: status,
-        outline: outline,
+        views: views,
+        themes: themes,
+        fonts: fonts,
         undoLabel: undoLabel,
         redoLabel: redoLabel,
       );

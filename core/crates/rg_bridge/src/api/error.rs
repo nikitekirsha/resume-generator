@@ -7,6 +7,8 @@ pub enum BridgeErrorKind {
     InvalidArgument,
     /// The core refused the call: a missing or damaged file, an edit that does not apply.
     Core,
+    /// The check has errors, so the PDF is refused; the message names them.
+    NotReady,
     /// A session was used after a call on it panicked; open the resume again.
     SessionPoisoned,
 }
@@ -46,7 +48,14 @@ impl BridgeError {
 
 impl From<rg_session::SessionError> for BridgeError {
     fn from(error: rg_session::SessionError) -> Self {
-        Self::core(error.to_string())
+        let kind = match error {
+            rg_session::SessionError::NotReady(_) => BridgeErrorKind::NotReady,
+            _ => BridgeErrorKind::Core,
+        };
+        Self {
+            kind,
+            message: error.to_string(),
+        }
     }
 }
 

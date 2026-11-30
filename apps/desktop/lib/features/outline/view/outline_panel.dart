@@ -1,0 +1,192 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/editor/controller/scene_positions.dart';
+import 'package:rg_ui/rg_ui.dart';
+
+import 'section_icons.dart';
+
+/// The outline on the left: the header, the contacts and the sections of the open version with
+/// an eye each, and the versions with their screening scores.
+///
+/// Clicking a section brings it into view on the canvas, the eye hides or shows it in the open
+/// version, clicking a version opens it. While the outline is closed [OutlineRail] stands in.
+class OutlinePanel extends ConsumerWidget {
+  /// Creates the outline for [editor].
+  const OutlinePanel({required this.editor, super.key});
+
+  /// The open resume.
+  final EditorState editor;
+
+  /// Width from the design (`Sidebar`).
+  static const double width = 232;
+
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(8, 14, 8, 12);
+  static const EdgeInsets _versionsHeaderPadding = EdgeInsets.fromLTRB(
+    RgSpacing.x2,
+    10,
+    RgSpacing.x2,
+    RgSpacing.x1,
+  );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final outline = editor.outline;
+    final selected = ref.watch(
+      editorUiProvider.select((ui) => ui.selectedSection),
+    );
+    final ui = ref.read(editorUiProvider.notifier);
+    final controller = ref.read(editorControllerProvider.notifier);
+    return Container(
+      width: width,
+      decoration: const BoxDecoration(
+        color: RgColors.bgSidebar,
+        border: Border(right: BorderSide(color: RgColors.borderSubtle)),
+      ),
+      child: SingleChildScrollView(
+        padding: _padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 2,
+          children: [
+            const RgGroupHeader(label: 'OUTLINE'),
+            RgOutlineRow(
+              icon: RgIcons.user,
+              label: 'Header',
+              selected: selected == ScenePositions.headerId,
+              onPressed: () => ui.scrollTo(ScenePositions.headerId),
+              onToggleVisibility: null,
+            ),
+            RgOutlineRow(
+              icon: RgIcons.mail,
+              label: 'Contacts',
+              meta: '${outline.contactsCount}',
+              selected: selected == ScenePositions.contactsId,
+              hidden: outline.contactsHidden,
+              onPressed: () => ui.scrollTo(ScenePositions.contactsId),
+              onToggleVisibility: () => controller.setIncluded(
+                ScenePositions.contactsId,
+                included: outline.contactsHidden,
+              ),
+            ),
+            for (final row in outline.sections)
+              RgOutlineRow(
+                icon: iconOfSection(row.kind),
+                label: row.label,
+                meta: row.count?.toString(),
+                selected: selected == row.id,
+                hidden: row.hidden,
+                onPressed: () => ui.scrollTo(row.id),
+                onToggleVisibility: () =>
+                    controller.setIncluded(row.id, included: row.hidden),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: RgButton(
+                label: 'Add section',
+                icon: RgIcons.plus,
+                kind: RgButtonKind.ghost,
+                onPressed: () {},
+              ),
+            ),
+            const RgDivider(),
+            const RgGroupHeader(
+              label: 'VERSIONS',
+              padding: _versionsHeaderPadding,
+            ),
+            for (final version in outline.versions)
+              RgOutlineRow(
+                icon: RgIcons.doc,
+                label: version.name,
+                meta: '${version.score}',
+                selected: version.open,
+                onPressed: () => controller.selectVersion(version.id),
+                onToggleVisibility: null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The closed outline: one icon per row, the section in view and the open version marked.
+class OutlineRail extends ConsumerWidget {
+  /// Creates the rail for [editor].
+  const OutlineRail({required this.editor, super.key});
+
+  /// The open resume.
+  final EditorState editor;
+
+  /// Width from the design (`Sidebar (collapsed)`).
+  static const double width = 52;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final outline = editor.outline;
+    final selected = ref.watch(
+      editorUiProvider.select((ui) => ui.selectedSection),
+    );
+    final ui = ref.read(editorUiProvider.notifier);
+    final controller = ref.read(editorControllerProvider.notifier);
+    Widget button(
+      RgIcons icon,
+      String label,
+      bool selected,
+      VoidCallback? onPressed,
+    ) => RgTooltip(
+      message: label,
+      child: RgIconButton(
+        icon: icon,
+        label: label,
+        selected: selected,
+        onPressed: onPressed,
+      ),
+    );
+    return Container(
+      width: width,
+      padding: const EdgeInsets.symmetric(vertical: RgSpacing.x3),
+      decoration: const BoxDecoration(
+        color: RgColors.bgSidebar,
+        border: Border(right: BorderSide(color: RgColors.borderSubtle)),
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          spacing: RgSpacing.x1,
+          children: [
+            button(
+              RgIcons.user,
+              'Header',
+              selected == ScenePositions.headerId,
+              () => ui.scrollTo(ScenePositions.headerId),
+            ),
+            button(
+              RgIcons.mail,
+              'Contacts',
+              selected == ScenePositions.contactsId,
+              () => ui.scrollTo(ScenePositions.contactsId),
+            ),
+            for (final row in outline.sections)
+              button(
+                iconOfSection(row.kind),
+                row.label,
+                selected == row.id,
+                () => ui.scrollTo(row.id),
+              ),
+            button(RgIcons.plus, 'Add section', false, () {}),
+            const SizedBox(width: 24, child: RgDivider()),
+            for (final version in outline.versions)
+              button(
+                RgIcons.doc,
+                version.name,
+                version.open,
+                () => controller.selectVersion(version.id),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

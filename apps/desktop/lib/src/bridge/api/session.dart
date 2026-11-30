@@ -5,6 +5,7 @@
 
 import '../frb_generated.dart';
 import 'error.dart';
+import 'inspector.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'views.dart';
 
@@ -12,11 +13,33 @@ import 'views.dart';
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ResumeSession>>
 abstract class ResumeSession implements RustOpaqueInterface {
+  /// The screening check of the open version with its findings.
+  Future<CheckReportView> checkReport();
+
   /// The screening check of the open version in numbers.
   Future<CheckSummary> checkSummary();
 
+  /// The design of the open version.
+  Future<DesignView> design();
+
+  /// Writes the PDF of the open version into `folder` under the name the export template
+  /// gives it. Fails with kind `NotReady` while the screening check has errors.
+  Future<ExportedPdfView> exportPdf({required String folder});
+
   /// Saves when the autosave policy says so. The app calls it about every 100 ms.
   Future<FlushOutcome> flushIfDue();
+
+  /// The "Included in" tree of the open version, flattened.
+  Future<IncludedTreeView> includedTree();
+
+  /// The job post of the open version; empty when there is none.
+  Future<String> jobText();
+
+  /// How the open version matches its job post; `None` when it has none.
+  Future<KeywordMatchView?> keywordMatch();
+
+  /// The languages of the resume and the open one.
+  Future<LanguagesView> languages();
 
   /// Moves a node one place down.
   Future<ChangeView> moveDown({required String nodeId});
@@ -36,14 +59,23 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();
 
+  /// Switches the editing language.
+  Future<ChangeView> selectLanguage({required String language});
+
   /// Opens another version of the resume.
   Future<ChangeView> selectVersion({required String versionId});
+
+  /// Changes the design of the open version; the page is laid out again.
+  Future<ChangeView> setDesign({required DesignPatchView patch});
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded({
     required String nodeId,
     required bool included,
   });
+
+  /// Sets the job post of the open version; an empty text removes it. Typing is one undo step.
+  Future<ChangeView> setJobText({required String text});
 
   /// Sets a text shared by every version. `field` is a field reference as written in the
   /// scene's text sources (`<node id>.<field>`); typing in one field is one undo step.
@@ -57,4 +89,7 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// Reverts the last undo step.
   Future<ChangeView> undo();
+
+  /// The texts the open language lacks; `None` for the main language and when nothing is missing.
+  Future<UntranslatedView?> untranslated();
 }

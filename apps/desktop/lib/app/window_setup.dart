@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:resume_generator/shell/window_chrome.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Window geometry and chrome of the main window.
@@ -13,21 +14,33 @@ abstract final class WindowSetup {
   /// sideways; below it the panels would have to overlap the page.
   static const Size minimumSize = Size(1120, 720);
 
-  /// Whether the application draws its own title bar (macOS only for now).
-  static bool get customTitleBar => Platform.isMacOS;
+  /// Who draws the title bar on this platform.
+  static WindowChrome get chrome => Platform.isMacOS
+      ? WindowChrome.macos
+      : (Platform.isWindows || Platform.isLinux)
+      ? WindowChrome.frameless
+      : WindowChrome.system;
 
   /// Sizes and shows the window.
   ///
   /// On macOS the title bar is hidden with the native traffic lights kept, and the window
-  /// background is transparent. Windows and Linux keep the system title bar.
+  /// background is transparent. On Windows and Linux the title bar is hidden altogether (the
+  /// application draws the caption buttons).
   static Future<void> configure() async {
     final window = WindowManager.instance.getCurrent();
     if (window == null) return;
-    if (customTitleBar) {
-      window
-        ..titleBarStyle = TitleBarStyle.hidden
-        ..isWindowControlButtonsVisible = true
-        ..backgroundColor = const Color(0x00000000).toNative();
+    switch (chrome) {
+      case WindowChrome.macos:
+        window
+          ..titleBarStyle = TitleBarStyle.hidden
+          ..isWindowControlButtonsVisible = true
+          ..backgroundColor = const Color(0x00000000).toNative();
+      case WindowChrome.frameless:
+        window
+          ..titleBarStyle = TitleBarStyle.hidden
+          ..isWindowControlButtonsVisible = false;
+      case WindowChrome.system:
+        break;
     }
     window
       ..title = 'Resume Generator'

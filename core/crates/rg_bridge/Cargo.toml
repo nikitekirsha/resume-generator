@@ -16,9 +16,11 @@ sample = ["rg_model/fixtures"]
 
 [dependencies]
 flutter_rust_bridge.workspace = true
+rg_check = { path = "../rg_check" }
 rg_fonts = { path = "../rg_fonts" }
 rg_model = { path = "../rg_model" }
 rg_session = { path = "../rg_session" }
+rg_theme = { path = "../rg_theme" }
 serde_json.workspace = true
 thiserror.workspace = true
 

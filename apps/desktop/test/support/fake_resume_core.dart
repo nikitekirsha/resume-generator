@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
+import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
@@ -65,11 +66,14 @@ ChangeView changeOf({
 
 /// A core that answers from memory; no native library is involved.
 final class FakeResumeCore implements ResumeCore {
-  FakeResumeCore({FakeCoreSession? session, this.entries})
+  FakeResumeCore({FakeCoreSession? session, this.entries, this.outlineSource})
     : session = session ?? FakeCoreSession();
 
   final FakeCoreSession session;
   final List<LibraryEntry>? entries;
+
+  /// Serves outlines instead of the default square.
+  final Future<List<GlyphOutline>> Function(List<GlyphRequest>)? outlineSource;
   final List<String> openedFolders = [];
   final List<List<GlyphRequest>> glyphBatches = [];
   bool sampleRequested = false;
@@ -83,6 +87,7 @@ final class FakeResumeCore implements ResumeCore {
   @override
   Future<List<GlyphOutline>> glyphOutlines(List<GlyphRequest> requests) async {
     glyphBatches.add(requests);
+    if (outlineSource != null) return outlineSource!(requests);
     return [
       for (final request in requests)
         GlyphOutline(
@@ -94,6 +99,16 @@ final class FakeResumeCore implements ResumeCore {
         ),
     ];
   }
+
+  @override
+  Future<List<ThemeOption>> builtInThemes() async => const [
+    ThemeOption(id: 'standard', name: 'Standard'),
+    ThemeOption(id: 'classic', name: 'Classic'),
+    ThemeOption(id: 'minimal', name: 'Minimal'),
+  ];
+
+  @override
+  Future<List<String>> bundledFonts() async => const ['Arimo', 'Inter'];
 }
 
 final class _FakeLibrary implements CoreLibrary {
@@ -134,7 +149,79 @@ final class FakeCoreSession implements CoreSession {
   StatusBarView status;
   int revision = 0;
   final List<String> calls = [];
-  ChangeView nextChange = changeOf();
+
+  /// Overrides the change an intent returns; by default every intent changes the document.
+  ChangeView? nextChange;
+
+  /// Names of the undo and redo steps the next intents report.
+  String? undoLabel;
+  String? redoLabel;
+
+  List<SectionRowView> sections = const [
+    SectionRowView(
+      id: 'section0001',
+      kind: SectionKindView.summary,
+      label: 'Summary',
+      hidden: false,
+    ),
+    SectionRowView(
+      id: 'section0002',
+      kind: SectionKindView.experience,
+      label: 'Experience',
+      count: 3,
+      hidden: false,
+    ),
+    SectionRowView(
+      id: 'section0003',
+      kind: SectionKindView.projects,
+      label: 'Projects',
+      count: 2,
+      hidden: true,
+    ),
+  ];
+  bool contactsHidden = false;
+  List<VersionRowView> versions = const [
+    VersionRowView(id: 'version00001', name: 'Senior', score: 92, open: true),
+    VersionRowView(id: 'version00002', name: 'Startup', score: 81, open: false),
+  ];
+  DesignView designValue = const DesignView(
+    themeId: 'standard',
+    themeName: 'Standard',
+    page: PageSizeView.a4,
+    density: DensityView.compact,
+    fitToOnePage: true,
+    accent: AccentView.themeDefault,
+  );
+  LanguagesView languagesValue = const LanguagesView(
+    current: 'en',
+    primary: 'en',
+    all: ['en', 'de'],
+  );
+  UntranslatedView? untranslatedValue;
+  String job = '';
+  KeywordMatchView? match;
+  CheckReportView report = const CheckReportView(
+    score: 92,
+    ready: true,
+    errors: [],
+    hints: [
+      FindingView(
+        title: 'Scala is listed in Skills only',
+        detail: 'Back it with a bullet, or drop it.',
+        target: 'section0002',
+      ),
+      FindingView(
+        title: '3 bullets have no numbers',
+        detail: 'Results with figures read stronger.',
+      ),
+    ],
+    passes: [
+      FindingView(title: 'Text is selectable, single column', detail: ''),
+      FindingView(title: 'Dates are consistent, newest first', detail: ''),
+    ],
+  );
+  final List<String> hiddenNodes = ['section0003'];
+  Object? exportError;
 
   @override
   Future<PageSnapshot> page() async => PageSnapshot(
@@ -146,44 +233,78 @@ final class FakeCoreSession implements CoreSession {
   );
 
   @override
-  Future<OutlineView> outline() async => const OutlineView(
+  Future<OutlineView> outline() async => OutlineView(
     contactsCount: 5,
-    contactsHidden: false,
-    sections: [],
-    versions: [
-      VersionRowView(id: 'version00001', name: 'Senior', score: 92, open: true),
+    contactsHidden: contactsHidden,
+    sections: [
+      for (final row in sections)
+        SectionRowView(
+          id: row.id,
+          kind: row.kind,
+          label: row.label,
+          count: row.count,
+          hidden: hiddenNodes.contains(row.id),
+        ),
     ],
+    versions: versions,
   );
 
   @override
   Future<StatusBarView> statusBar() async => status;
 
   @override
-  Future<CheckSummary> checkSummary() async => const CheckSummary(
-    score: 92,
-    ready: true,
-    errors: 0,
-    hints: 2,
-    passes: 10,
+  Future<CheckSummary> checkSummary() async => CheckSummary(
+    score: report.score,
+    ready: report.ready,
+    errors: report.errors.length,
+    hints: report.hints.length,
+    passes: report.passes.length,
   );
 
-  Future<ChangeView> _intent(String call) async {
+  Future<ChangeView> _intent(String call, {bool selection = false}) async {
     calls.add(call);
-    revision = nextChange.documentRevision;
-    return nextChange;
+    final fixed = nextChange;
+    revision = fixed?.documentRevision ?? revision + 1;
+    return fixed ??
+        ChangeView(
+          documentRevision: revision,
+          documentChanged: !selection,
+          selectionChanged: selection,
+          undoLabel: undoLabel,
+          redoLabel: redoLabel,
+          created: const [],
+        );
   }
 
   @override
-  Future<ChangeView> selectVersion(String versionId) =>
-      _intent('selectVersion $versionId');
+  Future<ChangeView> selectVersion(String versionId) {
+    versions = [
+      for (final row in versions)
+        VersionRowView(
+          id: row.id,
+          name: row.name,
+          score: row.score,
+          open: row.id == versionId,
+        ),
+    ];
+    return _intent('selectVersion $versionId', selection: true);
+  }
 
   @override
   Future<ChangeView> setSharedText(String field, String value) =>
       _intent('setSharedText $field $value');
 
   @override
-  Future<ChangeView> setIncluded(String nodeId, {required bool included}) =>
-      _intent('setIncluded $nodeId $included');
+  Future<ChangeView> setIncluded(String nodeId, {required bool included}) {
+    if (included) {
+      hiddenNodes.remove(nodeId);
+    } else {
+      hiddenNodes.add(nodeId);
+    }
+    if (nodeId == 'contacts') contactsHidden = !included;
+    undoLabel = included ? 'Show' : 'Hide';
+    return _intent('setIncluded $nodeId $included');
+  }
 
   @override
   Future<ChangeView> moveUp(String nodeId) => _intent('moveUp $nodeId');
@@ -205,4 +326,90 @@ final class FakeCoreSession implements CoreSession {
 
   @override
   Future<SaveStatusView> saveStatus() async => status.save;
+
+  @override
+  Future<CheckReportView> checkReport() async => report;
+
+  @override
+  Future<DesignView> design() async => designValue;
+
+  @override
+  Future<ChangeView> setDesign(DesignPatchView patch) {
+    final current = designValue;
+    designValue = DesignView(
+      themeId: patch.themeId ?? current.themeId,
+      themeName: patch.themeId == null
+          ? current.themeName
+          : '${patch.themeId![0].toUpperCase()}${patch.themeId!.substring(1)}',
+      page: patch.page ?? current.page,
+      density: patch.density ?? current.density,
+      fitToOnePage: patch.fitToOnePage ?? current.fitToOnePage,
+      font: patch.font == null
+          ? current.font
+          : (patch.font!.isEmpty ? null : patch.font),
+      accent: patch.accent ?? current.accent,
+    );
+    undoLabel = 'Change design';
+    return _intent('setDesign');
+  }
+
+  @override
+  Future<LanguagesView> languages() async => languagesValue;
+
+  @override
+  Future<ChangeView> selectLanguage(String language) {
+    languagesValue = LanguagesView(
+      current: language,
+      primary: languagesValue.primary,
+      all: languagesValue.all,
+    );
+    return _intent('selectLanguage $language', selection: true);
+  }
+
+  @override
+  Future<UntranslatedView?> untranslated() async => untranslatedValue;
+
+  @override
+  Future<IncludedTreeView> includedTree() async {
+    final nodes = [
+      for (final row in sections)
+        IncludedNodeView(
+          id: row.id,
+          label: row.label,
+          ticked: !hiddenNodes.contains(row.id),
+          shown: !hiddenNodes.contains(row.id),
+          depth: 0,
+        ),
+    ];
+    return IncludedTreeView(
+      versionName: versions.firstWhere((row) => row.open).name,
+      shown: nodes.where((node) => node.shown).length,
+      total: nodes.length,
+      nodes: nodes,
+    );
+  }
+
+  @override
+  Future<String> jobText() async => job;
+
+  @override
+  Future<ChangeView> setJobText(String text) {
+    job = text;
+    return _intent('setJobText $text');
+  }
+
+  @override
+  Future<KeywordMatchView?> keywordMatch() async =>
+      job.trim().isEmpty ? null : match;
+
+  @override
+  Future<ExportedPdfView> exportPdf(String folder) async {
+    calls.add('exportPdf $folder');
+    final error = exportError;
+    if (error != null) throw error;
+    return ExportedPdfView(
+      fileName: 'Alex Morgan - Senior.pdf',
+      path: '$folder/Alex Morgan - Senior.pdf',
+    );
+  }
 }

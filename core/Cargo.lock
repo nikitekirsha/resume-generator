@@ -1939,9 +1939,11 @@ version = "0.1.0"
 dependencies = [
  "flutter_rust_bridge",
  "pretty_assertions",
+ "rg_check",
  "rg_fonts",
  "rg_model",
  "rg_session",
+ "rg_theme",
  "serde_json",
  "tempfile",
  "thiserror",

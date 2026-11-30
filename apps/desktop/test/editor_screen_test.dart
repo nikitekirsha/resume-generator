@@ -1,41 +1,9 @@
-import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resume_generator/app/app.dart';
-import 'package:resume_generator/app/app_config.dart';
-import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/shell/window_chrome.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 import 'support/fake_resume_core.dart';
-
-Future<void> pumpApp(
-  WidgetTester tester,
-  FakeResumeCore core, {
-  bool customTitleBar = false,
-}) async {
-  tester.view
-    ..physicalSize = const Size(1440, 900)
-    ..devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        appConfigProvider.overrideWithValue(
-          const AppConfig(dataFolder: '/data', manageWindow: false),
-        ),
-        resumeCoreProvider.overrideWithValue(core),
-      ],
-      child: ResumeGeneratorApp(customTitleBar: customTitleBar),
-    ),
-  );
-  // The core answers from memory; a few frames let the loading chain finish.
-  for (var frame = 0; frame < 5; frame++) {
-    await tester.pump(const Duration(milliseconds: 10));
-  }
-}
-
-Future<void> closeApp(WidgetTester tester) =>
-    tester.pumpWidget(const SizedBox());
+import 'support/pump_app.dart';
 
 void main() {
   testWidgets(
@@ -102,10 +70,10 @@ void main() {
   testWidgets('the macOS title bar names the resume and its open version', (
     tester,
   ) async {
-    await pumpApp(tester, FakeResumeCore(), customTitleBar: true);
+    await pumpApp(tester, FakeResumeCore(), chrome: WindowChrome.macos);
 
     expect(find.text('Data engineer'), findsOneWidget);
-    expect(find.text('Senior'), findsOneWidget);
+    expect(find.text('Senior'), findsWidgets);
 
     await closeApp(tester);
   });
