@@ -7,8 +7,10 @@ import '../frb_generated.dart';
 import 'editing.dart';
 import 'error.dart';
 import 'inspector.dart';
+import 'inspector_actions.dart';
 import 'on_page.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'versions.dart';
 import 'views.dart';
 
 // These functions are ignored because they are not marked as `pub`: `apply`, `index_after`, `lock`, `new`, `text_target`
@@ -17,6 +19,9 @@ import 'views.dart';
 abstract class ResumeSession implements RustOpaqueInterface {
   /// Adds a contact; `None` when a phone number is not a valid number yet.
   Future<ChangeView?> addContact({required ContactInput input});
+
+  /// Adds a language, a separate translation of the same resume.
+  Future<ChangeView> addLanguage({required String language});
 
   /// Adds a tag to a line: a skill to the group `owner`, a keyword to the entry `owner`, an
   /// item to the section `owner`. `index` is the position; `None` is the end.
@@ -47,11 +52,30 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// A contact, if it exists.
   ContactView? contact({required String contactId});
 
+  /// Adds a version and opens it. `like` names the version to copy when `start` is `Like`;
+  /// `job_text` is the job post, if any.
+  Future<ChangeView> createVersion({
+    required String name,
+    required VersionStartView start,
+    String? like,
+    String? jobText,
+  });
+
+  /// The Customize panel's values for the open version's theme.
+  Future<CustomizationView> customization();
+
+  /// Applies Customize panel choices; the version's theme becomes a custom theme. Dragging a
+  /// slider is one undo step.
+  Future<ChangeView> customize({required CustomizationPatchView patch});
+
   /// The design of the open version.
   Future<DesignView> design();
 
   /// Copies an entry with its bullets and keywords below it; the change names the copy.
   Future<ChangeView> duplicate({required String nodeId});
+
+  /// Copies a version and opens the copy.
+  Future<ChangeView> duplicateVersion({required String versionId});
 
   /// A text field as the open version shows it in the open language; `None` when it is not
   /// shown.
@@ -67,8 +91,14 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The text fields of the open version in the order Tab visits them, empty ones included.
   List<String> fieldOrder();
 
+  /// "Fit to the job": unticks the bullets without the job's keywords as one undo step.
+  Future<FitToJobView> fitToJob();
+
   /// Saves when the autosave policy says so. The app calls it about every 100 ms.
   Future<FlushOutcome> flushIfDue();
+
+  /// The saved states of the resume, newest first.
+  Future<List<SnapshotView>> history();
 
   /// The text position under a point of page `page`, in points from the page's top-left
   /// corner; a point beside a line of text maps to the end of that line. `None` when the
@@ -78,6 +108,18 @@ abstract class ResumeSession implements RustOpaqueInterface {
     required double x,
     required double y,
   });
+
+  /// Marks a keyword of the job post as not relevant (or counts it again).
+  Future<ChangeView> ignoreKeyword({
+    required String keyword,
+    required bool ignored,
+  });
+
+  /// Reads a theme file and makes it the open version's theme.
+  Future<ChangeView> importTheme({required String path});
+
+  /// Shows the hidden content that carries `keyword` in the open version.
+  Future<ChangeView> includeKeyword({required String keyword});
 
   /// The "Included in" tree of the open version, flattened.
   Future<IncludedTreeView> includedTree();
@@ -101,8 +143,14 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// How the open version matches its job post; `None` when it has none.
   Future<KeywordMatchView?> keywordMatch();
 
+  /// The languages of the resume with their status in the open version.
+  Future<List<LanguageRowView>> languageRows();
+
   /// The languages of the resume and the open one.
   Future<LanguagesView> languages();
+
+  /// Keeps the current state in the history as "Saved · Marked with ⌘S".
+  Future<void> markState();
 
   /// Moves a node in front of `before`, a node of the same list, or to the end of the list.
   Future<ChangeView> moveBefore({required String nodeId, String? before});
@@ -136,11 +184,29 @@ abstract class ResumeSession implements RustOpaqueInterface {
     required bool own,
   });
 
+  /// The open version as plain text in reading order: what a parser receives from the PDF.
+  Future<String> plainText();
+
+  /// The first page of a saved state and what differs from the document now.
+  Future<StatePreviewView> previewState({required String snapshotId});
+
   /// Reapplies the last undone step.
   Future<ChangeView> redo();
 
+  /// Removes a language and everything written in it.
+  Future<ChangeView> removeLanguage({required String language});
+
   /// Deletes a node, such as an empty bullet, from every version.
   Future<ChangeView> removeNode({required String nodeId});
+
+  /// Deletes a version; fails for the last one.
+  Future<ChangeView> removeVersion({required String versionId});
+
+  /// Renames a version.
+  Future<ChangeView> renameVersion({
+    required String versionId,
+    required String name,
+  });
 
   /// Turns a contact into another kind at the same place; `None` when a phone number is not
   /// valid yet. The change names the new contact.
@@ -149,8 +215,15 @@ abstract class ResumeSession implements RustOpaqueInterface {
     required ContactInput input,
   });
 
+  /// Goes back to a saved state as one undo step; the current state is kept first.
+  Future<ChangeView> restoreState({required String snapshotId});
+
   /// The save status as the status bar shows it.
   Future<SaveStatusView> saveStatus();
+
+  /// Writes the open version's theme, customizations included, to a theme file at `path`
+  /// under the name `name`.
+  Future<void> saveTheme({required String path, required String name});
 
   /// The settings of a section.
   SectionInfoView? sectionInfo({required String sectionId});
@@ -189,6 +262,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Names the field being edited, or none. The page keeps a line for it while it is empty,
   /// so the caret has a place.
   void setEditingField({String? field});
+
+  /// Chooses the languages "Export all versions" includes.
+  Future<ChangeView> setExportedLanguages({required List<String> languages});
 
   /// Shows or hides a node in the open version.
   Future<ChangeView> setIncluded({
@@ -233,4 +309,7 @@ abstract class ResumeSession implements RustOpaqueInterface {
 
   /// The texts the open language lacks; `None` for the main language and when nothing is missing.
   Future<UntranslatedView?> untranslated();
+
+  /// The texts the open language lacks, in reading order.
+  Future<List<UntranslatedTextView>> untranslatedTexts();
 }

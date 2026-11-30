@@ -8,6 +8,7 @@ import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_page/rg_page.dart';
 
@@ -114,6 +115,61 @@ class EditorController extends AsyncNotifier<EditorState> {
   Future<void> setJobText(String text) =>
       _edit((session) => session.setJobText(text));
 
+  /// Stops counting [keyword] of the job post; undoable.
+  Future<void> ignoreKeyword(String keyword) =>
+      _edit((session) => session.ignoreKeyword(keyword, ignored: true));
+
+  /// Shows the hidden content that carries [keyword] in the open version.
+  Future<void> includeKeyword(String keyword) =>
+      _edit((session) => session.includeKeyword(keyword));
+
+  /// "Fit to the job": unticks the bullets without the job's keywords as one undo step and
+  /// returns how many it unticked (zero when there was nothing to untick).
+  Future<int> fitToJob() async {
+    var unticked = 0;
+    await _edit((session) async {
+      final fitted = await session.fitToJob();
+      unticked = fitted.unticked;
+      return fitted.change;
+    });
+    return unticked;
+  }
+
+  /// The open version as plain text in reading order: what a parser receives. Empty when no
+  /// resume is open.
+  Future<String> plainText() async {
+    var text = '';
+    await _exclusive(() async {
+      final current = _current;
+      if (current != null) text = await current.session.plainText();
+    });
+    return text;
+  }
+
+  /// Applies Customize panel choices to the open version's theme.
+  Future<void> customize(CustomizationPatchView patch) =>
+      _edit((session) => session.customize(patch));
+
+  /// Writes the open version's theme to a theme file at [path] named [name].
+  Future<void> saveTheme(String path, String name) => _exclusive(() async {
+    await _current?.session.saveTheme(path, name);
+  });
+
+  /// Reads the theme file at [path] and makes it the open version's theme. A file that is not
+  /// a theme comes back as the error's message; `null` means it worked.
+  Future<String?> importTheme(String path) async {
+    String? failure;
+    await _edit((session) async {
+      try {
+        return await session.importTheme(path);
+      } on BridgeError catch (error) {
+        failure = error.message;
+        return null;
+      }
+    });
+    return failure;
+  }
+
   /// Writes the PDF of the open version into the `exports` folder of the data folder.
   ///
   /// A check that blocks the export is a result, not an exception.
@@ -141,6 +197,12 @@ class EditorController extends AsyncNotifier<EditorState> {
 
   /// Reapplies the last undone step.
   Future<void> redo() => _edit((session) => session.redo());
+
+  /// Keeps the current state in the history ("Saved · Marked with ⌘S").
+  Future<void> markState() => _edit((session) async {
+    await session.markState();
+    return null;
+  });
 
   Future<ChangeView?> _edit(
     Future<ChangeView?> Function(CoreSession) intent, {

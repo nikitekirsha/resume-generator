@@ -356,3 +356,19 @@ fn colors_in_files_are_hex_strings() {
     assert!(text.contains("\"accent\": \"#176B73\""));
     assert!(text.contains("\"header_fill\": \"#FFFFFF00\""));
 }
+
+#[test]
+fn a_theme_reports_the_customization_that_produces_it() {
+    for theme in builtin() {
+        let shown = theme.customization();
+        assert_eq!(shown.bullet, Some(theme.layout.bullet));
+        assert_eq!(shown.section_gap, Some(theme.tokens.spacing.section_gap));
+        let again = theme.customized(&shown);
+        assert_eq!(again.customization(), shown);
+    }
+    let chip = standard().customized(&ThemeCustomization {
+        heading: Some(HeadingChoice::Chip),
+        ..Default::default()
+    });
+    assert_eq!(chip.customization().heading, Some(HeadingChoice::Chip));
+}

@@ -234,13 +234,13 @@ void main() {
 
     expect(find.byType(OutlinePanel), findsNothing);
     expect(tester.getSize(find.byType(OutlineRail)).width, 52);
-    // Header, Contacts, three sections, Add section, two versions.
+    // Header, Contacts, three sections, Add section, two versions, New version.
     expect(
       find.descendant(
         of: find.byType(OutlineRail),
         matching: find.byType(RgIconButton),
       ),
-      findsNWidgets(8),
+      findsNWidgets(9),
     );
     await tester.tap(find.bySemanticsLabel('Startup'));
     await settle(tester);

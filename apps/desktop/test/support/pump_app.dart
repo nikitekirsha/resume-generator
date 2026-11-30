@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/app/app.dart';
 import 'package:resume_generator/app/app_config.dart';
@@ -19,6 +20,7 @@ Future<ProviderContainer> pumpApp(
   FakeResumeCore core, {
   WindowChrome chrome = WindowChrome.macos,
   List<String>? revealed,
+  List<Override> overrides = const [],
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -36,6 +38,7 @@ Future<ProviderContainer> pumpApp(
         fileRevealerProvider.overrideWithValue((path) async {
           revealed?.add(path);
         }),
+        ...overrides,
       ],
       child: ResumeGeneratorApp(chrome: chrome),
     ),

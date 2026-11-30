@@ -26,6 +26,7 @@ class RgTextInput extends StatefulWidget {
     this.hint,
     this.errorText,
     this.enabled = true,
+    this.readOnly = false,
     this.onChanged,
     this.onSubmitted,
     this.focusNode,
@@ -65,6 +66,9 @@ class RgTextInput extends StatefulWidget {
 
   /// Whether the box accepts input.
   final bool enabled;
+
+  /// Whether the text can be selected and copied but not changed.
+  final bool readOnly;
 
   /// Called when the text changes.
   final ValueChanged<String>? onChanged;
@@ -186,7 +190,7 @@ class _RgTextInputState extends State<RgTextInput>
         alpha: RgTextInput.selectionOpacity,
       ),
       cursorWidth: RgTextInput.focusBorderWidth,
-      readOnly: !enabled,
+      readOnly: !enabled || widget.readOnly,
       autofocus: widget.autofocus,
       maxLines: multiline ? null : 1,
       expands: multiline,

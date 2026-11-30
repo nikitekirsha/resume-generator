@@ -128,7 +128,7 @@ impl From<&Accent> for AccentView {
 pub struct DesignView {
     /// The built-in theme's id; `None` for a customized theme.
     pub theme_id: Option<String>,
-    /// The theme's name; "Custom" for a customized theme.
+    /// The theme's name; for a customized theme the name of the theme it started from.
     pub theme_name: String,
     /// Paper size.
     pub page: PageSizeView,
@@ -154,7 +154,7 @@ impl From<&VersionDesign> for DesignView {
                     .find(|theme| &theme.id == id)
                     .map_or_else(|| id.clone(), |theme| theme.name.clone()),
             ),
-            ThemeRef::Custom(_) => (None, "Custom".to_owned()),
+            ThemeRef::Custom(_) => (None, rg_session::base_theme(design).name),
         };
         Self {
             theme_id,
@@ -188,22 +188,28 @@ pub struct DesignPatchView {
     pub fit_to_one_page: Option<bool>,
     /// A font family; an empty text goes back to the theme's font.
     pub font: Option<String>,
-    /// One of the named accents or the theme's own; custom colors are not set from here.
+    /// One of the named accents or the theme's own.
     pub accent: Option<AccentView>,
+    /// A custom accent as `#RRGGBB`; takes the place of `accent`. A text that is not a color
+    /// makes the call fail.
+    pub custom_accent: Option<String>,
 }
 
 impl DesignPatchView {
     pub(crate) fn into_patch(self) -> DesignPatch {
         DesignPatch {
             theme: self.theme_id.map(ThemeRef::Builtin),
-            accent: self.accent.and_then(|accent| match accent {
-                AccentView::ThemeDefault => Some(Accent::ThemeDefault),
-                AccentView::Violet => Some(Accent::Named(AccentName::Violet)),
-                AccentView::Blue => Some(Accent::Named(AccentName::Blue)),
-                AccentView::Teal => Some(Accent::Named(AccentName::Teal)),
-                AccentView::Orange => Some(Accent::Named(AccentName::Orange)),
-                AccentView::Custom => None,
-            }),
+            accent: match self.custom_accent {
+                Some(hex) => Some(Accent::Custom(hex)),
+                None => self.accent.and_then(|accent| match accent {
+                    AccentView::ThemeDefault => Some(Accent::ThemeDefault),
+                    AccentView::Violet => Some(Accent::Named(AccentName::Violet)),
+                    AccentView::Blue => Some(Accent::Named(AccentName::Blue)),
+                    AccentView::Teal => Some(Accent::Named(AccentName::Teal)),
+                    AccentView::Orange => Some(Accent::Named(AccentName::Orange)),
+                    AccentView::Custom => None,
+                }),
+            },
             page: self.page.map(Into::into),
             density: self.density.map(Into::into),
             font: self.font.map(|name| {
@@ -328,6 +334,8 @@ pub struct HiddenKeywordView {
 pub struct KeywordMatchView {
     /// Keywords the version shows.
     pub matched: u32,
+    /// The keywords the version shows, most mentioned first.
+    pub matched_keywords: Vec<String>,
     /// Keywords that count.
     pub total: u32,
     /// The words of the job's title the headline lacks.
@@ -342,6 +350,11 @@ impl From<&KeywordMatch> for KeywordMatchView {
     fn from(found: &KeywordMatch) -> Self {
         Self {
             matched: count(found.matched()),
+            matched_keywords: found
+                .in_version
+                .iter()
+                .map(|hit| hit.keyword.clone())
+                .collect(),
             total: count(found.total()),
             title_missing: found.title.missing.clone(),
             missing: found

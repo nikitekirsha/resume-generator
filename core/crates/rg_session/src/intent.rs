@@ -7,6 +7,7 @@ use rg_model::{
     Accent, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op, PageSize,
     ParentRef, SectionKind, ThemeRef,
 };
+use rg_theme::ThemeCustomization;
 
 /// Whose text a [`Intent::SetText`] edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -382,6 +383,15 @@ pub enum Intent {
     },
     /// "Fit to the job": unticks the bullets without the job's keywords.
     FitToJob,
+    /// "Include" on a keyword the job asks for that only hidden content has: shows the first
+    /// hidden entry, bullet or skill group that carries it, with what it sits in.
+    ShowKeyword {
+        /// The keyword as the match lists it.
+        keyword: String,
+    },
+    /// The Customize panel: applies the choices to the version's theme, which becomes a custom
+    /// theme stored in the version. Dragging a slider coalesces into one step.
+    CustomizeTheme(ThemeCustomization),
     /// Applies the ops of an accepted agent proposal as one undo step. The history keeps a
     /// snapshot of the state before it, "5 of 6 changes from Claude Code".
     ApplyProposal {

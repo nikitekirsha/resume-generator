@@ -9,6 +9,7 @@ resolution: workspace
 
 dependencies:
   characters: ^1.4.0
+  file_selector: ^1.1.0
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.0.0

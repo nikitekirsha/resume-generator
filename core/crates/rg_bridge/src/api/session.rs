@@ -40,13 +40,13 @@ impl ResumeSession {
         }
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, Session>, BridgeError> {
+    pub(crate) fn lock(&self) -> Result<MutexGuard<'_, Session>, BridgeError> {
         self.inner
             .lock()
             .map_err(|_| BridgeError::session_poisoned())
     }
 
-    fn apply(&self, intent: Intent) -> Result<ChangeView, BridgeError> {
+    pub(crate) fn apply(&self, intent: Intent) -> Result<ChangeView, BridgeError> {
         Ok(self.lock()?.apply(intent)?.into())
     }
 

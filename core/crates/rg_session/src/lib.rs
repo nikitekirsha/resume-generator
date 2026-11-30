@@ -27,12 +27,15 @@ mod error;
 mod export;
 mod ids;
 mod intent;
+mod job_actions;
+mod languages;
 mod names;
 mod pickers;
 mod pipeline;
 mod restore;
 mod save;
 mod session;
+mod states;
 mod time;
 mod tree;
 mod versions;
@@ -43,6 +46,7 @@ mod workspace;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use blocks::{BlockKind, PageBlock, PageBlocks};
 pub use change::Change;
+pub use diff::DiffSummary;
 pub use edit::Draft;
 pub use editing::EditableField;
 pub use error::{Result, SessionError};
@@ -51,11 +55,14 @@ pub use intent::{
     BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
     TextTarget, VersionStart,
 };
+pub use languages::{LanguageStatus, UntranslatedText};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
 pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
-pub use rg_store::{Clock, SystemClock};
+pub use pipeline::base_theme;
+pub use rg_store::{Clock, SnapshotId, SnapshotInfo, SnapshotReason, SystemClock};
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
 pub use session::Session;
+pub use states::StatePreview;
 pub use views::{
     ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, SectionRow, StatusBar,
     Untranslated, VersionRow,

@@ -218,7 +218,16 @@ design constants of its own.
   rules and fills). `with_density(Compact)` scales sizes, side margins, section and entry gaps by
   the ratio of the built-in Compact theme to Standard. `with_font_family` swaps the family and
   snaps weights to the nearest file. A theme saves to and loads from a versioned file
-  (`to_file_json`, `from_file_json`) and is validated on load.
+  (`to_file_json`, `from_file_json`) and is validated on load. `Theme::customization` is the
+  inverse of `customized`: the values the Customize panel shows for a theme.
+- **Customizing a version**: the Customize panel (`Intent::CustomizeTheme`) applies its choices
+  to the version's base theme (`rg_session::base_theme`: the built-in or custom theme before font,
+  accent and density) and stores the result in the version as `ThemeRef::Custom`, a versioned theme
+  file; its id is `custom-<id>` and its name stays that of the theme it started from. Dragging a
+  slider coalesces into one undo step. "Save as…" writes that theme to a file, "Import theme…"
+  reads one back into the version; the custom theme is listed in the Theme select next to the
+  built-in ones. A custom accent is `Accent::Custom` with a `#RRGGBB` color (invalid text is
+  refused by the model).
 
 Resume fonts (`rg_fonts`) are bundled and embedded (SIL OFL): Arimo, Gelasio, PT Sans, PT Serif,
 Cousine; Inter is bundled too (interface and some themes). Design font names map to bundled
@@ -256,7 +265,12 @@ as ops. It depends on `rg_model` only (layout facts are passed in as plain value
   returns `SetIncluded { included: false }` ops for bullets without a keyword and keeps at least
   one bullet per entry; the caller applies them as one undo group.
   `search_vocabulary(prefix, limit)` serves tag suggestions and the MCP tool of that name.
-- The plain text "What a parser receives" stays in `rg_export`.
+- `KeywordHit::hidden_nodes` names the hidden nodes that carry a keyword that is only elsewhere;
+  `Intent::ShowKeyword` ("Include") shows the first one with what it sits in (a keyword's entry, a
+  skill's group) as one undo step. `Intent::IgnoreKeyword` and `Intent::FitToJob` are one step each;
+  the change reports how many bullets "Fit to the job" unticked (`affected`).
+- The plain text "What a parser receives" stays in `rg_export`; the interface shows it in a dialog
+  and "Copy fields for a form" copies it until the Fill a form window exists.
 
 ### Import
 
@@ -459,6 +473,43 @@ counter of the paste dialog.
   `core/crates/rg_bridge/cargokit.yaml`).
 - Shortcuts: one keymap definition maps ⌘ to Ctrl and ⌥ to Alt on Windows and Linux; `Kbd`
   renders the platform's key set.
+- Commands: `lib/shell/commands/` holds one list of `AppCommand`s (`appCommands`): export PDF, undo,
+  redo, panels, zoom, inspector tabs, Fit to the job, parser view, versions, languages, jump to or
+  add to a section. `EditorShortcuts` binds the keys of that list and the command palette (⌘K or the
+  title bar's command bar, `showCommandPalette`) lists it, so a shortcut and its palette entry
+  cannot drift apart. The palette is a dialog near the top of the window: groups (Recent, Commands,
+  Sections, Versions, Languages), subsequence matching with highlights (`fuzzyMatch`), arrow keys,
+  Return, Esc; recent commands are remembered for the session only.
+- Inspector actions: `fitToTheJob` (one undo step and the toast "Fitted to the job: N points
+  unticked. Undo"), the parser dialog (`ParserViewDialog`), the Customize panel (`CustomizePanel`,
+  shown in the Design tab while `EditorUiState.customizing`) and the custom accent popover. Theme
+  files go through `ThemeFiles` (`file_selector`'s native save and open panels; the dependency is
+  first-party and the only way to a native panel without writing a platform channel; the sandboxed
+  macOS build has the user-selected read-write entitlement).
+- **Versions, languages and history** (`features/versions/`, `features/languages/`,
+  `features/history/`). `VersionFlows` holds the steps of creating, renaming, copying and deleting
+  a version (the dialog, the call, what the window does next) so the outline, the shortcuts and the
+  palette share them; the intents themselves are `EditorController.edit` calls (`VersionActions`,
+  `LanguageActions`). A version row in the outline (`VersionRow`) has a "…" button while hovered
+  and a context menu on a right click: "Version settings…" (rename), "Fit to the job…" (opens the
+  version and the Content tab), "Duplicate version" (⌘D while the row is focused) and "Delete
+  version…" (asks first; for the only version a dialog says why it cannot go). "New version" (the
+  button under the versions, ⇧⌘N) asks for a name, a start (like the open version, everything, a
+  blank page) and an optional job post, then opens the Content tab. The design has no entry point
+  for a new version; the button is an addition. Versions cannot be reordered: the core has no op
+  for it. The title bar's language chip lists the languages ("German · 3 not translated" with an
+  alert icon) and "Edit languages…", which opens the Resume languages dialog (status badge, the
+  export checkbox, remove with a confirmation, "Add a language…" from `LanguageNames.common`,
+  BCP 47 tags). Changing the main language is not offered: the design has no control for it. The
+  untranslated banner names the first three texts and "Review" walks the page: it scrolls to the
+  next untranslated field of `untranslated_texts` and starts editing it (the button reads "Next"
+  from then on). The title bar's "…" menu has "Version history…"; the dialog lists
+  `Session::history` grouped Today, Yesterday and by date, previews the selected state as the
+  first page of `preview_state` (an `RgPageView` scaled to the thumbnail, glyphs from the editor's
+  own `GlyphOutlineCache`) with "Differs from now: 2 bullets, 1 skill", and "Restore this state"
+  asks first, then restores as one undo step and offers "Undo" in a toast. ⌘S keeps a state
+  ("Saved · Marked with ⌘S") after the text being typed has been sent. Dialogs sit above the
+  toast host, so a flow takes its `RgToaster` from the caller's context before it opens one.
 
 ## Session
 
@@ -494,6 +545,14 @@ forwards calls, and everything here is tested with temp folders and a test clock
   page applies the version's theme, accent, density, font and fit to one page through
   `rg_theme`. Scores of the other versions in the outline are laid out and checked the same way, so
   they equal the library's. One font context is shared by all sessions of a workspace.
+- **Languages and saved states for the dialogs.** `language_statuses` lists each language with
+  its export flag and how many texts of the open version it lacks; `untranslated_texts` lists
+  those texts with the main-language text that prints in their place (the banner names them and
+  "Review" visits them). `preview_state` reads a saved state without opening it and returns its
+  layout (the open version and language when the state has them, else the first version and the
+  main language) and a `DiffSummary` against the document now: bullets, entries, skills, sections,
+  versions, languages and other texts, each changed node counted once under its kind. The bridge
+  sends the first page of the layout as scene JSON.
 - **Exports** (PDF, ZIP of every version in every exported language, plain text, JSON) first keep
   a "Before an export" snapshot. A PDF or ZIP is refused while the check has errors. File names
   come from the Settings template and are made safe for every file system.

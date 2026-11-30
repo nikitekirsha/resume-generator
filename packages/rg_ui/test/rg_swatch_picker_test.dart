@@ -85,6 +85,33 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a picked custom color fills the custom swatch', (tester) async {
+    await tester.pumpWidget(
+      overlayApp(
+        Align(
+          alignment: Alignment.topLeft,
+          child: RgSwatchPicker<String>(
+            options: options,
+            value: null,
+            onChanged: (_) {},
+            onCustom: () {},
+            customLabel: 'Custom…',
+            customColor: const Color(0xFF336699),
+          ),
+        ),
+      ),
+    );
+    final filled = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where(
+          (box) =>
+              box.decoration is BoxDecoration &&
+              (box.decoration as BoxDecoration).color ==
+                  const Color(0xFF336699),
+        );
+    expect(filled, isNotEmpty);
+  });
+
   testWidgets('semantics expose the selected swatch by name', (tester) async {
     final handle = tester.ensureSemantics();
     await tester.pumpWidget(overlayApp(picker('blue', (_) {})));

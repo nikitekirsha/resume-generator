@@ -199,6 +199,8 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                               case final missing?)
                             UntranslatedBanner(
                               missing: missing,
+                              revision: widget.editor.revision,
+                              versionKey: widget.editor.openVersion?.id ?? '',
                               width: paperWidth,
                             ),
                           if (empty)

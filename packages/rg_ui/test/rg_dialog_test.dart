@@ -82,6 +82,26 @@ void main() {
     expect(panel.center.dy, windowSize.height / 2);
   });
 
+  testWidgets('sits at the top of the window when aligned there', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      (context) => openButton(
+        () => showRgDialog<void>(
+          context,
+          saveDialog,
+          alignment: Alignment.topCenter,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(find.byType(RgDialog));
+    expect(panel.center.dx, windowSize.width / 2);
+    expect(panel.top, lessThan(windowSize.height / 4));
+  });
+
   testWidgets('Escape closes it with no result', (tester) async {
     var completed = false;
     String? result = 'untouched';

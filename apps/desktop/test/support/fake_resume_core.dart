@@ -5,8 +5,11 @@ import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/error.dart';
+import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// A scene with one page and one run that has [glyphCount] glyphs (ids 1 and up).
@@ -546,7 +549,10 @@ base class FakeCoreSession implements CoreSession {
       font: patch.font == null
           ? current.font
           : (patch.font!.isEmpty ? null : patch.font),
-      accent: patch.accent ?? current.accent,
+      accent: patch.customAccent != null
+          ? AccentView.custom
+          : patch.accent ?? current.accent,
+      customAccent: patch.customAccent ?? current.customAccent,
     );
     undoLabel = 'Change design';
     return _intent('setDesign');
@@ -610,5 +616,330 @@ base class FakeCoreSession implements CoreSession {
       fileName: 'Alex Morgan - Senior.pdf',
       path: '$folder/Alex Morgan - Senior.pdf',
     );
+  }
+
+  /// What the inspector actions answer; tests set them.
+  String plainTextValue = 'Alex Morgan\nSenior Data Engineer';
+  int fitUnticked = 6;
+  CustomizationView customizationValue = const CustomizationView(
+    themeName: 'Standard',
+    heading: HeadingChoiceView.rule,
+    bullet: BulletView.dot,
+    sectionGap: 14,
+    sectionGapMin: 0,
+    sectionGapMax: 40,
+    lineHeight: 1.45,
+    lineHeightMin: 1,
+    lineHeightMax: 2,
+  );
+  final List<String> ignoredKeywords = [];
+  final List<String> savedThemes = [];
+
+  @override
+  Future<ChangeView> ignoreKeyword(String keyword, {required bool ignored}) {
+    if (ignored) {
+      ignoredKeywords.add(keyword);
+      final current = match;
+      if (current != null) {
+        match = KeywordMatchView(
+          matched: current.matched,
+          matchedKeywords: current.matchedKeywords,
+          total: current.total - 1,
+          titleMissing: current.titleMissing,
+          missing: [
+            for (final word in current.missing)
+              if (word != keyword) word,
+          ],
+          elsewhere: current.elsewhere,
+        );
+      }
+    }
+    undoLabel = ignored ? 'Ignore keyword' : 'Count keyword';
+    return _intent('ignoreKeyword $keyword $ignored');
+  }
+
+  @override
+  Future<ChangeView> includeKeyword(String keyword) {
+    final current = match;
+    if (current != null) {
+      match = KeywordMatchView(
+        matched: current.matched + 1,
+        matchedKeywords: [...current.matchedKeywords, keyword],
+        total: current.total,
+        titleMissing: current.titleMissing,
+        missing: current.missing,
+        elsewhere: [
+          for (final hidden in current.elsewhere)
+            if (hidden.keyword != keyword) hidden,
+        ],
+      );
+    }
+    undoLabel = 'Include keyword';
+    return _intent('includeKeyword $keyword');
+  }
+
+  @override
+  Future<FitToJobView> fitToJob() async {
+    undoLabel = 'Fit to the job';
+    return FitToJobView(
+      change: await _intent('fitToJob'),
+      unticked: fitUnticked,
+    );
+  }
+
+  @override
+  Future<String> plainText() async => plainTextValue;
+
+  @override
+  Future<CustomizationView> customization() async => customizationValue;
+
+  @override
+  Future<ChangeView> customize(CustomizationPatchView patch) {
+    final current = customizationValue;
+    customizationValue = CustomizationView(
+      themeName: current.themeName,
+      heading: patch.heading ?? current.heading,
+      bullet: patch.bullet ?? current.bullet,
+      sectionGap: patch.sectionGap ?? current.sectionGap,
+      sectionGapMin: current.sectionGapMin,
+      sectionGapMax: current.sectionGapMax,
+      lineHeight: patch.lineHeight ?? current.lineHeight,
+      lineHeightMin: current.lineHeightMin,
+      lineHeightMax: current.lineHeightMax,
+    );
+    final design = designValue;
+    designValue = DesignView(
+      themeName: design.themeName,
+      page: design.page,
+      density: design.density,
+      fitToOnePage: design.fitToOnePage,
+      font: design.font,
+      accent: design.accent,
+      customAccent: design.customAccent,
+    );
+    undoLabel = 'Customize theme';
+    return _intent('customize ${patch.heading?.name} ${patch.bullet?.name}');
+  }
+
+  @override
+  Future<void> saveTheme(String path, String name) async {
+    calls.add('saveTheme $path $name');
+    savedThemes.add(path);
+  }
+
+  @override
+  Future<ChangeView> importTheme(String path) {
+    final design = designValue;
+    designValue = DesignView(
+      themeName: 'Imported',
+      page: design.page,
+      density: design.density,
+      fitToOnePage: design.fitToOnePage,
+      font: design.font,
+      accent: design.accent,
+      customAccent: design.customAccent,
+    );
+    return _intent('importTheme $path');
+  }
+
+  // -------------------------------------------------------------------------------------
+  // Versions, languages and history
+
+  /// The languages as the dialogs list them.
+  List<LanguageRowView> languageRowsValue = const [
+    LanguageRowView(tag: 'en', primary: true, exported: true, untranslated: 0),
+    LanguageRowView(tag: 'de', primary: false, exported: true, untranslated: 0),
+  ];
+
+  /// The texts the open language lacks.
+  List<UntranslatedTextView> untranslatedTextsValue = const [];
+
+  /// The saved states, newest first.
+  List<SnapshotView> snapshots = const [];
+
+  /// What a preview of each state says, by state id.
+  final Map<String, StatePreviewView> previews = {};
+
+  int _created = 0;
+
+  List<VersionRowView> _withOpen(String? id) => [
+    for (final row in versions)
+      VersionRowView(
+        id: row.id,
+        name: row.name,
+        score: row.score,
+        open: row.id == id,
+      ),
+  ];
+
+  @override
+  Future<ChangeView> createVersion({
+    required String name,
+    required VersionStartView start,
+    String? like,
+    String? jobText,
+  }) {
+    final id = 'created${++_created}';
+    versions = [
+      ..._withOpen(null),
+      VersionRowView(id: id, name: name, score: 90, open: true),
+    ];
+    if (jobText != null && jobText.isNotEmpty) job = jobText;
+    undoLabel = 'New version';
+    return _intent(
+      'createVersion $name ${start.name} ${like ?? '-'} ${jobText ?? '-'}',
+      selection: true,
+    );
+  }
+
+  @override
+  Future<ChangeView> duplicateVersion(String versionId) {
+    final source = versions.firstWhere((row) => row.id == versionId);
+    final id = 'created${++_created}';
+    versions = [
+      ..._withOpen(null),
+      VersionRowView(
+        id: id,
+        name: '${source.name} copy',
+        score: source.score,
+        open: true,
+      ),
+    ];
+    undoLabel = 'Duplicate version';
+    return _intent('duplicateVersion $versionId', selection: true);
+  }
+
+  @override
+  Future<ChangeView> removeVersion(String versionId) {
+    if (versions.length == 1) {
+      throw const BridgeError(
+        kind: BridgeErrorKind.core,
+        message: 'the last version cannot be removed',
+      );
+    }
+    final index = versions.indexWhere((row) => row.id == versionId);
+    final wasOpen = versions[index].open;
+    final rest = [...versions]..removeAt(index);
+    versions = rest;
+    if (wasOpen) versions = _withOpen(rest[index == 0 ? 0 : index - 1].id);
+    undoLabel = 'Delete version';
+    return _intent('removeVersion $versionId', selection: wasOpen);
+  }
+
+  @override
+  Future<ChangeView> renameVersion(String versionId, String name) {
+    versions = [
+      for (final row in versions)
+        row.id == versionId
+            ? VersionRowView(
+                id: row.id,
+                name: name,
+                score: row.score,
+                open: row.open,
+              )
+            : row,
+    ];
+    undoLabel = 'Rename version';
+    return _intent('renameVersion $versionId $name');
+  }
+
+  @override
+  Future<List<LanguageRowView>> languageRows() async => languageRowsValue;
+
+  void _languagesChanged() {
+    languagesValue = LanguagesView(
+      current: languageRowsValue.any((row) => row.tag == languagesValue.current)
+          ? languagesValue.current
+          : languagesValue.primary,
+      primary: languagesValue.primary,
+      all: [for (final row in languageRowsValue) row.tag],
+    );
+  }
+
+  @override
+  Future<ChangeView> addLanguage(String language) {
+    languageRowsValue = [
+      ...languageRowsValue,
+      LanguageRowView(
+        tag: language,
+        primary: false,
+        exported: false,
+        untranslated: 3,
+      ),
+    ];
+    _languagesChanged();
+    undoLabel = 'Add language';
+    return _intent('addLanguage $language');
+  }
+
+  @override
+  Future<ChangeView> removeLanguage(String language) {
+    languageRowsValue = [
+      for (final row in languageRowsValue)
+        if (row.tag != language) row,
+    ];
+    _languagesChanged();
+    undoLabel = 'Remove language';
+    return _intent('removeLanguage $language');
+  }
+
+  @override
+  Future<ChangeView> setExportedLanguages(List<String> languages) {
+    languageRowsValue = [
+      for (final row in languageRowsValue)
+        LanguageRowView(
+          tag: row.tag,
+          primary: row.primary,
+          exported: languages.contains(row.tag),
+          untranslated: row.untranslated,
+        ),
+    ];
+    undoLabel = 'Change exported languages';
+    return _intent('setExportedLanguages ${languages.join(',')}');
+  }
+
+  @override
+  Future<List<UntranslatedTextView>> untranslatedTexts() async =>
+      untranslatedTextsValue;
+
+  @override
+  Future<void> markState() async {
+    calls.add('markState');
+    snapshots = [
+      SnapshotView(
+        id: 'marked${snapshots.length + 1}',
+        reason: SnapshotReasonView.marked,
+        detail: 'Marked with \u2318S',
+        createdMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+      ...snapshots,
+    ];
+  }
+
+  @override
+  Future<List<SnapshotView>> history() async => snapshots;
+
+  @override
+  Future<StatePreviewView> previewState(String snapshotId) async {
+    calls.add('previewState $snapshotId');
+    return previews[snapshotId] ??
+        StatePreviewView(
+          sceneJson: sceneJson,
+          differs: const DiffSummaryView(
+            bullets: 0,
+            entries: 0,
+            skills: 0,
+            sections: 0,
+            texts: 0,
+            versions: 0,
+            languages: 0,
+          ),
+        );
+  }
+
+  @override
+  Future<ChangeView> restoreState(String snapshotId) {
+    undoLabel = 'Restore state';
+    return _intent('restoreState $snapshotId');
   }
 }

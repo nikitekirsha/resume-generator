@@ -1,14 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:resume_generator/core/language_names.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/history/view/version_history_dialog.dart';
+import 'package:resume_generator/features/languages/view/language_chip.dart';
 import 'package:rg_ui/rg_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'caption_buttons.dart';
-import 'file_revealer.dart';
+import 'commands/command_palette.dart';
+import 'commands/export_pdf.dart';
 import 'window_chrome.dart';
 
 /// The title bar of the editor window: outline toggle, breadcrumb, language, command bar, undo,
@@ -50,42 +52,20 @@ class TitleBar extends ConsumerStatefulWidget {
 }
 
 class _TitleBarState extends ConsumerState<TitleBar> {
-  final RgPopoverController _languageMenu = RgPopoverController();
+  final RgPopoverController _moreMenu = RgPopoverController();
   bool _exporting = false;
 
   @override
   void dispose() {
-    _languageMenu.dispose();
+    _moreMenu.dispose();
     super.dispose();
   }
 
   Future<void> _export() async {
-    final toaster = RgToaster.maybeOf(context);
-    final reveal = ref.read(fileRevealerProvider);
     setState(() => _exporting = true);
-    final outcome = await ref
-        .read(editorControllerProvider.notifier)
-        .exportPdf();
-    if (!mounted) return;
-    setState(() => _exporting = false);
-    switch (outcome) {
-      case ExportDone(:final fileName, :final path):
-        toaster?.show(
-          RgToastData(
-            message: 'Downloaded: $fileName',
-            actionLabel: 'Show in Finder',
-            onAction: () => reveal(path),
-          ),
-        );
-      case ExportBlocked(:final message):
-        toaster?.show(
-          RgToastData(message: _sentence(message), kind: RgToastKind.error),
-        );
-    }
+    await exportPdfWithToast(ref, context);
+    if (mounted) setState(() => _exporting = false);
   }
-
-  static String _sentence(String text) =>
-      text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 
   static String _stepName(String? label) => label == null || label.isEmpty
       ? ''
@@ -112,18 +92,18 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         ),
         if (editor != null) ...[
           _Breadcrumb(editor: editor),
-          _LanguageChip(editor: editor, menu: _languageMenu),
+          LanguageChip(editor: editor),
         ],
         const Spacer(),
         SizedBox(
           width: TitleBar.commandBarWidth,
           child: RgTooltip(
-            message: 'Search or run a command',
+            message: 'Search commands, resumes and sections',
             shortcut: const RgKeyCombo('K', command: true),
             child: RgSearchField.trigger(
               placeholder: 'Search or run a command',
               shortcut: const RgKeyCombo('K', command: true),
-              onPressed: () {},
+              onPressed: () => showCommandPalette(context, ref),
             ),
           ),
         ),
@@ -158,6 +138,32 @@ class _TitleBarState extends ConsumerState<TitleBar> {
                 : 'Show the inspector',
             selected: ui.inspectorOpen,
             onPressed: uiController.toggleInspector,
+          ),
+        ),
+        RgPopover(
+          controller: _moreMenu,
+          framed: false,
+          gap: RgSelect.menuGap,
+          builder: (context) => RgMenu(
+            onClose: _moreMenu.hide,
+            children: [
+              RgMenuItem(
+                label: 'Version history…',
+                icon: RgIcons.history,
+                onPressed: () {
+                  _moreMenu.hide();
+                  showVersionHistoryDialog(this.context);
+                },
+              ),
+            ],
+          ),
+          child: RgTooltip(
+            message: 'More actions',
+            child: RgIconButton(
+              icon: RgIcons.more,
+              label: 'More actions',
+              onPressed: editor == null ? null : _moreMenu.toggle,
+            ),
           ),
         ),
         RgButton(
@@ -241,46 +247,6 @@ class _Breadcrumb extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _LanguageChip extends ConsumerWidget {
-  const _LanguageChip({required this.editor, required this.menu});
-
-  final EditorState editor;
-  final RgPopoverController menu;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final languages = editor.views.languages;
-    return RgPopover(
-      controller: menu,
-      framed: false,
-      gap: RgSelect.menuGap,
-      builder: (context) => RgMenu(
-        onClose: menu.hide,
-        children: [
-          for (final tag in languages.all)
-            RgMenuItem(
-              label: LanguageNames.of(tag),
-              icon: tag == languages.current ? RgIcons.check : null,
-              reserveIconSpace: true,
-              autofocus: tag == languages.current,
-              onPressed: () {
-                menu.hide();
-                ref.read(editorControllerProvider.notifier).selectLanguage(tag);
-              },
-            ),
-        ],
-      ),
-      child: RgTooltip(
-        message: 'Language: ${LanguageNames.of(languages.current)}',
-        child: RgLanguageChip(
-          code: LanguageNames.code(languages.current),
-          onPressed: menu.toggle,
-        ),
       ),
     );
   }

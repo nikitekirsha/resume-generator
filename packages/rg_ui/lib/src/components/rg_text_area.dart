@@ -30,6 +30,7 @@ class RgTextArea extends StatelessWidget {
     this.hint,
     this.errorText,
     this.enabled = true,
+    this.readOnly = false,
     this.onChanged,
     this.focusNode,
     this.autofocus = false,
@@ -75,6 +76,9 @@ class RgTextArea extends StatelessWidget {
   /// Whether the box accepts input.
   final bool enabled;
 
+  /// Whether the text can be selected and copied but not changed.
+  final bool readOnly;
+
   /// Called when the text changes.
   final ValueChanged<String>? onChanged;
 
@@ -100,6 +104,7 @@ class RgTextArea extends StatelessWidget {
       hint: hint,
       errorText: errorText,
       enabled: enabled,
+      readOnly: readOnly,
       onChanged: onChanged,
       focusNode: focusNode,
       autofocus: autofocus,

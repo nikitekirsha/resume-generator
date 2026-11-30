@@ -26,12 +26,7 @@ pub(crate) fn new_layouter() -> SharedLayouter {
 /// A custom theme that cannot be read, or a built-in id that no longer exists, falls back to
 /// the first built-in theme (Standard) so the page always shows.
 pub(crate) fn theme_for(design: &VersionDesign) -> Theme {
-    let base = match &design.theme {
-        ThemeRef::Builtin(id) => builtin_by_id(id).cloned(),
-        ThemeRef::Custom(value) => custom_theme(value),
-    }
-    .unwrap_or_else(standard_theme);
-    let mut theme = base;
+    let mut theme = base_theme(design);
     if let FontChoice::Family(name) = &design.font
         && let Some(family) = Family::parse(name)
     {
@@ -45,6 +40,16 @@ pub(crate) fn theme_for(design: &VersionDesign) -> Theme {
         Density::Compact => rg_theme::Density::Compact,
     };
     theme.with_density(density)
+}
+
+/// The theme a version's design names, before its font, accent and density: the Customize
+/// panel edits and "Save as…" writes this one. Falls back to Standard like [`theme_for`].
+pub fn base_theme(design: &VersionDesign) -> Theme {
+    match &design.theme {
+        ThemeRef::Builtin(id) => builtin_by_id(id).cloned(),
+        ThemeRef::Custom(value) => custom_theme(value),
+    }
+    .unwrap_or_else(standard_theme)
 }
 
 /// Reads a custom theme: a theme file (`{"format_version", "theme"}`) or a bare theme.

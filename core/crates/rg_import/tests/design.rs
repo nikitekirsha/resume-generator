@@ -445,12 +445,15 @@ fn text_without_words_is_an_error() {
     assert!(matches!(result, Err(ImportError::EmptyText)));
 }
 
+/// Run with `cargo test --release -p rg_import --test design -- --ignored`: timing in a debug
+/// build on a busy machine says nothing, so the budget is checked in release only.
 #[test]
-fn recognizing_the_review_text_takes_well_under_a_frame() {
+#[ignore = "benchmark: run in release with --ignored"]
+fn benchmark_recognizing_the_review_text_takes_well_under_a_frame() {
     let started = std::time::Instant::now();
     for _ in 0..50 {
         let _ = recognize(SCANNED);
     }
-    // Debug builds are slow; the budget is generous but proves it is not quadratic.
-    assert!(started.elapsed() < std::time::Duration::from_millis(1500));
+    // 50 calls in well under a frame each (16 ms).
+    assert!(started.elapsed() < std::time::Duration::from_millis(50 * 16));
 }

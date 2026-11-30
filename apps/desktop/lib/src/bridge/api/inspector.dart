@@ -109,8 +109,12 @@ class DesignPatchView {
   /// A font family; an empty text goes back to the theme's font.
   final String? font;
 
-  /// One of the named accents or the theme's own; custom colors are not set from here.
+  /// One of the named accents or the theme's own.
   final AccentView? accent;
+
+  /// A custom accent as `#RRGGBB`; takes the place of `accent`. A text that is not a color
+  /// makes the call fail.
+  final String? customAccent;
 
   const DesignPatchView({
     this.themeId,
@@ -119,6 +123,7 @@ class DesignPatchView {
     this.fitToOnePage,
     this.font,
     this.accent,
+    this.customAccent,
   });
 
   static Future<DesignPatchView> default_() =>
@@ -131,7 +136,8 @@ class DesignPatchView {
       density.hashCode ^
       fitToOnePage.hashCode ^
       font.hashCode ^
-      accent.hashCode;
+      accent.hashCode ^
+      customAccent.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -143,7 +149,8 @@ class DesignPatchView {
           density == other.density &&
           fitToOnePage == other.fitToOnePage &&
           font == other.font &&
-          accent == other.accent;
+          accent == other.accent &&
+          customAccent == other.customAccent;
 }
 
 /// The design of the open version.
@@ -151,7 +158,7 @@ class DesignView {
   /// The built-in theme's id; `None` for a customized theme.
   final String? themeId;
 
-  /// The theme's name; "Custom" for a customized theme.
+  /// The theme's name; for a customized theme the name of the theme it started from.
   final String themeName;
 
   /// Paper size.
@@ -365,6 +372,9 @@ class KeywordMatchView {
   /// Keywords the version shows.
   final int matched;
 
+  /// The keywords the version shows, most mentioned first.
+  final List<String> matchedKeywords;
+
   /// Keywords that count.
   final int total;
 
@@ -379,6 +389,7 @@ class KeywordMatchView {
 
   const KeywordMatchView({
     required this.matched,
+    required this.matchedKeywords,
     required this.total,
     required this.titleMissing,
     required this.missing,
@@ -388,6 +399,7 @@ class KeywordMatchView {
   @override
   int get hashCode =>
       matched.hashCode ^
+      matchedKeywords.hashCode ^
       total.hashCode ^
       titleMissing.hashCode ^
       missing.hashCode ^
@@ -399,6 +411,7 @@ class KeywordMatchView {
       other is KeywordMatchView &&
           runtimeType == other.runtimeType &&
           matched == other.matched &&
+          matchedKeywords == other.matchedKeywords &&
           total == other.total &&
           titleMissing == other.titleMissing &&
           missing == other.missing &&

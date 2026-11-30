@@ -1,0 +1,409 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/core/language_names.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/inspector/controller/fit_to_job.dart';
+import 'package:resume_generator/features/inspector/view/customize_panel.dart';
+import 'package:resume_generator/features/inspector/view/parser_view_dialog.dart';
+import 'package:resume_generator/features/languages/controller/language_flows.dart';
+import 'package:resume_generator/features/outline/view/section_icons.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
+import 'package:resume_generator/features/page_controls/model/page_blocks.dart';
+import 'package:resume_generator/features/page_editing/controller/clipboard_access.dart';
+import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/features/versions/controller/version_flows.dart';
+import 'package:resume_generator/src/bridge/api/views.dart';
+import 'package:rg_ui/rg_ui.dart';
+
+import 'app_command.dart';
+import 'export_pdf.dart';
+
+/// The palette group of the commands of the window.
+const String commandsGroup = 'Commands';
+
+/// The palette group of "Go to a section" and "Add to a section".
+const String sectionsGroup = 'Sections';
+
+/// The palette group that opens a version.
+const String versionsGroup = 'Versions';
+
+/// The palette group that switches the editing language.
+const String languagesGroup = 'Languages';
+
+/// The shortcut that opens the palette; the title bar's command bar shows it too.
+const CommandShortcut openPaletteShortcut = CommandShortcut(
+  LogicalKeyboardKey.keyK,
+  'K',
+);
+
+/// What a new entry in a section of [kind] is called in "Add job to Experience"; `null` for
+/// sections that hold a single text.
+String? entryNoun(SectionKindView kind) => switch (kind) {
+  SectionKindView.experience => 'job',
+  SectionKindView.education => 'school',
+  SectionKindView.projects => 'project',
+  SectionKindView.skills => 'skill group',
+  SectionKindView.languages => 'language',
+  SectionKindView.certifications => 'certification',
+  SectionKindView.publications => 'publication',
+  SectionKindView.volunteering => 'role',
+  SectionKindView.awards => 'award',
+  SectionKindView.itemList => 'item',
+  SectionKindView.summary || SectionKindView.textBlock => null,
+};
+
+/// Every command of the window, in the order the palette lists them. The keyboard shortcuts of
+/// [EditorShortcuts] are built from the same list.
+///
+/// Commands that depend on the open resume (jump to a section, open a version, write in a
+/// language) are generated from what the controllers hold now, so call this again when the
+/// window's state changes; [openPalette] runs the palette.
+List<AppCommand> appCommands(
+  WidgetRef ref, {
+  required VoidCallback openPalette,
+}) {
+  final ui = ref.read(editorUiProvider);
+  final uiController = ref.read(editorUiProvider.notifier);
+  final editorState = ref.read(editorControllerProvider);
+  final editor = ref.read(editorControllerProvider.notifier);
+  final state = editorState.value;
+  final controls = ref.read(pageControlsProvider.notifier);
+  final hasJob = state != null && state.views.jobText.trim().isNotEmpty;
+
+  AppCommand tab(InspectorTab tab, RgIcons icon) => AppCommand(
+    id: 'open-${tab.name}-tab',
+    title: 'Open the ${tab.label} tab',
+    group: commandsGroup,
+    icon: icon,
+    run: (_) => uiController.showTab(tab),
+  );
+
+  final commands = <AppCommand>[
+    AppCommand(
+      id: 'search',
+      title: 'Search commands, resumes and sections',
+      group: commandsGroup,
+      icon: RgIcons.search,
+      shortcut: openPaletteShortcut,
+      inPalette: false,
+      run: (_) => openPalette(),
+    ),
+    AppCommand(
+      id: 'export-pdf',
+      title: 'Export PDF',
+      group: commandsGroup,
+      icon: RgIcons.download,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.keyE, 'E'),
+      enabled: state != null,
+      run: (host) => exportPdfWithToast(host.ref, host.context),
+    ),
+    AppCommand(
+      id: 'undo',
+      title: 'Undo',
+      group: commandsGroup,
+      icon: RgIcons.undo,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.keyZ, 'Z'),
+      enabled: state?.undoLabel != null,
+      run: (_) => editor.undo(),
+    ),
+    AppCommand(
+      id: 'redo',
+      title: 'Redo',
+      group: commandsGroup,
+      icon: RgIcons.redo,
+      shortcut: const CommandShortcut(
+        LogicalKeyboardKey.keyZ,
+        'Z',
+        shift: true,
+      ),
+      enabled: state?.redoLabel != null,
+      run: (_) => editor.redo(),
+    ),
+    AppCommand(
+      id: 'toggle-outline',
+      title: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
+      group: commandsGroup,
+      icon: RgIcons.panelLeft,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.backslash, '\\'),
+      run: (_) => uiController.toggleOutline(),
+    ),
+    AppCommand(
+      id: 'toggle-inspector',
+      title: ui.inspectorOpen ? 'Hide the inspector' : 'Show the inspector',
+      group: commandsGroup,
+      icon: RgIcons.panelRight,
+      shortcut: const CommandShortcut(
+        LogicalKeyboardKey.backslash,
+        '\\',
+        option: true,
+      ),
+      run: (_) => uiController.toggleInspector(),
+    ),
+    AppCommand(
+      id: 'zoom-in',
+      title: 'Zoom in',
+      group: commandsGroup,
+      icon: RgIcons.plus,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.equal, '+'),
+      run: (_) => uiController.zoomIn(),
+    ),
+    AppCommand(
+      id: 'zoom-in-shifted',
+      title: 'Zoom in',
+      group: commandsGroup,
+      icon: RgIcons.plus,
+      shortcut: const CommandShortcut(
+        LogicalKeyboardKey.equal,
+        '+',
+        shift: true,
+      ),
+      inPalette: false,
+      run: (_) => uiController.zoomIn(),
+    ),
+    AppCommand(
+      id: 'zoom-out',
+      title: 'Zoom out',
+      group: commandsGroup,
+      icon: RgIcons.minus,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.minus, '−'),
+      run: (_) => uiController.zoomOut(),
+    ),
+    AppCommand(
+      id: 'zoom-actual',
+      title: 'Actual size',
+      group: commandsGroup,
+      icon: RgIcons.fit,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.digit0, '0'),
+      run: (_) => uiController.actualSize(),
+    ),
+    AppCommand(
+      id: 'zoom-fit',
+      title: 'Fit the page to the window',
+      group: commandsGroup,
+      icon: RgIcons.fit,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.digit9, '9'),
+      run: (_) => uiController.fit(),
+    ),
+    AppCommand(
+      id: 'mark-state',
+      title: 'Keep this state in the history',
+      group: commandsGroup,
+      icon: RgIcons.history,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.keyS, 'S'),
+      enabled: state != null,
+      run: (host) async {
+        final toaster = RgToaster.maybeOf(host.context);
+        await host.ref.read(pageEditingProvider.notifier).flush();
+        await editor.markState();
+        toaster?.show(
+          const RgToastData(message: 'Saved to the version history'),
+        );
+      },
+    ),
+    AppCommand(
+      id: 'new-version',
+      title: 'New version…',
+      group: commandsGroup,
+      icon: RgIcons.plusCircle,
+      shortcut: const CommandShortcut(
+        LogicalKeyboardKey.keyN,
+        'N',
+        shift: true,
+      ),
+      enabled: state != null,
+      run: (host) => VersionFlows.create(host.context, host.ref),
+    ),
+    AppCommand(
+      id: 'previous-version',
+      title: 'Open the previous version',
+      group: commandsGroup,
+      icon: RgIcons.back,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.bracketLeft, '['),
+      run: (host) => VersionFlows.openNeighbour(host.ref, -1),
+    ),
+    AppCommand(
+      id: 'next-version',
+      title: 'Open the next version',
+      group: commandsGroup,
+      icon: RgIcons.arrowRight,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.bracketRight, ']'),
+      run: (host) => VersionFlows.openNeighbour(host.ref, 1),
+    ),
+    AppCommand(
+      id: 'next-language',
+      title: 'Switch to the next language',
+      group: commandsGroup,
+      icon: RgIcons.globe,
+      shortcut: const CommandShortcut(
+        LogicalKeyboardKey.keyL,
+        'L',
+        control: true,
+      ),
+      run: (host) => LanguageFlows.openNeighbour(host.ref, 1),
+    ),
+    tab(InspectorTab.design, RgIcons.sliders),
+    tab(InspectorTab.content, RgIcons.target),
+    tab(InspectorTab.check, RgIcons.check),
+    tab(InspectorTab.agent, RgIcons.plug),
+    AppCommand(
+      id: 'customize-theme',
+      title: 'Customize the theme…',
+      group: commandsGroup,
+      icon: RgIcons.sliders,
+      enabled: state != null,
+      run: (_) => uiController.customizeTheme(),
+    ),
+    AppCommand(
+      id: 'import-theme',
+      title: 'Import a theme…',
+      group: commandsGroup,
+      icon: RgIcons.upload,
+      enabled: state != null,
+      run: (host) => importTheme(host.ref, host.context),
+    ),
+    AppCommand(
+      id: 'match-keywords',
+      title: 'Match keywords of the job post',
+      group: commandsGroup,
+      icon: RgIcons.target,
+      enabled: hasJob,
+      run: (host) => showKeywordMatch(host.ref),
+    ),
+    AppCommand(
+      id: 'fit-to-job',
+      title: 'Fit to the job',
+      group: commandsGroup,
+      icon: RgIcons.zap,
+      enabled: hasJob,
+      run: (host) => fitToTheJob(host.ref, host.context),
+    ),
+    AppCommand(
+      id: 'parser-view',
+      title: 'View as a parser sees it',
+      group: commandsGroup,
+      icon: RgIcons.doc,
+      enabled: state != null,
+      run: (host) async {
+        final toaster = RgToaster.maybeOf(host.context);
+        final text = await editor.plainText();
+        if (!host.context.mounted) return;
+        await showParserView(
+          host.context,
+          text: text,
+          words: state?.status.words ?? 0,
+          toaster: toaster,
+        );
+      },
+    ),
+    AppCommand(
+      id: 'copy-plain-text',
+      title: 'Copy the resume as plain text',
+      group: commandsGroup,
+      icon: RgIcons.clipboard,
+      enabled: state != null,
+      run: (host) async {
+        final toaster = RgToaster.maybeOf(host.context);
+        final text = await editor.plainText();
+        await host.ref.read(clipboardProvider).writeText(text);
+        toaster?.show(const RgToastData(message: 'Copied'));
+      },
+    ),
+    // Shortcuts of the page: they act on the block under the pointer or being edited.
+    AppCommand(
+      id: 'duplicate-entry',
+      title: 'Duplicate this entry',
+      group: commandsGroup,
+      icon: RgIcons.copy,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.keyD, 'D'),
+      inPalette: false,
+      run: (_) {
+        final block = controls.activeTarget;
+        if (block != null && block.kind == PageBlockKind.entry) {
+          controls.duplicate(block);
+        }
+      },
+    ),
+    AppCommand(
+      id: 'delete-block',
+      title: 'Delete this entry',
+      group: commandsGroup,
+      icon: RgIcons.trash,
+      shortcut: const CommandShortcut(LogicalKeyboardKey.backspace, '⌫'),
+      inPalette: false,
+      run: (host) {
+        final block = controls.activeTarget;
+        if (block != null) controls.confirmDelete(host.context, block);
+      },
+    ),
+  ];
+
+  if (state != null) {
+    final sections = state.outline.sections;
+    for (var i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      final digits = [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+        LogicalKeyboardKey.digit6,
+        LogicalKeyboardKey.digit7,
+        LogicalKeyboardKey.digit8,
+        LogicalKeyboardKey.digit9,
+      ];
+      commands.add(
+        AppCommand(
+          id: 'go-to-${section.id}',
+          title: 'Go to ${section.label}',
+          group: sectionsGroup,
+          icon: iconOfSection(section.kind),
+          shortcut: i < digits.length
+              ? CommandShortcut(digits[i], '${i + 1}', shift: true)
+              : null,
+          run: (_) => uiController.scrollTo(section.id),
+        ),
+      );
+      final noun = entryNoun(section.kind);
+      if (noun != null) {
+        commands.add(
+          AppCommand(
+            id: 'add-to-${section.id}',
+            title: 'Add $noun to ${section.label}',
+            group: sectionsGroup,
+            icon: RgIcons.plus,
+            run: (_) =>
+                editor.edit((session) => session.addToSection(section.id)),
+          ),
+        );
+      }
+    }
+    for (final version in state.outline.versions) {
+      if (version.open) continue;
+      commands.add(
+        AppCommand(
+          id: 'open-version-${version.id}',
+          title: 'Open ${version.name}',
+          group: versionsGroup,
+          icon: RgIcons.doc,
+          run: (_) => editor.selectVersion(version.id),
+        ),
+      );
+    }
+    final languages = state.views.languages;
+    for (final tag in languages.all) {
+      if (tag == languages.current) continue;
+      commands.add(
+        AppCommand(
+          id: 'write-in-$tag',
+          title: 'Write in ${LanguageNames.of(tag)}',
+          group: languagesGroup,
+          icon: RgIcons.globe,
+          run: (_) => editor.selectLanguage(tag),
+        ),
+      );
+    }
+  }
+  return commands;
+}

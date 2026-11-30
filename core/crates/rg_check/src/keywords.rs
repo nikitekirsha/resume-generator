@@ -33,6 +33,10 @@ pub struct KeywordHit {
     /// one elsewhere, the places that are hidden in the version ("Spark · in “Brightpath”");
     /// empty for a keyword the resume lacks.
     pub places: Vec<Place>,
+    /// For a keyword elsewhere: the nodes whose texts carry it and are hidden (a bullet, an
+    /// entry, a skill, a keyword), in document order. Showing the first one makes the version
+    /// have the keyword; empty for the other lists.
+    pub hidden_nodes: Vec<NodeId>,
     #[serde(skip)]
     pub(crate) term: TermId,
 }
@@ -124,6 +128,7 @@ pub fn match_job(
 
     let mut shown: HashMap<TermId, Vec<Place>> = HashMap::new();
     let mut hidden: HashMap<TermId, Vec<Place>> = HashMap::new();
+    let mut hidden_nodes: HashMap<TermId, Vec<NodeId>> = HashMap::new();
     for located in content(resume, &version_data, lang) {
         let terms: HashSet<TermId> = vocabulary
             .find(&located.text)
@@ -131,6 +136,12 @@ pub fn match_job(
             .map(|f| f.term)
             .collect();
         for term in terms.into_iter().filter(|t| mentions.contains_key(t)) {
+            if !located.visible {
+                let nodes = hidden_nodes.entry(term).or_default();
+                if !nodes.contains(&located.field.node) {
+                    nodes.push(located.field.node.clone());
+                }
+            }
             let places = if located.visible {
                 &mut shown
             } else {
@@ -169,6 +180,7 @@ pub fn match_job(
             category: info.category,
             mentions: mentions[&term],
             places: Vec::new(),
+            hidden_nodes: Vec::new(),
             term,
         };
         if ignored.contains(&info.name.to_lowercase()) {
@@ -178,6 +190,7 @@ pub fn match_job(
             result.in_version.push(hit);
         } else if let Some(places) = hidden.remove(&term) {
             hit.places = places;
+            hit.hidden_nodes = hidden_nodes.remove(&term).unwrap_or_default();
             result.elsewhere.push(hit);
         } else {
             result.missing.push(hit);

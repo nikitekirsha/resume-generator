@@ -9,6 +9,7 @@ import '../interaction/rg_pressable.dart';
 import '../tokens/colors.g.dart';
 import '../tokens/radii.dart';
 import '../tokens/text_styles.dart';
+import 'rg_tooltip.dart';
 
 /// A removable tag, or a dashed suggestion that adds a tag when pressed.
 ///
@@ -20,12 +21,16 @@ class RgTag extends StatelessWidget {
   /// Creates a tag with a close button.
   const RgTag({required this.label, required this.onRemove, super.key})
     : onPressed = null,
+      onDismiss = null,
+      dismissLabel = null,
       _suggestion = false;
 
   /// Creates a dashed suggestion that is added when pressed.
   const RgTag.suggestion({
     required this.label,
     required this.onPressed,
+    this.onDismiss,
+    this.dismissLabel,
     super.key,
   }) : onRemove = null,
        _suggestion = true;
@@ -38,6 +43,13 @@ class RgTag extends StatelessWidget {
 
   /// Called when a suggestion is pressed.
   final VoidCallback? onPressed;
+
+  /// Called when the cross of a suggestion is pressed, for example to stop counting a word.
+  /// Without it the suggestion has no cross.
+  final VoidCallback? onDismiss;
+
+  /// What the cross does, as its tooltip and its label for assistive technology.
+  final String? dismissLabel;
 
   final bool _suggestion;
 
@@ -90,6 +102,27 @@ class RgTag extends StatelessWidget {
     );
   }
 
+  Widget _buildDismiss() {
+    final name = dismissLabel ?? 'Remove $label';
+    return RgTooltip(
+      message: name,
+      child: RgPressable(
+        onPressed: onDismiss,
+        semanticLabel: name,
+        mouseCursor: SystemMouseCursors.click,
+        builder: (context, interaction) => RgFocusRing(
+          visible: interaction.focusVisible,
+          radius: RgRadii.chipValue,
+          child: SizedBox(
+            width: _closeSize,
+            height: _closeSize,
+            child: RgIcon(RgIcons.close, tone: _closeTone(interaction)),
+          ),
+        ),
+      ),
+    );
+  }
+
   RgIconTone _closeTone(RgInteraction interaction) {
     if (!interaction.enabled) return RgIconTone.disabled;
     return interaction.hovered || interaction.pressed
@@ -102,8 +135,10 @@ class RgTag extends StatelessWidget {
       onPressed: onPressed,
       mouseCursor: SystemMouseCursors.click,
       builder: (context, interaction) {
-        final enabled = interaction.enabled;
-        final active = interaction.hovered || interaction.pressed;
+        // A suggestion that only has a cross is not dimmed: it is information, not a button.
+        final enabled = interaction.enabled || onDismiss != null;
+        final active =
+            interaction.enabled && (interaction.hovered || interaction.pressed);
         final Color text = !enabled
             ? RgColors.textDisabled
             : active
@@ -126,9 +161,11 @@ class RgTag extends StatelessWidget {
             ),
             child: Container(
               height: _height,
-              padding: const EdgeInsets.only(
+              padding: EdgeInsets.only(
                 left: _iconPadding + _borderWidth,
-                right: _outerPadding + _borderWidth,
+                right:
+                    (onDismiss != null ? _iconPadding : _outerPadding) +
+                    _borderWidth,
               ),
               child: RgIconTheme(
                 tone: tone,
@@ -142,6 +179,7 @@ class RgTag extends StatelessWidget {
                       maxLines: 1,
                       style: RgTextStyles.small.copyWith(color: text),
                     ),
+                    if (onDismiss != null) _buildDismiss(),
                   ],
                 ),
               ),

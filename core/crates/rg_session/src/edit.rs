@@ -15,6 +15,7 @@ use crate::error::{Result, SessionError};
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
 };
+use crate::job_actions;
 use crate::tree::{Place, includable_ancestors, includable_kind, list_len, noun, place_of};
 use crate::versions;
 
@@ -187,6 +188,8 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
         Intent::SetIncluded { node, included } => set_included(cx, node, included),
         Intent::SetDesign(patch) => set_design(cx, &patch),
         Intent::FitToJob => fit(cx),
+        Intent::ShowKeyword { keyword } => job_actions::show_keyword(cx, &keyword),
+        Intent::CustomizeTheme(customization) => job_actions::customize_theme(cx, &customization),
         Intent::ApplyProposal {
             ops,
             accepted,
@@ -747,7 +750,7 @@ fn move_before(cx: &Context<'_>, node: NodeId, before: Option<&NodeId>) -> Resul
     move_to(cx, node, None, index)
 }
 
-fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {
+pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {
     let kind = includable_kind(cx.resume, &node)
         .ok_or_else(|| SessionError::NotApplicable(format!("{node} cannot be hidden")))?;
     let version = cx

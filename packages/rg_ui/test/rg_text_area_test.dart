@@ -16,6 +16,7 @@ void main() {
     String? hint,
     String? errorText,
     bool enabled = true,
+    bool readOnly = false,
     double? height = 84,
     RgTextAreaKind kind = RgTextAreaKind.form,
     FocusNode? focusNode,
@@ -31,6 +32,7 @@ void main() {
         hint: hint,
         errorText: errorText,
         enabled: enabled,
+        readOnly: readOnly,
         height: height,
         kind: kind,
         focusNode: focusNode,
@@ -225,6 +227,21 @@ void main() {
       size: const Size(295, 460),
       name: 'text_area',
       prepare: () async => focused.requestFocus(),
+    );
+  });
+
+  testWidgets('a read-only area keeps its text and ignores typing', (
+    tester,
+  ) async {
+    controller.text = 'Alex Morgan';
+    await tester.pumpWidget(overlayApp(area(readOnly: true)));
+    await tester.tap(find.byType(EditableText));
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), 'changed');
+    expect(controller.text, 'Alex Morgan');
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).readOnly,
+      isTrue,
     );
   });
 }

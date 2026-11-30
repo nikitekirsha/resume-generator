@@ -1,8 +1,10 @@
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// The Rust core as the application sees it.
@@ -223,4 +225,73 @@ abstract interface class CoreSession {
 
   /// Writes the PDF of the open version into [folder] and says where it went.
   Future<ExportedPdfView> exportPdf(String folder);
+
+  /// Marks [keyword] of the job post as not relevant ([ignored]) or counts it again.
+  Future<ChangeView> ignoreKeyword(String keyword, {required bool ignored});
+
+  /// Shows the hidden content that carries [keyword] in the open version.
+  Future<ChangeView> includeKeyword(String keyword);
+
+  /// "Fit to the job": unticks the bullets without the job's keywords as one undo step.
+  Future<FitToJobView> fitToJob();
+
+  /// The open version as plain text in reading order: what a parser receives.
+  Future<String> plainText();
+
+  /// The values of the Customize panel for the open version's theme.
+  Future<CustomizationView> customization();
+
+  /// Applies Customize panel choices; the version's theme becomes a custom theme.
+  Future<ChangeView> customize(CustomizationPatchView patch);
+
+  /// Writes the open version's theme to a theme file at [path] named [name].
+  Future<void> saveTheme(String path, String name);
+
+  /// Reads the theme file at [path] and makes it the open version's theme.
+  Future<ChangeView> importTheme(String path);
+
+  /// Adds a version and opens it. [like] names the version to copy when [start] is
+  /// [VersionStartView.like]; [jobText] is the job post, if any.
+  Future<ChangeView> createVersion({
+    required String name,
+    required VersionStartView start,
+    String? like,
+    String? jobText,
+  });
+
+  /// Copies a version and opens the copy.
+  Future<ChangeView> duplicateVersion(String versionId);
+
+  /// Deletes a version; fails for the last one.
+  Future<ChangeView> removeVersion(String versionId);
+
+  /// Renames a version.
+  Future<ChangeView> renameVersion(String versionId, String name);
+
+  /// The languages of the resume with their status in the open version.
+  Future<List<LanguageRowView>> languageRows();
+
+  /// Adds a language, a separate translation of the same resume.
+  Future<ChangeView> addLanguage(String language);
+
+  /// Removes a language and everything written in it.
+  Future<ChangeView> removeLanguage(String language);
+
+  /// Chooses the languages "Export all versions" includes.
+  Future<ChangeView> setExportedLanguages(List<String> languages);
+
+  /// The texts the open language lacks, in reading order.
+  Future<List<UntranslatedTextView>> untranslatedTexts();
+
+  /// Keeps the current state in the history as "Saved".
+  Future<void> markState();
+
+  /// The saved states of the resume, newest first.
+  Future<List<SnapshotView>> history();
+
+  /// The first page of a saved state and what differs from the document now.
+  Future<StatePreviewView> previewState(String snapshotId);
+
+  /// Goes back to a saved state as one undo step; the current state is kept first.
+  Future<ChangeView> restoreState(String snapshotId);
 }

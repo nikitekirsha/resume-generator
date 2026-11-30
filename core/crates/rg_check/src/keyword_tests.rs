@@ -252,6 +252,29 @@ fn a_keyword_in_a_hidden_entry_is_elsewhere_and_names_the_entry() {
 }
 
 #[test]
+fn a_keyword_elsewhere_names_the_hidden_nodes_that_carry_it() {
+    let (resume, version) = spark_only_in_brightpath();
+    let m = match_job(DESIGN_JOB, &resume, &version, &en());
+    let spark = m
+        .elsewhere
+        .iter()
+        .find(|h| h.keyword == "Apache Spark")
+        .unwrap();
+    let brightpath = entry(&resume, "Brightpath");
+    let mut own: Vec<&NodeId> = vec![&brightpath.id];
+    own.extend(brightpath.bullets.iter().map(|b| &b.id));
+    own.extend(brightpath.keywords.iter().map(|k| &k.id));
+    assert!(
+        spark
+            .hidden_nodes
+            .first()
+            .is_some_and(|node| own.contains(&node))
+    );
+    assert!(spark.hidden_nodes.iter().all(|node| own.contains(&node)));
+    assert!(m.in_version.iter().all(|h| h.hidden_nodes.is_empty()));
+}
+
+#[test]
 fn showing_the_entry_moves_the_keyword_into_the_version() {
     let (mut resume, version) = spark_only_in_brightpath();
     let brightpath = entry(&resume, "Brightpath").id.clone();

@@ -1236,3 +1236,80 @@ fn the_kinds_the_editor_names_in_labels_are_spoken_as_words() {
     let change = session.apply(Intent::Remove { node: language }).unwrap();
     assert_eq!(change.label.as_deref(), Some("Delete language"));
 }
+
+#[test]
+fn including_a_hidden_keyword_shows_what_carries_it_as_one_step() {
+    let env = env();
+    let mut session = env.open_sample();
+    session
+        .apply(Intent::CreateVersion {
+            name: "Blank".into(),
+            start: VersionStart::Blank,
+            job_text: Some("Data engineer. You know Kafka, Airflow and Terraform.".into()),
+        })
+        .unwrap();
+    let before = session.keyword_match().unwrap();
+    assert_eq!(before.matched(), 0);
+    let keyword = before.elsewhere[0].keyword.clone();
+    let change = applies_as_one_step(
+        &mut session,
+        Intent::ShowKeyword {
+            keyword: keyword.clone(),
+        },
+        "Include keyword",
+    );
+    assert!(change.check_invalidated);
+    let after = session.keyword_match().unwrap();
+    assert!(after.in_version.iter().any(|hit| hit.keyword == keyword));
+    assert_eq!(after.matched(), 1);
+    let missing = session.apply(Intent::ShowKeyword {
+        keyword: "Unobtainium".into(),
+    });
+    assert!(matches!(missing, Err(SessionError::NotApplicable(_))));
+}
+
+#[test]
+fn customizing_the_theme_stores_a_custom_theme_and_dragging_is_one_step() {
+    use rg_theme::{HeadingChoice, HeadingStyle, ThemeCustomization};
+    let env = env();
+    let mut session = env.open_sample();
+    let design = |s: &Session| s.resume().version(s.version()).unwrap().design.clone();
+    let original = design(&session);
+    let customize = |gap: f32| {
+        Intent::CustomizeTheme(ThemeCustomization {
+            section_gap: Some(gap),
+            ..ThemeCustomization::default()
+        })
+    };
+    session
+        .apply(Intent::CustomizeTheme(ThemeCustomization {
+            heading: Some(HeadingChoice::Chip),
+            ..ThemeCustomization::default()
+        }))
+        .unwrap();
+    let after = design(&session);
+    assert!(matches!(after.theme, ThemeRef::Custom(_)));
+    assert_eq!(
+        rg_session::base_theme(&after).layout.heading_style,
+        HeadingStyle::Chip
+    );
+    for gap in [20.0, 22.0, 24.0] {
+        session.apply(customize(gap)).unwrap();
+    }
+    let theme = rg_session::base_theme(&design(&session));
+    assert!((theme.tokens.spacing.section_gap - 24.0).abs() < 1e-4);
+    assert_eq!(theme.layout.heading_style, HeadingStyle::Chip);
+    assert_eq!(session.undo_label(), Some("Customize theme"));
+    // The heading change and the three slider moves are the same burst of customizing.
+    session.undo().unwrap();
+    assert_eq!(design(&session), original);
+    assert_eq!(session.undo_label(), None);
+    session.redo().unwrap();
+    let unchanged = session
+        .apply(Intent::CustomizeTheme(ThemeCustomization {
+            heading: Some(HeadingChoice::Chip),
+            ..ThemeCustomization::default()
+        }))
+        .unwrap();
+    assert!(!unchanged.document_changed);
+}

@@ -50,6 +50,34 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the cross of a suggestion calls onDismiss and not onPressed', (
+    tester,
+  ) async {
+    var pressed = 0;
+    var dismissed = 0;
+    await pumpComponent(
+      tester,
+      RgTag.suggestion(
+        label: 'Terraform',
+        onPressed: () => pressed++,
+        onDismiss: () => dismissed++,
+        dismissLabel: 'Do not count this word',
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Do not count this word'));
+    expect(dismissed, 1);
+    expect(pressed, 0);
+  });
+
+  testWidgets('a suggestion with only a cross is not dimmed', (tester) async {
+    await pumpComponent(
+      tester,
+      RgTag.suggestion(label: 'Terraform', onPressed: null, onDismiss: () {}),
+    );
+    final text = tester.widget<Text>(find.text('Terraform'));
+    expect(text.style?.color, RgColors.textSecondary);
+  });
+
   testWidgets('a click on a suggestion calls onPressed', (tester) async {
     var count = 0;
     await pumpComponent(

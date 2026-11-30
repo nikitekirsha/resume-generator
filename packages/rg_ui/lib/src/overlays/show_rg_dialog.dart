@@ -16,12 +16,14 @@ const double _windowMargin = RgSpacing.x6;
 ///
 /// Focus stays inside the dialog while it is open and returns to the previous
 /// control when it closes. Escape closes it; a click on the scrim closes it
-/// unless [barrierDismissible] is false.
+/// unless [barrierDismissible] is false. [alignment] places the dialog in the
+/// window; a command palette sits near the top instead of the center.
 Future<T?> showRgDialog<T>(
   BuildContext context,
   WidgetBuilder builder, {
   bool barrierDismissible = true,
   String? barrierLabel,
+  Alignment alignment = Alignment.center,
 }) {
   return Navigator.of(context, rootNavigator: true).push(
     RawDialogRoute<T>(
@@ -29,8 +31,10 @@ Future<T?> showRgDialog<T>(
       barrierColor: RgColors.overlayScrim,
       barrierLabel: barrierLabel ?? 'Close dialog',
       transitionDuration: rgDialogTransitionDuration,
-      pageBuilder: (context, _, _) =>
-          _DialogShell(child: Builder(builder: builder)),
+      pageBuilder: (context, _, _) => _DialogShell(
+        alignment: alignment,
+        child: Builder(builder: builder),
+      ),
       transitionBuilder: (context, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     ),
@@ -38,8 +42,9 @@ Future<T?> showRgDialog<T>(
 }
 
 class _DialogShell extends StatefulWidget {
-  const _DialogShell({required this.child});
+  const _DialogShell({required this.alignment, required this.child});
 
+  final Alignment alignment;
   final Widget child;
 
   @override
@@ -79,7 +84,7 @@ class _DialogShellState extends State<_DialogShell> {
         child: FocusScope(
           child: Padding(
             padding: const EdgeInsets.all(_windowMargin),
-            child: Center(child: widget.child),
+            child: Align(alignment: widget.alignment, child: widget.child),
           ),
         ),
       ),

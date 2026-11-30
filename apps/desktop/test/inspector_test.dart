@@ -155,6 +155,7 @@ void main() {
       final core = FakeResumeCore();
       core.session.match = const KeywordMatchView(
         matched: 18,
+        matchedKeywords: ['Python', 'dbt'],
         total: 26,
         titleMissing: ['Staff'],
         missing: ['Terraform', 'Airflow'],

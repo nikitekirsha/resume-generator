@@ -3,10 +3,12 @@ import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart' as inspector;
+import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart' as on_page;
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/session.dart';
+import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:resume_generator/src/bridge/frb_generated.dart';
 
@@ -280,4 +282,91 @@ final class _NativeSession implements CoreSession {
   @override
   Future<ExportedPdfView> exportPdf(String folder) =>
       _session.exportPdf(folder: folder);
+
+  @override
+  Future<ChangeView> ignoreKeyword(String keyword, {required bool ignored}) =>
+      _session.ignoreKeyword(keyword: keyword, ignored: ignored);
+
+  @override
+  Future<ChangeView> includeKeyword(String keyword) =>
+      _session.includeKeyword(keyword: keyword);
+
+  @override
+  Future<FitToJobView> fitToJob() => _session.fitToJob();
+
+  @override
+  Future<String> plainText() => _session.plainText();
+
+  @override
+  Future<CustomizationView> customization() => _session.customization();
+
+  @override
+  Future<ChangeView> customize(CustomizationPatchView patch) =>
+      _session.customize(patch: patch);
+
+  @override
+  Future<void> saveTheme(String path, String name) =>
+      _session.saveTheme(path: path, name: name);
+
+  @override
+  Future<ChangeView> importTheme(String path) =>
+      _session.importTheme(path: path);
+
+  @override
+  Future<ChangeView> createVersion({
+    required String name,
+    required VersionStartView start,
+    String? like,
+    String? jobText,
+  }) => _session.createVersion(
+    name: name,
+    start: start,
+    like: like,
+    jobText: jobText,
+  );
+
+  @override
+  Future<ChangeView> duplicateVersion(String versionId) =>
+      _session.duplicateVersion(versionId: versionId);
+
+  @override
+  Future<ChangeView> removeVersion(String versionId) =>
+      _session.removeVersion(versionId: versionId);
+
+  @override
+  Future<ChangeView> renameVersion(String versionId, String name) =>
+      _session.renameVersion(versionId: versionId, name: name);
+
+  @override
+  Future<List<LanguageRowView>> languageRows() => _session.languageRows();
+
+  @override
+  Future<ChangeView> addLanguage(String language) =>
+      _session.addLanguage(language: language);
+
+  @override
+  Future<ChangeView> removeLanguage(String language) =>
+      _session.removeLanguage(language: language);
+
+  @override
+  Future<ChangeView> setExportedLanguages(List<String> languages) =>
+      _session.setExportedLanguages(languages: languages);
+
+  @override
+  Future<List<UntranslatedTextView>> untranslatedTexts() =>
+      _session.untranslatedTexts();
+
+  @override
+  Future<void> markState() => _session.markState();
+
+  @override
+  Future<List<SnapshotView>> history() => _session.history();
+
+  @override
+  Future<StatePreviewView> previewState(String snapshotId) =>
+      _session.previewState(snapshotId: snapshotId);
+
+  @override
+  Future<ChangeView> restoreState(String snapshotId) =>
+      _session.restoreState(snapshotId: snapshotId);
 }

@@ -2,21 +2,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'custom_accent_popover.dart';
+import 'customize_panel.dart';
 import 'inspector_group.dart';
 
 /// The design of the open version: theme, page, density, fit to one page, font and accent. Every
 /// control sends a design intent and the page is laid out again.
-class DesignTab extends ConsumerWidget {
+class DesignTab extends ConsumerStatefulWidget {
   /// Creates the tab for [editor].
   const DesignTab({required this.editor, super.key});
 
   /// The open resume.
   final EditorState editor;
-
-  static const String _themeDefaultFont = '';
 
   /// The accent swatches. The first is the theme's own accent, drawn as the ink of the design.
   static const List<RgSwatchOption<AccentView>> accents = [
@@ -48,9 +49,36 @@ class DesignTab extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DesignTab> createState() => _DesignTabState();
+}
+
+class _DesignTabState extends ConsumerState<DesignTab> {
+  static const String _customThemeId = 'custom';
+  static const String _themeDefaultFont = '';
+  static const String _densityHelp =
+      'Compact fits more on a page. Fit to one page tightens spacing';
+  final RgPopoverController _customAccent = RgPopoverController();
+
+  @override
+  void dispose() {
+    _customAccent.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editor = widget.editor;
     final design = editor.views.design;
     final controller = ref.read(editorControllerProvider.notifier);
+    final customizing = ref.watch(
+      editorUiProvider.select((ui) => ui.customizing),
+    );
+    if (customizing) {
+      return CustomizePanel(
+        editor: editor,
+        onBack: ref.read(editorUiProvider.notifier).closeCustomizing,
+      );
+    }
     void change(DesignPatchView patch) => controller.setDesign(patch);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -61,21 +89,31 @@ class DesignTab extends ConsumerWidget {
           children: [
             RgSelect<String>(
               label: null,
-              value: design.themeId,
-              placeholder: design.themeName,
+              value: design.themeId ?? _customThemeId,
               options: [
                 for (final theme in editor.themes)
                   RgSelectOption(value: theme.id, label: theme.name),
+                if (design.themeId == null)
+                  RgSelectOption(
+                    value: _customThemeId,
+                    label: '${design.themeName} (custom)',
+                  ),
               ],
-              onChanged: (id) => change(DesignPatchView(themeId: id)),
+              onChanged: (id) {
+                if (id != _customThemeId) change(DesignPatchView(themeId: id));
+              },
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: RgButton(
-                label: 'Customize…',
-                icon: RgIcons.sliders,
-                kind: RgButtonKind.ghost,
-                onPressed: () {},
+              child: RgTooltip(
+                message:
+                    'Change colors, fonts, spacing and headings of this theme',
+                child: RgButton(
+                  label: 'Customize…',
+                  icon: RgIcons.sliders,
+                  kind: RgButtonKind.ghost,
+                  onPressed: ref.read(editorUiProvider.notifier).customizeTheme,
+                ),
               ),
             ),
           ],
@@ -93,42 +131,49 @@ class DesignTab extends ConsumerWidget {
               ],
               onChanged: (page) => change(DesignPatchView(page: page)),
             ),
-            RgSelect<DensityView>(
-              label: 'Density',
-              value: design.density,
-              options: const [
-                RgSelectOption(value: DensityView.regular, label: 'Regular'),
-                RgSelectOption(value: DensityView.compact, label: 'Compact'),
-              ],
-              onChanged: (density) => change(DesignPatchView(density: density)),
+            RgTooltip(
+              message: _densityHelp,
+              child: RgSelect<DensityView>(
+                label: 'Density',
+                value: design.density,
+                options: const [
+                  RgSelectOption(value: DensityView.regular, label: 'Regular'),
+                  RgSelectOption(value: DensityView.compact, label: 'Compact'),
+                ],
+                onChanged: (density) =>
+                    change(DesignPatchView(density: density)),
+              ),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
-                    Text(
-                      'Fit to one page',
-                      style: RgTextStyles.body.copyWith(
-                        color: RgColors.textPrimary,
+            RgTooltip(
+              message: _densityHelp,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 3,
+                    children: [
+                      Text(
+                        'Fit to one page',
+                        style: RgTextStyles.body.copyWith(
+                          color: RgColors.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Tightens spacing',
-                      style: RgTextStyles.meta.copyWith(
-                        color: RgColors.textTertiary,
+                      Text(
+                        'Tightens spacing',
+                        style: RgTextStyles.meta.copyWith(
+                          color: RgColors.textTertiary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                RgSwitch(
-                  value: design.fitToOnePage,
-                  onChanged: (value) =>
-                      change(DesignPatchView(fitToOnePage: value)),
-                ),
-              ],
+                    ],
+                  ),
+                  RgSwitch(
+                    value: design.fitToOnePage,
+                    onChanged: (value) =>
+                        change(DesignPatchView(fitToOnePage: value)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -156,15 +201,27 @@ class DesignTab extends ConsumerWidget {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: RgSwatchPicker<AccentView>(
-                semanticLabel: 'Accent',
-                options: accents,
-                value: design.accent == AccentView.custom
-                    ? null
-                    : design.accent,
-                onChanged: (accent) => change(DesignPatchView(accent: accent)),
-                onCustom: () {},
-                customLabel: 'Custom…',
+              child: RgPopover(
+                controller: _customAccent,
+                child: RgSwatchPicker<AccentView>(
+                  semanticLabel: 'Accent',
+                  options: DesignTab.accents,
+                  value: design.accent == AccentView.custom
+                      ? null
+                      : design.accent,
+                  onChanged: (accent) =>
+                      change(DesignPatchView(accent: accent)),
+                  onCustom: _customAccent.toggle,
+                  customLabel: 'Custom…',
+                  customColor: design.customAccent == null
+                      ? null
+                      : colorOfHex(design.customAccent!),
+                ),
+                builder: (context) => CustomAccentPopover(
+                  current: design.customAccent,
+                  onChanged: (hex) =>
+                      change(DesignPatchView(customAccent: hex)),
+                ),
               ),
             ),
           ],

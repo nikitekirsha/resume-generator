@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
+import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_page/rg_page.dart';
 
@@ -19,6 +20,7 @@ final class EditorViews {
     required this.check,
     required this.jobText,
     required this.keywords,
+    required this.customization,
   });
 
   /// Save status, pages, words and screening score.
@@ -48,6 +50,9 @@ final class EditorViews {
   /// The keyword match of the job post, if there is one.
   final KeywordMatchView? keywords;
 
+  /// The values of the Customize panel for the open version's theme.
+  final CustomizationView customization;
+
   /// These views with the status replaced.
   EditorViews withStatus(StatusBarView status) => EditorViews(
     status: status,
@@ -59,6 +64,7 @@ final class EditorViews {
     check: check,
     jobText: jobText,
     keywords: keywords,
+    customization: customization,
   );
 
   /// Reads every view from [session].
@@ -72,6 +78,7 @@ final class EditorViews {
     check: await session.checkReport(),
     jobText: await session.jobText(),
     keywords: await session.keywordMatch(),
+    customization: await session.customization(),
   );
 }
 

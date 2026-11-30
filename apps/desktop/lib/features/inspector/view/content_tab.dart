@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/inspector/controller/fit_to_job.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -101,13 +102,22 @@ class _ContentTabState extends ConsumerState<ContentTab> {
   }
 }
 
-class _KeywordMatch extends StatelessWidget {
+class _KeywordMatch extends ConsumerStatefulWidget {
   const _KeywordMatch({required this.match});
 
   final KeywordMatchView match;
 
   @override
+  ConsumerState<_KeywordMatch> createState() => _KeywordMatchState();
+}
+
+class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
+  bool _matchesOpen = false;
+
+  @override
   Widget build(BuildContext context) {
+    final match = widget.match;
+    final editor = ref.read(editorControllerProvider.notifier);
     final fraction = match.total == 0 ? 0.0 : match.matched / match.total;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,8 +178,20 @@ class _KeywordMatch extends StatelessWidget {
             runSpacing: 6,
             children: [
               for (final keyword in match.missing)
-                RgTag.suggestion(label: keyword, onPressed: null),
+                RgTag.suggestion(
+                  label: keyword,
+                  onPressed: null,
+                  dismissLabel: 'Do not count this word',
+                  onDismiss: () => editor.ignoreKeyword(keyword),
+                ),
             ],
+          ),
+          Text(
+            'Add only what you have really done, to the skills and to the bullets. '
+            'The cross ignores a word that does not matter.',
+            style: RgTextStyles.smallParagraph.copyWith(
+              color: RgColors.textTertiary,
+            ),
           ),
         ],
         if (match.elsewhere.isNotEmpty) ...[
@@ -179,13 +201,103 @@ class _KeywordMatch extends StatelessWidget {
             padding: EdgeInsets.zero,
           ),
           for (final hidden in match.elsewhere)
-            Text(
-              hidden.place.isEmpty
-                  ? hidden.keyword
-                  : '${hidden.keyword} · in “${hidden.place}”',
-              style: RgTextStyles.body.copyWith(color: RgColors.textPrimary),
+            Row(
+              spacing: RgSpacing.x2,
+              children: [
+                Expanded(
+                  child: Text(
+                    hidden.place.isEmpty
+                        ? hidden.keyword
+                        : '${hidden.keyword} · in “${hidden.place}”',
+                    style: RgTextStyles.body.copyWith(
+                      color: RgColors.textPrimary,
+                    ),
+                  ),
+                ),
+                RgButton(
+                  label: 'Include',
+                  icon: RgIcons.plus,
+                  kind: RgButtonKind.ghost,
+                  onPressed: () => editor.includeKeyword(hidden.keyword),
+                ),
+              ],
             ),
         ],
+        if (match.matchedKeywords.isNotEmpty)
+          _MatchesRow(
+            keywords: match.matchedKeywords,
+            open: _matchesOpen,
+            onToggle: () => setState(() => _matchesOpen = !_matchesOpen),
+          ),
+        RgButton(
+          label: 'Fit to the job',
+          icon: RgIcons.zap,
+          kind: RgButtonKind.primary,
+          expand: true,
+          onPressed: () => fitToTheJob(ref, context),
+        ),
+      ],
+    );
+  }
+}
+
+class _MatchesRow extends StatelessWidget {
+  const _MatchesRow({
+    required this.keywords,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final List<String> keywords;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: RgSpacing.x2,
+      children: [
+        RgPressable(
+          onPressed: onToggle,
+          semanticLabel: 'Matches · ${keywords.length}',
+          mouseCursor: SystemMouseCursors.click,
+          builder: (context, interaction) => Row(
+            spacing: RgSpacing.x2,
+            children: [
+              RgIcon(open ? RgIcons.chevronDown : RgIcons.chevronRight),
+              Text(
+                'Matches · ${keywords.length}',
+                style: RgTextStyles.body.copyWith(
+                  color: RgColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (open)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final keyword in keywords)
+                Container(
+                  height: 22,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: RgColors.bgHover,
+                    borderRadius: RgRadii.chip,
+                  ),
+                  child: Text(
+                    keyword,
+                    style: RgTextStyles.small.copyWith(
+                      color: RgColors.textPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }

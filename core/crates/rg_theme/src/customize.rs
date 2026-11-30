@@ -79,6 +79,25 @@ pub struct ThemeCustomization {
 }
 
 impl Theme {
+    /// The Customize panel's choices as this theme currently has them, the inverse of
+    /// [`Theme::customized`]. `heading` is `None` for styles the panel does not offer (bar,
+    /// centered, or plain titles in lower case).
+    pub fn customization(&self) -> ThemeCustomization {
+        let heading = match (self.layout.heading_style, self.layout.heading_case) {
+            (HeadingStyle::Rule, _) => Some(HeadingChoice::Rule),
+            (HeadingStyle::Chip, _) => Some(HeadingChoice::Chip),
+            (HeadingStyle::Plain, TextCase::Upper) => Some(HeadingChoice::Caps),
+            (HeadingStyle::Plain, TextCase::AsWritten) => Some(HeadingChoice::Standard),
+            _ => None,
+        };
+        ThemeCustomization {
+            heading,
+            bullet: Some(self.layout.bullet),
+            section_gap: Some(self.tokens.spacing.section_gap),
+            line_height: Some(self.tokens.line_heights.bullets),
+        }
+    }
+
     /// The theme with the Customize panel's choices applied.
     ///
     /// Heading choices: `Rule` sets the rule style and `Chip` the chip style, both keeping the

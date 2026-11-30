@@ -5,9 +5,11 @@ import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_anchor.dart';
+import 'package:resume_generator/features/versions/controller/version_flows.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'section_icons.dart';
+import 'version_row.dart';
 
 /// The outline on the left: the header, the contacts and the sections of the open version with
 /// an eye each, and the versions with their screening scores.
@@ -100,14 +102,16 @@ class OutlinePanel extends ConsumerWidget {
               padding: _versionsHeaderPadding,
             ),
             for (final version in outline.versions)
-              RgOutlineRow(
-                icon: RgIcons.doc,
-                label: version.name,
-                meta: '${version.score}',
-                selected: version.open,
-                onPressed: () => controller.selectVersion(version.id),
-                onToggleVisibility: null,
+              VersionRow(version: version),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: RgButton(
+                label: 'New version',
+                icon: RgIcons.plus,
+                kind: RgButtonKind.ghost,
+                onPressed: () => VersionFlows.create(context, ref),
               ),
+            ),
           ],
         ),
       ),
@@ -190,6 +194,12 @@ class OutlineRail extends ConsumerWidget {
                 version.open,
                 () => controller.selectVersion(version.id),
               ),
+            button(
+              RgIcons.plus,
+              'New version',
+              false,
+              () => VersionFlows.create(context, ref),
+            ),
           ],
         ),
       ),

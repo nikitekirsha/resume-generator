@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/page_editing/controller/clipboard_access.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'parser_view_dialog.dart';
 import 'screening_score.dart';
 
 /// The screening check of the open version: the score, whether the PDF can be exported, what
@@ -99,16 +102,37 @@ class CheckTab extends ConsumerWidget {
           label: 'View as a parser sees it',
           icon: RgIcons.doc,
           expand: true,
-          onPressed: () {},
+          onPressed: () => _viewAsParser(context, ref),
         ),
         RgButton(
           label: 'Copy fields for a form',
           icon: RgIcons.clipboard,
           expand: true,
-          onPressed: () {},
+          onPressed: () => _copyForForm(context, ref),
         ),
       ],
     );
+  }
+
+  Future<void> _viewAsParser(BuildContext context, WidgetRef ref) async {
+    final toaster = RgToaster.maybeOf(context);
+    final text = await ref.read(editorControllerProvider.notifier).plainText();
+    if (!context.mounted) return;
+    await showParserView(
+      context,
+      text: text,
+      words: editor.views.status.words,
+      toaster: toaster,
+    );
+  }
+
+  /// The Fill a form window is a later stage; until then this copies the plain text, which is
+  /// what its "Copy all as text" does.
+  Future<void> _copyForForm(BuildContext context, WidgetRef ref) async {
+    final toaster = RgToaster.maybeOf(context);
+    final text = await ref.read(editorControllerProvider.notifier).plainText();
+    await ref.read(clipboardProvider).writeText(text);
+    toaster?.show(const RgToastData(message: 'Copied'));
   }
 
   VoidCallback? _opener(EditorUiController ui, FindingView finding) {
@@ -176,10 +200,13 @@ class _Finding extends StatelessWidget {
             ),
           ),
           if (onOpen != null)
-            RgButton(
-              label: 'Open',
-              kind: RgButtonKind.ghost,
-              onPressed: onOpen,
+            RgTooltip(
+              message: 'Go to the text and fix it',
+              child: RgButton(
+                label: 'Open',
+                kind: RgButtonKind.ghost,
+                onPressed: onOpen,
+              ),
             ),
         ],
       ),

@@ -48,6 +48,7 @@ final class EditorUiState {
     this.selectedSection,
     this.scrollRequest,
     this.matchKeywords = false,
+    this.customizing = false,
   });
 
   /// Whether the outline is open; closed it shrinks to a rail of icons.
@@ -77,6 +78,9 @@ final class EditorUiState {
   /// Whether "Match keywords" was pressed for the current job post.
   final bool matchKeywords;
 
+  /// Whether the Design tab shows the Customize panel.
+  final bool customizing;
+
   /// The zoom the pages are drawn at.
   double get effectiveZoom => fitWidth ? fitZoom : zoom;
 
@@ -91,6 +95,7 @@ final class EditorUiState {
     String? selectedSection,
     ScrollRequest? scrollRequest,
     bool? matchKeywords,
+    bool? customizing,
   }) => EditorUiState(
     outlineOpen: outlineOpen ?? this.outlineOpen,
     inspectorOpen: inspectorOpen ?? this.inspectorOpen,
@@ -101,6 +106,7 @@ final class EditorUiState {
     selectedSection: selectedSection ?? this.selectedSection,
     scrollRequest: scrollRequest ?? this.scrollRequest,
     matchKeywords: matchKeywords ?? this.matchKeywords,
+    customizing: customizing ?? this.customizing,
   );
 }
 
@@ -157,6 +163,16 @@ class EditorUiController extends Notifier<EditorUiState> {
     selectedSection: nodeId,
     scrollRequest: ScrollRequest(nodeId, ++_serial),
   );
+
+  /// Opens the Design tab on the Customize panel.
+  void customizeTheme() => state = state.copyWith(
+    tab: InspectorTab.design,
+    inspectorOpen: true,
+    customizing: true,
+  );
+
+  /// Leaves the Customize panel for the Design tab.
+  void closeCustomizing() => state = state.copyWith(customizing: false);
 
   /// Shows the keyword match of the job post.
   void matchKeywords() => state = state.copyWith(matchKeywords: true);
