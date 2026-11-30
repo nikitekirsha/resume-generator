@@ -43,3 +43,11 @@ pub(crate) fn iso_date(now: Timestamp) -> String {
     let date = now.to_zoned_datetime(TimeZone::UTC).date();
     format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
 }
+
+/// `20261121T143600Z` of `now` (UTC), for names of files set aside.
+pub(crate) fn file_stamp(now: Timestamp) -> String {
+    TimeZone::UTC
+        .to_datetime(now)
+        .strftime("%Y%m%dT%H%M%SZ")
+        .to_string()
+}

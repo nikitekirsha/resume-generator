@@ -19,6 +19,12 @@ use crate::slug::{first_free, is_reserved, slugify, stem_belongs_to};
 pub(crate) const ASSETS_DIR: &str = "assets";
 pub(crate) const HISTORY_DIR: &str = "history";
 pub(crate) const TRASH_DIR: &str = "trash";
+/// The folder of pending imports: drafts waiting for the user's review. Written by the session
+/// layer; the store only carries it along in backups and when the data folder moves.
+pub const IMPORTS_DIR: &str = "imports";
+/// The file of per-resume library state (archived, last opened). Written by the session layer; it
+/// is not a resume, so scans skip it.
+pub const LIBRARY_STATE_FILE: &str = "library.json";
 
 /// A resume as read from disk.
 #[derive(Debug, Clone, PartialEq)]

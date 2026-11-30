@@ -229,3 +229,68 @@ fn a_laid_out_resume_reads_as_the_dialog_shows() {
     );
     assert!(!text.contains('\u{00B7}') && !text.contains('\u{2013}'));
 }
+
+/// The sample's first two jobs in `lang` with `style`, as plain text.
+fn text_with_date_style(lang: &str, style: rg_model::DateStyle) -> String {
+    let mut resume = rg_model::fixtures::alex_morgan();
+    resume.versions[0].design.date_style = Some(style);
+    let resolved = rg_model::resolve(
+        &resume,
+        &resume.versions[0].id,
+        &rg_model::LangTag::parse(lang).unwrap(),
+    );
+    let theme = rg_theme::builtin_by_id("standard").unwrap();
+    let layout = rg_layout::Layouter::new().layout(
+        &resolved,
+        theme,
+        rg_model::PageSize::A4,
+        &rg_layout::LayoutOptions::for_resume(&resolved),
+    );
+    plain_text(&layout.document)
+}
+
+#[test]
+fn dates_read_in_the_plain_text_in_every_date_style_and_language() {
+    use rg_model::DateStyle::{IsoNumeric, LongMonth, ShortMonth, SlashNumeric};
+    let expected = [
+        (
+            ShortMonth,
+            "en",
+            "Mar 2021 - Present",
+            "Jun 2018 - Feb 2021",
+        ),
+        (
+            LongMonth,
+            "en",
+            "March 2021 - Present",
+            "June 2018 - February 2021",
+        ),
+        (SlashNumeric, "en", "03/2021 - Present", "06/2018 - 02/2021"),
+        (IsoNumeric, "en", "2021-03 - Present", "2018-06 - 2021-02"),
+        (
+            ShortMonth,
+            "de",
+            "M\u{e4}r 2021 - heute",
+            "Jun 2018 - Feb 2021",
+        ),
+        (
+            LongMonth,
+            "de",
+            "M\u{e4}rz 2021 - heute",
+            "Juni 2018 - Februar 2021",
+        ),
+        (SlashNumeric, "de", "03/2021 - heute", "06/2018 - 02/2021"),
+        (IsoNumeric, "de", "2021-03 - heute", "2018-06 - 2021-02"),
+    ];
+    for (style, lang, current, previous) in expected {
+        let text = text_with_date_style(lang, style);
+        assert!(
+            text.contains(&format!("Northwind Logistics | {current}\n")),
+            "{style:?} {lang}: {text}"
+        );
+        assert!(
+            text.contains(&format!("Clinic Labs | {previous}\n")),
+            "{style:?} {lang}: {text}"
+        );
+    }
+}

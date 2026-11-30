@@ -3,9 +3,9 @@
 const MAX_SLUG_LEN: usize = 60;
 const FALLBACK: &str = "resume";
 
-/// Names that cannot be used as a file stem: ours (`index.json`) and the ones Windows reserves.
+/// Names that cannot be used as a file stem: ours (`index.json`, `library.json`) and the ones Windows reserves.
 pub(crate) fn is_reserved(slug: &str) -> bool {
-    matches!(slug, "index" | "con" | "prn" | "aux" | "nul")
+    matches!(slug, "index" | "library" | "con" | "prn" | "aux" | "nul")
         || ["com", "lpt"].iter().any(|prefix| {
             slug.strip_prefix(prefix)
                 .is_some_and(|n| matches!(n.as_bytes(), [b'1'..=b'9']))
@@ -86,7 +86,8 @@ mod tests {
 
     #[test]
     fn reserved_stems_are_recognized() {
-        assert!(is_reserved("index") && is_reserved("con") && is_reserved("com3"));
+        assert!(is_reserved("index") && is_reserved("library") && is_reserved("con"));
+        assert!(is_reserved("com3"));
         assert!(!is_reserved("com10") && !is_reserved("data-engineer"));
     }
 

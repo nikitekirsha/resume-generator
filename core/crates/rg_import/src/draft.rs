@@ -5,11 +5,13 @@ use rg_model::{
     SourceKind,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::resolve;
 use crate::review;
 
 /// The kind of thing a row of the review is about.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReviewSection {
     /// The person's name.
     Name,
@@ -29,7 +31,7 @@ pub enum ReviewSection {
 }
 
 /// Whether a row needs the user's attention.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReviewStatus {
     /// Read with confidence.
     Ok,
@@ -38,7 +40,7 @@ pub enum ReviewStatus {
 }
 
 /// One row of "Review what we found".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReviewItem {
     /// What the row is about.
     pub section: ReviewSection,
@@ -51,11 +53,11 @@ pub struct ReviewItem {
 }
 
 /// Identifies a doubt within one draft.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DoubtId(pub u32);
 
 /// What a doubt points at.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DoubtTarget {
     /// The resume as a whole (a line that fits nowhere).
     Resume,
@@ -66,7 +68,7 @@ pub enum DoubtTarget {
 }
 
 /// What kind of doubt it is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DoubtKind {
     /// A date written with a two-digit year or in a form that can be read two ways.
     AmbiguousDate,
@@ -83,7 +85,7 @@ pub enum DoubtKind {
 }
 
 /// A skill group proposed for a list of skills.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkillGrouping {
     /// The label of the group.
     pub label: String,
@@ -93,7 +95,7 @@ pub struct SkillGrouping {
 
 /// How a doubt is settled. A suggestion is a resolution the importer proposes; the user may
 /// confirm it or pass an edited one.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Resolution {
     /// Set the dates of an entry.
     SetDates {
@@ -128,7 +130,7 @@ pub enum Resolution {
 }
 
 /// Something the importer is not sure about.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Doubt {
     /// Identifies the doubt for [`ImportDraft::resolve`].
     pub id: DoubtId,
@@ -153,7 +155,7 @@ impl Doubt {
 }
 
 /// Counts for the interface and for tests.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportStats {
     /// Pages of a PDF.
     pub pages: Option<usize>,
@@ -172,13 +174,15 @@ pub struct ImportStats {
 }
 
 /// The file the resume was imported from, for the store to keep next to the resume.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OriginalFile {
     /// What the file is.
     pub kind: SourceKind,
     /// The name to store it under in the resume's asset folder (`original.pdf`).
     pub file_name: String,
-    /// The bytes.
+    /// The bytes. Not part of the serialized form: a stored draft keeps them in a file of
+    /// their own.
+    #[serde(skip)]
     pub bytes: Vec<u8>,
 }
 
@@ -201,7 +205,7 @@ pub enum ResolveError {
 /// `resume` is valid (`rg_model::validate` reports nothing) and has one version, "Main", that
 /// includes everything. `review` lists the name, headline, contacts and every section with a
 /// summary and a status; `notes` holds the lines that fit nowhere.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ImportDraft {
     /// The resume.
     pub resume: Resume,

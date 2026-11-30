@@ -71,6 +71,24 @@ pub enum SessionError {
     /// The document could not be turned into JSON.
     #[error("cannot serialize the resume: {0}")]
     Json(#[from] serde_json::Error),
+    /// A source could not be read into a draft: a scan without a text layer, an unreadable or
+    /// unsupported file, a text without words.
+    #[error(transparent)]
+    Import(#[from] rg_import::ImportError),
+    /// A doubt of a pending import could not be settled.
+    #[error(transparent)]
+    Resolve(#[from] rg_import::ResolveError),
+    /// There is no pending import with this id.
+    #[error("no pending import {0}")]
+    UnknownImport(NodeId),
+    /// The files of a pending import cannot be read; it can still be discarded.
+    #[error("the pending import {id} is damaged: {reason}")]
+    DamagedImport {
+        /// The draft.
+        id: NodeId,
+        /// What is wrong, for display and logs.
+        reason: String,
+    },
 }
 
 /// Result of the session layer.

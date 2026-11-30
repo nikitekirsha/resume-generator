@@ -14,6 +14,7 @@ phonenumber.workspace = true
 quick-xml.workspace = true
 rg_model = { path = "../rg_model" }
 rg_store = { path = "../rg_store" }
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 zip.workspace = true

@@ -85,6 +85,16 @@ impl Session {
         }
     }
 
+    /// How PDFs are written and named according to the settings of the workspace: the template,
+    /// structured data and clickable links.
+    pub fn export_options(&self) -> ExportOptions {
+        self.shared
+            .settings
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .export_options()
+    }
+
     /// The name a person sees in the save dialog for the PDF of the open version.
     pub fn pdf_file_name(&self, options: &ExportOptions) -> String {
         let version = self.resume.version(&self.version).map(|v| v.name.as_str());

@@ -10,7 +10,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Writes `bytes` to `dir/name` so that readers see either the old file or the complete new one:
 /// a temporary file in the same folder is written and fsynced, renamed over the target, and the
 /// folder is fsynced (on Unix). On failure the temporary file is removed.
-pub(crate) fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+pub fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let temp = dir.join(format!(".{name}.{}-{counter}.tmp", std::process::id()));
     let result = write_synced(&temp, bytes).and_then(|()| fs::rename(&temp, dir.join(name)));

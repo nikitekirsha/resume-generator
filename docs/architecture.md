@@ -396,8 +396,14 @@ counter of the paste dialog.
   crate, changeable in Settings) and passed to `rg_store::Store::open`. Layout:
   `<slug>.json` (one file per resume, named after it, for example `data-engineer.json`),
   `assets/<resume id>/` (photo, kept original), `history/<resume id>/` (snapshots),
-  `trash/<resume id>/`, `index.json` (resume id to file name, rebuilt by scanning).
-  `settings.json` is not part of the store.
+  `trash/<resume id>/`, `index.json` (resume id to file name, rebuilt by scanning),
+  `library.json` (per resume: archived, last opened, what it was imported from; stale ids are
+  dropped when the library is read; written by the session layer), `imports/<draft id>/`
+  (pending imports: `draft.json` and the original bytes; not resumes, not in `index.json`).
+  `settings.json` is not part of the store: the caller gives its path (the application-support
+  folder). It is typed and versioned; a missing or unknown field never fails the load, a wrong
+  value falls back for that field, a damaged file loads as defaults and is renamed aside as
+  `settings-damaged-<timestamp>.json`.
 - Each resume file carries `schema_version`; migrations are pure functions on the JSON value
   (`rg_store::migrate`), tested on fixtures.
 - Autosave: changes are written within one second, atomically (temporary file, fsync, rename).
@@ -408,7 +414,12 @@ counter of the paste dialog.
   store refuses and returns the disk copy, and the copy the user does not keep goes to history.
 - History snapshots are full documents, gzip-compressed, kept 90 days. Restoring over a damaged
   file keeps its bytes in the history folder for the same period. Trash keeps resumes 30 days.
-- Backups are ZIP files of the data folder (without the trash) in a folder the user chooses.
+- Backups are ZIP files of the data folder (without the trash; pending imports included) in a
+  folder the user chooses, named `Resume Generator backup <date time>.zip`; retention deletes only
+  files with that name pattern. Restoring adds the resumes the library lacks and replaces the ones
+  that differ after snapshotting their current state. Moving the data folder copies into an empty
+  folder, verifies every file and every resume, and only then removes the old files; a folder that
+  already holds a library is reported, not touched.
 - Autosave timing, the file watcher and the save status live in the session layer; `rg_store`
   only reads and writes.
 
@@ -533,6 +544,16 @@ forwards calls, and everything here is tested with temp folders and a test clock
   the state before it ("5 of 6 changes from Claude Code") only after the whole group is known to
   apply. Restoring a state is the ops that replace the content, so it is one undo step; the state
   it replaces is snapshotted first.
+- **Settings, library state and pending imports.** `Settings` (General defaults for new resumes,
+  Editing, Export, Import, Storage, Agents, Keyboard, onboarding) feed `ExportOptions`, new
+  blank and imported resumes (paper size, theme, date style) and the backup schedule
+  (`backup_due`). The library lists resumes with `archived`, `last_opened` and `source`, then
+  pending imports ("needs review"), then damaged files; `library_view(filter, query)` gives the
+  sidebar's lists (All, Recent in 14 days, Archived), counts and a case- and
+  diacritics-insensitive search. `read_import` saves a draft with its doubts in the data folder;
+  `resolve_doubt`, `create_from_import` (unsettled doubts take their suggestion) and
+  `discard_import` finish it. `thumbnail` renders the first page with `rg_raster`, cached by file
+  revision and width.
 - **Autosave** is a state machine driven by the caller's clock. A change makes the document dirty;
   a save is due when the last change is 300 ms old or the first unsaved one is 1 s old. `begin_save`
   hands out a `SaveJob` that can run on another thread, `finish_save` takes its report; the

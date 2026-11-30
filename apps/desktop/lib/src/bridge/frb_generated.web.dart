@@ -9,11 +9,14 @@
 import 'api/editing.dart';
 import 'api/error.dart';
 import 'api/glyphs.dart';
+import 'api/import.dart';
 import 'api/inspector.dart';
 import 'api/inspector_actions.dart';
 import 'api/library.dart';
 import 'api/on_page.dart';
 import 'api/session.dart';
+import 'api/settings.dart';
+import 'api/storage.dart';
 import 'api/versions.dart';
 import 'api/views.dart';
 import 'dart:async';
@@ -36,6 +39,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ResumeSessionPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession;
+
+  @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
   Library
@@ -62,6 +68,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
+
+  @protected
   Library
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     dynamic raw,
@@ -74,10 +83,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<ImportProgressView>
+  dco_decode_StreamSink_import_progress_view_Sse(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
   AccentView dco_decode_accent_view(dynamic raw);
+
+  @protected
+  AgentModeView dco_decode_agent_mode_view(dynamic raw);
+
+  @protected
+  AgentSettingsView dco_decode_agent_settings_view(dynamic raw);
+
+  @protected
+  BackupFrequencyView dco_decode_backup_frequency_view(dynamic raw);
+
+  @protected
+  BackupView dco_decode_backup_view(dynamic raw);
 
   @protected
   BlockKindView dco_decode_block_kind_view(dynamic raw);
@@ -118,6 +143,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateDraftView dco_decode_box_autoadd_date_draft_view(dynamic raw);
 
   @protected
+  DateRangeView dco_decode_box_autoadd_date_range_view(dynamic raw);
+
+  @protected
   DensityView dco_decode_box_autoadd_density_view(dynamic raw);
 
   @protected
@@ -131,6 +159,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HeadingChoiceView dco_decode_box_autoadd_heading_choice_view(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  ImportSourceKindView dco_decode_box_autoadd_import_source_kind_view(
+    dynamic raw,
+  );
 
   @protected
   KeywordMatchView dco_decode_box_autoadd_keyword_match_view(dynamic raw);
@@ -149,6 +185,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SectionInfoView dco_decode_box_autoadd_section_info_view(dynamic raw);
+
+  @protected
+  SectionKindView dco_decode_box_autoadd_section_kind_view(dynamic raw);
+
+  @protected
+  SettingsView dco_decode_box_autoadd_settings_view(dynamic raw);
 
   @protected
   TagLineView dco_decode_box_autoadd_tag_line_view(dynamic raw);
@@ -220,6 +262,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateFieldView dco_decode_date_field_view(dynamic raw);
 
   @protected
+  DateRangeView dco_decode_date_range_view(dynamic raw);
+
+  @protected
+  DateStyleView dco_decode_date_style_view(dynamic raw);
+
+  @protected
   DensityView dco_decode_density_view(dynamic raw);
 
   @protected
@@ -232,10 +280,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DiffSummaryView dco_decode_diff_summary_view(dynamic raw);
 
   @protected
+  DoubtKindView dco_decode_doubt_kind_view(dynamic raw);
+
+  @protected
+  DoubtView dco_decode_doubt_view(dynamic raw);
+
+  @protected
   EditableFieldView dco_decode_editable_field_view(dynamic raw);
 
   @protected
+  EditingSettingsView dco_decode_editing_settings_view(dynamic raw);
+
+  @protected
   EntryDatesView dco_decode_entry_dates_view(dynamic raw);
+
+  @protected
+  ExportSettingsView dco_decode_export_settings_view(dynamic raw);
 
   @protected
   ExportedPdfView dco_decode_exported_pdf_view(dynamic raw);
@@ -251,6 +311,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FlushOutcome dco_decode_flush_outcome(dynamic raw);
+
+  @protected
+  GeneralSettingsView dco_decode_general_settings_view(dynamic raw);
 
   @protected
   GlyphOutline dco_decode_glyph_outline(dynamic raw);
@@ -271,6 +334,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  ImportProgressView dco_decode_import_progress_view(dynamic raw);
+
+  @protected
+  ImportSettingsView dco_decode_import_settings_view(dynamic raw);
+
+  @protected
+  ImportSourceKindView dco_decode_import_source_kind_view(dynamic raw);
+
+  @protected
+  ImportStepView dco_decode_import_step_view(dynamic raw);
+
+  @protected
   IncludedNodeView dco_decode_included_node_view(dynamic raw);
 
   @protected
@@ -289,6 +364,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryEntry dco_decode_library_entry(dynamic raw);
 
   @protected
+  LibraryFilterView dco_decode_library_filter_view(dynamic raw);
+
+  @protected
+  LibraryListing dco_decode_library_listing(dynamic raw);
+
+  @protected
   LibraryVersion dco_decode_library_version(dynamic raw);
 
   @protected
@@ -299,6 +380,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ColumnView> dco_decode_list_column_view(dynamic raw);
+
+  @protected
+  List<DoubtView> dco_decode_list_doubt_view(dynamic raw);
 
   @protected
   List<FindingView> dco_decode_list_finding_view(dynamic raw);
@@ -337,7 +421,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
+  List<RestoredResumeView> dco_decode_list_restored_resume_view(dynamic raw);
+
+  @protected
+  List<ReviewRowView> dco_decode_list_review_row_view(dynamic raw);
+
+  @protected
   List<SectionRowView> dco_decode_list_section_row_view(dynamic raw);
+
+  @protected
+  List<SkillGroupingView> dco_decode_list_skill_grouping_view(dynamic raw);
 
   @protected
   List<SnapshotView> dco_decode_list_snapshot_view(dynamic raw);
@@ -352,12 +448,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ThemeOption> dco_decode_list_theme_option(dynamic raw);
 
   @protected
+  List<TrashedEntry> dco_decode_list_trashed_entry(dynamic raw);
+
+  @protected
   List<UntranslatedTextView> dco_decode_list_untranslated_text_view(
     dynamic raw,
   );
 
   @protected
   List<VersionRowView> dco_decode_list_version_row_view(dynamic raw);
+
+  @protected
+  LoadedSettingsView dco_decode_loaded_settings_view(dynamic raw);
+
+  @protected
+  MoveOutcomeView dco_decode_move_outcome_view(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -384,6 +489,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateDraftView? dco_decode_opt_box_autoadd_date_draft_view(dynamic raw);
 
   @protected
+  DateRangeView? dco_decode_opt_box_autoadd_date_range_view(dynamic raw);
+
+  @protected
   DensityView? dco_decode_opt_box_autoadd_density_view(dynamic raw);
 
   @protected
@@ -396,6 +504,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HeadingChoiceView? dco_decode_opt_box_autoadd_heading_choice_view(
+    dynamic raw,
+  );
+
+  @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  ImportSourceKindView? dco_decode_opt_box_autoadd_import_source_kind_view(
     dynamic raw,
   );
 
@@ -416,6 +532,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SectionInfoView? dco_decode_opt_box_autoadd_section_info_view(dynamic raw);
+
+  @protected
+  SectionKindView? dco_decode_opt_box_autoadd_section_kind_view(dynamic raw);
 
   @protected
   TagLineView? dco_decode_opt_box_autoadd_tag_line_view(dynamic raw);
@@ -457,10 +576,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PartialDateView dco_decode_partial_date_view(dynamic raw);
 
   @protected
+  PendingImportView dco_decode_pending_import_view(dynamic raw);
+
+  @protected
   PhoneInputView dco_decode_phone_input_view(dynamic raw);
 
   @protected
+  (String, String) dco_decode_record_string_string(dynamic raw);
+
+  @protected
   RectView dco_decode_rect_view(dynamic raw);
+
+  @protected
+  RestoreView dco_decode_restore_view(dynamic raw);
+
+  @protected
+  RestoredResumeView dco_decode_restored_resume_view(dynamic raw);
+
+  @protected
+  ReviewRowKindView dco_decode_review_row_kind_view(dynamic raw);
+
+  @protected
+  ReviewRowView dco_decode_review_row_view(dynamic raw);
 
   @protected
   SaveState dco_decode_save_state(dynamic raw);
@@ -478,6 +615,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SectionRowView dco_decode_section_row_view(dynamic raw);
 
   @protected
+  SettingsView dco_decode_settings_view(dynamic raw);
+
+  @protected
+  SkillGroupingView dco_decode_skill_grouping_view(dynamic raw);
+
+  @protected
   SnapshotReasonView dco_decode_snapshot_reason_view(dynamic raw);
 
   @protected
@@ -488,6 +631,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusBarView dco_decode_status_bar_view(dynamic raw);
+
+  @protected
+  StorageSettingsView dco_decode_storage_settings_view(dynamic raw);
+
+  @protected
+  StorageStatsView dco_decode_storage_stats_view(dynamic raw);
 
   @protected
   SuggestionView dco_decode_suggestion_view(dynamic raw);
@@ -509,6 +658,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ThemeOption dco_decode_theme_option(dynamic raw);
+
+  @protected
+  TrashedEntry dco_decode_trashed_entry(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -541,6 +693,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VersionStartView dco_decode_version_start_view(dynamic raw);
 
   @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
+
+  @protected
   Library
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     SseDeserializer deserializer,
@@ -565,6 +720,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Library
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     SseDeserializer deserializer,
@@ -577,10 +737,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<ImportProgressView>
+  sse_decode_StreamSink_import_progress_view_Sse(SseDeserializer deserializer);
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
   AccentView sse_decode_accent_view(SseDeserializer deserializer);
+
+  @protected
+  AgentModeView sse_decode_agent_mode_view(SseDeserializer deserializer);
+
+  @protected
+  AgentSettingsView sse_decode_agent_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BackupFrequencyView sse_decode_backup_frequency_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BackupView sse_decode_backup_view(SseDeserializer deserializer);
 
   @protected
   BlockKindView sse_decode_block_kind_view(SseDeserializer deserializer);
@@ -627,6 +807,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DateRangeView sse_decode_box_autoadd_date_range_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DensityView sse_decode_box_autoadd_density_view(SseDeserializer deserializer);
 
   @protected
@@ -644,6 +829,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HeadingChoiceView sse_decode_box_autoadd_heading_choice_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  ImportSourceKindView sse_decode_box_autoadd_import_source_kind_view(
     SseDeserializer deserializer,
   );
 
@@ -674,6 +867,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SectionInfoView sse_decode_box_autoadd_section_info_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SectionKindView sse_decode_box_autoadd_section_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SettingsView sse_decode_box_autoadd_settings_view(
     SseDeserializer deserializer,
   );
 
@@ -761,6 +964,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateFieldView sse_decode_date_field_view(SseDeserializer deserializer);
 
   @protected
+  DateRangeView sse_decode_date_range_view(SseDeserializer deserializer);
+
+  @protected
+  DateStyleView sse_decode_date_style_view(SseDeserializer deserializer);
+
+  @protected
   DensityView sse_decode_density_view(SseDeserializer deserializer);
 
   @protected
@@ -773,12 +982,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DiffSummaryView sse_decode_diff_summary_view(SseDeserializer deserializer);
 
   @protected
+  DoubtKindView sse_decode_doubt_kind_view(SseDeserializer deserializer);
+
+  @protected
+  DoubtView sse_decode_doubt_view(SseDeserializer deserializer);
+
+  @protected
   EditableFieldView sse_decode_editable_field_view(
     SseDeserializer deserializer,
   );
 
   @protected
+  EditingSettingsView sse_decode_editing_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   EntryDatesView sse_decode_entry_dates_view(SseDeserializer deserializer);
+
+  @protected
+  ExportSettingsView sse_decode_export_settings_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ExportedPdfView sse_decode_exported_pdf_view(SseDeserializer deserializer);
@@ -794,6 +1019,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FlushOutcome sse_decode_flush_outcome(SseDeserializer deserializer);
+
+  @protected
+  GeneralSettingsView sse_decode_general_settings_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   GlyphOutline sse_decode_glyph_outline(SseDeserializer deserializer);
@@ -818,6 +1048,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  ImportProgressView sse_decode_import_progress_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportSettingsView sse_decode_import_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportSourceKindView sse_decode_import_source_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ImportStepView sse_decode_import_step_view(SseDeserializer deserializer);
+
+  @protected
   IncludedNodeView sse_decode_included_node_view(SseDeserializer deserializer);
 
   @protected
@@ -836,6 +1084,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LibraryEntry sse_decode_library_entry(SseDeserializer deserializer);
 
   @protected
+  LibraryFilterView sse_decode_library_filter_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LibraryListing sse_decode_library_listing(SseDeserializer deserializer);
+
+  @protected
   LibraryVersion sse_decode_library_version(SseDeserializer deserializer);
 
   @protected
@@ -846,6 +1102,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ColumnView> sse_decode_list_column_view(SseDeserializer deserializer);
+
+  @protected
+  List<DoubtView> sse_decode_list_doubt_view(SseDeserializer deserializer);
 
   @protected
   List<FindingView> sse_decode_list_finding_view(SseDeserializer deserializer);
@@ -902,7 +1161,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<RestoredResumeView> sse_decode_list_restored_resume_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ReviewRowView> sse_decode_list_review_row_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<SectionRowView> sse_decode_list_section_row_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SkillGroupingView> sse_decode_list_skill_grouping_view(
     SseDeserializer deserializer,
   );
 
@@ -923,6 +1202,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ThemeOption> sse_decode_list_theme_option(SseDeserializer deserializer);
 
   @protected
+  List<TrashedEntry> sse_decode_list_trashed_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<UntranslatedTextView> sse_decode_list_untranslated_text_view(
     SseDeserializer deserializer,
   );
@@ -931,6 +1215,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VersionRowView> sse_decode_list_version_row_view(
     SseDeserializer deserializer,
   );
+
+  @protected
+  LoadedSettingsView sse_decode_loaded_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  MoveOutcomeView sse_decode_move_outcome_view(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -969,6 +1261,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  DateRangeView? sse_decode_opt_box_autoadd_date_range_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DensityView? sse_decode_opt_box_autoadd_density_view(
     SseDeserializer deserializer,
   );
@@ -983,6 +1280,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HeadingChoiceView? sse_decode_opt_box_autoadd_heading_choice_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  ImportSourceKindView? sse_decode_opt_box_autoadd_import_source_kind_view(
     SseDeserializer deserializer,
   );
 
@@ -1013,6 +1318,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SectionInfoView? sse_decode_opt_box_autoadd_section_info_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SectionKindView? sse_decode_opt_box_autoadd_section_kind_view(
     SseDeserializer deserializer,
   );
 
@@ -1064,10 +1374,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PartialDateView sse_decode_partial_date_view(SseDeserializer deserializer);
 
   @protected
+  PendingImportView sse_decode_pending_import_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PhoneInputView sse_decode_phone_input_view(SseDeserializer deserializer);
 
   @protected
+  (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RectView sse_decode_rect_view(SseDeserializer deserializer);
+
+  @protected
+  RestoreView sse_decode_restore_view(SseDeserializer deserializer);
+
+  @protected
+  RestoredResumeView sse_decode_restored_resume_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewRowKindView sse_decode_review_row_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ReviewRowView sse_decode_review_row_view(SseDeserializer deserializer);
 
   @protected
   SaveState sse_decode_save_state(SseDeserializer deserializer);
@@ -1085,6 +1421,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SectionRowView sse_decode_section_row_view(SseDeserializer deserializer);
 
   @protected
+  SettingsView sse_decode_settings_view(SseDeserializer deserializer);
+
+  @protected
+  SkillGroupingView sse_decode_skill_grouping_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SnapshotReasonView sse_decode_snapshot_reason_view(
     SseDeserializer deserializer,
   );
@@ -1097,6 +1441,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   StatusBarView sse_decode_status_bar_view(SseDeserializer deserializer);
+
+  @protected
+  StorageSettingsView sse_decode_storage_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  StorageStatsView sse_decode_storage_stats_view(SseDeserializer deserializer);
 
   @protected
   SuggestionView sse_decode_suggestion_view(SseDeserializer deserializer);
@@ -1118,6 +1470,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ThemeOption sse_decode_theme_option(SseDeserializer deserializer);
+
+  @protected
+  TrashedEntry sse_decode_trashed_entry(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -1152,6 +1507,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VersionStartView sse_decode_version_start_view(SseDeserializer deserializer);
 
   @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     Library self,
@@ -1180,6 +1541,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_Map_String_String_None(
+    Map<String, String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     Library self,
@@ -1194,10 +1561,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_import_progress_view_Sse(
+    RustStreamSink<ImportProgressView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
   void sse_encode_accent_view(AccentView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_mode_view(AgentModeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_settings_view(
+    AgentSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_backup_frequency_view(
+    BackupFrequencyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_backup_view(BackupView self, SseSerializer serializer);
 
   @protected
   void sse_encode_block_kind_view(BlockKindView self, SseSerializer serializer);
@@ -1260,6 +1651,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_date_range_view(
+    DateRangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_density_view(
     DensityView self,
     SseSerializer serializer,
@@ -1283,6 +1680,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_heading_choice_view(
     HeadingChoiceView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_import_source_kind_view(
+    ImportSourceKindView self,
     SseSerializer serializer,
   );
 
@@ -1319,6 +1728,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_section_info_view(
     SectionInfoView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_section_kind_view(
+    SectionKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_settings_view(
+    SettingsView self,
     SseSerializer serializer,
   );
 
@@ -1425,6 +1846,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_date_field_view(DateFieldView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_date_range_view(DateRangeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_date_style_view(DateStyleView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_density_view(DensityView self, SseSerializer serializer);
 
   @protected
@@ -1443,14 +1870,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_doubt_kind_view(DoubtKindView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_doubt_view(DoubtView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_editable_field_view(
     EditableFieldView self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_editing_settings_view(
+    EditingSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_entry_dates_view(
     EntryDatesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_export_settings_view(
+    ExportSettingsView self,
     SseSerializer serializer,
   );
 
@@ -1471,6 +1916,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_flush_outcome(FlushOutcome self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_general_settings_view(
+    GeneralSettingsView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_glyph_outline(GlyphOutline self, SseSerializer serializer);
@@ -1495,6 +1946,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_progress_view(
+    ImportProgressView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_settings_view(
+    ImportSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_source_kind_view(
+    ImportSourceKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_import_step_view(
+    ImportStepView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_included_node_view(
@@ -1527,6 +2002,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_library_entry(LibraryEntry self, SseSerializer serializer);
 
   @protected
+  void sse_encode_library_filter_view(
+    LibraryFilterView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_library_listing(
+    LibraryListing self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_library_version(
     LibraryVersion self,
     SseSerializer serializer,
@@ -1541,6 +2028,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_column_view(
     List<ColumnView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_doubt_view(
+    List<DoubtView> self,
     SseSerializer serializer,
   );
 
@@ -1617,8 +2110,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_record_string_string(
+    List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_restored_resume_view(
+    List<RestoredResumeView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_review_row_view(
+    List<ReviewRowView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_section_row_view(
     List<SectionRowView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_skill_grouping_view(
+    List<SkillGroupingView> self,
     SseSerializer serializer,
   );
 
@@ -1644,6 +2161,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_trashed_entry(
+    List<TrashedEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_untranslated_text_view(
     List<UntranslatedTextView> self,
     SseSerializer serializer,
@@ -1652,6 +2175,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_version_row_view(
     List<VersionRowView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_loaded_settings_view(
+    LoadedSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_move_outcome_view(
+    MoveOutcomeView self,
     SseSerializer serializer,
   );
 
@@ -1698,6 +2233,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_date_range_view(
+    DateRangeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_density_view(
     DensityView? self,
     SseSerializer serializer,
@@ -1715,6 +2256,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_heading_choice_view(
     HeadingChoiceView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_import_source_kind_view(
+    ImportSourceKindView? self,
     SseSerializer serializer,
   );
 
@@ -1751,6 +2304,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_section_info_view(
     SectionInfoView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_section_kind_view(
+    SectionKindView? self,
     SseSerializer serializer,
   );
 
@@ -1812,13 +2371,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_pending_import_view(
+    PendingImportView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_phone_input_view(
     PhoneInputView self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_record_string_string(
+    (String, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_rect_view(RectView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_restore_view(RestoreView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_restored_resume_view(
+    RestoredResumeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_review_row_kind_view(
+    ReviewRowKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_review_row_view(ReviewRowView self, SseSerializer serializer);
 
   @protected
   void sse_encode_save_state(SaveState self, SseSerializer serializer);
@@ -1848,6 +2437,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_settings_view(SettingsView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_skill_grouping_view(
+    SkillGroupingView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_snapshot_reason_view(
     SnapshotReasonView self,
     SseSerializer serializer,
@@ -1864,6 +2462,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_status_bar_view(StatusBarView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_storage_settings_view(
+    StorageSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_storage_stats_view(
+    StorageStatsView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_suggestion_view(
@@ -1891,6 +2501,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_theme_option(ThemeOption self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_trashed_entry(TrashedEntry self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

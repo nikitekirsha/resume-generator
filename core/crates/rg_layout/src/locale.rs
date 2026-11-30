@@ -1,6 +1,6 @@
 //! The strings layout generates itself: default section titles, month names, "Present".
 
-use rg_model::{DateEnd, DateRange, LangTag, PartialDate, SectionKind};
+use rg_model::{DateEnd, DateRange, DateStyle, LangTag, PartialDate, SectionKind};
 
 /// A language layout has strings for.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -85,21 +85,81 @@ impl Language {
             .unwrap_or_default()
     }
 
-    /// A date as printed: "Mar 2021" or "2021".
-    pub fn format_date(self, date: PartialDate) -> String {
-        match date.month {
-            Some(month) => format!("{} {}", self.month(month), date.year),
-            None => date.year.to_string(),
+    fn long_month(self, month: u8) -> &'static str {
+        const EN: [&str; 12] = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ];
+        const DE: [&str; 12] = [
+            "Januar",
+            "Februar",
+            "M\u{e4}rz",
+            "April",
+            "Mai",
+            "Juni",
+            "Juli",
+            "August",
+            "September",
+            "Oktober",
+            "November",
+            "Dezember",
+        ];
+        const RU: [&str; 12] = [
+            "январь",
+            "февраль",
+            "март",
+            "апрель",
+            "май",
+            "июнь",
+            "июль",
+            "август",
+            "сентябрь",
+            "октябрь",
+            "ноябрь",
+            "декабрь",
+        ];
+        let names = match self {
+            Self::En => &EN,
+            Self::De => &DE,
+            Self::Ru => &RU,
+        };
+        names
+            .get(usize::from(month.saturating_sub(1)))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// A date as printed in `style`: "Mar 2021", "March 2021", "03/2021", "2021-03"; a date
+    /// without a month is the year in every style.
+    pub fn format_date(self, date: PartialDate, style: DateStyle) -> String {
+        let Some(month) = date.month else {
+            return date.year.to_string();
+        };
+        match style {
+            DateStyle::ShortMonth => format!("{} {}", self.month(month), date.year),
+            DateStyle::LongMonth => format!("{} {}", self.long_month(month), date.year),
+            DateStyle::SlashNumeric => format!("{month:02}/{}", date.year),
+            DateStyle::IsoNumeric => format!("{}-{month:02}", date.year),
         }
     }
 
-    /// The dates of an entry as printed ("Mar 2021 – Present", "2012 – 2016"); empty when the
+    /// The dates of an entry as printed in `style` ("Mar 2021 – Present", "2012 – 2016"); empty when the
     /// entry has none.
-    pub fn format_range(self, range: &DateRange) -> String {
-        let start = range.start.map(|d| self.format_date(d));
+    pub fn format_range(self, range: &DateRange, style: DateStyle) -> String {
+        let start = range.start.map(|d| self.format_date(d, style));
         let end = match range.end {
             DateEnd::None => None,
-            DateEnd::Date(date) => Some(self.format_date(date)),
+            DateEnd::Date(date) => Some(self.format_date(date, style)),
             DateEnd::Present => Some(self.present().to_owned()),
         };
         match (start, end) {
@@ -133,16 +193,25 @@ mod tests {
             end: DateEnd::Present,
         };
         assert_eq!(
-            Language::En.format_range(&range),
+            Language::En.format_range(&range, DateStyle::ShortMonth),
             "Mar 2021 \u{2013} Present"
         );
-        assert_eq!(Language::De.format_range(&range), "Mär 2021 \u{2013} heute");
-        assert_eq!(Language::Ru.format_range(&range), "мар 2021 \u{2013} н. в.");
+        assert_eq!(
+            Language::De.format_range(&range, DateStyle::ShortMonth),
+            "Mär 2021 \u{2013} heute"
+        );
+        assert_eq!(
+            Language::Ru.format_range(&range, DateStyle::ShortMonth),
+            "мар 2021 \u{2013} н. в."
+        );
         let years = DateRange {
             start: Some(date(2012, None)),
             end: DateEnd::Date(date(2016, None)),
         };
-        assert_eq!(Language::En.format_range(&years), "2012 \u{2013} 2016");
+        assert_eq!(
+            Language::En.format_range(&years, DateStyle::ShortMonth),
+            "2012 \u{2013} 2016"
+        );
     }
 
     #[test]
@@ -151,13 +220,69 @@ mod tests {
             start: Some(date(2020, Some(1))),
             end: DateEnd::None,
         };
-        assert_eq!(Language::En.format_range(&only_start), "Jan 2020");
+        assert_eq!(
+            Language::En.format_range(&only_start, DateStyle::ShortMonth),
+            "Jan 2020"
+        );
         let only_end = DateRange {
             start: None,
             end: DateEnd::Date(date(2016, None)),
         };
-        assert_eq!(Language::En.format_range(&only_end), "2016");
-        assert_eq!(Language::En.format_range(&DateRange::default()), "");
+        assert_eq!(
+            Language::En.format_range(&only_end, DateStyle::ShortMonth),
+            "2016"
+        );
+        assert_eq!(
+            Language::En.format_range(&DateRange::default(), DateStyle::ShortMonth),
+            ""
+        );
+    }
+
+    #[test]
+    fn every_date_style_prints_months_in_english_and_german() {
+        let march = date(2021, Some(3));
+        let expected = [
+            (DateStyle::ShortMonth, "Mar 2021", "M\u{e4}r 2021"),
+            (DateStyle::LongMonth, "March 2021", "M\u{e4}rz 2021"),
+            (DateStyle::SlashNumeric, "03/2021", "03/2021"),
+            (DateStyle::IsoNumeric, "2021-03", "2021-03"),
+        ];
+        for (style, english, german) in expected {
+            assert_eq!(Language::En.format_date(march, style), english);
+            assert_eq!(Language::De.format_date(march, style), german);
+        }
+        assert_eq!(
+            Language::Ru.format_date(march, DateStyle::LongMonth),
+            "март 2021"
+        );
+    }
+
+    #[test]
+    fn a_year_without_a_month_is_the_year_in_every_style() {
+        for style in [
+            DateStyle::ShortMonth,
+            DateStyle::LongMonth,
+            DateStyle::SlashNumeric,
+            DateStyle::IsoNumeric,
+        ] {
+            assert_eq!(Language::En.format_date(date(2016, None), style), "2016");
+        }
+    }
+
+    #[test]
+    fn numeric_styles_keep_the_open_end_word_of_the_language() {
+        let range = DateRange {
+            start: Some(date(2021, Some(3))),
+            end: DateEnd::Present,
+        };
+        assert_eq!(
+            Language::En.format_range(&range, DateStyle::IsoNumeric),
+            "2021-03 \u{2013} Present"
+        );
+        assert_eq!(
+            Language::De.format_range(&range, DateStyle::SlashNumeric),
+            "03/2021 \u{2013} heute"
+        );
     }
 
     #[test]

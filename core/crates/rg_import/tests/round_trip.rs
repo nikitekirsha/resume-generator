@@ -52,7 +52,7 @@ fn shape(resume: &ResolvedResume, language: Language) -> Vec<String> {
                         e.title.text,
                         e.organization.text,
                         e.place.text,
-                        language.format_range(&e.dates),
+                        language.format_range(&e.dates, rg_model::DateStyle::default()),
                         e.link.clone().unwrap_or_default()
                     ));
                     if !e.description.text.is_empty() {

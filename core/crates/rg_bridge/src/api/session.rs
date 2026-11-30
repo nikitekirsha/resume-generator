@@ -7,7 +7,7 @@ use std::path::Path;
 use rg_model::{FieldRef, LangTag};
 use rg_scene::Point;
 use rg_scene::hit::{TextPosition, caret, hit_test_on_line, selection};
-use rg_session::{Clock, ExportOptions, Intent, NewContent, Session, SystemClock, TextTarget};
+use rg_session::{Clock, Intent, NewContent, Session, SystemClock, TextTarget};
 
 use super::editing::{
     BulletPlacementView, EditableFieldView, PageRectView, TextHitView, TextTargetView, on_page,
@@ -156,8 +156,8 @@ impl ResumeSession {
     /// Writes the PDF of the open version into `folder` under the name the export template
     /// gives it. Fails with kind `NotReady` while the screening check has errors.
     pub fn export_pdf(&self, folder: String) -> Result<ExportedPdfView, BridgeError> {
-        let options = ExportOptions::default();
         let mut session = self.lock()?;
+        let options = session.export_options();
         let file_name = session.pdf_file_name(&options);
         let path = Path::new(&folder).join(&file_name);
         session.export_pdf_to(&path, &options)?;

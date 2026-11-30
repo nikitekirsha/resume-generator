@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use rg_fonts::{FontId, match_face, metrics};
-use rg_model::{FieldRef, ResolvedResume};
+use rg_model::{DateStyle, FieldRef, ResolvedResume};
 use rg_scene::{
     Color, EllipseItem, Glyph, Item, LinkItem, Point, Rect, RectItem, Role, SourceTarget, TextRun,
     TextSource,
@@ -106,6 +106,7 @@ pub(crate) struct Stacking {
 pub(crate) struct Builder<'a> {
     pub theme: &'a Theme,
     pub language: Language,
+    pub date_style: DateStyle,
     pub shaper: &'a mut Shaper,
     pub phones: &'a mut HashMap<String, String>,
     pub flow: Flow,
@@ -120,6 +121,7 @@ impl<'a> Builder<'a> {
     pub fn new(
         theme: &'a Theme,
         language: Language,
+        date_style: DateStyle,
         page_width: f32,
         shaper: &'a mut Shaper,
         phones: &'a mut HashMap<String, String>,
@@ -128,6 +130,7 @@ impl<'a> Builder<'a> {
         Self {
             theme,
             language,
+            date_style,
             shaper,
             phones,
             flow: Flow::default(),
@@ -853,7 +856,15 @@ mod tests {
         let theme = rg_theme::builtin_by_id("standard").unwrap();
         let mut shaper = Shaper::new();
         let mut phones = HashMap::new();
-        let builder = Builder::new(theme, Language::En, 595.0, &mut shaper, &mut phones, None);
+        let builder = Builder::new(
+            theme,
+            Language::En,
+            DateStyle::default(),
+            595.0,
+            &mut shaper,
+            &mut phones,
+            None,
+        );
         let mut rich = Rich::default();
         // A private-use character no bundled font has, and one every font has.
         builder.decor(&mut rich, Face::Body, " \u{E000} ", '\u{E000}', node);

@@ -29,13 +29,19 @@ mod ids;
 mod intent;
 mod job_actions;
 mod languages;
+mod library_state;
+mod library_view;
 mod names;
+mod pending;
 mod pickers;
 mod pipeline;
 mod restore;
 mod save;
 mod session;
+mod settings;
 mod states;
+mod storage;
+mod thumbnail;
 mod time;
 mod tree;
 mod versions;
@@ -56,13 +62,28 @@ pub use intent::{
     TextTarget, VersionStart,
 };
 pub use languages::{LanguageStatus, UntranslatedText};
+pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
+pub use pending::{PendingImport, PendingItem, PendingListing, UNTITLED_IMPORT};
 pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use pipeline::base_theme;
-pub use rg_store::{Clock, SnapshotId, SnapshotInfo, SnapshotReason, SystemClock};
+pub use rg_import::{
+    Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
+    ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,
+};
+pub use rg_store::{
+    BackupRestore, Clock, MoveOutcome, RestoredResume, SnapshotId, SnapshotInfo, SnapshotReason,
+    SystemClock,
+};
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
 pub use session::Session;
+pub use settings::{
+    AgentMode, AgentSettings, BackupFrequency, DEFAULT_KEEP_BACKUPS, DEFAULT_THEME_ID,
+    EditingSettings, ExportSettings, GeneralSettings, ImportSettings, KEEP_BACKUP_CHOICES,
+    KeyboardSettings, LoadedSettings, SETTINGS_VERSION, Settings, StorageSettings,
+};
 pub use states::StatePreview;
+pub use storage::{BackupReport, backup_due};
 pub use views::{
     ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, SectionRow, StatusBar,
     Untranslated, VersionRow,

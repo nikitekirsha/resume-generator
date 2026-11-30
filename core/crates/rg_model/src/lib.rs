@@ -50,6 +50,6 @@ pub use section::{
 pub use text::{Text, count_words};
 pub use validate::{Issue, validate};
 pub use version::{
-    Accent, AccentName, Density, FontChoice, JobChange, JobTarget, PageSize, ThemeRef, Version,
-    VersionDesign, VersionPatch,
+    Accent, AccentName, DateStyle, Density, FontChoice, JobChange, JobTarget, PageSize, ThemeRef,
+    Version, VersionDesign, VersionPatch,
 };

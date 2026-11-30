@@ -65,7 +65,9 @@ Version
                            of header.headline)
   design                   theme, accent (theme default | violet | blue | teal | orange | custom
                            hex), page (A4 | US Letter), density (regular | compact), font
-                           (theme default | family), fit to one page, photo visible
+                           (theme default | family), fit to one page, photo visible,
+                           date style (optional: Mar 2021 | March 2021 | 03/2021 | 2021-03;
+                           absent means Mar 2021, so older files read unchanged)
   job                      optional job post text and ignored keywords
 ```
 

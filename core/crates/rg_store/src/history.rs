@@ -239,7 +239,7 @@ impl Store {
     /// Keeps the bytes of a damaged resume file in its history folder as
     /// `<UTC stamp>-damaged.json` before a restore overwrites it. The copy is not a snapshot: it
     /// is not listed or restored, but nothing the user wrote is lost.
-    fn keep_damaged_bytes(&self, id: &NodeId, file: &str) -> Result<()> {
+    pub(crate) fn keep_damaged_bytes(&self, id: &NodeId, file: &str) -> Result<()> {
         let bytes = self.read_file(file)?;
         let dir = self.history_dir(id);
         fs::create_dir_all(&dir).map_err(StoreError::io(&dir))?;

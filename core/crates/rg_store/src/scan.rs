@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::error::{Result, StoreError};
 use crate::index::{INDEX_FILE, Index};
 use crate::migrate::{MigrateError, migrate};
-use crate::store::Store;
+use crate::store::{LIBRARY_STATE_FILE, Store};
 
 /// What the library shows for one readable resume.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -169,6 +169,7 @@ impl Store {
                 .extension()
                 .is_some_and(|ext| ext == "json")
                 && name != INDEX_FILE
+                && name != LIBRARY_STATE_FILE
                 && !name.starts_with('.')
                 && entry.file_type().is_ok_and(|t| t.is_file());
             if is_resume_file {

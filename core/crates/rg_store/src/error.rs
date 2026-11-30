@@ -86,6 +86,21 @@ pub enum StoreError {
     /// The resume is not in the trash.
     #[error("resume {0} is not in the trash")]
     NotInTrash(NodeId),
+    /// The folder cannot take the data: it is not empty, or it is inside the data folder or
+    /// contains it.
+    #[error("{path}: {reason}", path = path.display())]
+    UnusableFolder {
+        /// The folder.
+        path: PathBuf,
+        /// Why it cannot be used, for display.
+        reason: String,
+    },
+    /// A copy does not match its original; nothing was removed.
+    #[error("the copy of {file} does not match the original")]
+    VerificationFailed {
+        /// Path relative to the data folder.
+        file: String,
+    },
     /// A document could not be turned into JSON.
     #[error("cannot serialize the resume: {0}")]
     Serialize(#[from] serde_json::Error),

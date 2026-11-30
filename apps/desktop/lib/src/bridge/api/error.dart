@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `core`, `invalid_argument`, `session_poisoned`
+// These functions are ignored because they are not marked as `pub`: `core`, `import_unreadable`, `invalid_argument`, `session_poisoned`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Why a call failed. The message is for display; the kind says what to do about it.
@@ -44,4 +44,13 @@ enum BridgeErrorKind {
 
   /// A session was used after a call on it panicked; open the resume again.
   sessionPoisoned,
+
+  /// The PDF has pages but no text layer: it is a scan, and reading pictures is not supported.
+  importNoTextLayer,
+
+  /// The file cannot be read or is not a kind that can be imported; the message says why.
+  importUnreadable,
+
+  /// The source holds no text to build a resume from.
+  importEmpty,
 }

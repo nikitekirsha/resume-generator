@@ -1,20 +1,27 @@
 //! The workspace: the folder of resumes as the start screen sees it.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use jiff::Timestamp;
-use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, Text, Version, validate};
+use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, SourceKind, Text, Version, validate};
 use rg_store::{
-    Clock, HISTORY_RETENTION_DAYS, LibraryEntry, Loaded, RelinkMode, SnapshotId, SnapshotInfo,
-    Store, StoreStats, TRASH_RETENTION_DAYS, TrashedResume,
+    Clock, HISTORY_RETENTION_DAYS, Loaded, RelinkMode, SnapshotId, SnapshotInfo, Store, StoreStats,
+    TRASH_RETENTION_DAYS, TrashedResume,
 };
 
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
+use crate::library_state::ResumeState;
+use crate::pending::PendingItem;
 use crate::pipeline::{SharedLayouter, check_version, layout_version, new_layouter};
 use crate::session::{Session, Shared};
+use crate::settings::Settings;
+use crate::thumbnail::SharedThumbnails;
 use crate::time::SharedClock;
+
+/// The settings the workspace and its sessions read, shared so a change reaches every session.
+pub(crate) type SharedSettings = Arc<RwLock<Settings>>;
 
 /// A version in the library: its name and screening score.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +49,13 @@ pub struct ResumeListing {
     pub size: u64,
     /// The versions, in order.
     pub versions: Vec<VersionListing>,
+    /// Whether the resume is archived.
+    pub archived: bool,
+    /// When the resume was last opened; `None` when it never was.
+    pub last_opened: Option<Timestamp>,
+    /// How the resume came in, when known ("Imported from PDF"): the kept original's kind, or
+    /// what an import remembered.
+    pub source: Option<SourceKind>,
 }
 
 /// One tile of the library.
@@ -49,6 +63,8 @@ pub struct ResumeListing {
 pub enum LibraryItem {
     /// A resume that can be opened.
     Resume(ResumeListing),
+    /// An import waiting for review, or one whose files cannot be read.
+    Pending(PendingItem),
     /// A file that cannot be used. When `id` is known its history can be listed and a saved
     /// state restored with [`Workspace::restore_saved_state`].
     Damaged {
@@ -70,10 +86,14 @@ pub struct CleanUp {
 
 /// The data folder with the resumes in it.
 pub struct Workspace {
-    store: Arc<Store>,
-    clock: Arc<dyn Clock>,
-    ids: SharedIds,
-    layouter: SharedLayouter,
+    pub(crate) store: Arc<Store>,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) ids: SharedIds,
+    pub(crate) layouter: SharedLayouter,
+    pub(crate) settings: SharedSettings,
+    /// Held while `library.json` is read, changed and written.
+    pub(crate) state_lock: Arc<Mutex<()>>,
+    pub(crate) thumbnails: SharedThumbnails,
 }
 
 impl Workspace {
@@ -87,7 +107,28 @@ impl Workspace {
             clock,
             ids: SharedIds::new(RandomIds),
             layouter: new_layouter(),
+            settings: SharedSettings::default(),
+            state_lock: Arc::default(),
+            thumbnails: SharedThumbnails::default(),
         })
+    }
+
+    /// The settings this workspace works with: defaults for new resumes, import and backup
+    /// choices, export options. They start as [`Settings::default`]; the caller loads the
+    /// settings file and passes it to [`Workspace::set_settings`].
+    pub fn settings(&self) -> Settings {
+        self.settings
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Replaces the settings; open sessions see the new export options at their next export.
+    pub fn set_settings(&self, settings: &Settings) {
+        *self
+            .settings
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = settings.normalized();
     }
 
     /// The same workspace with ids from `ids`; tests pass a seeded source.
@@ -101,34 +142,21 @@ impl Workspace {
         self.store.root()
     }
 
-    /// The resumes of the folder, newest first, then the files that cannot be used. Each
-    /// version carries its screening score; scoring lays every version out, so call this off
-    /// the interface thread for a large library.
+    /// Everything in the folder: the resumes, newest first, then the pending imports, then the
+    /// files that cannot be used. Each version carries its screening score; scoring lays every
+    /// version out, so call this off the interface thread for a large library. See
+    /// [`Workspace::library_view`] for the sidebar's lists.
     pub fn library(&self) -> Result<Vec<LibraryItem>> {
-        let now = self.clock.now();
-        let mut resumes = Vec::new();
-        let mut damaged = Vec::new();
-        for entry in self.store.list()? {
-            match entry {
-                LibraryEntry::Resume(summary) => match self.store.load(&summary.id) {
-                    Ok(loaded) => resumes.push(self.listing(&loaded, summary.size, now)),
-                    Err(_) => damaged.push(LibraryItem::Damaged {
-                        file: summary.file,
-                        id: Some(summary.id),
-                    }),
-                },
-                LibraryEntry::Damaged { file, id } => {
-                    damaged.push(LibraryItem::Damaged { file, id });
-                }
-            }
-        }
-        resumes.sort_by(|a, b| (b.modified, &b.id).cmp(&(a.modified, &a.id)));
-        let mut items: Vec<LibraryItem> = resumes.into_iter().map(LibraryItem::Resume).collect();
-        items.extend(damaged);
-        Ok(items)
+        Ok(self.gather(None, "")?.items)
     }
 
-    fn listing(&self, loaded: &Loaded, size: u64, now: Timestamp) -> ResumeListing {
+    pub(crate) fn listing(
+        &self,
+        loaded: &Loaded,
+        size: u64,
+        now: Timestamp,
+        remembered: &ResumeState,
+    ) -> ResumeListing {
         let resume = &loaded.resume;
         let lang = &resume.languages.primary;
         ResumeListing {
@@ -150,10 +178,13 @@ impl Workspace {
                     }
                 })
                 .collect(),
+            archived: remembered.archived,
+            last_opened: remembered.last_opened,
+            source: Self::source_of(resume, remembered),
         }
     }
 
-    fn next_id(&self) -> NodeId {
+    pub(crate) fn next_id(&self) -> NodeId {
         self.ids.clone().next_id()
     }
 
@@ -171,6 +202,7 @@ impl Workspace {
             resume.header.name = Text::of(language, name);
         }
         resume.versions.push(Version::new(self.next_id(), "Main"));
+        self.settings().apply_new_resume_defaults(&mut resume);
         self.store.create(&resume)?;
         Ok(resume.id)
     }
@@ -253,12 +285,15 @@ impl Workspace {
     /// be opened"; see [`Workspace::saved_states`]).
     pub fn open_session(&self, id: &NodeId) -> Result<Session> {
         let loaded = self.store.load(id)?;
+        // A resume that opens is worth more than a remembered time: a failed write is ignored.
+        let _ = self.mark_opened(id);
         Ok(Session::new(
             Shared {
                 store: Arc::clone(&self.store),
                 clock: Arc::clone(&self.clock),
                 ids: self.ids.clone(),
                 layouter: Arc::clone(&self.layouter),
+                settings: Arc::clone(&self.settings),
             },
             loaded,
         ))

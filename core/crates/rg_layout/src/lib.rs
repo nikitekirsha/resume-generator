@@ -24,7 +24,7 @@ mod shaper;
 
 use std::collections::HashMap;
 
-use rg_model::{FieldRef, PageSize, ResolvedResume};
+use rg_model::{DateStyle, FieldRef, PageSize, ResolvedResume};
 use rg_scene::{Document, Item, Role, Size};
 use rg_theme::Theme;
 
@@ -40,6 +40,8 @@ pub struct LayoutOptions {
     /// The language of the strings layout writes itself: default section titles, month names,
     /// "Present". Unknown languages are English.
     pub language: Language,
+    /// How the dates of entries print.
+    pub date_style: DateStyle,
     /// Shrink spacing, then type, within the theme's bounds until the content fits one page.
     pub fit_to_one_page: bool,
     /// Whether the version shows its photo. Photos are not drawn yet: layout ignores the flag
@@ -55,6 +57,7 @@ impl LayoutOptions {
     pub fn for_resume(resume: &ResolvedResume) -> Self {
         Self {
             language: Language::from_tag(&resume.lang),
+            date_style: resume.design.date_style(),
             fit_to_one_page: resume.design.fit_to_one_page,
             show_photo: resume.design.photo_visible,
             editing: None,
@@ -211,6 +214,7 @@ impl Layouter {
         let builder = Builder::new(
             &scaled,
             options.language,
+            options.date_style,
             size.width,
             &mut self.shaper,
             &mut self.phones,

@@ -25,6 +25,7 @@ pub(crate) struct Shared {
     pub clock: Arc<dyn Clock>,
     pub ids: SharedIds,
     pub layouter: SharedLayouter,
+    pub settings: crate::workspace::SharedSettings,
 }
 
 /// The file's revision that the conflict was reported for; resolving names it again.

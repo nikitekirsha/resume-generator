@@ -165,6 +165,8 @@ final class _FakeLibrary implements CoreLibrary {
           damaged: false,
           modifiedUnixMs: 1,
           versions: [],
+          archived: false,
+          pendingImport: false,
         ),
       ];
 

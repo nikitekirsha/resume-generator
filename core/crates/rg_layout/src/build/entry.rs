@@ -81,7 +81,7 @@ impl Builder<'_> {
 
         // Title line: "Title · Organization", dates at the right. The
         // nodes are made in reading order: title, separator, organization, dates.
-        let dates_text = self.language.format_range(&entry.dates);
+        let dates_text = self.language.format_range(&entry.dates, self.date_style);
         let mut title = Rich::default();
         if self.shows(&entry.title) {
             let shown = self.flow.group(h3);

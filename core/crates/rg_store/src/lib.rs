@@ -10,6 +10,8 @@
 //!                              <same name>.meta.json sidecar with reason, detail and time
 //!   trash/<resume id>/         a deleted resume: its json, its assets, meta.json
 //!   index.json                 resume id -> file name; rebuilt by scanning the root
+//!   library.json               archived and last opened per resume (written by the session layer)
+//!   imports/<draft id>/        imports waiting for review (written by the session layer)
 //! ```
 //!
 //! The store is stateless apart from the root and a [`Clock`]: every call reads the disk, so
@@ -27,6 +29,8 @@ mod fsutil;
 mod history;
 mod index;
 mod migrate;
+mod move_folder;
+mod restore_backup;
 mod revision;
 mod scan;
 mod slug;
@@ -38,13 +42,16 @@ mod trash;
 pub use backup::prune_backups;
 pub use clock::{Clock, SystemClock, TestClock};
 pub use error::{Result, StoreError};
+pub use fsutil::write_atomic;
 pub use history::{SnapshotId, SnapshotInfo, SnapshotReason};
 pub use migrate::{MigrateError, migrate};
+pub use move_folder::{MoveOutcome, move_data_folder};
+pub use restore_backup::{BackupRestore, RestoredResume};
 pub use revision::Revision;
 pub use scan::{LibraryEntry, ResumeSummary};
 pub use slug::slugify;
 pub use stats::StoreStats;
-pub use store::{Loaded, RelinkMode, Store};
+pub use store::{IMPORTS_DIR, LIBRARY_STATE_FILE, Loaded, RelinkMode, Store};
 pub use trash::TrashedResume;
 
 /// Days a history snapshot is kept; pass to [`Store::prune_history`].

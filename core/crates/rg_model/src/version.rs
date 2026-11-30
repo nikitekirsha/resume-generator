@@ -71,6 +71,21 @@ pub enum PageSize {
     UsLetter,
 }
 
+/// How dates print on the page.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DateStyle {
+    /// "Mar 2021": the short month name.
+    #[default]
+    ShortMonth,
+    /// "March 2021": the full month name.
+    LongMonth,
+    /// "03/2021".
+    SlashNumeric,
+    /// "2021-03".
+    IsoNumeric,
+}
+
 /// Spacing density.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -111,6 +126,17 @@ pub struct VersionDesign {
     pub fit_to_one_page: bool,
     /// Whether the photo is printed.
     pub photo_visible: bool,
+    /// How dates print; absent means [`DateStyle::ShortMonth`], so files written before the
+    /// option existed read unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_style: Option<DateStyle>,
+}
+
+impl VersionDesign {
+    /// The style dates print in: the chosen one, or the short month.
+    pub fn date_style(&self) -> DateStyle {
+        self.date_style.unwrap_or_default()
+    }
 }
 
 impl Default for VersionDesign {
@@ -123,6 +149,7 @@ impl Default for VersionDesign {
             font: FontChoice::ThemeDefault,
             fit_to_one_page: false,
             photo_visible: false,
+            date_style: None,
         }
     }
 }
@@ -295,6 +322,33 @@ mod tests {
         assert_eq!(design.density, Density::Regular);
         assert_eq!(design.font, FontChoice::ThemeDefault);
         assert!(!design.fit_to_one_page && !design.photo_visible);
+    }
+
+    #[test]
+    fn a_design_without_a_date_style_reads_as_the_short_month_and_stays_unwritten() {
+        let design = VersionDesign::default();
+        let json = serde_json::to_value(&design).unwrap();
+        assert!(json.get("date_style").is_none());
+        let read: VersionDesign = serde_json::from_value(json).unwrap();
+        assert_eq!(read.date_style(), DateStyle::ShortMonth);
+    }
+
+    #[test]
+    fn a_chosen_date_style_survives_json() {
+        for style in [
+            DateStyle::ShortMonth,
+            DateStyle::LongMonth,
+            DateStyle::SlashNumeric,
+            DateStyle::IsoNumeric,
+        ] {
+            let design = VersionDesign {
+                date_style: Some(style),
+                ..VersionDesign::default()
+            };
+            let json = serde_json::to_value(&design).unwrap();
+            let read: VersionDesign = serde_json::from_value(json).unwrap();
+            assert_eq!(read.date_style(), style);
+        }
     }
 
     #[test]
