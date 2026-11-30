@@ -67,6 +67,9 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
   show the whole window at 1440 × 900 (Design and Check tabs) over the recorded page of
   `packages/rg_page/test/fixtures`. After changing `core/crates/rg_bridge/src/api/` regenerate the bindings
   (`apps/desktop/README.md`).
+  Integration tests drive a real window: the Flutter engine syncs modifier keys with the
+  physical keyboard, so do not type on the machine while they run, and make sure no earlier
+  test app is still running. They assert behavior only; timings are printed, not asserted.
 
 Run: `flutter test` in each package. Lints: `flutter analyze`, `dart format --set-exit-if-changed .`.
 

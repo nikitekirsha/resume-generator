@@ -471,6 +471,9 @@ base class FakeCoreSession implements CoreSession {
   List<String> fieldOrder() => const [];
 
   @override
+  List<String> ownFields() => const [];
+
+  @override
   PageBlocksView pageBlocks() => blocks;
 
   @override

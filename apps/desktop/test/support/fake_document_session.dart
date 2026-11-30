@@ -121,7 +121,7 @@ final class FakeDocumentSession extends FakeCoreSession {
   int get undoDepth => _undoSteps.length;
 
   /// The fields whose text is the open version's own.
-  final Set<String> ownFields = {};
+  final Set<String> ownTexts = {};
 
   /// The calls to `setEditingField` in order.
   final List<String?> editingCalls = [];
@@ -298,7 +298,7 @@ final class FakeDocumentSession extends FakeCoreSession {
     return EditableFieldView(
       field: field,
       text: text,
-      own: ownFields.contains(field),
+      own: ownTexts.contains(field),
       fallback: false,
       generated: false,
       multiline: field.endsWith('.prose'),
@@ -311,6 +311,12 @@ final class FakeDocumentSession extends FakeCoreSession {
 
   @override
   List<String> fieldOrder() => texts.keys.toList();
+
+  @override
+  List<String> ownFields() => [
+    for (final field in ownTexts)
+      if (texts.containsKey(field)) field,
+  ];
 
   /// The id of the summary section and of the section the entries are in.
   static const String summarySection = 'summary01';
@@ -495,11 +501,11 @@ final class FakeDocumentSession extends FakeCoreSession {
     sentTexts.add(value);
     await busy?.future;
     if (own && value.isEmpty) {
-      ownFields.remove(field);
+      ownTexts.remove(field);
       return _commit('Typing', (_) {}, coalesce: 'own $field');
     }
-    if (own && !ownFields.contains(field)) {
-      ownFields.add(field);
+    if (own && !ownTexts.contains(field)) {
+      ownTexts.add(field);
       return _commit('Typing', (_) {}, coalesce: 'own $field');
     }
     if (field.endsWith('.keywords_label')) {

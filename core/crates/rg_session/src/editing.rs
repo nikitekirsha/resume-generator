@@ -84,6 +84,16 @@ impl Session {
             .collect()
     }
 
+    /// The fields whose text the open version overrides, which the page marks as own text.
+    pub fn own_fields(&self) -> Vec<FieldRef> {
+        resolve(&self.resume, &self.version, &self.lang)
+            .texts()
+            .into_iter()
+            .filter(|text| text.is_override)
+            .map(|text| text.field.clone())
+            .collect()
+    }
+
     /// The default title the page shows for a section whose title is not set.
     fn generated_text(&mut self, field: &FieldRef) -> Option<String> {
         if field.field != FieldKind::SectionTitle {

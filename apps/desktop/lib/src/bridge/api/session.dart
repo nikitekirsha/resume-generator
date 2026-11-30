@@ -116,6 +116,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The outline: contacts, sections and versions with their scores.
   Future<OutlineView> outline();
 
+  /// The fields whose text the open version rewrote for itself.
+  List<String> ownFields();
+
   /// The laid-out document of the open version with the facts about it.
   Future<PageSnapshot> page();
 

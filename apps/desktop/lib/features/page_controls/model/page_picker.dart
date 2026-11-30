@@ -14,17 +14,21 @@ sealed class PagePicker {
   final Rect anchor;
 }
 
-/// The dates of an entry.
+/// The start or the end of the dates of an entry, typed in place and picked from the months.
 final class DatesPicker extends PagePicker {
-  /// Dates of [entry].
+  /// The start (or, with [end], the end) of the dates of [entry].
   const DatesPicker({
     required this.entry,
+    required this.end,
     required super.page,
     required super.anchor,
   });
 
   /// The entry.
   final String entry;
+
+  /// Whether the end is edited rather than the start.
+  final bool end;
 }
 
 /// A contact; with no [contact] a new one is being added.

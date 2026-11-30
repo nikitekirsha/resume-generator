@@ -356,18 +356,25 @@ counter of the paste dialog.
   entry being edited or under the pointer (while a field is edited ⌘⌫ still deletes to the line
   start). The same intents serve the keyboard, the toolbar and the outline.
 - **Pickers** are opened by `PageControlsController` from a click on the page and anchored to the
-  rectangle of the runs: a click on dates, email, phone or link (values) opens the date or the
-  contact popover; a click on a skill, keyword or list item shown in a row turns its line into
-  tags (`TagEditor`, suggestions from `rg_check::search_vocabulary`, "Add “py” as new"); the
+  rectangle of the runs. A click on the start or the end part of the dates ("Mar 2021 – Present",
+  split at the dash by `SceneRuns.dateParts`) turns that part into a text field on the page
+  (`DatesEditor`) with the month grid of `RgDatePicker` below it; what is typed ("mar 21",
+  "3/2021", "now") goes to the core on every key, text that is not a date stays a draft (status
+  "Unsaved changes", the reason under the field). A click on email, phone or link opens the
+  contact popover. A click on a skill, keyword or list item shown in a row turns its line into
+  tags in place (`TagEditor`: the line outlined across the column, the label as text,
+  `PageTagChip`s drawn from the design on the paper, suggestions from
+  `rg_check::search_vocabulary` below with the first one marked "↵" and "Add “py” as new"). The
   toolbar opens the section settings; the handle of a section and the outline's "Add section"
-  open the menu of sections (always into the open version only). Dates are typed in two fields
-  next to the month grid and go to the core on every key; text that is not a date stays a draft
-  and the status reads "Unsaved changes". Phones are read by `rg_model::parse_phone_input` in the
-  region of the system's locale (`phoneRegionProvider`) and shown internationally as you type.
-  The parsing and formatting stay in the core; the popovers only show them.
-- **Own text**: while the field being edited is the version's own, a chip over it says so and
-  "Back to shared" sets the own text empty, which makes the version use the shared one again.
-  Photo editing is not built (nothing is rendered for it yet).
+  open the menu of sections (always into the open version only). Phones are read by
+  `rg_model::parse_phone_input` in the region of the system's locale (`phoneRegionProvider`) and
+  shown internationally as you type. Parsing and formatting stay in the core.
+- **Own text**: the core lists the fields the open version overrides (`own_fields`). Each gets a
+  small accent mark in the margin right of the column (the design only has the tooltip, "Rewritten
+  for “Senior” only. Click to go back to the shared text"); pressing it sets the own text empty,
+  which makes the version use the shared text again, as one undo step. While the field is edited,
+  a chip over it ("Own text", "Back to shared") does the same. Photo editing is not built (nothing
+  is rendered for it yet).
 
 ## Persistence
 

@@ -99,7 +99,10 @@ class _SectionSettingsPopoverState
         info != null &&
         (info.body == BodyKindView.skillGroups ||
             info.body == BodyKindView.items);
-    final hasKeywords = info?.body == BodyKindView.entries;
+    final hasKeywords =
+        info != null &&
+        (info.body == BodyKindView.entries ||
+            info.body == BodyKindView.skillGroups);
     return SizedBox(
       width: SectionSettingsPopover.width,
       child: Column(

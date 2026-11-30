@@ -354,3 +354,29 @@ fn tab_visits_every_text_field_in_reading_order_including_empty_ones() {
     assert_eq!(at(format!("{}.bullet", entry.bullets[0].id)), title + 4);
     assert!(order.iter().all(|f| !f.ends_with(".section_title")));
 }
+
+#[test]
+fn the_fields_the_open_version_rewrote_are_listed_as_own() {
+    let env = env();
+    let mut session = env.open_sample();
+    let before = session.own_fields();
+    let bullet = job(session.resume(), "Clinic Labs").bullets[0].id.clone();
+    let field = rg_model::FieldRef::new(bullet, rg_model::FieldKind::Bullet);
+    session
+        .apply(Intent::SetText {
+            field: field.clone(),
+            value: "Rewritten".into(),
+            target: rg_session::TextTarget::OwnToVersion,
+        })
+        .unwrap();
+    assert_eq!(session.own_fields().len(), before.len() + 1);
+    assert!(session.own_fields().contains(&field));
+    session
+        .apply(Intent::SetText {
+            field: field.clone(),
+            value: String::new(),
+            target: rg_session::TextTarget::OwnToVersion,
+        })
+        .unwrap();
+    assert!(!session.own_fields().contains(&field));
+}

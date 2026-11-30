@@ -48,6 +48,7 @@ final class PageControlsState {
     this.hovered,
     this.picker,
     this.drag,
+    this.ownFields = const [],
   });
 
   /// The blocks on the pages.
@@ -62,6 +63,9 @@ final class PageControlsState {
   /// The drag in progress.
   final BlockDrag? drag;
 
+  /// The fields whose text the open version rewrote for itself.
+  final List<String> ownFields;
+
   /// This state with parts replaced.
   PageControlsState copyWith({
     PageBlocks? blocks,
@@ -71,11 +75,13 @@ final class PageControlsState {
     bool clearPicker = false,
     BlockDrag? drag,
     bool clearDrag = false,
+    List<String>? ownFields,
   }) => PageControlsState(
     blocks: blocks ?? this.blocks,
     hovered: clearHovered ? null : hovered ?? this.hovered,
     picker: clearPicker ? null : picker ?? this.picker,
     drag: clearDrag ? null : drag ?? this.drag,
+    ownFields: ownFields ?? this.ownFields,
   );
 
   @override
@@ -84,8 +90,10 @@ final class PageControlsState {
       other.blocks == blocks &&
       other.hovered == hovered &&
       other.picker == picker &&
-      other.drag == drag;
+      other.drag == drag &&
+      listEquals(other.ownFields, ownFields);
 
   @override
-  int get hashCode => Object.hash(blocks, hovered, picker, drag);
+  int get hashCode =>
+      Object.hash(blocks, hovered, picker, drag, Object.hashAll(ownFields));
 }

@@ -111,6 +111,9 @@ abstract interface class CoreSession {
   /// The text fields of the open version in the order Tab visits them, empty ones included.
   List<String> fieldOrder();
 
+  /// The fields whose text the open version rewrote for itself, as field references.
+  List<String> ownFields();
+
   /// Names the field being edited (or `null`). The page keeps a line for it while it is empty,
   /// so the caret has a place; read the page again after changing it.
   void setEditingField(String? field);

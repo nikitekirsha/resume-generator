@@ -10,8 +10,10 @@ import 'package:resume_generator/features/page_controls/view/add_section_menu.da
 import 'package:resume_generator/features/page_controls/view/block_handle.dart';
 import 'package:resume_generator/features/page_controls/view/block_toolbar.dart';
 import 'package:resume_generator/features/page_controls/view/contact_popover.dart';
-import 'package:resume_generator/features/page_controls/view/dates_popover.dart';
+import 'package:resume_generator/features/page_controls/view/dates_editor.dart';
 import 'package:resume_generator/features/page_controls/view/own_text_chip.dart';
+import 'package:resume_generator/features/page_controls/view/own_text_mark.dart';
+import 'package:resume_generator/features/page_controls/view/page_tag_chip.dart';
 import 'package:resume_generator/features/page_controls/view/tag_editor.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
@@ -131,7 +133,7 @@ void main() {
     testWidgets('names every button in a tooltip from the catalog', (
       tester,
     ) async {
-      final (session, _) = await _open(tester);
+      final (session, container) = await _open(tester);
       await _hover(tester, _screen(tester, _centerOf(session, _bullet)));
 
       for (final message in const [
@@ -140,6 +142,7 @@ void main() {
         'Move down',
         'Hide in “Senior” only',
         'Duplicate this entry',
+        'Section settings: how the items show, the label before keywords',
         'Delete this entry',
       ]) {
         expect(_tooltip(message), findsOneWidget, reason: message);
@@ -157,6 +160,29 @@ void main() {
         const RgKeyCombo.special(RgSpecialKey.backspace, command: true),
       );
       expect(find.text('Add an entry'), findsOneWidget);
+      final order = [
+        for (final label in const [
+          'Move up',
+          'Move down',
+          'Hide in “Senior” only',
+          'Section settings',
+          'Duplicate this entry',
+          'Delete this entry',
+        ])
+          tester.getCenter(_iconButton(label)).dx,
+      ];
+      expect(order, [...order]..sort(), reason: 'the order of the design');
+      await tester.tap(_iconButton('Section settings'));
+      await settle(tester);
+      expect(
+        container.read(pageControlsProvider).picker,
+        isA<SectionSettingsPicker>().having(
+          (picker) => picker.section,
+          'section',
+          FakeDocumentSession.entriesSection,
+        ),
+        reason: 'an entry opens the settings of its section',
+      );
     });
 
     testWidgets('moving off the page takes the controls away', (tester) async {
@@ -174,27 +200,29 @@ void main() {
       expect(find.byType(BlockToolbar), findsNothing);
     });
 
-    testWidgets(
-      'a section that is not entries gets settings instead of duplicate',
-      (tester) async {
-        final (session, _) = await _open(tester);
-        await _hover(
-          tester,
-          _screen(
-            tester,
-            _centerOf(session, FakeDocumentSession.summarySection),
-          ),
-        );
+    testWidgets('a section has settings and a dimmed duplicate', (
+      tester,
+    ) async {
+      final (session, _) = await _open(tester);
+      await _hover(
+        tester,
+        _screen(tester, _centerOf(session, FakeDocumentSession.summarySection)),
+      );
 
-        expect(_iconButton('Section settings'), findsOneWidget);
-        expect(_iconButton('Duplicate this section'), findsNothing);
-        expect(
-          find.text('Add an entry'),
-          findsNothing,
-          reason: 'a text section holds no entries',
-        );
-      },
-    );
+      expect(_iconButton('Section settings'), findsOneWidget);
+      expect(
+        tester
+            .widget<RgIconButton>(_iconButton('Duplicate this section'))
+            .onPressed,
+        isNull,
+        reason: 'only entries are copied',
+      );
+      expect(
+        find.text('Add an entry'),
+        findsNothing,
+        reason: 'a text section holds no entries',
+      );
+    });
   });
 
   group('the toolbar', () {
@@ -404,25 +432,60 @@ void main() {
   });
 
   group('dates', () {
-    Offset datesAt() => const Offset(403, 46);
+    Offset startAt() => const Offset(403, 46);
+    Offset endAt() => const Offset(450, 46);
 
-    testWidgets('clicking the dates opens the picker with both ends', (
+    Finder datesField() => find.descendant(
+      of: find.byType(DatesEditor),
+      matching: find.byType(EditableText),
+    );
+
+    void presentSince2021(FakeDocumentSession session) =>
+        session.dates['entry01'] = const EntryDatesView(
+          start: PartialDateView(year: 2021, month: 3),
+          endKind: DateEndView.present,
+        );
+
+    testWidgets('clicking the start opens its text and the month grid', (
       tester,
     ) async {
       final (session, container) = await _open(tester);
-      session.dates['entry01'] = const EntryDatesView(
-        start: PartialDateView(year: 2021, month: 3),
-        endKind: DateEndView.present,
-      );
+      presentSince2021(session);
 
-      await tester.tapAt(_screen(tester, datesAt()));
+      await tester.tapAt(_screen(tester, startAt()));
       await settle(tester);
 
-      expect(container.read(pageControlsProvider).picker, isA<DatesPicker>());
-      expect(find.byType(DatesPopover), findsOneWidget);
+      final picker = container.read(pageControlsProvider).picker;
+      expect(picker, isA<DatesPicker>());
+      expect((picker! as DatesPicker).end, isFalse);
       expect(find.byType(RgDatePicker), findsOneWidget);
+      expect(find.text('Start'), findsNothing, reason: 'no Start | End switch');
+      expect(datesField(), findsOneWidget);
       expect(_field('Mar 2021'), findsOneWidget);
+      expect(
+        tester.widget<RgDatePicker>(find.byType(RgDatePicker)).value,
+        const RgDateValue(year: 2021, month: 3),
+      );
+    });
+
+    testWidgets('clicking the end opens the end with Ongoing active', (
+      tester,
+    ) async {
+      final (session, container) = await _open(tester);
+      presentSince2021(session);
+
+      await tester.tapAt(_screen(tester, endAt()));
+      await settle(tester);
+
+      expect(
+        (container.read(pageControlsProvider).picker! as DatesPicker).end,
+        isTrue,
+      );
       expect(_field('Present'), findsOneWidget);
+      expect(
+        tester.widget<RgDatePicker>(find.byType(RgDatePicker)).value,
+        const RgDateValue.ongoing(),
+      );
     });
 
     testWidgets('typing "mar 22" sends it to the core as typed', (
@@ -432,10 +495,10 @@ void main() {
       session.dates['entry01'] = const EntryDatesView(
         endKind: DateEndView.none,
       );
-      await tester.tapAt(_screen(tester, datesAt()));
+      await tester.tapAt(_screen(tester, startAt()));
       await settle(tester);
 
-      await tester.enterText(find.byType(EditableText).first, 'mar 22');
+      await tester.enterText(datesField(), 'mar 22');
       await settle(tester);
 
       expect(session.calls, contains('setDate entry01 start mar 22'));
@@ -448,10 +511,10 @@ void main() {
       session.dates['entry01'] = const EntryDatesView(
         endKind: DateEndView.none,
       );
-      await tester.tapAt(_screen(tester, datesAt()));
+      await tester.tapAt(_screen(tester, startAt()));
       await settle(tester);
 
-      await tester.enterText(find.byType(EditableText).first, 'mar 2x');
+      await tester.enterText(datesField(), 'mar 2x');
       await settle(tester);
 
       expect(find.text('"mar 2x" is not a date'), findsOneWidget);
@@ -462,22 +525,29 @@ void main() {
       );
     });
 
-    testWidgets('picking a month and Ongoing for the end', (tester) async {
+    testWidgets('picking a month types it, and Ongoing sets the end to now', (
+      tester,
+    ) async {
       final (session, _) = await _open(tester);
-      session.dates['entry01'] = const EntryDatesView(
-        endKind: DateEndView.none,
-      );
-      await tester.tapAt(_screen(tester, datesAt()));
+      presentSince2021(session);
+      await tester.tapAt(_screen(tester, startAt()));
       await settle(tester);
 
-      await tester.tap(find.bySemanticsLabel(RegExp('^March ')));
+      await tester.tap(find.bySemanticsLabel(RegExp('^April ')));
       await settle(tester);
       expect(
-        session.calls.where((c) => c.startsWith('setDate entry01 start Mar ')),
+        session.calls.where((c) => c.startsWith('setDate entry01 start Apr ')),
         hasLength(1),
       );
 
-      await tester.tap(find.text('End'));
+      await tester.tapAt(_screen(tester, const Offset(300, 400)));
+      await settle(tester);
+      expect(find.byType(DatesEditor), findsNothing);
+      session.dates['entry01'] = const EntryDatesView(
+        endKind: DateEndView.date,
+        end: PartialDateView(year: 2022),
+      );
+      await tester.tapAt(_screen(tester, endAt()));
       await settle(tester);
       await tester.tap(find.text('Ongoing'));
       await settle(tester);
@@ -492,7 +562,7 @@ void main() {
         endKind: DateEndView.none,
       );
 
-      final mouse = await _hover(tester, _screen(tester, datesAt()));
+      final mouse = await _hover(tester, _screen(tester, startAt()));
       await tester.pump(
         RgTooltip.showDelay + const Duration(milliseconds: 100),
       );
@@ -535,7 +605,7 @@ void main() {
       await openTags(tester);
 
       expect(find.byType(TagEditor), findsOneWidget);
-      expect(find.byType(RgTag), findsNWidgets(2));
+      expect(find.byType(PageTagChip), findsNWidgets(2));
       expect(find.text('Spark'), findsOneWidget);
       expect(find.text('Data:'), findsOneWidget);
       expect(find.byType(EditableText), findsOneWidget);
@@ -801,6 +871,35 @@ void main() {
       expect(session.calls, contains('setItemsInRow section0009 false'));
     });
 
+    testWidgets(
+      'Skills shows both the items display and the label before keywords',
+      (tester) async {
+        final (session, container) = await _open(tester);
+        session.sectionInfos['section0009'] = const SectionInfoView(
+          kind: SectionKindView.skills,
+          body: BodyKindView.skillGroups,
+          itemsInRow: true,
+          keywordsLabel: 'Tools',
+        );
+        await _openPicker(
+          tester,
+          container,
+          const SectionSettingsPicker(
+            section: 'section0009',
+            page: 0,
+            anchor: Rect.fromLTWH(500, 100, 24, 24),
+          ),
+        );
+
+        expect(find.text('Show the items'), findsOneWidget);
+        expect(find.text('Label before keywords'), findsOneWidget);
+        expect(
+          find.text('Printed before the keywords of each entry'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('the label before keywords is set on the section', (
       tester,
     ) async {
@@ -871,7 +970,7 @@ void main() {
       tester,
     ) async {
       final (session, container) = await _open(tester);
-      session.ownFields.add(field);
+      session.ownTexts.add(field);
 
       await tester.tapAt(_screen(tester, _centerOf(session, 'bullet01')));
       await settle(tester);
@@ -892,7 +991,7 @@ void main() {
       await tester.tap(find.text('Back to shared'));
       await settle(tester);
 
-      expect(session.ownFields, isEmpty);
+      expect(session.ownTexts, isEmpty);
       expect(find.byType(OwnTextChip), findsNothing);
       expect(container.read(pageEditingProvider).active?.own, isFalse);
     });
@@ -913,9 +1012,51 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await settle(tester);
 
-        expect(session.ownFields, {field});
+        expect(session.ownTexts, {field});
         expect(find.byType(OwnTextChip), findsOneWidget);
         expect(container.read(pageEditingProvider).active?.own, isTrue);
+      },
+    );
+  });
+
+  group('own-text marks', () {
+    testWidgets(
+      'every field the version rewrote has a mark that goes back to the shared text',
+      (tester) async {
+        final (session, container) = await _open(tester);
+        session.ownTexts.addAll(['bullet01.bullet', 'bullet03.bullet']);
+        _controls(container).refreshBlocks();
+        await tester.pump();
+
+        expect(find.byType(OwnTextMark), findsNWidgets(2));
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is RgTooltip &&
+                w.message ==
+                    'Rewritten for “Senior” only. Click to go back to the shared text',
+          ),
+          findsNWidgets(2),
+        );
+        final mark = tester.getCenter(find.byType(OwnTextMark).first);
+        final bullet = session.pageBlocks().blocks.firstWhere(
+          (b) => b.node == 'bullet01',
+        );
+        expect(
+          mark.dx,
+          greaterThan(
+            _screen(tester, Offset(bullet.rect.x + bullet.rect.width, 0)).dx,
+          ),
+          reason: 'in the margin right of the column',
+        );
+
+        await tester.tap(find.byType(OwnTextMark).first);
+        await settle(tester);
+
+        expect(session.sentTexts, contains(''));
+        expect(session.ownTexts, {'bullet03.bullet'});
+        expect(find.byType(OwnTextMark), findsOneWidget);
+        expect(container.read(pageEditingProvider).editing, isFalse);
       },
     );
   });

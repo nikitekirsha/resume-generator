@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
@@ -21,11 +22,17 @@ abstract final class WindowSetup {
       ? WindowChrome.frameless
       : WindowChrome.system;
 
-  /// Sizes and shows the window.
+  /// How long [configure] waits for the window to take its initial size. A screen smaller than
+  /// the design frame clamps the window, which then never reaches it.
+  static const Duration sizeTimeout = Duration(seconds: 1);
+
+  /// Sizes and shows the window, and returns once Flutter sees the new size.
   ///
   /// On macOS the title bar is hidden with the native traffic lights kept, and the window
   /// background is transparent. On Windows and Linux the title bar is hidden altogether (the
-  /// application draws the caption buttons).
+  /// application draws the caption buttons). Resizing is asynchronous on the native side;
+  /// waiting for it keeps the first frames from being laid out for the old size and then
+  /// jumping, which also moves what a first click lands on.
   static Future<void> configure() async {
     final window = WindowManager.instance.getCurrent();
     if (window == null) return;
@@ -48,5 +55,29 @@ abstract final class WindowSetup {
       ..minimumSize = minimumSize.toNative()
       ..center()
       ..show();
+    await _waitForSize(initialSize);
+  }
+
+  static Future<void> _waitForSize(Size size) async {
+    final dispatcher = PlatformDispatcher.instance;
+    bool reached() {
+      final view = dispatcher.views.first;
+      final logical = view.physicalSize / view.devicePixelRatio;
+      return (logical.width - size.width).abs() < 1 &&
+          (logical.height - size.height).abs() < 1;
+    }
+
+    if (reached()) return;
+    final done = Completer<void>();
+    final previous = dispatcher.onMetricsChanged;
+    dispatcher.onMetricsChanged = () {
+      previous?.call();
+      if (reached() && !done.isCompleted) done.complete();
+    };
+    try {
+      await done.future.timeout(sizeTimeout, onTimeout: () {});
+    } finally {
+      dispatcher.onMetricsChanged = previous;
+    }
   }
 }

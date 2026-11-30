@@ -212,6 +212,16 @@ class EditorController extends AsyncNotifier<EditorState> {
     if (ref.mounted) state = AsyncData(next);
   }
 
+  /// Completes when every call to the core queued so far has finished, including calls queued
+  /// while waiting (an undo from the title bar, a design change).
+  Future<void> idle() async {
+    Future<void> last;
+    do {
+      last = _queue;
+      await last;
+    } while (!identical(last, _queue));
+  }
+
   /// Runs [action] after everything queued before it; failures reach the caller only.
   Future<void> _exclusive(Future<void> Function() action) {
     final run = _queue.then((_) => action());

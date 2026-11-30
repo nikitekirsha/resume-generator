@@ -313,6 +313,17 @@ impl ResumeSession {
             .collect())
     }
 
+    /// The fields whose text the open version rewrote for itself.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn own_fields(&self) -> Result<Vec<String>, BridgeError> {
+        Ok(self
+            .lock()?
+            .own_fields()
+            .iter()
+            .map(ToString::to_string)
+            .collect())
+    }
+
     /// Names the field being edited, or none. The page keeps a line for it while it is empty,
     /// so the caret has a place.
     #[flutter_rust_bridge::frb(sync)]

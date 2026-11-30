@@ -7,6 +7,7 @@ import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import '../controller/page_controls_controller.dart';
+import '../controller/page_controls_state.dart';
 import '../model/page_blocks.dart';
 import '../model/page_picker.dart';
 import 'add_section_menu.dart';
@@ -14,8 +15,9 @@ import 'anchored_picker.dart';
 import 'block_handle.dart';
 import 'block_toolbar.dart';
 import 'contact_popover.dart';
-import 'dates_popover.dart';
+import 'dates_editor.dart';
 import 'own_text_chip.dart';
+import 'own_text_mark.dart';
 import 'pointer_claim.dart';
 import 'section_settings_popover.dart';
 import 'tag_editor.dart';
@@ -68,6 +70,7 @@ class PageControlsLayer extends ConsumerWidget {
 
     final children = <Widget>[
       if (scene != null) ..._valueHints(scene),
+      if (scene != null) ..._ownMarks(controls, controller, scene, versionName),
       if (onPage && target != null && target.page == page)
         Positioned.fromRect(
           key: const ValueKey('outline'),
@@ -123,7 +126,9 @@ class PageControlsLayer extends ConsumerWidget {
             onMoveDown: () => controller.move(target, down: true),
             onHide: () => controller.hide(target),
             onDuplicate: () => controller.duplicate(target),
-            onSettings: () => controller.openSectionSettings(target),
+            onSettings: () => controller.openSectionSettings(
+              controller.blockOf(target.section) ?? target,
+            ),
             onDelete: () => controller.confirmDelete(context, target),
             onAdd: () => controller.addTo(
               target.kind == PageBlockKind.entry ? target.section : target.node,
@@ -215,6 +220,33 @@ class PageControlsLayer extends ConsumerWidget {
     ];
   }
 
+  List<Widget> _ownMarks(
+    PageControlsState controls,
+    PageControlsController controller,
+    SceneDocument scene,
+    String versionName,
+  ) {
+    final columns = controls.blocks.columns;
+    if (page >= columns.length) return const [];
+    return [
+      for (final field in controls.ownFields)
+        if (SceneRuns.boundsOfField(scene, page, field) case final rect?)
+          Positioned(
+            key: ValueKey('own $field'),
+            left: columns[page].$2 * scale + _ownMarkGap,
+            top: _px(rect).top + (_px(rect).height - OwnTextMark.hitSize) / 2,
+            child: PointerClaim(
+              child: OwnTextMark(
+                versionName: versionName,
+                onBackToShared: () => controller.backToShared(field),
+              ),
+            ),
+          ),
+    ];
+  }
+
+  static const double _ownMarkGap = 4;
+
   Rect _runRect(SceneText run) {
     final left = run.glyphs.isEmpty ? run.origin.dx : run.glyphs.first.x;
     final right = run.glyphs.isEmpty
@@ -247,12 +279,17 @@ class PageControlsLayer extends ConsumerWidget {
     final anchor = _px(picker.anchor);
     return [
       switch (picker) {
-        DatesPicker(:final entry) => AnchoredPicker(
-          anchor: anchor,
-          onClose: controller.closePicker,
-          padding: EdgeInsets.zero,
-          builder: (_) =>
-              DatesPopover(entry: entry, onDone: controller.closePicker),
+        DatesPicker(:final entry, :final end) => Positioned(
+          left: anchor.left - 2,
+          top: anchor.top - 1,
+          child: PointerClaim(
+            child: DatesEditor(
+              entry: entry,
+              end: end,
+              fontSize: anchor.height / 1.3,
+              onClose: controller.closePicker,
+            ),
+          ),
         ),
         ContactPicker(:final contact) => AnchoredPicker(
           anchor: anchor,

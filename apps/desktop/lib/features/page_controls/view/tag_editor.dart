@@ -5,7 +5,10 @@ import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
+
+import 'page_tag_chip.dart';
 
 /// A line of skills, keywords or items turned into tags with an inline input (design: `Skills
 /// tag input`). Typing shows suggestions from the vocabulary and "Add “py” as new"; Return adds,
@@ -32,8 +35,6 @@ class TagEditor extends ConsumerStatefulWidget {
 
   /// Most suggestions shown.
   static const int suggestionLimit = 6;
-
-  static const double _inputHeight = 22;
 
   /// Width of the suggestions.
   static const double suggestionsWidth = 232;
@@ -199,11 +200,25 @@ class _TagEditorState extends ConsumerState<TagEditor> {
     return KeyEventResult.ignored;
   }
 
+  double get _zoom => widget.scale / RgPageView.pixelsPerPoint;
+
+  static const Color _paper = Color(0xFFFFFFFF);
+  static const Color _labelInk = Color(0xFF2A2A33);
+  static const Color _typedInk = Color(0xFF14141A);
+  static const double _rowHeight = 20;
+  static const double _rowPadding = 4;
+  static const double _rowGap = 4;
+  static const double _rowRadius = 4;
+  static const double _rowBorder = 1.5;
+  static const double _textSize = 11.5;
+  static const double _inputWidth = 64;
+
   @override
   Widget build(BuildContext context) {
     final line = _line;
     final suggestions = _suggestions;
     final label = line?.label;
+    final zoom = _zoom;
     return TapRegion(
       onTapOutside: (_) => widget.onClose(),
       child: Column(
@@ -212,25 +227,27 @@ class _TagEditorState extends ConsumerState<TagEditor> {
         spacing: RgSpacing.x1,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            constraints: BoxConstraints(minHeight: _rowHeight * zoom),
+            padding: EdgeInsets.symmetric(horizontal: _rowPadding * zoom),
             decoration: BoxDecoration(
-              color: RgColors.bgRaised,
+              color: _paper,
               border: Border.all(
                 color: RgColors.borderFocus,
-                width: RgTextField.focusBorderWidth,
+                width: _rowBorder * zoom,
               ),
-              borderRadius: RgRadii.control,
+              borderRadius: BorderRadius.circular(_rowRadius * zoom),
             ),
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 4,
+              spacing: _rowGap * zoom,
+              runSpacing: 2 * zoom,
               children: [
                 if (label != null)
                   Text(
                     '$label:',
                     style: RgTextStyles.small.copyWith(
-                      color: RgColors.textSecondary,
+                      fontSize: _textSize * zoom,
+                      color: _labelInk,
                     ),
                   ),
                 for (var i = 0; i < _tags.length; i++) _tag(i),
@@ -246,15 +263,12 @@ class _TagEditorState extends ConsumerState<TagEditor> {
 
   Widget _tag(int index) {
     final tag = _tags[index];
-    final chip = DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: RgRadii.chip,
-        border: index == _selected
-            ? Border.all(color: RgColors.accentDefault, width: 1.5)
-            : null,
-      ),
-      child: RgTag(label: tag.text, onRemove: () => _remove(tag)),
+    final zoom = _zoom;
+    final chip = PageTagChip(
+      label: tag.text,
+      zoom: zoom,
+      selected: index == _selected,
+      onRemove: () => _remove(tag),
     );
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) => details.data != tag.id,
@@ -263,15 +277,18 @@ class _TagEditorState extends ConsumerState<TagEditor> {
         data: tag.id,
         feedback: Opacity(
           opacity: 0.8,
-          child: RgTag(label: tag.text, onRemove: null),
+          child: PageTagChip(label: tag.text, zoom: zoom),
         ),
         childWhenDragging: Opacity(opacity: 0.4, child: chip),
         child: Container(
           decoration: BoxDecoration(
             border: candidates.isEmpty
                 ? null
-                : const Border(
-                    left: BorderSide(color: RgColors.accentDefault, width: 2),
+                : Border(
+                    left: BorderSide(
+                      color: RgColors.accentDefault,
+                      width: 2 * zoom,
+                    ),
                   ),
           ),
           child: chip,
@@ -283,15 +300,19 @@ class _TagEditorState extends ConsumerState<TagEditor> {
   Widget _input() => DragTarget<String>(
     onAcceptWithDetails: (details) => _dropBefore(details.data, null),
     builder: (context, _, _) => SizedBox(
-      width: 120,
-      height: TagEditor._inputHeight,
+      width: _inputWidth * _zoom,
+      height: _rowHeight * _zoom - 2,
       child: Focus(
         onKeyEvent: _key,
         child: EditableText(
           controller: _draft,
           focusNode: _focus,
-          style: RgTextStyles.small.copyWith(color: RgColors.textPrimary),
-          cursorColor: RgColors.textPrimary,
+          style: RgTextStyles.small.copyWith(
+            fontSize: _textSize * _zoom,
+            color: _typedInk,
+          ),
+          cursorColor: RgColors.borderFocus,
+          cursorWidth: 1.5,
           backgroundCursorColor: RgColors.bgHover,
           selectionColor: RgColors.accentDefault.withValues(alpha: 0.35),
           onTapOutside: (_) {},
@@ -351,7 +372,12 @@ class _TagEditorState extends ConsumerState<TagEditor> {
               ),
             ),
             if (highlighted)
-              const RgIcon(RgIcons.keyReturn, tone: RgIconTone.secondary),
+              Text(
+                '↵',
+                style: RgTextStyles.caption.copyWith(
+                  color: RgColors.textTertiary,
+                ),
+              ),
           ],
         ),
       ),

@@ -130,6 +130,7 @@ class PageEditingController extends Notifier<PageEditingState>
     if (session == null) return;
     final hit = session.hitTest(page, point.dx, point.dy);
     if (hit == null) {
+      ref.read(pageControlsProvider.notifier).closePicker();
       await _stop();
       return;
     }
@@ -138,7 +139,7 @@ class PageEditingController extends Notifier<PageEditingState>
     if (hit.target.value case final value?) {
       await _stop();
       if (scene != null) {
-        controls.openValue(page, hit.target.reference, value, scene);
+        controls.openValue(page, hit.target.reference, value, scene, point);
       }
       return;
     }
@@ -387,14 +388,16 @@ class PageEditingController extends Notifier<PageEditingState>
   /// Stops editing; the text typed so far is in the core by the time this completes.
   Future<void> stopEditing() => _enqueue(_stop);
 
-  /// Completes when every event so far has been applied and the core holds the latest text.
+  /// Completes when every event so far has been applied, the core holds the latest text and
+  /// no other call to the core (an undo from a window shortcut, say) is still running.
   Future<void> idle() async {
     Future<void> last;
     do {
       last = _queue;
       await last;
+      await flush();
+      await _editor.idle();
     } while (!identical(last, _queue));
-    await flush();
   }
 
   Future<void> _activate(

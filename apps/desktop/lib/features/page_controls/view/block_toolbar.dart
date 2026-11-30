@@ -6,8 +6,8 @@ import 'package:rg_ui/rg_ui.dart';
 import '../model/page_blocks.dart';
 
 /// The toolbar above the entry or section under the pointer: move up and down, hide in this
-/// version, duplicate (entries) or settings (sections), delete, and the ghost button that
-/// adds the next entry (design: `Toolbar / Section (on page)`).
+/// version, section settings, duplicate (entries only; dimmed on a section), delete, and the
+/// ghost button that adds the next entry (design: `Toolbar / Section (on page)`).
 class BlockToolbar extends StatelessWidget {
   /// A toolbar for [block].
   const BlockToolbar({
@@ -41,7 +41,7 @@ class BlockToolbar extends StatelessWidget {
   /// Copies the entry.
   final VoidCallback onDuplicate;
 
-  /// Opens the settings of the section.
+  /// Opens the settings of the section (of the entry's section for an entry).
   final VoidCallback onSettings;
 
   /// Asks to delete the block.
@@ -49,6 +49,10 @@ class BlockToolbar extends StatelessWidget {
 
   /// Adds the next entry, group or item.
   final VoidCallback onAdd;
+
+  /// The tooltip of the settings button.
+  static const String settingsTooltip =
+      'Section settings: how the items show, the label before keywords';
 
   /// The label of the ghost button for what a section holds.
   static String addLabel(BodyKindView? body) => switch (body) {
@@ -65,7 +69,7 @@ class BlockToolbar extends StatelessWidget {
     Widget button(
       RgIcons icon,
       String label,
-      VoidCallback onPressed, {
+      VoidCallback? onPressed, {
       String? tooltip,
       RgKeyCombo? shortcut,
     }) => RgTooltip(
@@ -94,15 +98,18 @@ class BlockToolbar extends StatelessWidget {
           ),
         ),
         button(RgIcons.eyeOff, 'Hide in “$versionName” only', onHide),
-        if (entry)
-          button(
-            RgIcons.copy,
-            'Duplicate this $noun',
-            onDuplicate,
-            shortcut: const RgKeyCombo('D', command: true),
-          )
-        else
-          button(RgIcons.sliders, 'Section settings', onSettings),
+        button(
+          RgIcons.sliders,
+          'Section settings',
+          onSettings,
+          tooltip: settingsTooltip,
+        ),
+        button(
+          RgIcons.copy,
+          'Duplicate this $noun',
+          entry ? onDuplicate : null,
+          shortcut: const RgKeyCombo('D', command: true),
+        ),
         button(
           RgIcons.trash,
           'Delete this $noun',

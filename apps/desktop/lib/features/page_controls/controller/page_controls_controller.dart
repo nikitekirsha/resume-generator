@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,7 +34,10 @@ class PageControlsController extends Notifier<PageControlsState> {
       editorControllerProvider.select((editor) => editor.value?.scene),
       (_, _) => refreshBlocks(),
     );
-    return PageControlsState(blocks: _readBlocks());
+    return PageControlsState(
+      blocks: _readBlocks(),
+      ownFields: _session?.ownFields() ?? const [],
+    );
   }
 
   CoreSession? get _session =>
@@ -54,6 +58,7 @@ class PageControlsController extends Notifier<PageControlsState> {
     final hovered = state.hovered;
     state = state.copyWith(
       blocks: blocks,
+      ownFields: _session?.ownFields(),
       hovered: hovered == null ? null : _stillThere(blocks, hovered),
       clearHovered: hovered == null || _stillThere(blocks, hovered) == null,
     );
@@ -254,6 +259,16 @@ class PageControlsController extends Notifier<PageControlsState> {
     );
   }
 
+  /// The own-text mark of [field] was pressed: the text goes back to the shared one, and the
+  /// field is edited with it when it was being edited.
+  Future<void> backToShared(String field) async {
+    final editing = ref.read(pageEditingProvider.notifier);
+    if (ref.read(pageEditingProvider).active?.field == field) {
+      return editing.backToShared();
+    }
+    await _editor.edit((session) => session.setText(field, '', own: true));
+  }
+
   // ---------------------------------------------------------------------------------------
   // Dragging
 
@@ -328,20 +343,42 @@ class PageControlsController extends Notifier<PageControlsState> {
     if (state.picker != null) state = state.copyWith(clearPicker: true);
   }
 
-  /// A click on a value of the page (dates, email, phone, link): opens its picker at the run.
+  /// A click at [point] on a value of the page (dates, email, phone, link): opens its picker
+  /// at the run. On the dates it is the picker of the start or of the end, whichever part of
+  /// "Mar 2021 – Present" the click is on.
   bool openValue(
     int page,
     String node,
     ValueKindView kind,
     SceneDocument scene,
+    Offset point,
   ) {
+    if (kind == ValueKindView.dates) {
+      final session = _session;
+      final dates = session?.entryDates(node);
+      final parts = SceneRuns.dateParts(
+        scene,
+        page,
+        node,
+        endOnly: dates != null && dates.start == null,
+      );
+      if (parts == null) return false;
+      final end =
+          parts.end != null &&
+          (parts.start == null || point.dx > parts.start!.right);
+      open(
+        DatesPicker(
+          entry: node,
+          end: end,
+          page: page,
+          anchor: (end ? parts.end : parts.start)!,
+        ),
+      );
+      return true;
+    }
     final rect = SceneRuns.boundsOfValue(scene, page, node, kind);
     if (rect == null) return false;
-    open(
-      kind == ValueKindView.dates
-          ? DatesPicker(entry: node, page: page, anchor: rect)
-          : ContactPicker(contact: node, page: page, anchor: rect),
-    );
+    open(ContactPicker(contact: node, page: page, anchor: rect));
     return true;
   }
 
@@ -414,6 +451,65 @@ abstract final class SceneRuns {
     };
     return nodes.contains(node);
   });
+
+  /// The rectangle around the runs of the text field [field] on [page], in points.
+  static Rect? boundsOfField(SceneDocument scene, int page, String field) =>
+      _bounds(
+        scene,
+        page,
+        (target) => target is SceneFieldTarget && target.field == field,
+      );
+
+  /// The start and the end part of the dates of [node] on [page], in points; the part of the
+  /// dates that is not shown is `null`. The run reads "Mar 2021 – Present": the parts are
+  /// either side of the dash. With no dash the whole run is the start unless [endOnly].
+  static ({Rect? start, Rect? end})? dateParts(
+    SceneDocument scene,
+    int page,
+    String node, {
+    required bool endOnly,
+  }) {
+    if (page >= scene.pages.length) return null;
+    for (final item in scene.pages[page].items) {
+      if (item is! SceneText || item.glyphs.isEmpty) continue;
+      final target = item.source?.target;
+      if (target is! SceneValueTarget ||
+          target.node != node ||
+          target.value != SceneValueKind.dates) {
+        continue;
+      }
+      Rect part(double left, double right) => Rect.fromLTRB(
+        left,
+        item.origin.dy - item.ascent,
+        right,
+        item.origin.dy + item.descent,
+      );
+      final last = item.glyphs.last;
+      final left = item.glyphs.first.x;
+      final right = last.x + last.advance;
+      final at = item.text.contains('–')
+          ? item.text.indexOf('–')
+          : item.text.indexOf(' - ') + 1;
+      if (at <= 0 && !item.text.contains('–')) {
+        return endOnly
+            ? (start: null, end: part(left, right))
+            : (start: part(left, right), end: null);
+      }
+      final dashByte = Utf8Offsets.fromUnit(item.text, at);
+      final glyph = item.glyphs.firstWhere(
+        (g) => g.cluster.start >= dashByte,
+        orElse: () => last,
+      );
+      final dashEnd = glyph.x + glyph.advance;
+      return (
+        start: part(left, math.max(left, glyph.x - _dateGap)),
+        end: part(math.min(right, dashEnd + _dateGap), right),
+      );
+    }
+    return null;
+  }
+
+  static const double _dateGap = 3;
 
   static Rect? _bounds(
     SceneDocument scene,

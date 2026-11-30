@@ -152,6 +152,9 @@ final class _NativeSession implements CoreSession {
   List<String> fieldOrder() => _session.fieldOrder();
 
   @override
+  List<String> ownFields() => _session.ownFields();
+
+  @override
   void setEditingField(String? field) => _session.setEditingField(field: field);
 
   @override
