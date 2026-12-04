@@ -23,4 +23,15 @@ void main() {
     expect(displayPath('/data/exports', home: '/Users/ada'), '/data/exports');
     expect(displayPath('/Users/adam/x', home: '/Users/ada'), '/Users/adam/x');
   });
+
+  test('on Windows a path is shown whole', () {
+    expect(
+      displayPath(
+        r'C:\Users\ada\Documents\Resumes',
+        home: r'C:\Users\ada',
+        windows: true,
+      ),
+      r'C:\Users\ada\Documents\Resumes',
+    );
+  });
 }
