@@ -8,6 +8,7 @@ import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:resume_generator/src/bridge/api/storage.dart';
+import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
@@ -138,7 +139,7 @@ void main() {
       settingsOf(container).storage.lastBackupUnixMs,
       core.library.backupTakenUnixMs,
     );
-    await tester.tap(find.text('Show in Finder'));
+    await tester.tap(find.text(revealLabel));
     await settle(tester);
     expect(revealed, ['/Resume Generator Backups/Resume Generator backup.zip']);
     await closeApp(tester);

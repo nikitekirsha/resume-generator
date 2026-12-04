@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/settings/controller/settings_pickers.dart';
 import 'package:resume_generator/shell/app_route.dart';
+import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
@@ -147,7 +148,7 @@ void main() {
     );
     await pressCommand(tester, LogicalKeyboardKey.keyE);
     await settle(tester);
-    await tester.tap(find.text('Show in Finder'));
+    await tester.tap(find.text(revealLabel));
     await settle(tester);
     expect(revealed, ['/pdfs/Alex Morgan.pdf']);
     await closeApp(tester);

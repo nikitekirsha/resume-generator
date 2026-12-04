@@ -15,7 +15,7 @@ Future<void> exportPdfWithToast(WidgetRef ref, BuildContext context) async {
       toaster?.show(
         RgToastData(
           message: 'Downloaded: $fileName',
-          actionLabel: 'Show in Finder',
+          actionLabel: revealLabel,
           onAction: () => reveal(path),
         ),
       );

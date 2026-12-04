@@ -6,6 +6,7 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/shell/title_bar.dart';
 import 'package:resume_generator/shell/window_chrome.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
+import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
@@ -158,7 +159,7 @@ void main() {
 
     expect(core.session.calls, contains('exportPdf /data/exports'));
     expect(find.text('Downloaded: Alex Morgan - Senior.pdf'), findsOneWidget);
-    await tester.tap(find.text('Show in Finder'));
+    await tester.tap(find.text(revealLabel));
     await settle(tester);
     expect(revealed, ['/data/exports/Alex Morgan - Senior.pdf']);
 
@@ -179,7 +180,7 @@ void main() {
       await settle(tester);
 
       expect(find.text('Not ready to export: Add your name'), findsOneWidget);
-      expect(find.text('Show in Finder'), findsNothing);
+      expect(find.text(revealLabel), findsNothing);
 
       await closeApp(tester);
     },

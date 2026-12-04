@@ -9,6 +9,7 @@ import 'package:resume_generator/features/settings/controller/settings_panel_con
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
+import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_library.dart';
@@ -239,7 +240,7 @@ void main() {
       'Duplicate',
       'Export PDF…',
       'Download JSON copy',
-      'Show in Finder',
+      revealLabel,
       'Archive',
       'Move to Trash',
     ]) {
@@ -266,7 +267,7 @@ void main() {
     await settle(tester);
     expect(core.library.calls, contains('exportPdf r1'));
     expect(find.text('Downloaded: Alex Morgan.pdf'), findsOneWidget);
-    await tester.tap(find.text('Show in Finder'));
+    await tester.tap(find.text(revealLabel));
     await settle(tester);
     expect(revealed, ['/data/exports/Alex Morgan.pdf']);
 
@@ -279,7 +280,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(RgMenu),
-        matching: find.text('Show in Finder'),
+        matching: find.text(revealLabel),
       ),
     );
     await settle(tester);
