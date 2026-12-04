@@ -23,8 +23,8 @@ use super::on_page::{
     TagKindView, TagLineView,
 };
 use super::views::{
-    ChangeView, CheckSummary, FlushOutcome, OutlineView, PageSnapshot, SaveStatusView,
-    SectionKindView, StatusBarView, count, number, parse_id,
+    ChangeView, CheckSummary, FlushOutcome, HistoryLabelsView, OutlineView, PageSnapshot,
+    SaveStatusView, SectionKindView, StatusBarView, count, number, parse_id,
 };
 
 /// An open resume. Calls on one session run one at a time.
@@ -587,6 +587,16 @@ impl ResumeSession {
         Ok(self.lock()?.undo()?.into())
     }
 
+    /// The labels of the step undo would revert and the step redo would reapply, for the title
+    /// bar after something other than an intent of this call changed the document (an agent).
+    pub fn history_labels(&self) -> Result<HistoryLabelsView, BridgeError> {
+        let session = self.lock()?;
+        Ok(HistoryLabelsView {
+            undo_label: session.undo_label().map(str::to_owned),
+            redo_label: session.redo_label().map(str::to_owned),
+        })
+    }
+
     /// Reapplies the last undone step.
     pub fn redo(&self) -> Result<ChangeView, BridgeError> {
         Ok(self.lock()?.redo()?.into())
@@ -678,6 +688,22 @@ mod tests {
         assert_eq!(bar.screening_score, check.score);
         assert_eq!(bar.save.state, SaveState::Saved);
         assert!(bar.pages >= 1);
+    }
+
+    #[test]
+    fn the_history_labels_follow_undo_and_redo() {
+        let fixture = fixture();
+        let none = fixture.session.history_labels().expect("reads");
+        assert_eq!((none.undo_label, none.redo_label), (None, None));
+        let before = section_ids(&fixture.session);
+        fixture.session.move_down(before[0].clone()).expect("moves");
+        let moved = fixture.session.history_labels().expect("reads");
+        assert_eq!(moved.undo_label.as_deref(), Some("Move section"));
+        assert_eq!(moved.redo_label, None);
+        fixture.session.undo().expect("undoes");
+        let undone = fixture.session.history_labels().expect("reads");
+        assert_eq!(undone.undo_label, None);
+        assert_eq!(undone.redo_label.as_deref(), Some("Move section"));
     }
 
     #[test]

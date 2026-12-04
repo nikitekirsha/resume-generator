@@ -103,6 +103,10 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// The saved states of the resume, newest first.
   Future<List<SnapshotView>> history();
 
+  /// The labels of the step undo would revert and the step redo would reapply, for the title
+  /// bar after something other than an intent of this call changed the document (an agent).
+  Future<HistoryLabelsView> historyLabels();
+
   /// The text position under a point of page `page`, in points from the page's top-left
   /// corner; a point beside a line of text maps to the end of that line. `None` when the
   /// point is not on a line of text.

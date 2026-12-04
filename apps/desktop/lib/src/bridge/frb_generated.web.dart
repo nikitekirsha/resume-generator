@@ -383,6 +383,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   HiddenKeywordView dco_decode_hidden_keyword_view(dynamic raw);
 
   @protected
+  HistoryLabelsView dco_decode_history_labels_view(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
@@ -1265,6 +1268,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   HiddenKeywordView sse_decode_hidden_keyword_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  HistoryLabelsView sse_decode_history_labels_view(
     SseDeserializer deserializer,
   );
 
@@ -2388,6 +2396,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_hidden_keyword_view(
     HiddenKeywordView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_history_labels_view(
+    HistoryLabelsView self,
     SseSerializer serializer,
   );
 

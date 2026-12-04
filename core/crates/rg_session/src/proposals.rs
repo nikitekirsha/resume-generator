@@ -135,7 +135,7 @@ pub struct Applied {
     pub proposed: usize,
     /// The document revision of the open session after the change.
     pub revision: u64,
-    /// The label of the undo step: "Agent changes".
+    /// The label of the undo step, as the snapshot names it: "6 changes from Claude Code".
     pub undo_label: Option<String>,
 }
 

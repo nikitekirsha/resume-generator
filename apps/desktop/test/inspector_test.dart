@@ -295,17 +295,4 @@ void main() {
 
     await closeApp(tester);
   });
-
-  testWidgets('the Agent tab shows the server card as off', (tester) async {
-    await pumpApp(tester, FakeResumeCore());
-    await _openTab(tester, 'Agent');
-
-    expect(find.text('Agent server is off'), findsOneWidget);
-    expect(find.text('Nothing is listening'), findsOneWidget);
-    expect(find.textContaining('Tools like Claude Code or Cursor'), findsOne);
-    expect(find.text('Turn the agent server on'), findsOneWidget);
-    expect(tester.widget<RgSwitch>(find.byType(RgSwitch)).value, isFalse);
-
-    await closeApp(tester);
-  });
 }

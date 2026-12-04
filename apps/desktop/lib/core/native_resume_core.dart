@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:resume_generator/src/bridge/api/agents.dart' as agents_api;
+import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
@@ -82,6 +84,17 @@ final class NativeResumeCore implements ResumeCore {
   @override
   PageSizeView paperSizeFor(String? region) =>
       settings_api.paperSizeFor(region: region);
+
+  @override
+  Future<BridgeCommandView?> agentBridgeCommand({
+    required String appExecutable,
+    String? developmentFolder,
+    required String searchFrom,
+  }) => agents_api.agentBridgeCommand(
+    appExecutable: appExecutable,
+    developmentFolder: developmentFolder,
+    searchFrom: searchFrom,
+  );
 }
 
 final class _NativeLibrary implements CoreLibrary {
@@ -213,6 +226,43 @@ final class _NativeLibrary implements CoreLibrary {
   @override
   Future<MoveOutcomeView> moveDataFolder(String folder) =>
       _library.moveDataFolder(folder: folder);
+
+  @override
+  Stream<AgentEventView> startAgentServer(String folder) =>
+      _library.startAgentServer(folder: folder);
+
+  @override
+  Future<void> stopAgentServer() => _library.stopAgentServer();
+
+  @override
+  Future<AgentServerView> agentServerStatus() => _library.agentServerStatus();
+
+  @override
+  Future<ProposalView?> proposal(String resumeId) =>
+      _library.proposal(resumeId: resumeId);
+
+  @override
+  Future<ProposalPageView?> proposalPage(String resumeId) =>
+      _library.proposalPage(resumeId: resumeId);
+
+  @override
+  Future<ProposalOutcomeView> decideProposalChange(
+    String resumeId,
+    int index, {
+    required bool accept,
+  }) => _library.decideProposalChange(
+    resumeId: resumeId,
+    index: index,
+    accept: accept,
+  );
+
+  @override
+  Future<ProposalOutcomeView> acceptAllProposalChanges(String resumeId) =>
+      _library.acceptAllProposalChanges(resumeId: resumeId);
+
+  @override
+  Future<ProposalOutcomeView> rejectAllProposalChanges(String resumeId) =>
+      _library.rejectAllProposalChanges(resumeId: resumeId);
 }
 
 final class _NativeSession implements CoreSession {
@@ -391,6 +441,9 @@ final class _NativeSession implements CoreSession {
 
   @override
   Future<ChangeView> redo() => _session.redo();
+
+  @override
+  Future<HistoryLabelsView> historyLabels() => _session.historyLabels();
 
   @override
   Future<FlushOutcome> flushIfDue() => _session.flushIfDue();

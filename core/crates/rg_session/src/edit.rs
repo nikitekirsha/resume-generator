@@ -850,14 +850,15 @@ fn apply_proposal(ops: Vec<Op>, accepted: usize, proposed: usize, source: &str) 
     if ops.is_empty() {
         return Prepared::unchanged();
     }
-    let mut edit = Edit::new("Agent changes", ops);
+    let detail = match (accepted == proposed, accepted) {
+        (true, 1) => format!("1 change from {source}"),
+        (true, _) => format!("{accepted} changes from {source}"),
+        (false, _) => format!("{accepted} of {proposed} changes from {source}"),
+    };
+    let mut edit = Edit::new(detail.clone(), ops);
     edit.snapshot_before = Some(SnapshotBefore {
         reason: SnapshotReason::AgentChanges,
-        detail: match (accepted == proposed, accepted) {
-            (true, 1) => format!("1 change from {source}"),
-            (true, _) => format!("{accepted} changes from {source}"),
-            (false, _) => format!("{accepted} of {proposed} changes from {source}"),
-        },
+        detail,
     });
     Prepared::of(edit)
 }

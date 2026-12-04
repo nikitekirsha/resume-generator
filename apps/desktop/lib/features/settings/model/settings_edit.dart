@@ -97,3 +97,13 @@ extension StorageSettingsEdit on StorageSettingsView {
     lastBackupUnixMs: lastBackupUnixMs ?? this.lastBackupUnixMs,
   );
 }
+
+/// Changed copies of [AgentSettingsView].
+extension AgentSettingsEdit on AgentSettingsView {
+  /// These settings with the given values replaced.
+  AgentSettingsView copyWith({bool? serverOn, AgentModeView? mode}) =>
+      AgentSettingsView(
+        serverOn: serverOn ?? this.serverOn,
+        mode: mode ?? this.mode,
+      );
+}

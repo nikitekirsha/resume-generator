@@ -68,7 +68,9 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
   (the interface the providers depend on), so they need no native library; integration tests
   (`flutter test integration_test -d macos`) launch the real app on the real core with a
   temporary data folder and check the page is drawn (glyph pixels), the status bar and an edit
-  that is saved, the inspector, the outline and Export PDF on the real core. Widget tests cover
+  that is saved, the inspector, the outline and Export PDF on the real core, and an agent that
+  connects to the local socket with the token of the connection file, proposes changes over
+  JSON-RPC and has them reviewed, accepted and undone. Widget tests cover
   every region of the window (title bar, outline, inspector tabs, canvas, status bar); two goldens
   show the whole window at 1440 × 900 (Design and Check tabs) over the recorded page of
   `packages/rg_page/test/fixtures`. After changing `core/crates/rg_bridge/src/api/` regenerate the bindings

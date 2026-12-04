@@ -1150,7 +1150,10 @@ fn an_agent_proposal_is_one_undo_group_and_one_agent_changes_snapshot() {
             source: "Claude Code".into(),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Agent changes"));
+    assert_eq!(
+        change.label.as_deref(),
+        Some("5 of 6 changes from Claude Code")
+    );
     assert_eq!(change.affected, 2);
     let states = session.history().unwrap();
     assert_eq!(states.len(), 1);

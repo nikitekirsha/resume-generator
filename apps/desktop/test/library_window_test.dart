@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resume_generator/features/agents/controller/agent_server_controller.dart';
 import 'package:resume_generator/features/library/view/resume_card.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -373,27 +375,61 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the start tiles import, paste, read LinkedIn data or start '
-      'blank, and 1, 2, 3 and 5 do the same', (tester) async {
+  testWidgets('the start tiles import, paste, read LinkedIn data, ask an agent '
+      'or start blank, and 1 to 5 do the same', (tester) async {
     final (container, core) = await _pumpLibrary(tester);
     for (final title in [
       'Import a file',
       'Paste text',
       'LinkedIn data',
+      'Ask an agent',
       'Blank resume',
     ]) {
       expect(find.text(title), findsOneWidget);
     }
-    expect(find.text('Ask an agent'), findsNothing);
+    expect(find.text('Claude Code, Cursor and others'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await settle(tester);
     expect(find.text('Paste the text of your resume'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(container.read(appRouteProvider), const LibraryRoute());
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await settle(tester);
+    final panel = container.read(settingsPanelProvider);
+    expect(panel.open, isTrue);
+    expect(panel.pane, SettingsPane.agents);
+    container.read(settingsPanelProvider.notifier).close();
+    await settle(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
     await settle(tester);
     expect(core.library.calls, contains('createBlank  en'));
+    await closeApp(tester);
+  });
+
+  testWidgets('clicking the Ask an agent tile opens Settings → Agents', (
+    tester,
+  ) async {
+    final (container, _) = await _pumpLibrary(tester);
+    await tester.tap(find.text('Ask an agent'));
+    await settle(tester);
+    expect(container.read(settingsPanelProvider).pane, SettingsPane.agents);
+    expect(find.text('Connect an agent'), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  testWidgets('the sidebar says "Agent server on" only while the server runs', (
+    tester,
+  ) async {
+    final (container, core) = await _pumpLibrary(tester);
+    expect(find.text('Agent server on'), findsNothing);
+    container.read(agentServerProvider.notifier).setServerOn(true);
+    await settle(tester);
+    expect(find.text('Agent server on'), findsOneWidget);
+    expect(core.library.agentServerFolders, ['/data']);
+    container.read(agentServerProvider.notifier).setServerOn(false);
+    await settle(tester);
+    expect(find.text('Agent server on'), findsNothing);
     await closeApp(tester);
   });
 

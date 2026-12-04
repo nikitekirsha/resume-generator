@@ -11,6 +11,8 @@ import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:resume_generator/src/bridge/api/storage.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
+import 'fake_agents.dart';
+
 /// A 1 by 1 white PNG: what the fake core answers a thumbnail request with.
 final Uint8List whitePng = Uint8List.fromList(const [
   0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, //
@@ -156,7 +158,9 @@ PendingImportView fakePending({
 }
 
 /// The library of the fake core: a list that the calls change the way the core's would.
-final class FakeLibrary implements CoreLibrary {
+final class FakeLibrary extends Object
+    with FakeAgentLibrary
+    implements CoreLibrary {
   /// A library holding [entries].
   FakeLibrary(List<LibraryEntry> entries) : entries = [...entries];
 

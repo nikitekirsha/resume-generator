@@ -231,7 +231,7 @@ fn accepting_some_and_rejecting_some_is_one_undo_step_and_one_snapshot() {
     assert_eq!(last.review, None);
     assert_eq!(text_of(&env, &sample), "Cut warehouse cost by 85%");
     let mut session = editor.lock().unwrap();
-    assert_eq!(session.undo_label(), Some("Agent changes"));
+    assert_eq!(session.undo_label(), Some("2 of 3 changes from Test Agent"));
     let states = session.history().unwrap();
     assert_eq!(states.len(), 1);
     assert_eq!(

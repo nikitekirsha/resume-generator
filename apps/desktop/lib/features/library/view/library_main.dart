@@ -4,6 +4,7 @@ import 'package:resume_generator/features/import/controller/import_controller.da
 import 'package:resume_generator/features/library/controller/library_controller.dart';
 import 'package:resume_generator/features/library/controller/library_flows.dart';
 import 'package:resume_generator/features/library/model/library_item.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -116,8 +117,8 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The START FROM strip: Import a file, Paste text, LinkedIn data and Blank resume, with the
-/// keys 1, 2, 3 and 5 (4 is the agent's tile, which comes with the agent server).
+/// The START FROM strip: Import a file, Paste text, LinkedIn data, Ask an agent and Blank
+/// resume, with the keys 1 to 5. "Ask an agent" opens Settings → Agents.
 class StartStrip extends ConsumerWidget {
   /// The strip.
   const StartStrip({super.key});
@@ -180,6 +181,17 @@ class StartStrip extends ConsumerWidget {
               tooltip: 'Import the copy of your data LinkedIn gives you',
               key: '3',
               onPressed: flow.showLinkedIn,
+            ),
+            tile(
+              icon: RgIcons.terminal,
+              title: 'Ask an agent',
+              hint: 'Claude Code, Cursor and others',
+              tooltip:
+                  'Connect Claude Code, Cursor or another tool to draft one',
+              key: '4',
+              onPressed: () => ref
+                  .read(settingsPanelProvider.notifier)
+                  .show(SettingsPane.agents),
             ),
             tile(
               icon: RgIcons.plus,

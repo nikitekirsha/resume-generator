@@ -5,6 +5,7 @@ import 'package:resume_generator/features/import/controller/import_controller.da
 import 'package:resume_generator/features/library/controller/library_controller.dart';
 import 'package:resume_generator/features/library/controller/library_flows.dart';
 import 'package:resume_generator/features/library/model/library_item.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/shell/commands/app_command.dart';
 import 'package:resume_generator/shell/commands/command_palette.dart';
 import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
@@ -19,8 +20,8 @@ import 'library_sidebar.dart';
 /// The library window: a title bar with the search box, the sidebar and the main area.
 ///
 /// Keys: ⌘F the search, the arrow keys move the selection, Return opens the selected card, ⌘D
-/// duplicates it, ⌘E exports it, ⌘⌫ moves it to the trash (after asking), 1, 2, 3 and 5 start an
-/// import, a paste, a LinkedIn import and a blank resume, ⌘K the command palette. Esc in the
+/// duplicates it, ⌘E exports it, ⌘⌫ moves it to the trash (after asking), 1, 2, 3, 4 and 5 start an
+/// import, a paste, a LinkedIn import, an agent (Settings → Agents) and a blank resume, ⌘K the command palette. Esc in the
 /// search box clears it.
 class LibraryWindow extends ConsumerStatefulWidget {
   /// The library window for [chrome].
@@ -114,6 +115,8 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
       const SingleActivator(LogicalKeyboardKey.digit1): flow.showDrop,
       const SingleActivator(LogicalKeyboardKey.digit2): flow.showPaste,
       const SingleActivator(LogicalKeyboardKey.digit3): flow.showLinkedIn,
+      const SingleActivator(LogicalKeyboardKey.digit4): () =>
+          ref.read(settingsPanelProvider.notifier).show(SettingsPane.agents),
       const SingleActivator(LogicalKeyboardKey.digit5): () =>
           LibraryFlows.newResume(context, ref),
     };

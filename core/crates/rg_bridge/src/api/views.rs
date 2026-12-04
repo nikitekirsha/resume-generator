@@ -279,6 +279,15 @@ impl From<Change> for ChangeView {
     }
 }
 
+/// What undo and redo would do now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryLabelsView {
+    /// Label of the step undo would revert.
+    pub undo_label: Option<String>,
+    /// Label of the step redo would reapply.
+    pub redo_label: Option<String>,
+}
+
 /// What a save attempt came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlushOutcome {

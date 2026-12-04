@@ -41,6 +41,33 @@ void main() {
     expect(tester.getSize(segment.first).height, 24);
   });
 
+  testWidgets('segments that do not expand are as wide as their labels', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      RgSegmentedControl<String>(
+        expand: false,
+        segments: const [
+          RgSegment(value: 'a', label: 'Claude Code'),
+          RgSegment(value: 'b', label: 'Cursor'),
+        ],
+        value: 'a',
+        onChanged: (_) {},
+      ),
+    );
+    final control = tester.getSize(find.byType(RgSegmentedControl<String>));
+    final first = tester.getSize(find.text('Claude Code'));
+    final second = tester.getSize(find.text('Cursor'));
+    const chrome = 2 + 2 * RgSegmentedControl.inset;
+    const gaps = RgSegmentedControl.inset;
+    const padding = 4 * RgSegmentedControl.hugPadding;
+    expect(
+      control.width,
+      closeTo(first.width + second.width + padding + gaps + chrome, 0.5),
+    );
+  });
+
   testWidgets('the selected segment is bold, primary and raised', (
     tester,
   ) async {

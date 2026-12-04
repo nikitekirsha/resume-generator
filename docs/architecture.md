@@ -493,7 +493,9 @@ counter of the paste dialog.
   `reject_all_proposal_changes`, `proposal_page(resume)` and the top-level
   `agent_bridge_command(app_executable, development_folder, search_from)`. The mode and the
   on/off state are in the settings (`AgentSettings`); the interface starts and stops the server
-  from them.
+  from them. The undo step of accepted changes is labelled like the snapshot ("6 changes from
+  Claude Code"), and `ResumeSession::history_labels` gives the title bar the labels of undo and
+  redo after an agent changed the document.
 
 ## Flutter application structure
 
@@ -620,7 +622,7 @@ counter of the paste dialog.
   (`is_backup_due`) at start, when the switch is turned on and every hour. Settings is a panel of
   the design's size inside the main window (Flutter has no stable multi-window API): a dimmed
   backdrop, Esc or the close button to dismiss, panes General, Import & export, Storage and
-  Keyboard (Agents comes with stage 9). It opens with ⌘, (Ctrl+, elsewhere), the palette command
+  Agents and Keyboard. It opens with ⌘, (Ctrl+, elsewhere), the palette command
   "Settings…" and the gear of the library sidebar. The editing switches are read where they act:
   tag inputs (suggestions), the contact popover (phone formatting), the bullet hints. The phone
   region (`phoneRegionProvider`) is the setting, else the system locale's region, and every phone
@@ -632,6 +634,28 @@ counter of the paste dialog.
   shortcut needs ⌘ or Control). The onboarding (`OnboardingController`) has two steps (a way to
   start, then paper size and phone region); the paper starts as US Letter where
   `paper_size_for_region` says so. Regions with calling codes come from `rg_model::phone_regions`.
+
+- **Agents in the interface** (`features/agents/`, the Agents pane of Settings, the inspector's
+  Agent tab). `agentServerProvider` runs the server while the settings say it is on: it starts it
+  when the settings are loaded or the switch is turned on, with the connection file in
+  `AppConfig.dataFolder` (the support folder, `.devdata` in a debug build, which is where the
+  bridge looks), and stops it when the switch goes off, the library is replaced or the
+  application is asked to quit (`AgentHost`). A server that cannot start is an error toast and
+  the switch goes back off. Everything the server reports goes through `agentEventsProvider` (a
+  broadcast stream) to whoever reacts: `AgentNotices` (a toast with "Open" for a proposal to a
+  resume that is not open, one with "Review" for a draft an agent left), `EditorController`
+  (`reloadAfterAgent` reads the page, views and undo labels again when an agent changed the open
+  resume; it does nothing when the page is already at that revision) and
+  `proposalReviewProvider`. The review holds the core's `proposal_page`: while it exists the
+  canvas draws that page instead of the resume's, with `ProposalOverlay` over each page (a tinted
+  block and a bar for every undecided change, green for additions and edits, red for removals, and
+  the popover of the current change) and `ProposalBanner` over the top of the canvas. The on-page
+  editing surface is not mounted then, so the page cannot be edited while an agent's changes are
+  being reviewed (typing would race them); a field being edited is finished when a proposal
+  arrives. Every decision goes through the core; when the last change is decided the editor reads
+  the resume again and a toast says "Accepted 5, rejected 1". Settings → Agents builds the setup
+  of each client (`AgentClient`) from `agent_bridge_command`, the real absolute path of the
+  bridge.
 
 ## Session
 

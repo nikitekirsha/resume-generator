@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/agents/controller/proposal_review_controller.dart';
+import 'package:resume_generator/features/agents/view/proposal_banner.dart';
+import 'package:resume_generator/features/agents/view/proposal_overlay.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
@@ -18,6 +21,9 @@ import 'untranslated_banner.dart';
 ///
 /// Scrolling selects the section in view in the outline; a scroll request (a click in the
 /// outline, "Open" on a finding) brings a node to the top.
+///
+/// While an agent's proposal is under review the pages are the proposal's, with its changes
+/// marked and the review banner over the top; they cannot be edited.
 class PageCanvas extends ConsumerStatefulWidget {
   /// Shows the pages of [editor].
   const PageCanvas({required this.editor, super.key});
@@ -53,6 +59,7 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   final ScrollController _horizontal = ScrollController();
   double _zoom = 1;
   bool _jumping = false;
+  ProposalReview? _review;
 
   @override
   void initState() {
@@ -69,8 +76,11 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
 
   double get _scale => RgPageView.pixelsPerPoint * _zoom;
 
+  /// The pages on show: the proposal's while it is under review, else the resume's.
+  SceneDocument get _scene => _review?.scene ?? widget.editor.scene;
+
   double _pageTop(int index) {
-    final pages = widget.editor.scene.pages;
+    final pages = _scene.pages;
     var top = PageCanvas.topPadding;
     for (var i = 0; i < index; i++) {
       top += pages[i].size.height * _scale + PageCanvas.pageGap;
@@ -79,7 +89,7 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   }
 
   void _scrollTo(ScrollRequest request) {
-    final position = ScenePositions.find(widget.editor.scene, request.nodeId);
+    final position = ScenePositions.find(_scene, request.nodeId);
     if (position == null || !_vertical.hasClients) return;
     final target =
         _pageTop(position.page) + position.y * _scale - PageCanvas.scrollMargin;
@@ -92,8 +102,7 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
 
   /// Scrolls just far enough to bring the caret into view.
   void _scrollToCaret(PageRect caret) {
-    if (!_vertical.hasClients ||
-        caret.page >= widget.editor.scene.pages.length) {
+    if (!_vertical.hasClients || caret.page >= _scene.pages.length) {
       return;
     }
     final top = _pageTop(caret.page) + caret.rect.top * _scale;
@@ -118,7 +127,7 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     final offset = _vertical.offset + PageCanvas.scrollMargin * 2;
     String? inView;
     for (final row in widget.editor.outline.sections) {
-      final position = ScenePositions.find(widget.editor.scene, row.id);
+      final position = ScenePositions.find(_scene, row.id);
       if (position == null) continue;
       if (_pageTop(position.page) + position.y * _scale <= offset) {
         inView = row.id;
@@ -129,9 +138,43 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
         .selectSection(inView ?? ScenePositions.headerId);
   }
 
+  /// Scrolls just far enough to bring the block of the change under review into view.
+  void _scrollToChange() {
+    final rect = _review?.currentMark?.rects.firstOrNull;
+    if (rect == null || !_vertical.hasClients) return;
+    final top = _pageTop(rect.page) + rect.y * _scale;
+    final bottom = top + rect.height * _scale;
+    final position = _vertical.position;
+    const margin = PageCanvas.scrollMargin * 6;
+    if (top - margin < position.pixels) {
+      _vertical.jumpTo(
+        (top - margin).clamp(0, position.maxScrollExtent).toDouble(),
+      );
+    } else if (bottom + margin > position.pixels + position.viewportDimension) {
+      _vertical.jumpTo(
+        (bottom + margin - position.viewportDimension)
+            .clamp(0, position.maxScrollExtent)
+            .toDouble(),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = ref.watch(editorUiProvider);
+    final review = _review = ref.watch(proposalReviewProvider).value;
+    ref.listen(
+      proposalReviewProvider.select(
+        (review) => (review.value?.proposal.id, review.value?.current),
+      ),
+      (_, change) {
+        if (change.$1 != null) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _scrollToChange(),
+          );
+        }
+      },
+    );
     if (ui.selectedSection == null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _selectSectionInView(),
@@ -152,13 +195,15 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _scrollTo(request));
       }
     });
-    final scene = widget.editor.scene;
+    final scene = _scene;
     final pages = scene.pages;
     final included = widget.editor.views.included;
+    final missing = review == null ? widget.editor.views.untranslated : null;
     final empty =
+        review == null &&
         included.nodes.isNotEmpty &&
         !included.nodes.any((node) => node.depth == 0 && node.ticked);
-    return ColoredBox(
+    final canvas = ColoredBox(
       color: RgColors.bgCanvas,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -195,8 +240,7 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                       ),
                       child: Column(
                         children: [
-                          if (widget.editor.views.untranslated
-                              case final missing?)
+                          if (missing != null)
                             UntranslatedBanner(
                               missing: missing,
                               revision: widget.editor.revision,
@@ -211,12 +255,16 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                                 const SizedBox(height: PageCanvas.pageGap),
                               RgPageView(
                                 page: pages[i],
-                                outlines: widget.editor.outlines,
+                                outlines:
+                                    review?.outlines ?? widget.editor.outlines,
                                 zoom: _zoom,
-                                overlay: PageEditingSurface(
-                                  page: i,
-                                  scale: _scale,
-                                ),
+                                overlay: review == null
+                                    ? PageEditingSurface(page: i, scale: _scale)
+                                    : ProposalOverlay(
+                                        review: review,
+                                        page: i,
+                                        scale: _scale,
+                                      ),
                                 semanticLabel:
                                     'Page ${i + 1} of ${pages.length}: ${scene.title}',
                               ),
@@ -231,6 +279,18 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
           );
         },
       ),
+    );
+    return Stack(
+      children: [
+        Positioned.fill(child: canvas),
+        if (review != null)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ProposalBanner(review: review),
+          ),
+      ],
     );
   }
 

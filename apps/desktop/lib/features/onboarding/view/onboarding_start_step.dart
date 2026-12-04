@@ -5,10 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/onboarding/controller/onboarding_controller.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// Step 1: a welcome on the left and the ways to start on the right. 1 and 2 pick a way,
+/// Step 1: a welcome on the left and the ways to start on the right. 1, 2 and 3 pick a way,
 /// Continue goes on and "Skip, open the library" leaves the onboarding.
-///
-/// The design's third way, "Have an agent draft it", comes with the agent server (stage 9).
 class OnboardingStartStep extends ConsumerWidget {
   /// Creates the step.
   const OnboardingStartStep({super.key});
@@ -36,6 +34,12 @@ class OnboardingStartStep extends ConsumerWidget {
       'PDF, DOCX, plain text, or LinkedIn data ZIP',
     ),
     (
+      OnboardingStart.agent,
+      RgIcons.terminal,
+      'Have an agent draft it',
+      'Claude Code, Cursor and others, over a local connection',
+    ),
+    (
       OnboardingStart.blankPage,
       RgIcons.plus,
       'Start with a blank page',
@@ -53,6 +57,8 @@ class OnboardingStartStep extends ConsumerWidget {
             controller.choose(_choices[0].$1),
         const SingleActivator(LogicalKeyboardKey.digit2): () =>
             controller.choose(_choices[1].$1),
+        const SingleActivator(LogicalKeyboardKey.digit3): () =>
+            controller.choose(_choices[2].$1),
       },
       child: FocusScope(
         autofocus: true,

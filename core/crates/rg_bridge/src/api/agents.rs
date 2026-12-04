@@ -456,7 +456,7 @@ pub struct AppliedChangesView {
     pub proposed: u32,
     /// The document revision of the open session after the change.
     pub revision: i64,
-    /// The label of the undo step ("Agent changes").
+    /// The label of the undo step ("6 changes from Claude Code").
     pub undo_label: Option<String>,
 }
 
@@ -815,7 +815,10 @@ mod tests {
         assert_eq!(outcome.proposal, None);
         let applied = outcome.applied.expect("applied");
         assert_eq!((applied.accepted, applied.proposed), (1, 1));
-        assert_eq!(applied.undo_label.as_deref(), Some("Agent changes"));
+        assert_eq!(
+            applied.undo_label.as_deref(),
+            Some("1 change from Claude Code")
+        );
         assert!(session.outline().is_ok());
         assert!(
             session

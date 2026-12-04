@@ -251,7 +251,7 @@ class AppliedChangesView {
   /// The document revision of the open session after the change.
   final PlatformInt64 revision;
 
-  /// The label of the undo step ("Agent changes").
+  /// The label of the undo step ("6 changes from Claude Code").
   final String? undoLabel;
 
   const AppliedChangesView({

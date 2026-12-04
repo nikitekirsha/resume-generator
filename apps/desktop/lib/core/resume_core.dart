@@ -1,6 +1,7 @@
-import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'dart:typed_data';
 
+import 'package:resume_generator/src/bridge/api/agents.dart';
+import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
@@ -60,6 +61,16 @@ abstract interface class ResumeCore {
   /// The paper size to start with for a person in [region] (an ISO 3166 code; `null` when
   /// unknown): US Letter in the Americas that use it and the Philippines, else A4.
   PageSizeView paperSizeFor(String? region);
+
+  /// The command line an agent's configuration needs to reach this app: the bridge program next
+  /// to [appExecutable], else (a development build, which passes its data
+  /// [developmentFolder]) the one the repository builds, found from [searchFrom]. `null` when
+  /// neither is known.
+  Future<BridgeCommandView?> agentBridgeCommand({
+    required String appExecutable,
+    String? developmentFolder,
+    required String searchFrom,
+  });
 }
 
 /// The data folder with its resumes.
@@ -172,6 +183,39 @@ abstract interface class CoreLibrary {
 
   /// Moves the data folder to [folder]; see [MoveOutcomeView].
   Future<MoveOutcomeView> moveDataFolder(String folder);
+
+  /// Turns the agent server on: it listens on a free port of 127.0.0.1 and writes its
+  /// connection file into [folder]. The stream reports what the server and the proposals do
+  /// until the server stops; a server that cannot start ends it with the error. Starting a
+  /// running server does nothing.
+  Stream<AgentEventView> startAgentServer(String folder);
+
+  /// Turns the agent server off; pending proposals stay for review.
+  Future<void> stopAgentServer();
+
+  /// Whether the server runs, its port, the agents seen and the recent activity.
+  Future<AgentServerView> agentServerStatus();
+
+  /// The pending proposal of a resume with the decisions so far; `null` when there is none.
+  Future<ProposalView?> proposal(String resumeId);
+
+  /// The page of the pending proposal of a resume with the marks to paint over it; `null` when
+  /// the resume has none.
+  Future<ProposalPageView?> proposalPage(String resumeId);
+
+  /// Accepts or rejects one change of the pending proposal. Deciding the last one applies the
+  /// accepted changes as one undo step.
+  Future<ProposalOutcomeView> decideProposalChange(
+    String resumeId,
+    int index, {
+    required bool accept,
+  });
+
+  /// Accepts every change that still applies and applies them as one undo step.
+  Future<ProposalOutcomeView> acceptAllProposalChanges(String resumeId);
+
+  /// Rejects every change not decided yet; changes already accepted are applied.
+  Future<ProposalOutcomeView> rejectAllProposalChanges(String resumeId);
 }
 
 /// One open resume.
@@ -316,6 +360,10 @@ abstract interface class CoreSession {
 
   /// Reapplies the last undone step.
   Future<ChangeView> redo();
+
+  /// The labels of the steps undo and redo would take now, for after something other than an
+  /// intent changed the document (an agent).
+  Future<HistoryLabelsView> historyLabels();
 
   /// Saves when the autosave policy says so; call it about every 100 ms.
   Future<FlushOutcome> flushIfDue();

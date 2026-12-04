@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
@@ -126,7 +127,19 @@ final class FakeResumeCore implements ResumeCore {
   }) : session = session ?? FakeCoreSession() {
     library = FakeLibrary(entries ?? [defaultResume]);
     library.sessionFor = (_) => this.session;
+    library.onProposalApplied = (accepted, proposed) {
+      this.session
+        ..revision += 1
+        ..undoLabel = accepted == proposed
+            ? '$accepted changes from Claude Code'
+            : '$accepted of $proposed changes from Claude Code';
+      final after = sceneAfterProposal;
+      if (after != null) this.session.sceneJson = after;
+    };
   }
+
+  /// The page the open resume shows once a review has applied accepted changes.
+  String? sceneAfterProposal;
 
   /// The resume the library holds unless the test gives others.
   static final LibraryEntry defaultResume = fakeResume(
@@ -275,6 +288,23 @@ final class FakeResumeCore implements ResumeCore {
       const {'US', 'CA', 'MX', 'PH'}.contains(region?.toUpperCase())
       ? PageSizeView.usLetter
       : PageSizeView.a4;
+
+  /// What [agentBridgeCommand] answers: the bridge next to the app.
+  BridgeCommandView? bridgeCommand = const BridgeCommandView(
+    program:
+        '/Applications/Resume Generator.app/Contents/MacOS/resume-generator',
+    args: ['mcp'],
+    line:
+        '"/Applications/Resume Generator.app/Contents/MacOS/resume-generator" mcp',
+    exists: true,
+  );
+
+  @override
+  Future<BridgeCommandView?> agentBridgeCommand({
+    required String appExecutable,
+    String? developmentFolder,
+    required String searchFrom,
+  }) async => bridgeCommand;
 
   @override
   Future<List<ThemeOption>> builtInThemes() async => const [
@@ -634,6 +664,10 @@ base class FakeCoreSession implements CoreSession {
 
   @override
   Future<ChangeView> redo() => _intent('redo');
+
+  @override
+  Future<HistoryLabelsView> historyLabels() async =>
+      HistoryLabelsView(undoLabel: undoLabel, redoLabel: redoLabel);
 
   @override
   Future<FlushOutcome> flushIfDue() async {

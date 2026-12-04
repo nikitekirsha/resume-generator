@@ -4,6 +4,7 @@ import 'package:resume_generator/features/import/controller/import_controller.da
 import 'package:resume_generator/features/import/model/import_stage.dart';
 import 'package:resume_generator/features/onboarding/controller/onboarding_controller.dart';
 import 'package:resume_generator/features/page_controls/controller/phone_region.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -44,7 +45,7 @@ void main() {
 
   group('step 1', () {
     testWidgets(
-      'shows the design texts with two ways to start, numbered 1 and 2',
+      'shows the design texts with three ways to start, numbered 1 to 3',
       (tester) async {
         await pumpApp(tester, _fresh(), start: null);
         for (final text in [
@@ -57,26 +58,31 @@ void main() {
           'Import a resume',
           'PDF, DOCX, plain text, or LinkedIn data ZIP',
           '1',
+          'Have an agent draft it',
+          'Claude Code, Cursor and others, over a local connection',
+          '2',
           'Start with a blank page',
           'Type your name and build from there',
-          '2',
+          '3',
           'Skip, open the library',
           'Continue',
         ]) {
           expect(find.text(text), findsOneWidget, reason: text);
         }
-        expect(find.text('Have an agent draft it'), findsNothing);
         await closeApp(tester);
       },
     );
 
-    testWidgets('the keys 1 and 2 choose a way to start', (tester) async {
+    testWidgets('the keys 1, 2 and 3 choose a way to start', (tester) async {
       final container = await pumpApp(tester, _fresh(), start: null);
       expect(
         container.read(onboardingProvider).start,
         OnboardingStart.importResume,
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await settle(tester);
+      expect(container.read(onboardingProvider).start, OnboardingStart.agent);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await settle(tester);
       expect(
         container.read(onboardingProvider).start,
@@ -107,7 +113,7 @@ void main() {
   });
 
   group('step 2', () {
-    testWidgets('shows the design texts without the agents switch', (
+    testWidgets('shows the design texts with the agents switch off', (
       tester,
     ) async {
       await pumpApp(tester, _fresh(), start: null);
@@ -120,12 +126,15 @@ void main() {
         'A4',
         'US Letter',
         'Phone region',
+        'Allow agents on this Mac',
+        'Lets tools like Claude Code propose edits. Each one is reviewed by you. '
+            'Off is fine.',
         'Back',
         'Open Resume Generator',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
-      expect(find.text('Allow agents on this Mac'), findsNothing);
+      expect(tester.widget<RgSwitch>(find.byType(RgSwitch)).value, isFalse);
       await closeApp(tester);
     });
 
@@ -217,7 +226,7 @@ void main() {
         'blank page", made with the chosen paper', (tester) async {
       final core = _fresh();
       final container = await pumpApp(tester, core, start: null);
-      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await _continue(tester);
       await tester.tap(find.text('A4'));
       await tester.tap(find.text('Open Resume Generator'));
@@ -248,5 +257,53 @@ void main() {
         await closeApp(tester);
       },
     );
+    testWidgets('"Allow agents on this Mac" turns the agent server on in the '
+        'settings', (tester) async {
+      final core = _fresh();
+      final container = await pumpApp(tester, core, start: null);
+      await _continue(tester);
+      await tester.tap(find.byType(RgSwitch));
+      await settle(tester);
+      expect(settingsOf(container).agents.serverOn, isFalse);
+      await tester.tap(find.text('Open Resume Generator'));
+      await settle(tester);
+
+      expect(settingsOf(container).agents.serverOn, isTrue);
+      expect(core.savedSettings.last.agents.serverOn, isTrue);
+      expect(core.library.agentServerFolders, ['/data']);
+      await closeApp(tester);
+    });
+
+    testWidgets('the switch stays off by default and Skip leaves the server '
+        'off', (tester) async {
+      final core = _fresh();
+      final container = await pumpApp(tester, core, start: null);
+      await _continue(tester);
+      expect(container.read(onboardingProvider).allowAgents, isFalse);
+      await tester.tap(find.text('Back'));
+      await settle(tester);
+      await tester.tap(find.text('Skip, open the library'));
+      await settle(tester);
+      expect(settingsOf(container).agents.serverOn, isFalse);
+      await closeApp(tester);
+    });
+
+    testWidgets('"Have an agent draft it" turns the agents switch on and opens '
+        'Settings → Agents once the onboarding is done', (tester) async {
+      final core = _fresh();
+      final container = await pumpApp(tester, core, start: null);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await _continue(tester);
+      expect(tester.widget<RgSwitch>(find.byType(RgSwitch)).value, isTrue);
+      await tester.tap(find.text('Open Resume Generator'));
+      await settle(tester);
+
+      expect(container.read(appRouteProvider), const LibraryRoute());
+      final panel = container.read(settingsPanelProvider);
+      expect(panel.open, isTrue);
+      expect(panel.pane, SettingsPane.agents);
+      expect(find.text('Run the local agent server'), findsOneWidget);
+      await closeApp(tester);
+    });
   });
 }

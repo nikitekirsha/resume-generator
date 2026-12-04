@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/features/agents/controller/agent_server_controller.dart';
 import 'package:resume_generator/features/settings/controller/export_folder.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
@@ -41,6 +43,16 @@ class EditorController extends AsyncNotifier<EditorState> {
     ref.onDispose(() => _autosave?.cancel());
 
     final id = ref.watch(editorResumeIdProvider);
+    final changes = ref
+        .read(agentEventsProvider)
+        .stream
+        .where(
+          (event) =>
+              event.kind == AgentEventKindView.resumeChanged &&
+              event.resumeId == id,
+        )
+        .listen((_) => unawaited(reloadAfterAgent()));
+    ref.onDispose(() => unawaited(changes.cancel()));
     if (id == null) throw const NoResumeToOpen();
     final library = await ref.watch(libraryProvider.future);
     final entry = (await library.list())
@@ -97,6 +109,27 @@ class EditorController extends AsyncNotifier<EditorState> {
     if (current == null) return;
     final page = await _readPage(current.session, current.outlines);
     _publish(current.copyWith(scene: page.scene, revision: page.revision));
+  });
+
+  /// Reads the page, the views and the undo labels again after something other than this
+  /// controller's own intents changed the document: an agent's accepted changes, or its edits
+  /// in "apply automatically". Does nothing when the page is already at the document's
+  /// revision, so a decision made here and the event that follows it count once.
+  Future<void> reloadAfterAgent() => _exclusive(() async {
+    final current = _current;
+    if (current == null) return;
+    final page = await _readPage(current.session, current.outlines);
+    if (page.revision == current.revision) return;
+    final views = await EditorViews.read(current.session);
+    final labels = await current.session.historyLabels();
+    _publish(
+      current
+          .copyWith(scene: page.scene, revision: page.revision, views: views)
+          .withHistory(
+            undoLabel: labels.undoLabel,
+            redoLabel: labels.redoLabel,
+          ),
+    );
   });
 
   /// Opens another version of the resume.

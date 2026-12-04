@@ -94,17 +94,25 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('the sidebar lists the panes without Agents', (tester) async {
+    testWidgets('the sidebar lists the panes in the order of the design', (
+      tester,
+    ) async {
       await _pump(tester, FakeResumeCore());
-      for (final label in [
+      final labels = [
         'General',
+        'Agents',
         'Import & export',
         'Storage',
         'Keyboard',
-      ]) {
+      ];
+      for (final label in labels) {
         expect(find.text(label), findsWidgets);
       }
-      expect(find.text('Agents'), findsNothing);
+      final tops = [
+        for (final label in labels)
+          tester.getTopLeft(find.text(label).first).dy,
+      ];
+      expect(tops, [...tops]..sort());
       await closeApp(tester);
     });
 

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:resume_generator/features/agents/view/agent_host.dart';
 import 'package:resume_generator/features/import/view/import_drop_target.dart';
 import 'package:resume_generator/features/import/view/import_window.dart';
 import 'package:resume_generator/features/library/view/library_window.dart';
@@ -49,7 +50,9 @@ class AppShell extends ConsumerWidget {
                 color: RgColors.bgWindow,
                 child: SizedBox.expand(),
               )
-            : BackupScheduleHost(child: _screens(context, ref)),
+            : BackupScheduleHost(
+                child: AgentHost(child: _screens(context, ref)),
+              ),
       ),
     );
   }

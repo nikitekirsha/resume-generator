@@ -5,6 +5,7 @@ import 'package:resume_generator/features/import/controller/import_controller.da
 import 'package:resume_generator/features/library/controller/library_controller.dart';
 import 'package:resume_generator/features/page_controls/controller/phone_region.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/settings/model/settings_edit.dart';
 import 'package:resume_generator/shell/app_notices.dart';
 import 'package:resume_generator/shell/app_route.dart';
@@ -16,6 +17,9 @@ import 'package:resume_generator/src/bridge/api/settings.dart';
 enum OnboardingStart {
   /// Read a resume that already exists.
   importResume,
+
+  /// Let an agent write it; Settings → Agents opens once the onboarding is done.
+  agent,
 
   /// Open a new blank resume in the editor.
   blankPage,
@@ -30,6 +34,7 @@ final class OnboardingState {
     required this.start,
     required this.paperSize,
     required this.phoneRegion,
+    required this.allowAgents,
   });
 
   /// Which of the two steps is showing.
@@ -44,6 +49,10 @@ final class OnboardingState {
   /// The phone region picked in step 2; `null` is "from your system".
   final String? phoneRegion;
 
+  /// Whether step 2's "Allow agents on this Mac" is on: the agent server starts once the
+  /// onboarding is done.
+  final bool allowAgents;
+
   /// This state with the given values replaced.
   OnboardingState copyWith({
     int? step,
@@ -51,11 +60,13 @@ final class OnboardingState {
     PageSizeView? paperSize,
     String? phoneRegion,
     bool clearPhoneRegion = false,
+    bool? allowAgents,
   }) => OnboardingState(
     step: step ?? this.step,
     start: start ?? this.start,
     paperSize: paperSize ?? this.paperSize,
     phoneRegion: clearPhoneRegion ? null : phoneRegion ?? this.phoneRegion,
+    allowAgents: allowAgents ?? this.allowAgents,
   );
 }
 
@@ -76,13 +87,17 @@ class OnboardingController extends Notifier<OnboardingState> {
         .read(resumeCoreProvider)
         .paperSizeFor(ref.read(systemRegionProvider)),
     phoneRegion: null,
+    allowAgents: false,
   );
 
   /// Chooses a way to start.
   void choose(OnboardingStart start) => state = state.copyWith(start: start);
 
-  /// Goes to step 2.
-  void next() => state = state.copyWith(step: 2);
+  /// Goes to step 2. Having chosen "Have an agent draft it", the agent switch starts on.
+  void next() => state = state.copyWith(
+    step: 2,
+    allowAgents: state.allowAgents || state.start == OnboardingStart.agent,
+  );
 
   /// Goes back to step 1.
   void back() => state = state.copyWith(step: 1);
@@ -90,6 +105,9 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// Picks the paper size.
   void setPaperSize(PageSizeView size) =>
       state = state.copyWith(paperSize: size);
+
+  /// Turns "Allow agents on this Mac" on or off.
+  void setAllowAgents(bool allow) => state = state.copyWith(allowAgents: allow);
 
   /// Picks the phone region; `null` is "from your system".
   void setPhoneRegion(String? region) => state = region == null
@@ -110,6 +128,9 @@ class OnboardingController extends Notifier<OnboardingState> {
     switch (start) {
       case OnboardingStart.importResume:
         ref.read(importFlowProvider.notifier).showDrop();
+      case OnboardingStart.agent:
+        await ref.read(navigationProvider).showLibrary();
+        ref.read(settingsPanelProvider.notifier).show(SettingsPane.agents);
       case OnboardingStart.blankPage:
         await _openBlank(settings);
     }
@@ -133,6 +154,9 @@ class OnboardingController extends Notifier<OnboardingState> {
                           phoneRegion: chosen.phoneRegion,
                         )
                 : settings.general,
+            agents: saveDefaults && chosen.allowAgents
+                ? settings.agents.copyWith(serverOn: true)
+                : settings.agents,
             onboardingCompleted: true,
           ),
         );

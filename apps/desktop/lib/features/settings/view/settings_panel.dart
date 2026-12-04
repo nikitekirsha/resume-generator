@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'agents_pane.dart';
 import 'general_pane.dart';
 import 'import_export_pane.dart';
 import 'keyboard_pane.dart';
@@ -67,6 +68,7 @@ class SettingsPanel extends ConsumerWidget {
 
   Widget _paneOf(SettingsPane pane) => switch (pane) {
     SettingsPane.general => const GeneralPane(),
+    SettingsPane.agents => const AgentsPane(),
     SettingsPane.importExport => const ImportExportPane(),
     SettingsPane.storage => const StoragePane(),
     SettingsPane.keyboard => const KeyboardPane(),
@@ -117,6 +119,7 @@ class _Sidebar extends StatelessWidget {
 
   static const Map<SettingsPane, RgIcons> _icons = {
     SettingsPane.general: RgIcons.gear,
+    SettingsPane.agents: RgIcons.terminal,
     SettingsPane.importExport: RgIcons.upload,
     SettingsPane.storage: RgIcons.folder,
     SettingsPane.keyboard: RgIcons.command,

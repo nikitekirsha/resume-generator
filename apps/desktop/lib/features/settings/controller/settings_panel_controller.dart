@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// The panes of the settings panel, in sidebar order. The Agents pane joins them in stage 9.
+/// The panes of the settings panel, in sidebar order.
 enum SettingsPane {
   /// Defaults for new resumes, editing aids, the application's version.
   general('General'),
+
+  /// The local agent server, how to connect an agent and what agents may do.
+  agents('Agents'),
 
   /// File name, structured data, links, the PDF folder, importing.
   importExport('Import & export'),

@@ -10,7 +10,8 @@ import 'rg_segment.dart';
 /// between a few short options such as "A4 | US Letter".
 ///
 /// The control is 30 px high and shares its width equally between the
-/// segments, so it fills the width it is given. The selected segment is
+/// segments, so it fills the width it is given; with [expand] off every
+/// segment is as wide as its label and the control is only as wide as they are. The selected segment is
 /// raised; keyboard focus shows as a 1 px `border/focus` outline inside the
 /// segment, because the control clips its content like the design does.
 /// Left and Right select the neighbouring segment and move focus to it; Tab
@@ -23,6 +24,7 @@ class RgSegmentedControl<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.semanticLabel,
+    this.expand = true,
     super.key,
   });
 
@@ -34,6 +36,9 @@ class RgSegmentedControl<T> extends StatelessWidget {
 
   /// Space between the segments and between the segments and the border.
   static const double inset = 2;
+
+  /// Space left and right of a label when the segments hug their labels.
+  static const double hugPadding = 12;
 
   /// The choices, in order.
   final List<RgSegment<T>> segments;
@@ -47,6 +52,9 @@ class RgSegmentedControl<T> extends StatelessWidget {
 
   /// Names the choice for assistive technology.
   final String? semanticLabel;
+
+  /// Whether the segments share the width they are given; off, each hugs its label.
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -67,11 +75,12 @@ class RgSegmentedControl<T> extends StatelessWidget {
             border: Border.all(color: RgColors.borderSubtle),
           ),
           child: Row(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             spacing: inset,
             children: [
               for (final segment in segments)
-                Expanded(
-                  child: RgRovingItem<T>(
+                _share(
+                  RgRovingItem<T>(
                     value: segment.value,
                     enabled: segment.enabled,
                     builder: (context, interaction, selected) {
@@ -87,6 +96,11 @@ class RgSegmentedControl<T> extends StatelessWidget {
                       }
                       return Container(
                         height: segmentHeight,
+                        padding: expand
+                            ? null
+                            : const EdgeInsets.symmetric(
+                                horizontal: hugPadding,
+                              ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: selected ? RgColors.bgRaised : null,
@@ -115,4 +129,6 @@ class RgSegmentedControl<T> extends StatelessWidget {
       ),
     );
   }
+
+  Widget _share(Widget segment) => expand ? Expanded(child: segment) : segment;
 }

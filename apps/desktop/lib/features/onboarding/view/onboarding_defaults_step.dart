@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/onboarding/controller/onboarding_controller.dart';
@@ -6,9 +7,8 @@ import 'package:resume_generator/features/settings/view/general_pane.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// Step 2: the paper size and the phone region, then "Open Resume Generator".
-///
-/// The design's "Allow agents on this Mac" comes with the agent server (stage 9).
+/// Step 2: the paper size, the phone region and whether to allow agents, then "Open Resume
+/// Generator".
 class OnboardingDefaultsStep extends ConsumerWidget {
   /// Creates the step.
   const OnboardingDefaultsStep({super.key});
@@ -84,6 +84,10 @@ class OnboardingDefaultsStep extends ConsumerWidget {
                       onChanged: controller.setPhoneRegion,
                     ),
                   ),
+                  _AgentsRow(
+                    allowed: state.allowAgents,
+                    onChanged: controller.setAllowAgents,
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Row(
@@ -108,6 +112,55 @@ class OnboardingDefaultsStep extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AgentsRow extends StatelessWidget {
+  const _AgentsRow({required this.allowed, required this.onChanged});
+
+  final bool allowed;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final computer = defaultTargetPlatform == TargetPlatform.macOS
+        ? 'this Mac'
+        : 'this computer';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: RgColors.bgWindow,
+        border: Border.all(color: RgColors.borderSubtle),
+        borderRadius: RgRadii.popover,
+      ),
+      child: Row(
+        spacing: RgSpacing.x4,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  'Allow agents on $computer',
+                  style: RgTextStyles.bodyStrong.copyWith(
+                    color: RgColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  'Lets tools like Claude Code propose edits. Each one is reviewed '
+                  'by you. Off is fine.',
+                  style: RgTextStyles.smallParagraph.copyWith(
+                    color: RgColors.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          RgSwitch(value: allowed, onChanged: onChanged),
+        ],
       ),
     );
   }
