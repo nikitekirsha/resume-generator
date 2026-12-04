@@ -1,8 +1,7 @@
 name: CI
 
-# The repository is private for now, where macOS minutes count ten times and Windows minutes
-# twice against the Actions quota: CI runs on main and on pull requests, macOS Rust is covered
-# by the macOS integration build, and packages are built on request or by the release workflow.
+# CI runs on main and on pull requests; packages take long to build, so they are built on
+# request or by the release workflow.
 on:
   push:
     branches: [main]
@@ -29,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     defaults:
       run:
         working-directory: core
@@ -96,6 +95,12 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           linux-packages: xvfb openbox
+      - name: A screen that fits the window's minimum size
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
       - name: Integration tests
         if: runner.os != 'Linux'
         working-directory: apps/desktop
