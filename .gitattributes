@@ -1,0 +1,5 @@
+# Text is checked out with LF on every platform, so files compared byte for byte (layout
+# snapshots, generated code, fixtures) read the same on Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
