@@ -293,8 +293,7 @@ void main() {
         Align(
           child: RgTooltip.rich(
             title: 'Screening score: 92 of 100',
-            description:
-                'How resume-reading software is likely to treat this version. Hints, not rules.',
+            description: 'How resume-reading software is likely to treat this version. Hints, not rules.',
             child: RgPressable(
               onPressed: () {},
               builder: (_, _) =>
@@ -383,8 +382,7 @@ void main() {
               iconTarget(RgIcons.check),
               const RgTooltipBubble.rich(
                 title: 'Screening score: 92 of 100',
-                description:
-                    'How resume-reading software is likely to treat this version. Hints, not rules.',
+                description: 'How resume-reading software is likely to treat this version. Hints, not rules.',
               ),
             ),
           ],

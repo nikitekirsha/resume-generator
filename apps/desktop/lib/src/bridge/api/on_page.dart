@@ -5,7 +5,9 @@
 
 import '../frb_generated.dart';
 import 'editing.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'views.dart';
 
 // These functions are ignored because they are not marked as `pub`: `new_contact`, `of`, `value`

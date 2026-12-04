@@ -97,8 +97,7 @@ class GeneralPane extends ConsumerWidget {
           children: [
             RgSettingsRow(
               title: 'Suggest values while typing',
-              hint:
-                  'Skills, places and tools from a built-in list and your other resumes.',
+              hint: 'Skills, places and tools from a built-in list and your other resumes.',
               trailing: RgSwitch(
                 value: editing.suggestValues,
                 onChanged: (on) =>

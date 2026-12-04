@@ -6,12 +6,11 @@ import 'rg_pressable.dart';
 
 /// Draws one item of an [RgRovingGroup] from its interaction state and
 /// whether it is the selected one.
-typedef RgRovingItemBuilder =
-    Widget Function(
-      BuildContext context,
-      RgInteraction interaction,
-      bool selected,
-    );
+typedef RgRovingItemBuilder = Widget Function(
+  BuildContext context,
+  RgInteraction interaction,
+  bool selected,
+);
 
 /// Keyboard behavior shared by controls that pick one value out of several:
 /// segmented controls, radio groups and swatch pickers.

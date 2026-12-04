@@ -4,8 +4,10 @@ import 'package:flutter/widgets.dart';
 import 'rg_interaction.dart';
 
 /// Builds a control from its current [RgInteraction].
-typedef RgInteractionBuilder =
-    Widget Function(BuildContext context, RgInteraction interaction);
+typedef RgInteractionBuilder = Widget Function(
+  BuildContext context,
+  RgInteraction interaction,
+);
 
 /// The interaction base of every pressable control in the design system.
 ///

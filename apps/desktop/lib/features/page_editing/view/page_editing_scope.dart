@@ -20,9 +20,8 @@ class PageEditingScope extends ConsumerWidget {
       failure,
     ) {
       if (failure != null) {
-        RgToaster.maybeOf(
-          context,
-        )?.show(RgToastData(message: failure, kind: RgToastKind.error));
+        RgToaster.maybeOf(context)
+            ?.show(RgToastData(message: failure, kind: RgToastKind.error));
       }
     });
     return Focus(

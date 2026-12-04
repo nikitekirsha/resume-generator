@@ -209,29 +209,26 @@ void main() {
     expect(state.undoLabel, 'Change design');
   });
 
-  test(
-    'switching the language sends the tag and reads the views of the new language',
-    () async {
-      final core = FakeResumeCore();
-      final container = containerFor(core);
-      await container.read(editorControllerProvider.future);
+  test('switching the language sends the tag and reads the views of the new language', () async {
+    final core = FakeResumeCore();
+    final container = containerFor(core);
+    await container.read(editorControllerProvider.future);
 
-      await container
-          .read(editorControllerProvider.notifier)
-          .selectLanguage('de');
+    await container
+        .read(editorControllerProvider.notifier)
+        .selectLanguage('de');
 
-      expect(core.session.calls, contains('selectLanguage de'));
-      expect(
-        container
-            .read(editorControllerProvider)
-            .requireValue
-            .views
-            .languages
-            .current,
-        'de',
-      );
-    },
-  );
+    expect(core.session.calls, contains('selectLanguage de'));
+    expect(
+      container
+          .read(editorControllerProvider)
+          .requireValue
+          .views
+          .languages
+          .current,
+      'de',
+    );
+  });
 
   test('exporting writes into the exports folder of the data folder', () async {
     final core = FakeResumeCore();

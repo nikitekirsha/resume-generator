@@ -301,8 +301,7 @@ class _NoResults extends StatelessWidget {
       child: RgEmptyState(
         icon: RgIcons.search,
         title: 'Nothing matches “${query.trim()}”',
-        message:
-            'Search looks at resume names, version names, job titles and employers.',
+        message: 'Search looks at resume names, version names, job titles and employers.',
         actions: [RgButton(label: 'Clear search', onPressed: onClear)],
       ),
     );

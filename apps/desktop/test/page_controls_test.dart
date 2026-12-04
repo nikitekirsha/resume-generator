@@ -980,10 +980,7 @@ void main() {
       expect(find.text('Rewritten for “Senior” only'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
-          (w) =>
-              w is RgTooltip &&
-              w.message ==
-                  'Rewritten for “Senior” only. Click to go back to the shared text',
+          (w) => w is RgTooltip && w.message == 'Rewritten for “Senior” only. Click to go back to the shared text',
         ),
         findsOneWidget,
       );
@@ -1031,10 +1028,7 @@ void main() {
         expect(find.byType(OwnTextMark), findsNWidgets(2));
         expect(
           find.byWidgetPredicate(
-            (w) =>
-                w is RgTooltip &&
-                w.message ==
-                    'Rewritten for “Senior” only. Click to go back to the shared text',
+            (w) => w is RgTooltip && w.message == 'Rewritten for “Senior” only. Click to go back to the shared text',
           ),
           findsNWidgets(2),
         );

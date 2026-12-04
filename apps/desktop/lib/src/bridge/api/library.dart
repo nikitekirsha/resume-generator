@@ -10,7 +10,9 @@ import 'fill_form.dart';
 import 'import.dart';
 import 'inspector.dart';
 import 'on_page.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'session.dart';
 import 'settings.dart';
 import 'storage.dart';

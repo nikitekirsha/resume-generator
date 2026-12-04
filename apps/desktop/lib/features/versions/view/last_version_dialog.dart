@@ -15,8 +15,7 @@ class LastVersionDialog extends StatelessWidget {
     return RgDialog(
       width: RgConfirmDialog.defaultWidth,
       title: 'This is the only version',
-      description:
-          'A resume keeps at least one version. Create another one first, then delete this one.',
+      description: 'A resume keeps at least one version. Create another one first, then delete this one.',
       actions: [
         RgButton(
           label: 'OK',

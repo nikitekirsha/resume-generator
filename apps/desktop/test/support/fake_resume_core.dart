@@ -296,8 +296,7 @@ final class FakeResumeCore implements ResumeCore {
     program:
         '/Applications/Resume Generator.app/Contents/MacOS/resume-generator',
     args: ['mcp'],
-    line:
-        '"/Applications/Resume Generator.app/Contents/MacOS/resume-generator" mcp',
+    line: '"/Applications/Resume Generator.app/Contents/MacOS/resume-generator" mcp',
     exists: true,
   );
 

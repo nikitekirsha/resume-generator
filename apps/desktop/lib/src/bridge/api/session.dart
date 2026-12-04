@@ -9,7 +9,9 @@ import 'error.dart';
 import 'inspector.dart';
 import 'inspector_actions.dart';
 import 'on_page.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import 'versions.dart';
 import 'views.dart';
 

@@ -22,9 +22,12 @@ import 'api/storage.dart';
 import 'api/update.dart';
 import 'api/versions.dart';
 import 'api/views.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {

@@ -181,9 +181,11 @@ void main() {
       final page = tester.widget<RgPageView>(find.byType(RgPageView));
       expect(
         page.page.items.length,
-        SceneDocument.parse(
-          PageFixture.scene('classic'),
-        ).pages.first.items.length,
+        SceneDocument.parse(PageFixture.scene('classic'))
+            .pages
+            .first
+            .items
+            .length,
       );
       await closeApp(tester);
     });
@@ -333,9 +335,11 @@ void main() {
       expect(editor.undoLabel, '6 changes from Claude Code');
       expect(
         tester.widget<RgPageView>(find.byType(RgPageView)).page.items.length,
-        SceneDocument.parse(
-          PageFixture.scene('classic'),
-        ).pages.first.items.length,
+        SceneDocument.parse(PageFixture.scene('classic'))
+            .pages
+            .first
+            .items
+            .length,
       );
       expect(container.read(proposalReviewProvider).value, isNull);
       await closeApp(tester);

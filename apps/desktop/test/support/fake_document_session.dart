@@ -39,9 +39,10 @@ final class _Model {
       ]),
   ]);
 
-  FakeBullet? bullet(String id) => [
-    for (final entry in entries) ...entry.bullets,
-  ].where((bullet) => bullet.id == id).firstOrNull;
+  FakeBullet? bullet(String id) =>
+      [for (final entry in entries) ...entry.bullets]
+          .where((bullet) => bullet.id == id)
+          .firstOrNull;
 
   FakeEntry? entryOf(String bulletId) => entries
       .where((entry) => entry.bullets.any((bullet) => bullet.id == bulletId))
@@ -382,13 +383,9 @@ final class FakeDocumentSession extends FakeCoreSession {
     };
     return PageBlocksView(
       blocks: [
-        ?block(
+        ?block(summarySection, BlockKindView.section, summarySection, {
           summarySection,
-          BlockKindView.section,
-          summarySection,
-          {summarySection},
-          body: BodyKindView.prose,
-        ),
+        }, body: BodyKindView.prose),
         if (entryNodes.isNotEmpty)
           ?block(
             entriesSection,

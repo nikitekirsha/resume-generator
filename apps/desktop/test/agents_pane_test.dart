@@ -181,8 +181,7 @@ void main() {
         ..bridgeCommand = const BridgeCommandView(
           program: '/repo/core/target/debug/resume-generator',
           args: ['mcp', '--folder', '/repo/.devdata'],
-          line:
-              '/repo/core/target/debug/resume-generator mcp --folder /repo/.devdata',
+          line: '/repo/core/target/debug/resume-generator mcp --folder /repo/.devdata',
           exists: true,
         );
       await _open(tester, core: core);

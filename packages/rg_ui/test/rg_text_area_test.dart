@@ -189,8 +189,7 @@ void main() {
               (c) => RgTextArea(
                 controller: c,
                 label: 'Target a job',
-                placeholder:
-                    'Paste a job post or its link. Keywords are matched on this Mac.',
+                placeholder: 'Paste a job post or its link. Keywords are matched on this Mac.',
               ),
             ),
             cell(

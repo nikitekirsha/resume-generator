@@ -35,9 +35,8 @@ jobs:
         working-directory: core
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: The toolchain of core/rust-toolchain.toml
+        run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: core
@@ -61,7 +60,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Format
         if: runner.os == 'Linux'
-        run: dart format --output=none --set-exit-if-changed .
+        # cargokit is vendored as it is published, so its own formatting is kept.
+        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v /cargokit/)
       - name: Golden tests are all marked
         if: runner.os == 'Linux'
         run: tools/ci/check-goldens.sh

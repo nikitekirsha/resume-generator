@@ -103,8 +103,7 @@ abstract final class VersionFlows {
     final confirmed = await showRgConfirmDialog(
       context,
       title: 'Delete “$name”?',
-      message:
-          'The version goes away; the texts and the other versions stay. You can undo this with ⌘Z.',
+      message: 'The version goes away; the texts and the other versions stay. You can undo this with ⌘Z.',
       confirmLabel: 'Delete',
       kind: RgConfirmKind.danger,
     );

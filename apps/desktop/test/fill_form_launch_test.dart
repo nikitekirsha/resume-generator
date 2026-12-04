@@ -118,9 +118,11 @@ void main() {
       launcher = FillFormLauncher(
         executable: '/app',
         instances: instances,
-        start:
-            (executable, arguments, {mode = ProcessStartMode.normal}) async =>
-                _FakeProcess(),
+        start: (
+          executable,
+          arguments, {
+          mode = ProcessStartMode.normal,
+        }) async => _FakeProcess(),
       );
       expect(await launcher.open(_launch), FillFormOpening.started);
     });

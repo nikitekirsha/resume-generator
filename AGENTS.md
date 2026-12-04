@@ -49,8 +49,10 @@ design/             local design export, not versioned (see docs/design-system.m
 - No new dependency without a reason in the change description. Prefer well-maintained crates and
   packages listed in the architecture document.
 - Formatting and lints are part of the build:
-  - Rust: `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`
-  - Dart: `dart format .`, `flutter analyze` (no warnings, no infos)
+  - Rust (the toolchain of `core/rust-toolchain.toml`): `cargo fmt`,
+    `cargo clippy --workspace --all-targets -- -D warnings`
+  - Dart (the Dart of the Flutter SDK, not a separately installed one; its formatter decides):
+    `dart format .`, `flutter analyze` (no warnings, no infos)
 
 ## Dart conventions
 

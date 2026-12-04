@@ -94,8 +94,7 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
     return RgDialog(
       width: ResumeLanguagesDialog.width,
       title: 'Resume languages',
-      description:
-          'Each language is a separate translation of the same resume. Switch between them in the title bar.',
+      description: 'Each language is a separate translation of the same resume. Switch between them in the title bar.',
       actions: [
         SizedBox(
           width: _addSelectWidth,

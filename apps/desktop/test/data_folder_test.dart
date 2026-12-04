@@ -120,12 +120,10 @@ void main() {
     test('in debug builds it is .settings.json in the development folder', () {
       final repository = Directory.systemTemp.createTempSync('rg-repo');
       addTearDown(() => repository.deleteSync(recursive: true));
-      File(
-        p.join(repository.path, 'core', 'Cargo.toml'),
-      ).createSync(recursive: true);
-      File(
-        p.join(repository.path, 'apps', 'desktop', 'pubspec.yaml'),
-      ).createSync(recursive: true);
+      File(p.join(repository.path, 'core', 'Cargo.toml'))
+          .createSync(recursive: true);
+      File(p.join(repository.path, 'apps', 'desktop', 'pubspec.yaml'))
+          .createSync(recursive: true);
       expect(
         DataFolder.settingsFile(
           debug: true,

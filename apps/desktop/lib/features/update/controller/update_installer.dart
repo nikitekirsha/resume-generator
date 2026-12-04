@@ -171,9 +171,8 @@ open "$2"
   // Windows -------------------------------------------------------------------------------
 
   Future<InstallOutcome> _installOnWindows(String installer) async {
-    final installed = File(
-      p.join(p.dirname(executable), 'unins000.exe'),
-    ).existsSync();
+    final installed = File(p.join(p.dirname(executable), 'unins000.exe'))
+        .existsSync();
     if (!installed) {
       await processes.startDetached('cmd', ['/c', 'start', '', installer]);
       return const InstallByHand(

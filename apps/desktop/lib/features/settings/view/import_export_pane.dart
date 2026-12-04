@@ -57,8 +57,7 @@ class ImportExportPane extends ConsumerWidget {
             ),
             RgSettingsRow(
               title: 'Embed structured data',
-              hint:
-                  'Adds machine-readable contacts and dates for screening tools.',
+              hint: 'Adds machine-readable contacts and dates for screening tools.',
               trailing: RgSwitch(
                 value: export.embedStructuredData,
                 onChanged: (on) =>
@@ -112,8 +111,7 @@ class ImportExportPane extends ConsumerWidget {
             ),
             const RgSettingsRow(
               title: 'Supported files',
-              hint:
-                  'PDF with a text layer, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
+              hint: 'PDF with a text layer, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
               trailing: RgBadge(label: 'No scans (OCR) yet'),
             ),
           ],

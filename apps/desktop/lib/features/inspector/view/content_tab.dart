@@ -72,8 +72,7 @@ class _ContentTabState extends ConsumerState<ContentTab> {
           children: [
             RgTextArea(
               controller: _job,
-              placeholder:
-                  'Paste a job post or its link. Keywords are matched on this Mac.',
+              placeholder: 'Paste a job post or its link. Keywords are matched on this Mac.',
               onChanged: _typed,
             ),
             Align(

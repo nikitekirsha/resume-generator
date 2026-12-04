@@ -6,12 +6,11 @@ import 'package:resume_generator/features/fill_form/model/fill_form_launch.dart'
 import 'fill_form_instances.dart';
 
 /// Starts a process: `Process.start`, replaced in tests.
-typedef ProcessStarter =
-    Future<Process> Function(
-      String executable,
-      List<String> arguments, {
-      ProcessStartMode mode,
-    });
+typedef ProcessStarter = Future<Process> Function(
+  String executable,
+  List<String> arguments, {
+  ProcessStartMode mode,
+});
 
 /// What asking for a Fill a form window came to.
 enum FillFormOpening {

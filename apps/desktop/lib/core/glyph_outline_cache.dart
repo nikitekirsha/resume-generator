@@ -4,8 +4,9 @@ import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:rg_page/rg_page.dart';
 
 /// Fetches outlines for a batch of glyphs from the core.
-typedef GlyphOutlineFetcher =
-    Future<List<GlyphOutline>> Function(List<GlyphRequest> requests);
+typedef GlyphOutlineFetcher = Future<List<GlyphOutline>> Function(
+  List<GlyphRequest> requests,
+);
 
 /// The verbs of [GlyphOutline.verbs]; see `rg_bridge::api::glyphs`.
 abstract final class _Verb {

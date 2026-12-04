@@ -79,8 +79,7 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
     return RgDialog(
       width: NewVersionDialog.width,
       title: 'New version',
-      description:
-          'The same texts with a different set of entries and look. Nothing to retype.',
+      description: 'The same texts with a different set of entries and look. Nothing to retype.',
       actions: [
         RgButton(
           label: 'Cancel',
@@ -145,8 +144,7 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
             RgTextArea(
               controller: _job,
               label: 'Job description (optional)',
-              placeholder:
-                  'Paste the job post to see which keywords your resume lacks. It stays on this Mac.',
+              placeholder: 'Paste the job post to see which keywords your resume lacks. It stays on this Mac.',
               height: _jobHeight,
             ),
           ],

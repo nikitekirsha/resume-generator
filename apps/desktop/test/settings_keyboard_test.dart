@@ -206,44 +206,47 @@ void main() {
   });
 
   group('a changed shortcut', () {
-    testWidgets('works in the window, not the old one, and shows in the palette '
-        'and the title bar', (tester) async {
-      final core = FakeResumeCore();
-      core.settings = core.settings.copyWithOverrides({
-        'export-pdf': 'cmd+j',
-        'search': 'cmd+shift+p',
-      });
-      await pumpApp(tester, core);
+    testWidgets(
+      'works in the window, not the old one, and shows in the palette '
+      'and the title bar',
+      (tester) async {
+        final core = FakeResumeCore();
+        core.settings = core.settings.copyWithOverrides({
+          'export-pdf': 'cmd+j',
+          'search': 'cmd+shift+p',
+        });
+        await pumpApp(tester, core);
 
-      await _type(tester, LogicalKeyboardKey.keyE);
-      await settle(tester);
-      expect(core.session.calls, isNot(contains('exportPdf /data/exports')));
+        await _type(tester, LogicalKeyboardKey.keyE);
+        await settle(tester);
+        expect(core.session.calls, isNot(contains('exportPdf /data/exports')));
 
-      await _type(tester, LogicalKeyboardKey.keyJ);
-      await settle(tester);
-      expect(core.session.calls, contains('exportPdf /data/exports'));
+        await _type(tester, LogicalKeyboardKey.keyJ);
+        await settle(tester);
+        expect(core.session.calls, contains('exportPdf /data/exports'));
 
-      // The command bar in the title bar names the new key.
-      expect(
-        find.descendant(
-          of: find.byType(RgSearchField),
-          matching: find.text('P'),
-        ),
-        findsOneWidget,
-      );
+        // The command bar in the title bar names the new key.
+        expect(
+          find.descendant(
+            of: find.byType(RgSearchField),
+            matching: find.text('P'),
+          ),
+          findsOneWidget,
+        );
 
-      // The old key no longer opens the palette; the new one does and lists the key.
-      await _type(tester, LogicalKeyboardKey.keyK);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(EditableText), findsNothing);
-      await _type(tester, LogicalKeyboardKey.keyP, shift: true);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(EditableText), findsOneWidget);
-      await tester.enterText(find.byType(EditableText), 'Export');
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('⌘J'), findsOneWidget);
-      await closeApp(tester);
-    });
+        // The old key no longer opens the palette; the new one does and lists the key.
+        await _type(tester, LogicalKeyboardKey.keyK);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(EditableText), findsNothing);
+        await _type(tester, LogicalKeyboardKey.keyP, shift: true);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(EditableText), findsOneWidget);
+        await tester.enterText(find.byType(EditableText), 'Export');
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('⌘J'), findsOneWidget);
+        await closeApp(tester);
+      },
+    );
 
     testWidgets('and the editor shortcuts follow the setting in the library '
         'too', (tester) async {
