@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::fs;
-
 use common::{Env, content, env, job};
 use pretty_assertions::assert_eq;
 use rg_model::{FieldKind, FieldRef, NodeId};
@@ -126,9 +124,10 @@ fn a_change_made_while_a_save_runs_is_saved_by_the_next_one() {
 
 #[cfg(unix)]
 mod read_only_folder {
+    use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
-    use super::{Env, Flush, SaveStatus, bullet_text, edit, env, fs, on_disk};
+    use super::{Env, Flush, SaveStatus, bullet_text, edit, env, on_disk};
     use pretty_assertions::assert_eq;
 
     fn set_mode(env: &Env, mode: u32) {
