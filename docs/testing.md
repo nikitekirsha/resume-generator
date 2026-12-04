@@ -25,6 +25,11 @@ that describe that behavior; they do not add tests named after a defect.
   loopback only); the `resume-generator mcp` bridge as a child process (`initialize` and
   `tools/list` through it, and the one-line error when no server runs). Proposals, review,
   staleness, the preview page and open versus closed resumes are tested in `rg_session`.
+- `rg_update`: versions, the release a recorded GitHub API response (`tests/fixtures`) describes,
+  the package of each platform, drafts, pre-releases, missing assets and insecure addresses, and
+  checksums of files (a matching file, a changed one, an unlisted one). No network.
+- `rg_mcp::paths`: the bridge next to an executable in a fake macOS bundle layout, an AppImage,
+  development builds and the support folder of each platform.
 - `rg_bridge`: the type conversions and the calls it forwards (library, page JSON, outline,
   glyph outlines, intents, undo, autosave) against a temporary data folder; the generated
   `frb_generated.rs` is not tested.
@@ -79,6 +84,34 @@ Python virtual environment in `tools/ats-check/.venv` from the system Python on 
   physical keyboard, so do not type on the machine while they run, and make sure no earlier
   test app is still running. They assert behavior only; timings are printed, not asserted.
 
+- Updates (`apps/desktop/test/update_*_test.dart`): the controller against a fake transport,
+  installer and core (states, the daily check, the 404, a package whose hash does not match is
+  deleted and never installed), the texts, the General card, and the installer's decisions on
+  macOS, Windows and Linux with fake processes and temporary folders.
+- Paths and launch: the data, settings and backup folders and the Fill a form arguments are tested
+  with the conventions of macOS, Windows and Linux (`data_folder_test.dart`,
+  `fill_form_launch_test.dart`); the tests that compare whole paths run on macOS and Linux.
+- `apps/desktop/integration_test/caption_buttons_test.dart` runs on Windows and Linux only: the
+  caption buttons are drawn and Maximize and Minimize change the window's state.
+
 Run: `flutter test` in each package. Lints: `flutter analyze`, `dart format --set-exit-if-changed .`.
 
 Golden files are regenerated only for intended visual changes: `flutter test --update-goldens`.
+
+## What runs where
+
+| Check | Linux | macOS | Windows |
+|---|---|---|---|
+| `cargo fmt`, clippy, `cargo test --workspace` | CI | CI and local | CI |
+| `dart format`, `flutter analyze` | CI | local | |
+| `flutter test` (widget and controller tests) | CI | CI and local | |
+| Golden comparisons (pixels) | accepted | compared | |
+| Integration tests | CI (`xvfb-run` with a window manager) | CI and local | CI |
+| Caption buttons integration test | CI | skipped | CI |
+| Packages (`tools/package/*`) | CI | CI and local | CI |
+
+Goldens are compared on macOS only, where they were recorded; text rendering differs on other
+platforms. `tools/ci/golden_comparator.dart` is the one place that says so
+(`goldensCountOnMacosOnly()`, called by each package's `flutter_test_config.dart`), and
+`tools/ci/check-goldens.sh` fails CI when a package has goldens without calling it. Elsewhere a
+golden test runs and renders but accepts the image.

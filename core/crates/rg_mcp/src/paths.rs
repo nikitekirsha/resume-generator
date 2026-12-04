@@ -65,6 +65,17 @@ impl BridgeCommand {
     }
 }
 
+/// The bridge command of an app running from the `AppImage` at `appimage`. An `AppImage`'s
+/// executables live in a mount point that changes with every run, so agents run the `AppImage`
+/// itself: its `AppRun` hands `mcp` to the bridge.
+pub fn appimage_command(appimage: &Path) -> BridgeCommand {
+    BridgeCommand {
+        program: appimage.to_owned(),
+        args: vec!["mcp".to_owned()],
+        exists: appimage.is_file(),
+    }
+}
+
 fn executable_name() -> String {
     if cfg!(windows) {
         format!("{BRIDGE_NAME}.exe")
@@ -76,8 +87,8 @@ fn executable_name() -> String {
 /// The bridge command for the app whose executable is `app_executable`. The bridge sits next to
 /// the app's executable when it is packaged. A development build (`development` with the
 /// folder that holds its data) has the cargo target instead: the repository above the
-/// executable or `search_from` holds `core/target/debug/`. Packaging is not done yet, so
-/// without either there is no command (`None`).
+/// executable or `search_from` holds `core/target/debug/`. Without either there is no
+/// command (`None`).
 pub fn bridge_command(
     app_executable: &Path,
     development: Option<&Path>,
@@ -176,6 +187,46 @@ mod tests {
         assert_eq!(command.program, bridge);
         assert_eq!(command.args, vec!["mcp"]);
         assert!(command.exists);
+    }
+
+    #[test]
+    fn a_bridge_in_a_macos_bundle_is_found_from_the_app_executable() {
+        let dir = tempfile::tempdir().unwrap();
+        let macos = dir
+            .path()
+            .join("Resume Generator.app")
+            .join("Contents")
+            .join("MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        std::fs::write(macos.join("Resume Generator"), b"").unwrap();
+        std::fs::write(macos.join(executable_name()), b"").unwrap();
+        let command = bridge_command(&macos.join("Resume Generator"), None, dir.path()).unwrap();
+        assert_eq!(command.program, macos.join(executable_name()));
+        assert_eq!(command.args, vec!["mcp"]);
+        assert!(command.exists);
+        assert_eq!(
+            command.line(),
+            format!("\"{}\" mcp", macos.join(executable_name()).display())
+        );
+    }
+
+    #[test]
+    fn an_appimage_is_the_command_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let image = dir.path().join("Resume Generator.AppImage");
+        assert!(!appimage_command(&image).exists);
+        std::fs::write(&image, b"").unwrap();
+        let command = appimage_command(&image);
+        assert!(command.exists);
+        assert_eq!(command.args, vec!["mcp"]);
+        assert_eq!(command.line(), format!("\"{}\" mcp", image.display()));
+    }
+
+    #[test]
+    fn a_packaged_app_without_its_bridge_has_no_command() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Resume Generator.app/Contents/MacOS/app");
+        assert_eq!(bridge_command(&app, None, dir.path()), None);
     }
 
     #[test]

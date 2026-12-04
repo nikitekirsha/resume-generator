@@ -306,6 +306,9 @@ class SettingsView {
   /// The agent server.
   final AgentSettingsView agents;
 
+  /// When the last check for a new version finished, in milliseconds since 1970.
+  final PlatformInt64? lastUpdateCheckUnixMs;
+
   /// Shortcut overrides: command id to key combination (`cmd+shift+n`).
   final Map<String, String> keyboardOverrides;
 
@@ -319,6 +322,7 @@ class SettingsView {
     required this.import_,
     required this.storage,
     required this.agents,
+    this.lastUpdateCheckUnixMs,
     required this.keyboardOverrides,
     required this.onboardingCompleted,
   });
@@ -331,6 +335,7 @@ class SettingsView {
       import_.hashCode ^
       storage.hashCode ^
       agents.hashCode ^
+      lastUpdateCheckUnixMs.hashCode ^
       keyboardOverrides.hashCode ^
       onboardingCompleted.hashCode;
 
@@ -345,6 +350,7 @@ class SettingsView {
           import_ == other.import_ &&
           storage == other.storage &&
           agents == other.agents &&
+          lastUpdateCheckUnixMs == other.lastUpdateCheckUnixMs &&
           keyboardOverrides == other.keyboardOverrides &&
           onboardingCompleted == other.onboardingCompleted;
 }

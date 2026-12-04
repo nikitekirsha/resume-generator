@@ -1,0 +1,108 @@
+name: Package
+
+# The packages of all three platforms. Called by CI (unsigned unless the signing secrets exist)
+# and by the release workflow. Signing and notarization switch on when their secrets exist and
+# are never required.
+
+on:
+  workflow_call:
+    inputs:
+      update-feed:
+        description: owner/repository whose releases are the updates; empty turns update checks off.
+        type: string
+        default: ''
+    secrets:
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_SIGNING_IDENTITY:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      APPLE_APP_PASSWORD:
+        required: false
+      WINDOWS_CERTIFICATE:
+        required: false
+      WINDOWS_CERTIFICATE_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/macos-signing
+        with:
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
+          app-password: ${{ secrets.APPLE_APP_PASSWORD }}
+      - name: Build the disk image
+        env:
+          UPDATE_FEED: ${{ inputs.update-feed }}
+        run: tools/package/macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-macos
+          path: build/packages/*
+          if-no-files-found: error
+
+  windows:
+    name: Package (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+          }
+      - name: Build the installer and the portable ZIP
+        shell: pwsh
+        env:
+          UPDATE_FEED: ${{ inputs.update-feed }}
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: tools/package/windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-windows
+          path: build/packages/*
+          if-no-files-found: error
+
+  linux:
+    name: Package (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: appimagetool
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - name: Build the AppImage
+        env:
+          UPDATE_FEED: ${{ inputs.update-feed }}
+        run: tools/package/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-linux
+          path: build/packages/*
+          if-no-files-found: error

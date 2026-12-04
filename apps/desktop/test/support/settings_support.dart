@@ -81,6 +81,7 @@ extension SettingsTestEdit on SettingsView {
     import_: import_,
     storage: storage,
     agents: agents,
+    lastUpdateCheckUnixMs: lastUpdateCheckUnixMs,
     keyboardOverrides: keyboardOverrides,
     onboardingCompleted: onboardingCompleted,
   );
@@ -93,6 +94,7 @@ extension SettingsTestEdit on SettingsView {
     import_: import_,
     storage: storage,
     agents: agents,
+    lastUpdateCheckUnixMs: lastUpdateCheckUnixMs,
     keyboardOverrides: overrides,
     onboardingCompleted: onboardingCompleted,
   );

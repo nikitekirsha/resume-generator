@@ -11,6 +11,7 @@ import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:resume_generator/src/bridge/api/storage.dart';
+import 'package:resume_generator/src/bridge/api/update.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
@@ -71,6 +72,23 @@ abstract interface class ResumeCore {
     required String appExecutable,
     String? developmentFolder,
     required String searchFrom,
+  });
+
+  /// What the latest release ([releaseJson], the body of the release API's answer) means for
+  /// [currentVersion] on [system] (`macos`, `windows` or `linux`). Throws a `BridgeError` for a
+  /// release that cannot be used.
+  UpdateCheckView checkForUpdate({
+    required String currentVersion,
+    required String releaseJson,
+    required String system,
+  });
+
+  /// Checks that the file at [path] has the hash [checksums] (the text of `SHA256SUMS`) lists
+  /// for [packageName]. Throws a `BridgeError` when it does not.
+  Future<void> verifyUpdatePackage({
+    required String path,
+    required String checksums,
+    required String packageName,
   });
 }
 

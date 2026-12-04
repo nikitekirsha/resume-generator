@@ -254,8 +254,9 @@ pub struct BridgeCommandView {
     pub exists: bool,
 }
 
-/// The command line an agent's configuration needs: the bridge next to the app's executable,
-/// else (a development build, which passes its data `development_folder`) the cargo target.
+/// The command line an agent's configuration needs: the `AppImage` itself when the app runs from
+/// one (`APPIMAGE` names it; its mount point changes on every run), the bridge next to the
+/// app's executable, else (a development build, which passes its data `development_folder`) the cargo target.
 /// `None` when neither is known. `search_from` is where to look for the repository, such as the
 /// working directory.
 pub fn agent_bridge_command(
@@ -263,11 +264,14 @@ pub fn agent_bridge_command(
     development_folder: Option<String>,
     search_from: String,
 ) -> Option<BridgeCommandView> {
-    let command = paths::bridge_command(
-        Path::new(&app_executable),
-        development_folder.as_deref().map(Path::new),
-        Path::new(&search_from),
-    )?;
+    let command = match std::env::var_os("APPIMAGE").filter(|image| !image.is_empty()) {
+        Some(image) => paths::appimage_command(Path::new(&image)),
+        None => paths::bridge_command(
+            Path::new(&app_executable),
+            development_folder.as_deref().map(Path::new),
+            Path::new(&search_from),
+        )?,
+    };
     Some(BridgeCommandView {
         line: command.line(),
         program: command.program.display().to_string(),

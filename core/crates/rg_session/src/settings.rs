@@ -184,6 +184,15 @@ pub struct AgentSettings {
     pub mode: AgentMode,
 }
 
+/// Update checks ("General").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// When the last check for a new version finished; automatic checks are made at most once
+    /// a day from it.
+    pub last_checked: Option<Timestamp>,
+}
+
 /// Shortcut overrides ("Keyboard").
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -211,6 +220,8 @@ pub struct Settings {
     pub storage: StorageSettings,
     /// The agent server.
     pub agents: AgentSettings,
+    /// Update checks.
+    pub updates: UpdateSettings,
     /// Shortcut overrides.
     pub keyboard: KeyboardSettings,
     /// Whether the first-run onboarding is done.
@@ -227,6 +238,7 @@ impl Default for Settings {
             import: ImportSettings::default(),
             storage: StorageSettings::default(),
             agents: AgentSettings::default(),
+            updates: UpdateSettings::default(),
             keyboard: KeyboardSettings::default(),
             onboarding_completed: false,
         }
@@ -488,6 +500,7 @@ mod tests {
         assert_eq!(settings.storage.last_backup, None);
         assert!(!settings.agents.server_on);
         assert_eq!(settings.agents.mode, AgentMode::AskFirst);
+        assert_eq!(settings.updates.last_checked, None);
         assert!(settings.keyboard.overrides.is_empty());
         assert!(!settings.onboarding_completed);
     }
@@ -520,6 +533,7 @@ mod tests {
         settings.storage.last_backup = Some("2026-11-20T08:00:00Z".parse().unwrap());
         settings.agents.server_on = true;
         settings.agents.mode = AgentMode::ReadOnly;
+        settings.updates.last_checked = Some("2026-11-22T09:12:00Z".parse().unwrap());
         settings
             .keyboard
             .overrides

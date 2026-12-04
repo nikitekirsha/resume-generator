@@ -7,8 +7,8 @@ use jiff::Timestamp;
 use rg_model::DateStyle;
 use rg_session::{
     AgentMode, AgentSettings, BackupFrequency, EditingSettings, ExportSettings, GeneralSettings,
-    ImportSettings, KeyboardSettings, Settings, StorageSettings, SystemClock, backup_due,
-    paper_size_for_region,
+    ImportSettings, KeyboardSettings, Settings, StorageSettings, SystemClock, UpdateSettings,
+    backup_due, paper_size_for_region,
 };
 
 use super::error::BridgeError;
@@ -154,6 +154,8 @@ pub struct SettingsView {
     pub storage: StorageSettingsView,
     /// The agent server.
     pub agents: AgentSettingsView,
+    /// When the last check for a new version finished, in milliseconds since 1970.
+    pub last_update_check_unix_ms: Option<i64>,
     /// Shortcut overrides: command id to key combination (`cmd+shift+n`).
     pub keyboard_overrides: HashMap<String, String>,
     /// Whether the first-run onboarding is done.
@@ -178,6 +180,7 @@ impl From<Settings> for SettingsView {
             import,
             storage,
             agents,
+            updates,
             keyboard,
             onboarding_completed,
             ..
@@ -222,6 +225,7 @@ impl From<Settings> for SettingsView {
                     AgentMode::ReadOnly => AgentModeView::ReadOnly,
                 },
             },
+            last_update_check_unix_ms: updates.last_checked.map(Timestamp::as_millisecond),
             keyboard_overrides: keyboard.overrides.into_iter().collect(),
             onboarding_completed,
         }
@@ -272,6 +276,11 @@ impl From<SettingsView> for Settings {
                     AgentModeView::ApplyAutomatically => AgentMode::ApplyAutomatically,
                     AgentModeView::ReadOnly => AgentMode::ReadOnly,
                 },
+            },
+            updates: UpdateSettings {
+                last_checked: view
+                    .last_update_check_unix_ms
+                    .and_then(|ms| Timestamp::from_millisecond(ms).ok()),
             },
             keyboard: KeyboardSettings {
                 overrides: view.keyboard_overrides.into_iter().collect(),
@@ -365,6 +374,7 @@ mod tests {
         view.storage.frequency = BackupFrequencyView::Weekly;
         view.storage.last_backup_unix_ms = Some(1_700_000_000_000);
         view.agents.mode = AgentModeView::ReadOnly;
+        view.last_update_check_unix_ms = Some(1_700_000_000_000);
         view.keyboard_overrides
             .insert("file.new".to_owned(), "cmd+shift+n".to_owned());
         save_settings(path.clone(), view.clone()).expect("saves");

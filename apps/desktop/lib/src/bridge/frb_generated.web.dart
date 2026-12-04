@@ -19,6 +19,7 @@ import 'api/on_page.dart';
 import 'api/session.dart';
 import 'api/settings.dart';
 import 'api/storage.dart';
+import 'api/update.dart';
 import 'api/versions.dart';
 import 'api/views.dart';
 import 'dart:async';
@@ -281,6 +282,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UntranslatedView dco_decode_box_autoadd_untranslated_view(dynamic raw);
+
+  @protected
+  UpdateOfferView dco_decode_box_autoadd_update_offer_view(dynamic raw);
 
   @protected
   ValueKindView dco_decode_box_autoadd_value_kind_view(dynamic raw);
@@ -711,6 +715,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UntranslatedView? dco_decode_opt_box_autoadd_untranslated_view(dynamic raw);
 
   @protected
+  UpdateOfferView? dco_decode_opt_box_autoadd_update_offer_view(dynamic raw);
+
+  @protected
   ValueKindView? dco_decode_opt_box_autoadd_value_kind_view(dynamic raw);
 
   @protected
@@ -781,6 +788,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RectView dco_decode_rect_view(dynamic raw);
+
+  @protected
+  ReleaseAssetView dco_decode_release_asset_view(dynamic raw);
 
   @protected
   RestoreView dco_decode_restore_view(dynamic raw);
@@ -864,6 +874,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_u_32(dynamic raw);
 
   @protected
+  BigInt dco_decode_u_64(dynamic raw);
+
+  @protected
   int dco_decode_u_8(dynamic raw);
 
   @protected
@@ -874,6 +887,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UntranslatedView dco_decode_untranslated_view(dynamic raw);
+
+  @protected
+  UpdateCheckView dco_decode_update_check_view(dynamic raw);
+
+  @protected
+  UpdateOfferView dco_decode_update_offer_view(dynamic raw);
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
@@ -1184,6 +1203,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UntranslatedView sse_decode_box_autoadd_untranslated_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  UpdateOfferView sse_decode_box_autoadd_update_offer_view(
     SseDeserializer deserializer,
   );
 
@@ -1742,6 +1766,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  UpdateOfferView? sse_decode_opt_box_autoadd_update_offer_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ValueKindView? sse_decode_opt_box_autoadd_value_kind_view(
     SseDeserializer deserializer,
   );
@@ -1830,6 +1859,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RectView sse_decode_rect_view(SseDeserializer deserializer);
+
+  @protected
+  ReleaseAssetView sse_decode_release_asset_view(SseDeserializer deserializer);
 
   @protected
   RestoreView sse_decode_restore_view(SseDeserializer deserializer);
@@ -1923,6 +1955,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
@@ -1935,6 +1970,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UntranslatedView sse_decode_untranslated_view(SseDeserializer deserializer);
+
+  @protected
+  UpdateCheckView sse_decode_update_check_view(SseDeserializer deserializer);
+
+  @protected
+  UpdateOfferView sse_decode_update_offer_view(SseDeserializer deserializer);
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
@@ -2320,6 +2361,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_untranslated_view(
     UntranslatedView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_update_offer_view(
+    UpdateOfferView self,
     SseSerializer serializer,
   );
 
@@ -3035,6 +3082,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_update_offer_view(
+    UpdateOfferView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_value_kind_view(
     ValueKindView? self,
     SseSerializer serializer,
@@ -3158,6 +3211,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_rect_view(RectView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_release_asset_view(
+    ReleaseAssetView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_restore_view(RestoreView self, SseSerializer serializer);
 
   @protected
@@ -3278,6 +3337,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
@@ -3292,6 +3354,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_untranslated_view(
     UntranslatedView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_update_check_view(
+    UpdateCheckView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_update_offer_view(
+    UpdateOfferView self,
     SseSerializer serializer,
   );
 

@@ -1,0 +1,115 @@
+name: CI
+
+# The repository is private for now, where macOS minutes count ten times and Windows minutes
+# twice against the Actions quota: CI runs on main and on pull requests, macOS Rust is covered
+# by the macOS integration build, and packages are built on request or by the release workflow.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Build the packages of all three platforms.
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  flutter:
+    # Goldens were recorded on macOS, and font rendering differs by platform: the test
+    # configuration of every package compares them on macOS only, so the Linux run checks
+    # everything else.
+    name: Flutter (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Format
+        if: runner.os == 'Linux'
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Golden tests are all marked
+        if: runner.os == 'Linux'
+        run: tools/ci/check-goldens.sh
+      - name: Analyze
+        if: runner.os == 'Linux'
+        run: |
+          for package in packages/rg_ui packages/rg_page apps/desktop apps/gallery; do
+            (cd "$package" && flutter analyze)
+          done
+      - name: Test
+        run: |
+          for package in packages/rg_ui packages/rg_page apps/desktop apps/gallery; do
+            if [ -d "$package/test" ]; then (cd "$package" && flutter test); fi
+          done
+
+  integration:
+    name: Integration tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            device: macos
+          - os: windows-latest
+            device: windows
+          - os: ubuntu-latest
+            device: linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          linux-packages: xvfb openbox
+      - name: Integration tests
+        if: runner.os != 'Linux'
+        working-directory: apps/desktop
+        run: flutter test integration_test -d ${{ matrix.device }}
+      - name: Integration tests (a virtual display with a window manager)
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: >
+          xvfb-run -a -s "-screen 0 1600x1000x24" sh -c
+          'openbox & sleep 2 && flutter test integration_test -d linux'
+
+  package:
+    name: Package
+    needs: [rust, flutter]
+    if: github.event_name == 'workflow_dispatch' && inputs.package
+    uses: ./.github/workflows/package.yml
+    secrets: inherit

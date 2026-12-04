@@ -12,6 +12,7 @@ extension SettingsEdit on SettingsView {
     ImportSettingsView? import,
     StorageSettingsView? storage,
     AgentSettingsView? agents,
+    int? lastUpdateCheckUnixMs,
     Map<String, String>? keyboardOverrides,
     bool? onboardingCompleted,
   }) => SettingsView(
@@ -21,6 +22,7 @@ extension SettingsEdit on SettingsView {
     import_: import ?? import_,
     storage: storage ?? this.storage,
     agents: agents ?? this.agents,
+    lastUpdateCheckUnixMs: lastUpdateCheckUnixMs ?? this.lastUpdateCheckUnixMs,
     keyboardOverrides: keyboardOverrides ?? this.keyboardOverrides,
     onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
   );

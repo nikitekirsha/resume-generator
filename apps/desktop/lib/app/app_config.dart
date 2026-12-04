@@ -14,6 +14,7 @@ final class AppConfig {
     this.backupFolder,
     this.createSample = false,
     this.manageWindow = true,
+    this.updateFeed,
   });
 
   /// The configuration of this process: debug builds use the development folder and the sample
@@ -23,7 +24,19 @@ final class AppConfig {
     settingsFile: DataFolder.settingsFile(debug: kDebugMode),
     backupFolder: DataFolder.backupFolder(debug: kDebugMode),
     createSample: kDebugMode,
+    updateFeed: updateFeedOf(_buildTimeUpdateFeed),
   );
+
+  static const String _buildTimeUpdateFeed = String.fromEnvironment(
+    'UPDATE_FEED',
+  );
+
+  /// [value] as an update feed, `owner/repository`, or `null` when it is empty or not of that
+  /// form.
+  static String? updateFeedOf(String value) =>
+      RegExp(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$').hasMatch(value)
+      ? value
+      : null;
 
   /// The folder of the library unless the settings choose another one.
   final String dataFolder;
@@ -49,6 +62,11 @@ final class AppConfig {
 
   /// Whether the application configures the native window (off in widget tests).
   final bool manageWindow;
+
+  /// The GitHub repository (`owner/repository`) whose releases are the updates, set at build
+  /// time with `--dart-define=UPDATE_FEED=owner/repository`; `null` turns update checks off
+  /// (debug and local builds).
+  final String? updateFeed;
 }
 
 /// The configuration of the running application; the entry point overrides it.

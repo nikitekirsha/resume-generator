@@ -26,6 +26,7 @@ rg_scene = { path = "../rg_scene" }
 rg_session = { path = "../rg_session" }
 rg_store = { path = "../rg_store" }
 rg_theme = { path = "../rg_theme" }
+rg_update = { path = "../rg_update" }
 serde_json.workspace = true
 thiserror.workspace = true
 

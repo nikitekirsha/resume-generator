@@ -1,0 +1,124 @@
+{
+  "url": "https://api.github.com/repos/example/resume-generator/releases/9001",
+  "html_url": "https://github.com/example/resume-generator/releases/tag/v1.1.0",
+  "id": 9001,
+  "author": {
+    "login": "example",
+    "id": 1,
+    "type": "User",
+    "site_admin": false
+  },
+  "node_id": "RE_9001",
+  "tag_name": "v1.1.0",
+  "target_commitish": "main",
+  "name": "Resume Generator 1.1.0",
+  "draft": false,
+  "prerelease": false,
+  "created_at": "2026-12-01T09:58:00Z",
+  "published_at": "2026-12-01T10:20:00Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/example/resume-generator/releases/assets/1001",
+      "id": 1001,
+      "node_id": "RA_1",
+      "name": "Resume-Generator-1.1.0-macos.dmg",
+      "label": null,
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/x-apple-diskimage",
+      "state": "uploaded",
+      "size": 98765432,
+      "download_count": 12,
+      "created_at": "2026-12-01T10:15:30Z",
+      "updated_at": "2026-12-01T10:16:02Z",
+      "browser_download_url": "https://github.com/example/resume-generator/releases/download/v1.1.0/Resume-Generator-1.1.0-macos.dmg"
+    },
+    {
+      "url": "https://api.github.com/repos/example/resume-generator/releases/assets/1002",
+      "id": 1002,
+      "node_id": "RA_2",
+      "name": "Resume-Generator-1.1.0-windows-setup.exe",
+      "label": null,
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/x-msdownload",
+      "state": "uploaded",
+      "size": 54321000,
+      "download_count": 12,
+      "created_at": "2026-12-01T10:15:30Z",
+      "updated_at": "2026-12-01T10:16:02Z",
+      "browser_download_url": "https://github.com/example/resume-generator/releases/download/v1.1.0/Resume-Generator-1.1.0-windows-setup.exe"
+    },
+    {
+      "url": "https://api.github.com/repos/example/resume-generator/releases/assets/1003",
+      "id": 1003,
+      "node_id": "RA_3",
+      "name": "Resume-Generator-1.1.0-windows-portable.zip",
+      "label": null,
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/zip",
+      "state": "uploaded",
+      "size": 60123456,
+      "download_count": 12,
+      "created_at": "2026-12-01T10:15:30Z",
+      "updated_at": "2026-12-01T10:16:02Z",
+      "browser_download_url": "https://github.com/example/resume-generator/releases/download/v1.1.0/Resume-Generator-1.1.0-windows-portable.zip"
+    },
+    {
+      "url": "https://api.github.com/repos/example/resume-generator/releases/assets/1004",
+      "id": 1004,
+      "node_id": "RA_4",
+      "name": "Resume-Generator-1.1.0-linux-x86_64.AppImage",
+      "label": null,
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 87654321,
+      "download_count": 12,
+      "created_at": "2026-12-01T10:15:30Z",
+      "updated_at": "2026-12-01T10:16:02Z",
+      "browser_download_url": "https://github.com/example/resume-generator/releases/download/v1.1.0/Resume-Generator-1.1.0-linux-x86_64.AppImage"
+    },
+    {
+      "url": "https://api.github.com/repos/example/resume-generator/releases/assets/1005",
+      "id": 1005,
+      "node_id": "RA_5",
+      "name": "SHA256SUMS",
+      "label": null,
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "type": "Bot",
+        "site_admin": false
+      },
+      "content_type": "text/plain",
+      "state": "uploaded",
+      "size": 402,
+      "download_count": 12,
+      "created_at": "2026-12-01T10:15:30Z",
+      "updated_at": "2026-12-01T10:16:02Z",
+      "browser_download_url": "https://github.com/example/resume-generator/releases/download/v1.1.0/SHA256SUMS"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/example/resume-generator/tarball/v1.1.0",
+  "zipball_url": "https://api.github.com/repos/example/resume-generator/zipball/v1.1.0",
+  "body": "Faster export. Fixes."
+}

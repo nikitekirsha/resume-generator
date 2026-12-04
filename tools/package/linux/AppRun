@@ -1,0 +1,8 @@
+#!/bin/sh
+# Starts the application. `AppRun mcp` (what agents run: the AppImage with `mcp`) is the stdio
+# bridge instead, because the mount point of an AppImage changes with every run.
+here="$(dirname "$(readlink -f "$0")")"
+if [ "${1:-}" = "mcp" ]; then
+  exec "$here/usr/bin/resume-generator" "$@"
+fi
+exec "$here/usr/bin/resume_generator" "$@"

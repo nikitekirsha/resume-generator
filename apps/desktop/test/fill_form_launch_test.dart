@@ -62,6 +62,23 @@ void main() {
     });
   });
 
+  group('the arguments carry the data folder of each platform whole', () {
+    for (final folder in [
+      '/Users/ada/Library/Application Support/Resume Generator',
+      r'C:\Users\ada\AppData\Roaming\Resume Generator',
+      '/home/ada/.local/share/Resume Generator',
+    ]) {
+      test(folder, () {
+        final launch = FillFormLaunch(resumeId: 'resume000001', folder: folder);
+
+        final mode = LaunchMode.parse(launch.arguments);
+
+        expect((mode as FillFormMode).launch.folder, folder);
+        expect(launch.arguments, contains(folder));
+      });
+    }
+  });
+
   group('the launcher', () {
     late FakeFillFormInstances instances;
     late List<(String, List<String>, ProcessStartMode?)> started;

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:resume_generator/app/app_version.dart';
 import 'package:resume_generator/features/settings/controller/setting_choices.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/features/settings/model/settings_edit.dart';
+import 'package:resume_generator/features/update/view/update_card.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -124,13 +124,7 @@ class GeneralPane extends ConsumerWidget {
             ),
           ],
         ),
-        const RgSettingsBox(
-          padding: EdgeInsets.symmetric(
-            horizontal: RgSpacing.x4,
-            vertical: RgSpacing.x3,
-          ),
-          child: _VersionLine(),
-        ),
+        const UpdateCard(),
       ],
     );
   }
@@ -171,18 +165,6 @@ class PhoneRegionSelect extends ConsumerWidget {
                 RgSelectOption(value: option.value, label: option.label),
             ],
       onChanged: onChanged,
-    );
-  }
-}
-
-class _VersionLine extends StatelessWidget {
-  const _VersionLine();
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      '$appName $appVersion',
-      style: RgTextStyles.bannerTitle.copyWith(color: RgColors.textPrimary),
     );
   }
 }

@@ -13,5 +13,6 @@ pub mod on_page;
 pub mod session;
 pub mod settings;
 pub mod storage;
+pub mod update;
 pub mod versions;
 pub mod views;

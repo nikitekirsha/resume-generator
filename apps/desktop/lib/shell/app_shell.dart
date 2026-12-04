@@ -5,6 +5,7 @@ import 'package:resume_generator/features/import/view/import_drop_target.dart';
 import 'package:resume_generator/features/import/view/import_window.dart';
 import 'package:resume_generator/features/library/view/library_window.dart';
 import 'package:resume_generator/features/onboarding/view/onboarding_window.dart';
+import 'package:resume_generator/features/update/controller/update_host.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/settings/controller/storage_controller.dart';
@@ -51,7 +52,9 @@ class AppShell extends ConsumerWidget {
                 child: SizedBox.expand(),
               )
             : BackupScheduleHost(
-                child: AgentHost(child: _screens(context, ref)),
+                child: UpdateHost(
+                  child: AgentHost(child: _screens(context, ref)),
+                ),
               ),
       ),
     );

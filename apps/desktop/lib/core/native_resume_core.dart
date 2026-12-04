@@ -18,6 +18,8 @@ import 'package:resume_generator/src/bridge/api/session.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart' as settings_api;
 import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:resume_generator/src/bridge/api/storage.dart';
+import 'package:resume_generator/src/bridge/api/update.dart' as update_api;
+import 'package:resume_generator/src/bridge/api/update.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:resume_generator/src/bridge/frb_generated.dart';
@@ -95,6 +97,28 @@ final class NativeResumeCore implements ResumeCore {
     appExecutable: appExecutable,
     developmentFolder: developmentFolder,
     searchFrom: searchFrom,
+  );
+
+  @override
+  UpdateCheckView checkForUpdate({
+    required String currentVersion,
+    required String releaseJson,
+    required String system,
+  }) => update_api.checkForUpdate(
+    currentVersion: currentVersion,
+    releaseJson: releaseJson,
+    system: system,
+  );
+
+  @override
+  Future<void> verifyUpdatePackage({
+    required String path,
+    required String checksums,
+    required String packageName,
+  }) => update_api.verifyUpdatePackage(
+    path: path,
+    checksums: checksums,
+    packageName: packageName,
   );
 }
 

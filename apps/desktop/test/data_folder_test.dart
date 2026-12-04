@@ -147,5 +147,53 @@ void main() {
         '/Users/ada/Library/Application Support/Resume Generator Backups',
       );
     });
+
+    test(
+      'on Windows and Linux the settings and the backups sit beside the data',
+      () {
+        final windows = {'APPDATA': r'C:\Users\ada\AppData\Roaming'};
+        expect(
+          DataFolder.settingsFile(
+            debug: false,
+            operatingSystem: 'windows',
+            environment: windows,
+          ),
+          p.join(
+            windows['APPDATA']!,
+            'Resume Generator',
+            DataFolder.settingsFileName,
+          ),
+        );
+        expect(
+          DataFolder.backupFolder(
+            debug: false,
+            operatingSystem: 'windows',
+            environment: windows,
+          ),
+          p.join(windows['APPDATA']!, 'Resume Generator Backups'),
+        );
+        const linux = {'HOME': '/home/ada'};
+        expect(
+          DataFolder.settingsFile(
+            debug: false,
+            operatingSystem: 'linux',
+            environment: linux,
+          ),
+          p.join(
+            '/home/ada/.local/share',
+            'Resume Generator',
+            DataFolder.settingsFileName,
+          ),
+        );
+        expect(
+          DataFolder.backupFolder(
+            debug: false,
+            operatingSystem: 'linux',
+            environment: linux,
+          ),
+          p.join('/home/ada/.local/share', 'Resume Generator Backups'),
+        );
+      },
+    );
   });
 }

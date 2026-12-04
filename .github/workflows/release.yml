@@ -1,0 +1,62 @@
+name: Release
+
+# A tag v<version> (the version of apps/desktop/pubspec.yaml) builds the three packages and
+# creates a draft GitHub Release with them and SHA256SUMS. Publishing the draft is a decision for
+# a person; the application's update check reads the latest published release.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The tag is the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the tag with pubspec.yaml
+        run: |
+          version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' apps/desktop/pubspec.yaml | head -n 1)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag $GITHUB_REF_NAME is not v$version, the version in apps/desktop/pubspec.yaml." >&2
+            exit 1
+          fi
+
+  package:
+    name: Package
+    needs: version
+    uses: ./.github/workflows/package.yml
+    with:
+      update-feed: ${{ github.repository }}
+    secrets: inherit
+
+  release:
+    name: Draft release
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: packages
+      - name: Checksums
+        working-directory: packages
+        run: |
+          ls -l
+          sha256sum Resume-Generator-* > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" packages/* \
+            --draft --verify-tag --title "Resume Generator ${GITHUB_REF_NAME#v}" --generate-notes

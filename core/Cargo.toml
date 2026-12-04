@@ -22,8 +22,10 @@ quick-xml = "0.41"
 rand = "0.10"
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros"] }
 schemars = "1.0"
+semver = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.11"
 skrifa = "0.50"
 thiserror = "2.0"
 tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "net", "io-util", "sync", "macros", "time"] }

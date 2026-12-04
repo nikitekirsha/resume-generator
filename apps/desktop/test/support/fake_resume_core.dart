@@ -11,6 +11,7 @@ import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:resume_generator/src/bridge/api/update.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -113,6 +114,7 @@ SettingsView settledSettings() {
     import_: fresh.import_,
     storage: fresh.storage,
     agents: fresh.agents,
+    lastUpdateCheckUnixMs: fresh.lastUpdateCheckUnixMs,
     keyboardOverrides: fresh.keyboardOverrides,
     onboardingCompleted: true,
   );
@@ -305,6 +307,44 @@ final class FakeResumeCore implements ResumeCore {
     String? developmentFolder,
     required String searchFrom,
   }) async => bridgeCommand;
+
+  /// What [checkForUpdate] answers; a `BridgeError` is thrown.
+  Object updateCheck = const UpdateCheckView(latestVersion: '0.1.0');
+
+  /// The arguments of the calls to [checkForUpdate].
+  final List<({String currentVersion, String releaseJson, String system})>
+  updateChecks = [];
+
+  /// The files [verifyUpdatePackage] was asked about; a `BridgeError` set here is thrown.
+  BridgeError? updateVerificationFailure;
+  final List<String> verifiedPackages = [];
+
+  @override
+  UpdateCheckView checkForUpdate({
+    required String currentVersion,
+    required String releaseJson,
+    required String system,
+  }) {
+    updateChecks.add((
+      currentVersion: currentVersion,
+      releaseJson: releaseJson,
+      system: system,
+    ));
+    final answer = updateCheck;
+    if (answer is BridgeError) throw answer;
+    return answer as UpdateCheckView;
+  }
+
+  @override
+  Future<void> verifyUpdatePackage({
+    required String path,
+    required String checksums,
+    required String packageName,
+  }) async {
+    verifiedPackages.add(path);
+    final failure = updateVerificationFailure;
+    if (failure != null) throw failure;
+  }
 
   @override
   Future<List<ThemeOption>> builtInThemes() async => const [

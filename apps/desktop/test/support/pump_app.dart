@@ -24,6 +24,7 @@ Future<ProviderContainer> pumpApp(
   WindowChrome chrome = WindowChrome.macos,
   List<String>? revealed,
   List<Override> overrides = const [],
+  AppConfig config = const AppConfig(dataFolder: '/data', manageWindow: false),
   AppRoute? start = const EditorRoute('resume000001'),
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -35,9 +36,7 @@ Future<ProviderContainer> pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        appConfigProvider.overrideWithValue(
-          const AppConfig(dataFolder: '/data', manageWindow: false),
-        ),
+        appConfigProvider.overrideWithValue(config),
         resumeCoreProvider.overrideWithValue(core),
         if (start != null) startRouteProvider.overrideWithValue(start),
         fileRevealerProvider.overrideWithValue((path) async {

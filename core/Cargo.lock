@@ -2040,6 +2040,7 @@ dependencies = [
  "rg_session",
  "rg_store",
  "rg_theme",
+ "rg_update",
  "serde_json",
  "tempfile",
  "thiserror",
@@ -2243,6 +2244,19 @@ dependencies = [
  "rg_fonts",
  "serde",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "rg_update"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
  "thiserror",
 ]
 

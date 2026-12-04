@@ -54,6 +54,9 @@ packages/rg_ui/      Dart package: design system, no application logic
 packages/rg_page/    Dart package: page rendering and on-page editing primitives
 apps/gallery/        Flutter app that shows every rg_ui component in every state
 apps/desktop/        the application (`rust_builder/` builds `core/crates/rg_bridge` with cargokit)
+tools/               packaging scripts (`package/`), icon generation (`icons/`), CI checks (`ci/`),
+                     ATS check
+.github/             CI, packaging and release workflows
 ```
 
 The Dart side is a pub workspace (root `pubspec.yaml`). Dependencies point one way:
@@ -471,7 +474,9 @@ counter of the paste dialog.
   standard output. `rg_mcp::paths::bridge_command` gives the command Settings shows: the absolute
   path of the `resume-generator` next to the app's executable when it exists there, else (debug)
   `core/target/debug/resume-generator` of the repository, plus `mcp` and, in debug,
-  `--folder <.devdata>`. Putting the binary into the app bundle belongs to packaging (stage 10).
+  `--folder <.devdata>`. Packaging puts the binary next to the app's executable (see
+  "Distribution"). Inside an AppImage the command is the AppImage itself plus `mcp` (`APPIMAGE`
+  names it): its mount point changes with every run, and its `AppRun` hands `mcp` to the bridge.
 - **In the app process.** `AgentServer::start(workspace, folder, events)` works on the same
   `Workspace` as the editor. `Workspace::open_shared_session` hands the editor its `Session` as
   `Arc<Mutex<Session>>` and registers it weakly by resume id; agent changes to an open resume go
@@ -530,7 +535,8 @@ counter of the paste dialog.
   background is transparent and the native traffic lights stay; the application's own title bar
   starts 88 px from the left edge, to their right. On Windows and Linux the window is frameless
   (`WindowChrome.frameless`): the same bar ends in caption buttons (minimize, maximize, close)
-  drawn from `rg_ui` icons; that path is written but has not been run. The bar sits on a
+  drawn from `rg_ui` icons; an integration test runs it on Windows and Linux in CI (the buttons are
+  there, Maximize and Minimize reach the window manager). The bar sits on a
   `DragToMoveArea` behind its controls, so only the space between them moves the window and a
   double click zooms it. The window opens at 1440 × 900 and cannot be smaller than 1120 × 720.
 - What exists: `lib/app/` (entry, configuration, data folder, window setup), `lib/core/`
@@ -579,8 +585,7 @@ counter of the paste dialog.
   unticked. Undo"), the parser dialog (`ParserViewDialog`), the Customize panel (`CustomizePanel`,
   shown in the Design tab while `EditorUiState.customizing`) and the custom accent popover. Theme
   files go through `ThemeFiles` (`file_selector`'s native save and open panels; the dependency is
-  first-party and the only way to a native panel without writing a platform channel; the sandboxed
-  macOS build has the user-selected read-write entitlement).
+  first-party and the only way to a native panel without writing a platform channel).
 - **Versions, languages and history** (`features/versions/`, `features/languages/`,
   `features/history/`). `VersionFlows` holds the steps of creating, renaming, copying and deleting
   a version (the dialog, the call, what the window does next) so the outline, the shortcuts and the
@@ -676,6 +681,86 @@ counter of the paste dialog.
   the resume again and a toast says "Accepted 5, rejected 1". Settings → Agents builds the setup
   of each client (`AgentClient`) from `agent_bridge_command`, the real absolute path of the
   bridge.
+
+## Distribution
+
+The application is distributed directly (a disk image, an installer and a portable ZIP, an
+AppImage), not through a store, and it is not sandboxed: the sandbox would hide the real home
+folder from the agent bridge, forbid listening on `127.0.0.1`, moving the data folder, saving PDFs
+to a chosen folder and starting the Fill a form process. macOS builds the hardened runtime
+(`ENABLE_HARDENED_RUNTIME`) without exceptions in the release entitlements: the release engine is
+ahead-of-time compiled (no JIT) and the Rust library is linked into the app, so none is needed.
+Debug builds keep `allow-jit`, which the debug engine needs.
+
+- **Packages** are named `Resume-Generator-<version>-<platform>.<ext>`: `macos.dmg`,
+  `windows-setup.exe`, `windows-portable.zip`, `linux-x86_64.AppImage`. The version is the one
+  value of `apps/desktop/pubspec.yaml`; the release tag is `v<version>`. The names are the
+  contract between the packaging scripts and `rg_update::package_name`, which the update check
+  uses to find the package of a platform.
+- **The bridge** (`resume-generator`, crate `rg_mcp`, release profile) is built by the packaging
+  script and put next to the app's executable: `Contents/MacOS/` in the bundle, beside
+  `resume_generator.exe`, `usr/bin/` of the AppDir. Each script runs it once without a running
+  app and checks its one-line error. `rg_mcp::paths` finds it from `Platform.resolvedExecutable`.
+- **`tools/package/macos.sh`** builds the bridge for arm64 and x86_64 and joins them with `lipo`,
+  runs `flutter build macos --release` (the Rust library is built for both architectures by
+  cargokit), signs and makes the `.dmg` (`hdiutil`, with a link to Applications). Without
+  `APPLE_SIGNING_IDENTITY` everything is signed ad hoc; with it, nested code, the bridge and the app
+  are signed with the hardened runtime and a secure timestamp; with `APPLE_NOTARY_PROFILE` the app
+  and then the image are notarized and stapled.
+- **`tools/package/windows.ps1`** builds the bridge and the release, signs with `signtool` when
+  `WINDOWS_CERTIFICATE` (base64 of a `.pfx`) and `WINDOWS_CERTIFICATE_PASSWORD` are set, runs
+  Inno Setup on `tools/package/windows/installer.iss` (per user: no administrator rights, into
+  `%LOCALAPPDATA%\Programs`, a Start menu entry and an uninstaller) and zips the release folder.
+- **`tools/package/linux.sh`** builds the bridge and the release into an AppDir (`usr/bin`,
+  `AppRun`, the desktop file and the icon) and packs it with `appimagetool`.
+- **Icons** are generated from the design export by `tools/icons/generate.py` and committed.
+- **CI** (`.github/workflows/`). `ci.yml` runs on every push and pull request: Rust format,
+  clippy and tests on Linux, macOS and Windows; Dart format, analysis and tests on Linux and
+  macOS (goldens count on macOS only, see [testing.md](testing.md)); the integration tests on
+  macOS, Windows and Linux (under `xvfb-run` with a window manager), each with a job time limit;
+  and `package.yml`, which builds the three packages and uploads them as workflow artifacts.
+  `release.yml` runs on a `v*` tag: it checks the tag against the pubspec version, calls
+  `package.yml` with the update feed set to this repository, computes `SHA256SUMS` and creates a
+  draft GitHub Release with the packages and the sums. Signing and notarization steps switch on
+  when their secrets exist and are never required (the secrets are listed in
+  `apps/desktop/README.md`). The Flutter version is pinned in
+  `.github/actions/setup/action.yml`; Rust is the stable toolchain, as cargokit's configuration
+  (`core/crates/rg_bridge/cargokit.yaml`) asks.
+
+### Updates
+
+- **Feed.** The build-time setting `--dart-define=UPDATE_FEED=<owner/repository>` (`AppConfig.
+  updateFeed`) turns update checks on; the release workflow sets it to this repository. Without it
+  (debug and local builds) the General card shows the version only.
+- **Where the logic is.** `rg_update` (Rust, no network) decides: it compares versions with
+  `semver` (a leading `v` is dropped; a pre-release is older than its release), reads the body
+  of `GET /repos/<owner>/<repo>/releases/latest` (drafts and pre-releases are refused), picks the
+  package of the platform by its exact name and the release's `SHA256SUMS`, refuses assets that are
+  not HTTPS, and hashes a downloaded file against the sums (`sha2`). It is tested with a recorded
+  API response; `rg_bridge::api::update` forwards `check_for_update` and `verify_update_package`.
+  The network is Dart's `dart:io` `HttpClient` (`HttpUpdateTransport`): two kinds of anonymous
+  `GET`, a user agent `Resume-Generator/<version>` and no user data, and it needs no dependency
+  (a Rust HTTP client with rustls would add a TLS stack to the core for two requests and could
+  not report progress to the card more simply). Tests replace the transport.
+- **Flow** (`features/update/`). `UpdateController` checks at launch (`UpdateHost`) when the last
+  check, stored in the settings as `updates.last_checked`, is a day old, and on "Check now". States
+  (`UpdateState`): idle, checking, up to date, no releases (a 404 of a repository without
+  published releases, or a private one, is "No releases found", not an error), available,
+  downloading with progress, ready, installing, installed by hand, failed with a reason. The card
+  (`UpdateCard`) shows them with the design's wording ("You are up to date. Checked today at 09:12.");
+  failed checks are not recorded, so the next launch tries again.
+- **Download and install.** The package goes to a temporary folder, is verified against the
+  `SHA256SUMS` of the same release, and is deleted when the hash does not match; it is never
+  installed then. "Restart to update" hands it to `PlatformUpdateInstaller`, which leaves the
+  open resume first (saving it) and quits: **macOS** mounts the image, copies the app next to the
+  installed one and a helper script swaps the bundles once the process has quit, then opens it
+  (only when the bundle's folder is writable; otherwise the image is opened and the card says to
+  drag the app to Applications); **Windows** runs the installer with `/VERYSILENT
+  /CLOSEAPPLICATIONS /RELAUNCH=1` for an installed copy (a portable copy only opens the
+  installer); **Linux** replaces the running AppImage (`$APPIMAGE`) and starts it, or makes the
+  file executable and opens its folder.
+- **Private repository.** The unauthenticated API cannot read the releases of a private
+  repository: checks end as "No releases found" until the releases are public.
 
 ## Session
 

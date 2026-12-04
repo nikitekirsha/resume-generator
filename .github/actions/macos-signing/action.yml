@@ -1,0 +1,61 @@
+name: macOS signing
+description: >
+  Imports the Developer ID certificate and stores the notarization credentials, and exports
+  APPLE_SIGNING_IDENTITY and APPLE_NOTARY_PROFILE for tools/package/macos.sh. Does nothing when
+  the certificate is not given: the package is then unsigned, which is not an error.
+
+inputs:
+  certificate:
+    description: Base64 of the Developer ID Application certificate (.p12).
+    default: ''
+  certificate-password:
+    description: Password of the .p12 file.
+    default: ''
+  signing-identity:
+    description: 'The certificate name, for example "Developer ID Application: Name (TEAMID)".'
+    default: ''
+  apple-id:
+    description: Apple ID for notarization.
+    default: ''
+  team-id:
+    description: Apple developer team id.
+    default: ''
+  app-password:
+    description: App-specific password of the Apple ID.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Import the certificate and the notarization profile
+      shell: bash
+      env:
+        CERTIFICATE: ${{ inputs.certificate }}
+        CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+        SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+        APPLE_ID: ${{ inputs.apple-id }}
+        TEAM_ID: ${{ inputs.team-id }}
+        APP_PASSWORD: ${{ inputs.app-password }}
+      run: |
+        if [ -z "$CERTIFICATE" ] || [ -z "$SIGNING_IDENTITY" ]; then
+          echo "No signing certificate: the package will be unsigned."
+          exit 0
+        fi
+        keychain="$RUNNER_TEMP/signing.keychain-db"
+        keychain_password="$(uuidgen)"
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+        security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" \
+          -A -t cert -f pkcs12 -k "$keychain"
+        security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain"
+        security list-keychains -d user -s "$keychain" login.keychain
+        rm "$RUNNER_TEMP/certificate.p12"
+        echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+        if [ -n "$APPLE_ID" ] && [ -n "$TEAM_ID" ] && [ -n "$APP_PASSWORD" ]; then
+          xcrun notarytool store-credentials resume-generator-notary \
+            --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APP_PASSWORD" \
+            --keychain "$keychain"
+          echo "APPLE_NOTARY_PROFILE=resume-generator-notary" >> "$GITHUB_ENV"
+        fi
