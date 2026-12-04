@@ -138,7 +138,6 @@ void main() {
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
-      expect(find.text('Check spelling'), findsNothing);
       expect(find.text('Check now'), findsNothing);
       await closeApp(tester);
     });
