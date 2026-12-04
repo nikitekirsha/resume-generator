@@ -14,6 +14,7 @@ import 'package:resume_generator/features/page_controls/controller/page_controls
 import 'package:resume_generator/features/page_controls/model/page_blocks.dart';
 import 'package:resume_generator/features/page_editing/controller/clipboard_access.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -22,6 +23,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'app_command.dart';
 import 'export_pdf.dart';
+import 'shortcut_catalog.dart';
 
 /// The palette group of the commands of the window.
 const String commandsGroup = 'Commands';
@@ -34,12 +36,6 @@ const String versionsGroup = 'Versions';
 
 /// The palette group that switches the editing language.
 const String languagesGroup = 'Languages';
-
-/// The shortcut that opens the palette; the title bar's command bar shows it too.
-const CommandShortcut openPaletteShortcut = CommandShortcut(
-  LogicalKeyboardKey.keyK,
-  'K',
-);
 
 /// What a new entry in a section of [kind] is called in "Add job to Experience"; `null` for
 /// sections that hold a single text.
@@ -63,13 +59,6 @@ const String libraryGroup = 'Library';
 /// The palette group that opens a resume by its name.
 const String resumesGroup = 'Resumes';
 
-/// The shortcut of "Go to library" and of the title bar's breadcrumb.
-const CommandShortcut goToLibraryShortcut = CommandShortcut(
-  LogicalKeyboardKey.keyL,
-  'L',
-  shift: true,
-);
-
 /// Every command of the window, in the order the palette lists them. The keyboard shortcuts of
 /// [EditorShortcuts] are built from the same list.
 ///
@@ -84,26 +73,39 @@ List<AppCommand> appCommands(
   List<LibraryEntry> resumes = const [],
 }) {
   final route = ref.read(appRouteProvider);
+  final shortcuts = ref.read(shortcutMapProvider);
   return [
     if (route is EditorRoute)
-      ..._editorCommands(ref, openPalette: openPalette)
+      ..._editorCommands(ref, shortcuts, openPalette: openPalette)
     else
       AppCommand(
         id: 'search',
         title: 'Search commands, resumes and sections',
         group: commandsGroup,
         icon: RgIcons.search,
-        shortcut: openPaletteShortcut,
+        shortcut: shortcuts.of('search'),
         inPalette: false,
         run: (_) => openPalette(),
       ),
-    ..._libraryCommands(route, resumes),
+    ..._libraryCommands(route, shortcuts, resumes),
   ];
 }
 
-List<AppCommand> _libraryCommands(AppRoute route, List<LibraryEntry> resumes) {
+List<AppCommand> _libraryCommands(
+  AppRoute route,
+  ShortcutMap shortcuts,
+  List<LibraryEntry> resumes,
+) {
   final openId = route is EditorRoute ? route.resumeId : null;
   return [
+    AppCommand(
+      id: 'settings',
+      title: 'Settings…',
+      group: commandsGroup,
+      icon: RgIcons.gear,
+      shortcut: shortcuts.of('settings'),
+      run: (host) => host.ref.read(settingsPanelProvider.notifier).show(),
+    ),
     AppCommand(
       id: 'new-resume',
       title: 'New resume',
@@ -123,7 +125,7 @@ List<AppCommand> _libraryCommands(AppRoute route, List<LibraryEntry> resumes) {
       title: 'Go to library',
       group: libraryGroup,
       icon: RgIcons.folder,
-      shortcut: route is EditorRoute ? goToLibraryShortcut : null,
+      shortcut: route is EditorRoute ? shortcuts.of('go-to-library') : null,
       enabled: route is! LibraryRoute,
       run: (host) => host.ref.read(navigationProvider).showLibrary(),
     ),
@@ -141,7 +143,8 @@ List<AppCommand> _libraryCommands(AppRoute route, List<LibraryEntry> resumes) {
 }
 
 List<AppCommand> _editorCommands(
-  WidgetRef ref, {
+  WidgetRef ref,
+  ShortcutMap shortcuts, {
   required VoidCallback openPalette,
 }) {
   final ui = ref.read(editorUiProvider);
@@ -166,7 +169,7 @@ List<AppCommand> _editorCommands(
       title: 'Search commands, resumes and sections',
       group: commandsGroup,
       icon: RgIcons.search,
-      shortcut: openPaletteShortcut,
+      shortcut: shortcuts.of('search'),
       inPalette: false,
       run: (_) => openPalette(),
     ),
@@ -175,7 +178,7 @@ List<AppCommand> _editorCommands(
       title: 'Export PDF',
       group: commandsGroup,
       icon: RgIcons.download,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.keyE, 'E'),
+      shortcut: shortcuts.of('export-pdf'),
       enabled: state != null,
       run: (host) => exportPdfWithToast(host.ref, host.context),
     ),
@@ -184,7 +187,7 @@ List<AppCommand> _editorCommands(
       title: 'Undo',
       group: commandsGroup,
       icon: RgIcons.undo,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.keyZ, 'Z'),
+      shortcut: shortcuts.of('undo'),
       enabled: state?.undoLabel != null,
       run: (_) => editor.undo(),
     ),
@@ -193,11 +196,7 @@ List<AppCommand> _editorCommands(
       title: 'Redo',
       group: commandsGroup,
       icon: RgIcons.redo,
-      shortcut: const CommandShortcut(
-        LogicalKeyboardKey.keyZ,
-        'Z',
-        shift: true,
-      ),
+      shortcut: shortcuts.of('redo'),
       enabled: state?.redoLabel != null,
       run: (_) => editor.redo(),
     ),
@@ -206,7 +205,7 @@ List<AppCommand> _editorCommands(
       title: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
       group: commandsGroup,
       icon: RgIcons.panelLeft,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.backslash, '\\'),
+      shortcut: shortcuts.of('toggle-outline'),
       run: (_) => uiController.toggleOutline(),
     ),
     AppCommand(
@@ -214,11 +213,7 @@ List<AppCommand> _editorCommands(
       title: ui.inspectorOpen ? 'Hide the inspector' : 'Show the inspector',
       group: commandsGroup,
       icon: RgIcons.panelRight,
-      shortcut: const CommandShortcut(
-        LogicalKeyboardKey.backslash,
-        '\\',
-        option: true,
-      ),
+      shortcut: shortcuts.of('toggle-inspector'),
       run: (_) => uiController.toggleInspector(),
     ),
     AppCommand(
@@ -226,7 +221,7 @@ List<AppCommand> _editorCommands(
       title: 'Zoom in',
       group: commandsGroup,
       icon: RgIcons.plus,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.equal, '+'),
+      shortcut: shortcuts.of('zoom-in'),
       run: (_) => uiController.zoomIn(),
     ),
     AppCommand(
@@ -234,11 +229,7 @@ List<AppCommand> _editorCommands(
       title: 'Zoom in',
       group: commandsGroup,
       icon: RgIcons.plus,
-      shortcut: const CommandShortcut(
-        LogicalKeyboardKey.equal,
-        '+',
-        shift: true,
-      ),
+      shortcut: shortcuts.of('zoom-in-shifted'),
       inPalette: false,
       run: (_) => uiController.zoomIn(),
     ),
@@ -247,7 +238,7 @@ List<AppCommand> _editorCommands(
       title: 'Zoom out',
       group: commandsGroup,
       icon: RgIcons.minus,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.minus, '−'),
+      shortcut: shortcuts.of('zoom-out'),
       run: (_) => uiController.zoomOut(),
     ),
     AppCommand(
@@ -255,7 +246,7 @@ List<AppCommand> _editorCommands(
       title: 'Actual size',
       group: commandsGroup,
       icon: RgIcons.fit,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.digit0, '0'),
+      shortcut: shortcuts.of('zoom-actual'),
       run: (_) => uiController.actualSize(),
     ),
     AppCommand(
@@ -263,7 +254,7 @@ List<AppCommand> _editorCommands(
       title: 'Fit the page to the window',
       group: commandsGroup,
       icon: RgIcons.fit,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.digit9, '9'),
+      shortcut: shortcuts.of('zoom-fit'),
       run: (_) => uiController.fit(),
     ),
     AppCommand(
@@ -271,7 +262,7 @@ List<AppCommand> _editorCommands(
       title: 'Keep this state in the history',
       group: commandsGroup,
       icon: RgIcons.history,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.keyS, 'S'),
+      shortcut: shortcuts.of('mark-state'),
       enabled: state != null,
       run: (host) async {
         final toaster = RgToaster.maybeOf(host.context);
@@ -287,11 +278,7 @@ List<AppCommand> _editorCommands(
       title: 'New version…',
       group: commandsGroup,
       icon: RgIcons.plusCircle,
-      shortcut: const CommandShortcut(
-        LogicalKeyboardKey.keyN,
-        'N',
-        shift: true,
-      ),
+      shortcut: shortcuts.of('new-version'),
       enabled: state != null,
       run: (host) => VersionFlows.create(host.context, host.ref),
     ),
@@ -300,7 +287,7 @@ List<AppCommand> _editorCommands(
       title: 'Open the previous version',
       group: commandsGroup,
       icon: RgIcons.back,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.bracketLeft, '['),
+      shortcut: shortcuts.of('previous-version'),
       run: (host) => VersionFlows.openNeighbour(host.ref, -1),
     ),
     AppCommand(
@@ -308,7 +295,7 @@ List<AppCommand> _editorCommands(
       title: 'Open the next version',
       group: commandsGroup,
       icon: RgIcons.arrowRight,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.bracketRight, ']'),
+      shortcut: shortcuts.of('next-version'),
       run: (host) => VersionFlows.openNeighbour(host.ref, 1),
     ),
     AppCommand(
@@ -316,11 +303,7 @@ List<AppCommand> _editorCommands(
       title: 'Switch to the next language',
       group: commandsGroup,
       icon: RgIcons.globe,
-      shortcut: const CommandShortcut(
-        LogicalKeyboardKey.keyL,
-        'L',
-        control: true,
-      ),
+      shortcut: shortcuts.of('next-language'),
       run: (host) => LanguageFlows.openNeighbour(host.ref, 1),
     ),
     tab(InspectorTab.design, RgIcons.sliders),
@@ -396,7 +379,7 @@ List<AppCommand> _editorCommands(
       title: 'Duplicate this entry',
       group: commandsGroup,
       icon: RgIcons.copy,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.keyD, 'D'),
+      shortcut: shortcuts.of('duplicate-entry'),
       inPalette: false,
       run: (_) {
         final block = controls.activeTarget;
@@ -410,7 +393,7 @@ List<AppCommand> _editorCommands(
       title: 'Delete this entry',
       group: commandsGroup,
       icon: RgIcons.trash,
-      shortcut: const CommandShortcut(LogicalKeyboardKey.backspace, '⌫'),
+      shortcut: shortcuts.of('delete-block'),
       inPalette: false,
       run: (host) {
         final block = controls.activeTarget;
@@ -423,26 +406,13 @@ List<AppCommand> _editorCommands(
     final sections = state.outline.sections;
     for (var i = 0; i < sections.length; i++) {
       final section = sections[i];
-      final digits = [
-        LogicalKeyboardKey.digit1,
-        LogicalKeyboardKey.digit2,
-        LogicalKeyboardKey.digit3,
-        LogicalKeyboardKey.digit4,
-        LogicalKeyboardKey.digit5,
-        LogicalKeyboardKey.digit6,
-        LogicalKeyboardKey.digit7,
-        LogicalKeyboardKey.digit8,
-        LogicalKeyboardKey.digit9,
-      ];
       commands.add(
         AppCommand(
           id: 'go-to-${section.id}',
           title: 'Go to ${section.label}',
           group: sectionsGroup,
           icon: iconOfSection(section.kind),
-          shortcut: i < digits.length
-              ? CommandShortcut(digits[i], '${i + 1}', shift: true)
-              : null,
+          shortcut: i < 9 ? shortcuts.of(sectionShortcutId(i + 1)) : null,
           run: (_) => uiController.scrollTo(section.id),
         ),
       );

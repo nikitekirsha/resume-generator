@@ -1,11 +1,14 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/library/controller/library_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
+import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The sidebar of the library: "All resumes" and "Archived" with their counts and "Recent".
-/// The settings gear and the agent server's status join it in later stages.
-class LibrarySidebar extends StatelessWidget {
+/// The settings gear sits at the bottom right; the agent server's status joins it in stage 9.
+class LibrarySidebar extends ConsumerWidget {
   /// The sidebar for [state]; [onFilter] opens another list.
   const LibrarySidebar({
     required this.state,
@@ -25,7 +28,7 @@ class LibrarySidebar extends StatelessWidget {
   final ValueChanged<LibraryFilterView> onFilter;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       width: width,
       padding: _padding,
@@ -50,6 +53,20 @@ class LibrarySidebar extends StatelessWidget {
             'Archived',
             '${state.listing.archivedCount}',
             LibraryFilterView.archived,
+          ),
+          const Spacer(),
+          Align(
+            alignment: Alignment.centerRight,
+            child: RgTooltip(
+              message: 'Settings',
+              shortcut: ref.watch(shortcutMapProvider).combo('settings'),
+              child: RgIconButton(
+                icon: RgIcons.gear,
+                label: 'Settings',
+                onPressed: () =>
+                    ref.read(settingsPanelProvider.notifier).show(),
+              ),
+            ),
           ),
         ],
       ),

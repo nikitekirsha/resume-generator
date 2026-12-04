@@ -104,4 +104,48 @@ void main() {
       },
     );
   });
+
+  group('the settings file is hidden and stays in the application folder', () {
+    test('in release builds it is .settings.json in the support folder', () {
+      expect(
+        DataFolder.settingsFile(
+          debug: false,
+          operatingSystem: 'macos',
+          environment: {'HOME': '/Users/ada'},
+        ),
+        '/Users/ada/Library/Application Support/Resume Generator/.settings.json',
+      );
+    });
+
+    test('in debug builds it is .settings.json in the development folder', () {
+      final repository = Directory.systemTemp.createTempSync('rg-repo');
+      addTearDown(() => repository.deleteSync(recursive: true));
+      File(
+        p.join(repository.path, 'core', 'Cargo.toml'),
+      ).createSync(recursive: true);
+      File(
+        p.join(repository.path, 'apps', 'desktop', 'pubspec.yaml'),
+      ).createSync(recursive: true);
+      expect(
+        DataFolder.settingsFile(
+          debug: true,
+          executable: '/nowhere/app',
+          workingDirectory: p.join(repository.path, 'apps', 'desktop'),
+        ),
+        p.join(repository.path, '.devdata', '.settings.json'),
+      );
+    });
+
+    test('backups never go inside the data folder', () {
+      final backups = DataFolder.backupFolder(
+        debug: false,
+        operatingSystem: 'macos',
+        environment: {'HOME': '/Users/ada'},
+      );
+      expect(
+        backups,
+        '/Users/ada/Library/Application Support/Resume Generator Backups',
+      );
+    });
+  });
 }

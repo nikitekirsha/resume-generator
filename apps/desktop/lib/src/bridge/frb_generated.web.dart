@@ -431,6 +431,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<PageRectView> dco_decode_list_page_rect_view(dynamic raw);
 
   @protected
+  List<PhoneRegionView> dco_decode_list_phone_region_view(dynamic raw);
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
 
   @protected
@@ -609,6 +612,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneInputView dco_decode_phone_input_view(dynamic raw);
+
+  @protected
+  PhoneRegionView dco_decode_phone_region_view(dynamic raw);
 
   @protected
   RecognitionView dco_decode_recognition_view(dynamic raw);
@@ -1207,6 +1213,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<PhoneRegionView> sse_decode_list_phone_region_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
 
   @protected
@@ -1447,6 +1458,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneInputView sse_decode_phone_input_view(SseDeserializer deserializer);
+
+  @protected
+  PhoneRegionView sse_decode_phone_region_view(SseDeserializer deserializer);
 
   @protected
   RecognitionView sse_decode_recognition_view(SseDeserializer deserializer);
@@ -2198,6 +2212,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_phone_region_view(
+    List<PhoneRegionView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
     SseSerializer serializer,
@@ -2497,6 +2517,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_phone_input_view(
     PhoneInputView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_phone_region_view(
+    PhoneRegionView self,
     SseSerializer serializer,
   );
 

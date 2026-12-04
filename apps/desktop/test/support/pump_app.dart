@@ -13,7 +13,8 @@ import 'package:resume_generator/shell/window_chrome.dart';
 import 'fake_resume_core.dart';
 
 /// Shows the whole window at 1440 by 900 on the fake [core] and waits for it to load. The window
-/// starts on the editor of the fake core's first resume; pass [start] for another screen.
+/// starts on the editor of the fake core's first resume; pass [start] for another screen, or
+/// `null` to let the settings decide (the onboarding on a fresh installation).
 ///
 /// The platform reads as macOS, so shortcuts and key chips use ⌘. [revealed] collects the paths
 /// "Show in Finder" was asked to show.
@@ -23,7 +24,7 @@ Future<ProviderContainer> pumpApp(
   WindowChrome chrome = WindowChrome.macos,
   List<String>? revealed,
   List<Override> overrides = const [],
-  AppRoute start = const EditorRoute('resume000001'),
+  AppRoute? start = const EditorRoute('resume000001'),
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -38,7 +39,7 @@ Future<ProviderContainer> pumpApp(
           const AppConfig(dataFolder: '/data', manageWindow: false),
         ),
         resumeCoreProvider.overrideWithValue(core),
-        startRouteProvider.overrideWithValue(start),
+        if (start != null) startRouteProvider.overrideWithValue(start),
         fileRevealerProvider.overrideWithValue((path) async {
           revealed?.add(path);
         }),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -11,7 +12,8 @@ import '../controller/phone_region.dart';
 import '../model/region_names.dart';
 
 /// A contact: email, phone or link, with a value input. A phone number is formatted as you
-/// type and read in the region of the system when it has no country code. With no [contact] a
+/// type (unless the setting is off) and read in the region of the settings when it has no
+/// country code. With no [contact] a
 /// new one is added by Done (design: `Phone and contacts`).
 class ContactPopover extends ConsumerStatefulWidget {
   /// The popover of [contact], or of a contact to add.
@@ -75,7 +77,11 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     if (_kind == ContactKindView.phone) {
       final phone = _core.readPhone(text, region: _region);
       if (phone.region != null) _region = phone.region;
-      if (phone.number != null && phone.display != text) {
+      final format = ref
+          .read(currentSettingsProvider)
+          .editing
+          .formatPhoneNumbers;
+      if (format && phone.number != null && phone.display != text) {
         shown = phone.display;
         _value.value = TextEditingValue(
           text: shown,

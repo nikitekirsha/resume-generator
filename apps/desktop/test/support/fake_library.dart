@@ -7,6 +7,8 @@ import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:resume_generator/src/bridge/api/storage.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// A 1 by 1 white PNG: what the fake core answers a thumbnail request with.
@@ -184,6 +186,90 @@ final class FakeLibrary implements CoreLibrary {
 
   final List<String> openedSessions = [];
   CoreSession Function(String id)? sessionFor;
+
+  /// The settings the library was given, oldest first.
+  final List<SettingsView> appliedSettings = [];
+
+  /// What [storageStats] answers.
+  StorageStatsView stats = const StorageStatsView(
+    resumes: 3,
+    versions: 7,
+    bytes: 41000000,
+    snapshots: 126,
+  );
+
+  /// Fails [backUpNow], [restoreFromBackup], [clearHistory] and [moveDataFolder] with this
+  /// error when set.
+  BridgeError? storageFailure;
+
+  /// What [restoreFromBackup] answers.
+  RestoreView restoreResult = const RestoreView(
+    added: [],
+    replaced: [],
+    unreadable: [],
+  );
+
+  /// What [moveDataFolder] answers.
+  MoveOutcomeView moveOutcome = const MoveOutcomeView(
+    moved: true,
+    files: 12,
+    resumesInTarget: 0,
+  );
+
+  /// How many history snapshots [clearHistory] reports.
+  int clearedSnapshots = 126;
+
+  /// When [backUpNow] says the backup was made, in milliseconds since 1970.
+  int backupTakenUnixMs = 1;
+
+  @override
+  Future<void> applySettings(SettingsView settings) async {
+    appliedSettings.add(settings);
+  }
+
+  @override
+  Future<StorageStatsView> storageStats() async => stats;
+
+  @override
+  Future<BackupView> backUpNow(String folder) async {
+    calls.add('backUpNow $folder');
+    final failure = storageFailure;
+    if (failure != null) throw failure;
+    return BackupView(
+      path: '$folder/Resume Generator backup.zip',
+      takenUnixMs: backupTakenUnixMs,
+      removed: 0,
+    );
+  }
+
+  @override
+  Future<RestoreView> restoreFromBackup(String zip) async {
+    calls.add('restoreFromBackup $zip');
+    final failure = storageFailure;
+    if (failure != null) throw failure;
+    return restoreResult;
+  }
+
+  @override
+  Future<int> clearHistory() async {
+    calls.add('clearHistory');
+    final failure = storageFailure;
+    if (failure != null) throw failure;
+    return clearedSnapshots;
+  }
+
+  @override
+  Future<void> cleanUp() async {
+    calls.add('cleanUp');
+  }
+
+  @override
+  Future<MoveOutcomeView> moveDataFolder(String folder) async {
+    calls.add('moveDataFolder $folder');
+    final failure = storageFailure;
+    if (failure != null) throw failure;
+    return moveOutcome;
+  }
 
   @override
   Future<List<LibraryEntry>> list() async => [...entries];

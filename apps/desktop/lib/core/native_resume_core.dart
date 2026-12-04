@@ -12,6 +12,9 @@ import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart' as on_page;
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/session.dart';
+import 'package:resume_generator/src/bridge/api/settings.dart' as settings_api;
+import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:resume_generator/src/bridge/api/storage.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:resume_generator/src/bridge/frb_generated.dart';
@@ -57,6 +60,28 @@ final class NativeResumeCore implements ResumeCore {
   @override
   List<SuggestionView> suggestTerms(String prefix, {int limit = 6}) =>
       on_page.suggestTerms(prefix: prefix, limit: limit);
+
+  @override
+  SettingsView defaultSettings() => settings_api.defaultSettings();
+
+  @override
+  Future<LoadedSettingsView> loadSettings(String path) =>
+      settings_api.loadSettings(path: path);
+
+  @override
+  Future<void> saveSettings(String path, SettingsView settings) =>
+      settings_api.saveSettings(path: path, settings: settings);
+
+  @override
+  bool isBackupDue(SettingsView settings, int nowUnixMs) =>
+      settings_api.isBackupDue(settings: settings, nowUnixMs: nowUnixMs);
+
+  @override
+  List<PhoneRegionView> phoneRegions() => settings_api.phoneRegions();
+
+  @override
+  PageSizeView paperSizeFor(String? region) =>
+      settings_api.paperSizeFor(region: region);
 }
 
 final class _NativeLibrary implements CoreLibrary {
@@ -163,6 +188,31 @@ final class _NativeLibrary implements CoreLibrary {
   @override
   Future<CoreSession> openSession(String resumeId) async =>
       _NativeSession(await _library.openSession(resumeId: resumeId));
+
+  @override
+  Future<void> applySettings(SettingsView settings) =>
+      _library.applySettings(settings: settings);
+
+  @override
+  Future<StorageStatsView> storageStats() => _library.storageStats();
+
+  @override
+  Future<BackupView> backUpNow(String folder) =>
+      _library.backUpNow(folder: folder);
+
+  @override
+  Future<RestoreView> restoreFromBackup(String zip) =>
+      _library.restoreFromBackup(zip: zip);
+
+  @override
+  Future<int> clearHistory() => _library.clearHistory();
+
+  @override
+  Future<void> cleanUp() => _library.cleanUp();
+
+  @override
+  Future<MoveOutcomeView> moveDataFolder(String folder) =>
+      _library.moveDataFolder(folder: folder);
 }
 
 final class _NativeSession implements CoreSession {

@@ -76,7 +76,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1343428161;
+  int get rustContentHash => -1460513354;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -658,6 +658,10 @@ abstract class RustLibApi extends BaseApi {
   Future<LoadedSettingsView> crateApiSettingsLoadSettings({
     required String path,
   });
+
+  PageSizeView crateApiSettingsPaperSizeFor({String? region});
+
+  List<PhoneRegionView> crateApiSettingsPhoneRegions();
 
   PhoneInputView crateApiOnPageReadPhone({
     required String text,
@@ -4965,6 +4969,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "load_settings", argNames: ["path"]);
 
   @override
+  PageSizeView crateApiSettingsPaperSizeFor({String? region}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_opt_String(region, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 116,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_page_size_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSettingsPaperSizeForConstMeta,
+        argValues: [region],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSettingsPaperSizeForConstMeta =>
+      const TaskConstMeta(debugName: "paper_size_for", argNames: ["region"]);
+
+  @override
+  List<PhoneRegionView> crateApiSettingsPhoneRegions() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 117,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_phone_region_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSettingsPhoneRegionsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSettingsPhoneRegionsConstMeta =>
+      const TaskConstMeta(debugName: "phone_regions", argNames: []);
+
+  @override
   PhoneInputView crateApiOnPageReadPhone({
     required String text,
     String? region,
@@ -4978,7 +5035,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 116,
+            funcId: 118,
           )!;
         },
         codec: SseCodec(
@@ -5007,7 +5064,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 117,
+            funcId: 119,
           )!;
         },
         codec: SseCodec(
@@ -5041,7 +5098,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 118,
+            funcId: 120,
             port: port_,
           );
         },
@@ -5076,7 +5133,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 119,
+            funcId: 121,
           )!;
         },
         codec: SseCodec(
@@ -6202,6 +6259,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PhoneRegionView> dco_decode_list_phone_region_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_phone_region_view).toList();
+  }
+
+  @protected
   Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Float32List;
@@ -6632,6 +6695,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       display: dco_decode_String(arr[0]),
       number: dco_decode_opt_String(arr[1]),
       region: dco_decode_opt_String(arr[2]),
+    );
+  }
+
+  @protected
+  PhoneRegionView dco_decode_phone_region_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PhoneRegionView(
+      code: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      callingCode: dco_decode_u_16(arr[2]),
     );
   }
 
@@ -8386,6 +8462,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PhoneRegionView> sse_decode_list_phone_region_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PhoneRegionView>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_phone_region_view(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -9103,6 +9193,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       display: var_display,
       number: var_number,
       region: var_region,
+    );
+  }
+
+  @protected
+  PhoneRegionView sse_decode_phone_region_view(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_code = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_callingCode = sse_decode_u_16(deserializer);
+    return PhoneRegionView(
+      code: var_code,
+      name: var_name,
+      callingCode: var_callingCode,
     );
   }
 
@@ -10722,6 +10825,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_phone_region_view(
+    List<PhoneRegionView> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_phone_region_view(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_f_32_strict(
     Float32List self,
     SseSerializer serializer,
@@ -11385,6 +11500,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.display, serializer);
     sse_encode_opt_String(self.number, serializer);
     sse_encode_opt_String(self.region, serializer);
+  }
+
+  @protected
+  void sse_encode_phone_region_view(
+    PhoneRegionView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.code, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_16(self.callingCode, serializer);
   }
 
   @protected

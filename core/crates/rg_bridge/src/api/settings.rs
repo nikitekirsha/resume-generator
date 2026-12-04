@@ -8,6 +8,7 @@ use rg_model::DateStyle;
 use rg_session::{
     AgentMode, AgentSettings, BackupFrequency, EditingSettings, ExportSettings, GeneralSettings,
     ImportSettings, KeyboardSettings, Settings, StorageSettings, SystemClock, backup_due,
+    paper_size_for_region,
 };
 
 use super::error::BridgeError;
@@ -312,6 +313,37 @@ pub fn is_backup_due(settings: SettingsView, now_unix_ms: i64) -> bool {
         .is_ok_and(|now| backup_due(&Settings::from(settings), now))
 }
 
+/// A region phone numbers can be read in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PhoneRegionView {
+    /// ISO 3166 code, for example `DE`.
+    pub code: String,
+    /// English name.
+    pub name: String,
+    /// International calling code without the plus sign.
+    pub calling_code: u16,
+}
+
+/// Every region phone numbers can be read in, sorted by name.
+#[flutter_rust_bridge::frb(sync)]
+pub fn phone_regions() -> Vec<PhoneRegionView> {
+    rg_model::phone_regions()
+        .into_iter()
+        .map(|region| PhoneRegionView {
+            code: region.code.to_owned(),
+            name: region.name.to_owned(),
+            calling_code: region.calling_code,
+        })
+        .collect()
+}
+
+/// The paper size to start with for a person in `region` (an ISO 3166 code; `None` when the
+/// region is not known): US Letter in the Americas that use it and the Philippines, else A4.
+#[flutter_rust_bridge::frb(sync)]
+pub fn paper_size_for(region: Option<String>) -> PageSizeView {
+    paper_size_for_region(region.as_deref()).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,6 +382,22 @@ mod tests {
         assert_eq!(loaded.settings, default_settings());
         let copy = loaded.damaged_copy.expect("a copy");
         assert!(copy.contains("settings-damaged-"), "{copy}");
+    }
+
+    #[test]
+    fn regions_list_the_calling_code_and_the_paper_follows_the_region() {
+        let regions = phone_regions();
+        let germany = regions.iter().find(|r| r.code == "DE").expect("Germany");
+        assert_eq!(
+            (germany.name.as_str(), germany.calling_code),
+            ("Germany", 49)
+        );
+        assert_eq!(
+            paper_size_for(Some("US".to_owned())),
+            PageSizeView::UsLetter
+        );
+        assert_eq!(paper_size_for(Some("DE".to_owned())), PageSizeView::A4);
+        assert_eq!(paper_size_for(None), PageSizeView::A4);
     }
 
     #[test]

@@ -1,0 +1,59 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The panes of the settings panel, in sidebar order. The Agents pane joins them in stage 9.
+enum SettingsPane {
+  /// Defaults for new resumes, editing aids, the application's version.
+  general('General'),
+
+  /// File name, structured data, links, the PDF folder, importing.
+  importExport('Import & export'),
+
+  /// The data folder, backups, version history.
+  storage('Storage'),
+
+  /// Every command's shortcut.
+  keyboard('Keyboard');
+
+  const SettingsPane(this.label);
+
+  /// The name in the sidebar and as the pane's title.
+  final String label;
+}
+
+/// Whether the settings panel is showing and which pane it has open.
+@immutable
+final class SettingsPanelState {
+  /// The state with the panel [open] on [pane].
+  const SettingsPanelState({required this.open, required this.pane});
+
+  /// Whether the panel is shown above the window.
+  final bool open;
+
+  /// The pane that is selected.
+  final SettingsPane pane;
+}
+
+/// The settings panel: opened by ⌘, the palette and the library's gear.
+final settingsPanelProvider =
+    NotifierProvider<SettingsPanelController, SettingsPanelState>(
+      SettingsPanelController.new,
+    );
+
+/// Controller behind [settingsPanelProvider].
+class SettingsPanelController extends Notifier<SettingsPanelState> {
+  @override
+  SettingsPanelState build() =>
+      const SettingsPanelState(open: false, pane: SettingsPane.general);
+
+  /// Shows the panel; on [pane] when given, else on the one it had.
+  void show([SettingsPane? pane]) =>
+      state = SettingsPanelState(open: true, pane: pane ?? state.pane);
+
+  /// Hides the panel.
+  void close() => state = SettingsPanelState(open: false, pane: state.pane);
+
+  /// Opens [pane].
+  void select(SettingsPane pane) =>
+      state = SettingsPanelState(open: state.open, pane: pane);
+}

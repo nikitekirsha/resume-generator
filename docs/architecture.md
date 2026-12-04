@@ -400,10 +400,12 @@ counter of the paste dialog.
   `library.json` (per resume: archived, last opened, what it was imported from; stale ids are
   dropped when the library is read; written by the session layer), `imports/<draft id>/`
   (pending imports: `draft.json` and the original bytes; not resumes, not in `index.json`).
-  `settings.json` is not part of the store: the caller gives its path (the application-support
-  folder). It is typed and versioned; a missing or unknown field never fails the load, a wrong
-  value falls back for that field, a damaged file loads as defaults and is renamed aside as
-  `settings-damaged-<timestamp>.json`.
+  The settings file is not part of the store: the caller gives its path. The application keeps it
+  as the hidden `.settings.json` in the application-support folder "Resume Generator" (release)
+  or in `.devdata/` (debug); that folder is also the default data folder, and the store ignores
+  hidden files and leaves them behind when the data folder moves. It is typed and versioned; a
+  missing or unknown field never fails the load, a wrong value falls back for that field, a
+  damaged file loads as defaults and is renamed aside as `settings-damaged-<timestamp>.json`.
 - Each resume file carries `schema_version`; migrations are pure functions on the JSON value
   (`rg_store::migrate`), tested on fixtures.
 - Autosave: changes are written within one second, atomically (temporary file, fsync, rename).
@@ -524,8 +526,8 @@ counter of the paste dialog.
 
 - **Library, import and navigation** (`features/library/`, `features/import/`, `lib/shell/app_route.dart`).
   The main window shows one of three screens, named by `appRouteProvider`: `LibraryRoute`,
-  `EditorRoute(resumeId)` or `ImportRoute`. `startRouteProvider` is the single place that decides
-  the start screen (the library; the first-run onboarding goes in front of it). `AppNavigation`
+  `EditorRoute(resumeId)`, `ImportRoute` or `OnboardingRoute`. `startRouteProvider` is the single place that decides
+  the start screen (the library, or the onboarding while the settings say it is not done). `AppNavigation`
   (`navigationProvider`) moves between screens: leaving the editor lets the page editor finish
   what was typed, saves the resume (`CoreSession.saveNow`), and resets the state that belongs to
   the open resume. The editor's title bar breadcrumb and ⇧⌘L go back to the library. The library
@@ -543,6 +545,33 @@ counter of the paste dialog.
   library or on the import (`desktop_drop`) starts an import. The review settles doubts through
   the core (`confirm`, typed dates, dropping a proposed skill group, `create_from_import`).
   The original on the review's left is the text the core extracted (`pending_import_text`).
+
+- **Settings, onboarding and keyboard shortcuts** (`features/settings/`, `features/onboarding/`,
+  `lib/shell/commands/shortcut_catalog.dart`). `settingsProvider` loads the settings once through
+  `ResumeCore.loadSettings` (the shell shows nothing until it has) and writes the file on every
+  `change`, one write at a time; a damaged file loads as defaults and a toast says so once (code
+  without a widget context posts toasts through `appNoticesProvider`). `libraryProvider` opens
+  the library in the folder `dataFolderProvider` names (the settings' data folder, else the
+  platform's), gives it the settings after opening and after each change (`applySettings`: new
+  resumes take paper size, theme and date style, exports the template, structured data and links,
+  imports keep the original or not) and cleans old history and trash. Moving the data folder
+  shows the library first, moves, then stores the new folder, which reopens the library; a folder
+  that already holds a library is offered instead. `BackupScheduleHost` asks the core
+  (`is_backup_due`) at start, when the switch is turned on and every hour. Settings is a panel of
+  the design's size inside the main window (Flutter has no stable multi-window API): a dimmed
+  backdrop, Esc or the close button to dismiss, panes General, Import & export, Storage and
+  Keyboard (Agents comes with stage 9). It opens with ⌘, (Ctrl+, elsewhere), the palette command
+  "Settings…" and the gear of the library sidebar. The editing switches are read where they act:
+  tag inputs (suggestions), the contact popover (phone formatting), the bullet hints. The phone
+  region (`phoneRegionProvider`) is the setting, else the system locale's region, and every phone
+  field reads numbers in it. PDFs go to the folder "Save PDFs to" names, else `exports` in the data
+  folder. `ShortcutMap` (`shortcutMapProvider`) is the shortcuts in force: the catalog's defaults
+  with the overrides stored in the settings as `cmd+shift+n`; the command registry, the window's
+  keys, the palette and the tooltips read it, and the Keyboard pane writes it (text-editing keys
+  are fixed; a combination another command has is refused until that command is changed; every
+  shortcut needs ⌘ or Control). The onboarding (`OnboardingController`) has two steps (a way to
+  start, then paper size and phone region); the paper starts as US Letter where
+  `paper_size_for_region` says so. Regions with calling codes come from `rg_model::phone_regions`.
 
 ## Session
 

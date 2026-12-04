@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/overlay_app.dart';
+import 'support/pump_component.dart';
 
 void main() {
   late List<String> activated;
@@ -239,5 +240,29 @@ void main() {
         await mouse.moveTo(tester.getCenter(find.text('Hovered row')));
       },
     );
+  });
+
+  testWidgets('a menu taller than its room scrolls instead of overflowing', (
+    tester,
+  ) async {
+    await pumpComponent(
+      tester,
+      SizedBox(
+        height: 120,
+        child: RgMenu(
+          autofocus: false,
+          width: 200,
+          children: [
+            for (var i = 0; i < 20; i++)
+              RgMenuItem(label: 'Item $i', onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Item 19').hitTestable(), findsNothing);
+    await tester.drag(find.byType(RgMenu), const Offset(0, -2000));
+    await tester.pump();
+    expect(find.text('Item 19').hitTestable(), findsOneWidget);
   });
 }

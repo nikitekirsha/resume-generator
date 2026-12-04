@@ -7,6 +7,8 @@ import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:resume_generator/src/bridge/api/storage.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
@@ -38,6 +40,26 @@ abstract interface class ResumeCore {
   /// Terms of the vocabulary that start with [prefix] or have a word that does, at most
   /// [limit]: the suggestions of a tag input.
   List<SuggestionView> suggestTerms(String prefix, {int limit = 6});
+
+  /// The settings of a fresh installation.
+  SettingsView defaultSettings();
+
+  /// Reads the settings file at [path]. A missing or damaged file gives the defaults (a damaged
+  /// one is moved aside and named in the result).
+  Future<LoadedSettingsView> loadSettings(String path);
+
+  /// Writes the settings to the file at [path].
+  Future<void> saveSettings(String path, SettingsView settings);
+
+  /// Whether an automatic backup is due at [nowUnixMs] (milliseconds since 1970).
+  bool isBackupDue(SettingsView settings, int nowUnixMs);
+
+  /// The regions phone numbers can be read in, sorted by name, with their calling codes.
+  List<PhoneRegionView> phoneRegions();
+
+  /// The paper size to start with for a person in [region] (an ISO 3166 code; `null` when
+  /// unknown): US Letter in the Americas that use it and the Philippines, else A4.
+  PageSizeView paperSizeFor(String? region);
 }
 
 /// The data folder with its resumes.
@@ -126,6 +148,30 @@ abstract interface class CoreLibrary {
 
   /// Opens the resume with [resumeId] for editing.
   Future<CoreSession> openSession(String resumeId);
+
+  /// Gives the library the settings: new resumes take their paper size, theme and date style,
+  /// exports their template, structured data and links, imports keep the original or not.
+  /// Call it after loading the settings and after each change.
+  Future<void> applySettings(SettingsView settings);
+
+  /// The numbers of the Storage pane: resumes, versions, size and history snapshots.
+  Future<StorageStatsView> storageStats();
+
+  /// Writes a backup ZIP into [folder] and keeps as many backups as the settings allow.
+  Future<BackupView> backUpNow(String folder);
+
+  /// Restores the backup at [zip]: resumes the library lacks are added, those it has are
+  /// replaced after their current state went to the history.
+  Future<RestoreView> restoreFromBackup(String zip);
+
+  /// Deletes every history snapshot of every resume and returns how many there were.
+  Future<int> clearHistory();
+
+  /// Deletes history older than 90 days and trash older than 30.
+  Future<void> cleanUp();
+
+  /// Moves the data folder to [folder]; see [MoveOutcomeView].
+  Future<MoveOutcomeView> moveDataFolder(String folder);
 }
 
 /// One open resume.

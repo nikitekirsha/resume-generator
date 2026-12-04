@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/app/run_app.dart';
 import 'package:resume_generator/features/import/controller/import_controller.dart';
 import 'package:resume_generator/features/library/view/resume_card.dart';
@@ -13,6 +12,7 @@ import 'package:resume_generator/shell/app_shell.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
+import 'support/test_config.dart';
 
 /// The plain text of the design's resume, with an end date the importer is unsure about.
 const String _sample = '''Alex Morgan
@@ -42,7 +42,7 @@ void main() {
       ..writeAsStringSync(_sample);
 
     await tester.pumpWidget(
-      await prepareApp(config: AppConfig(dataFolder: '${folder.path}/data')),
+      await prepareApp(config: testConfig('${folder.path}/data')),
     );
     final container = ProviderScope.containerOf(
       tester.element(find.byType(AppShell)),

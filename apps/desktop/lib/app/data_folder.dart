@@ -14,6 +14,47 @@ abstract final class DataFolder {
   /// Name of the development folder at the repository root (ignored by git).
   static const String developmentFolder = '.devdata';
 
+  /// Name of the settings file. It is hidden on purpose: the store ignores hidden files and
+  /// leaves them behind when the data folder moves, so the settings stay where they are.
+  static const String settingsFileName = '.settings.json';
+
+  /// The settings file for this process: in the platform's application-support folder in
+  /// release builds and in the development folder in debug builds.
+  static String settingsFile({
+    required bool debug,
+    String? operatingSystem,
+    Map<String, String>? environment,
+    String? executable,
+    String? workingDirectory,
+  }) => p.join(
+    resolve(
+      debug: debug,
+      operatingSystem: operatingSystem,
+      environment: environment,
+      executable: executable,
+      workingDirectory: workingDirectory,
+    ),
+    settingsFileName,
+  );
+
+  /// The folder automatic backups go to unless the settings choose another: a sibling of the
+  /// data folder in release builds (the backup of a folder must not sit inside it), a
+  /// temporary folder in debug builds.
+  static String backupFolder({
+    required bool debug,
+    String? operatingSystem,
+    Map<String, String>? environment,
+  }) {
+    if (debug) {
+      return p.join(Directory.systemTemp.path, 'resume-generator-dev-backups');
+    }
+    final support = applicationSupport(
+      operatingSystem ?? Platform.operatingSystem,
+      environment ?? Platform.environment,
+    );
+    return p.join(p.dirname(support), '$applicationName Backups');
+  }
+
   /// The data folder for this process.
   static String resolve({
     required bool debug,

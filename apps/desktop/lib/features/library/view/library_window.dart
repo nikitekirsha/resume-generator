@@ -7,6 +7,7 @@ import 'package:resume_generator/features/library/controller/library_flows.dart'
 import 'package:resume_generator/features/library/model/library_item.dart';
 import 'package:resume_generator/shell/commands/app_command.dart';
 import 'package:resume_generator/shell/commands/command_palette.dart';
+import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
 import 'package:resume_generator/shell/window_chrome.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/shell/window_title_bar.dart';
@@ -139,11 +140,10 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
           meta: usesCommandKey,
           control: !usesCommandKey,
         ): _searchFocus.requestFocus,
-        SingleActivator(
-          LogicalKeyboardKey.keyK,
-          meta: usesCommandKey,
-          control: !usesCommandKey,
-        ): () =>
+        ?ref
+            .watch(shortcutMapProvider)
+            .of('search')
+            ?.activator(apple: usesCommandKey): () =>
             showCommandPalette(context, ref),
       },
       child: Column(

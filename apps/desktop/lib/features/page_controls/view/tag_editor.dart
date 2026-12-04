@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -86,10 +87,14 @@ class _TagEditorState extends ConsumerState<TagEditor> {
     if (text.isEmpty) return const [];
     final lower = text.toLowerCase();
     final present = {for (final tag in _tags) tag.text.toLowerCase()};
-    final terms = ref
-        .read(resumeCoreProvider)
-        .suggestTerms(text, limit: TagEditor.suggestionLimit)
-        .where((term) => !present.contains(term.name.toLowerCase()));
+    final suggest = ref.read(currentSettingsProvider).editing.suggestValues;
+    final terms =
+        (suggest
+                ? ref
+                      .read(resumeCoreProvider)
+                      .suggestTerms(text, limit: TagEditor.suggestionLimit)
+                : const <SuggestionView>[])
+            .where((term) => !present.contains(term.name.toLowerCase()));
     return [
       for (final term in terms) _Suggestion(term.name, isNew: false),
       if (!terms.any((term) => term.name.toLowerCase() == lower) &&

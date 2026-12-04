@@ -114,7 +114,8 @@ class _RgSelectState<T> extends State<RgSelect<T>> {
   Widget build(BuildContext context) {
     final enabled = widget.onChanged != null;
     final selected = _selected;
-    final valueText = selected?.label ?? widget.placeholder ?? '';
+    final valueText =
+        selected?.fieldLabel ?? selected?.label ?? widget.placeholder ?? '';
     final showPlaceholder = selected == null;
 
     final control = ListenableBuilder(

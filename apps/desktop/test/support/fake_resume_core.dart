@@ -9,6 +9,7 @@ import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/inspector_actions.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
+import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -72,6 +73,50 @@ ChangeView changeOf({
   created: const [],
 );
 
+/// The settings of a fresh installation as the real core reports them.
+SettingsView freshSettings() => const SettingsView(
+  general: GeneralSettingsView(
+    paperSize: PageSizeView.a4,
+    themeId: 'standard',
+    dateStyle: DateStyleView.shortMonth,
+  ),
+  editing: EditingSettingsView(
+    suggestValues: true,
+    formatPhoneNumbers: true,
+    showBulletHints: true,
+  ),
+  export_: ExportSettingsView(
+    fileNameTemplate: '{name} \u2013 {version}.pdf',
+    embedStructuredData: true,
+    clickableLinks: true,
+  ),
+  import_: ImportSettingsView(keepOriginal: false),
+  storage: StorageSettingsView(
+    backUpAutomatically: false,
+    frequency: BackupFrequencyView.daily,
+    keepLast: 30,
+  ),
+  agents: AgentSettingsView(serverOn: false, mode: AgentModeView.askFirst),
+  keyboardOverrides: {},
+  onboardingCompleted: false,
+);
+
+/// The settings the fake core starts with: a fresh installation that has been through the
+/// onboarding, so that tests of other screens are not sent there.
+SettingsView settledSettings() {
+  final fresh = freshSettings();
+  return SettingsView(
+    general: fresh.general,
+    editing: fresh.editing,
+    export_: fresh.export_,
+    import_: fresh.import_,
+    storage: fresh.storage,
+    agents: fresh.agents,
+    keyboardOverrides: fresh.keyboardOverrides,
+    onboardingCompleted: true,
+  );
+}
+
 /// A core that answers from memory; no native library is involved.
 final class FakeResumeCore implements ResumeCore {
   FakeResumeCore({
@@ -98,6 +143,28 @@ final class FakeResumeCore implements ResumeCore {
   /// Serves outlines instead of the default square.
   final Future<List<GlyphOutline>> Function(List<GlyphRequest>)? outlineSource;
   final List<String> openedFolders = [];
+
+  /// The numbers read as a phone number and the region each was read in.
+  final List<(String, String?)> phoneReads = [];
+
+  /// The settings file: what [loadSettings] gives and [saveSettings] replaces.
+  SettingsView settings = settledSettings();
+
+  /// Where a damaged settings file was moved to when [loadSettings] is asked; `null` for a
+  /// healthy file.
+  String? damagedSettingsCopy;
+
+  /// Fails [saveSettings] with this error when set.
+  BridgeError? saveFailure;
+
+  /// The settings written, oldest first.
+  final List<SettingsView> savedSettings = [];
+
+  /// The paths the settings were loaded from and saved to.
+  final List<String> settingsPaths = [];
+
+  /// What [isBackupDue] answers.
+  bool backupDue = false;
   final List<List<GlyphRequest>> glyphBatches = [];
   bool get sampleRequested => library.sampleRequested;
 
@@ -134,6 +201,7 @@ final class FakeResumeCore implements ResumeCore {
 
   @override
   PhoneInputView readPhone(String text, {String? region}) {
+    phoneReads.add((text, region));
     final digits = text.replaceAll(RegExp(r'\D'), '');
     final international = text.trim().startsWith('+');
     if (digits.length < 10) {
@@ -170,6 +238,43 @@ final class FakeResumeCore implements ResumeCore {
       if (term.toLowerCase().startsWith(prefix.toLowerCase()))
         SuggestionView(name: term),
   ].take(limit).toList();
+
+  @override
+  SettingsView defaultSettings() => freshSettings();
+
+  @override
+  Future<LoadedSettingsView> loadSettings(String path) async {
+    settingsPaths.add(path);
+    return LoadedSettingsView(
+      settings: settings,
+      damagedCopy: damagedSettingsCopy,
+    );
+  }
+
+  @override
+  Future<void> saveSettings(String path, SettingsView settings) async {
+    settingsPaths.add(path);
+    final failure = saveFailure;
+    if (failure != null) throw failure;
+    this.settings = settings;
+    savedSettings.add(settings);
+  }
+
+  @override
+  bool isBackupDue(SettingsView settings, int nowUnixMs) => backupDue;
+
+  @override
+  List<PhoneRegionView> phoneRegions() => const [
+    PhoneRegionView(code: 'FR', name: 'France', callingCode: 33),
+    PhoneRegionView(code: 'DE', name: 'Germany', callingCode: 49),
+    PhoneRegionView(code: 'US', name: 'United States', callingCode: 1),
+  ];
+
+  @override
+  PageSizeView paperSizeFor(String? region) =>
+      const {'US', 'CA', 'MX', 'PH'}.contains(region?.toUpperCase())
+      ? PageSizeView.usLetter
+      : PageSizeView.a4;
 
   @override
   Future<List<ThemeOption>> builtInThemes() async => const [

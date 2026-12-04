@@ -8,6 +8,7 @@ import 'package:resume_generator/features/page_controls/controller/page_controls
 import 'package:resume_generator/features/page_controls/view/page_controls_layer.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/page_editing/model/page_editing_state.dart';
+import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:rg_page/rg_page.dart';
 
 import 'bullet_keyboard_hints.dart';
@@ -107,6 +108,11 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
       (_, caret) => _reportCaretOnScreen(caret),
     );
     final state = ref.watch(pageEditingProvider);
+    final showHints = ref.watch(
+      currentSettingsProvider.select(
+        (settings) => settings.editing.showBulletHints,
+      ),
+    );
     final scale = widget.scale;
     List<Rect> onThisPage(List<PageRect> rects) => [
       for (final rect in rects)
@@ -142,7 +148,7 @@ class _PageEditingSurfaceState extends ConsumerState<PageEditingSurface> {
             Positioned.fill(
               child: PageControlsLayer(page: widget.page, scale: scale),
             ),
-            if (block != null && (state.active?.isBullet ?? false))
+            if (showHints && block != null && (state.active?.isBullet ?? false))
               Positioned(
                 left: block.left * scale + PageEditingSurface.hintsInset,
                 top: block.bottom * scale + PageEditingSurface.hintsGap,

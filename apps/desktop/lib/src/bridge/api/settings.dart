@@ -8,7 +8,7 @@ import 'error.dart';
 import 'inspector.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 /// The settings of a fresh installation.
 SettingsView defaultSettings() =>
@@ -37,6 +37,15 @@ bool isBackupDue({
   settings: settings,
   nowUnixMs: nowUnixMs,
 );
+
+/// Every region phone numbers can be read in, sorted by name.
+List<PhoneRegionView> phoneRegions() =>
+    RustLib.instance.api.crateApiSettingsPhoneRegions();
+
+/// The paper size to start with for a person in `region` (an ISO 3166 code; `None` when the
+/// region is not known): US Letter in the Americas that use it and the Philippines, else A4.
+PageSizeView paperSizeFor({String? region}) =>
+    RustLib.instance.api.crateApiSettingsPaperSizeFor(region: region);
 
 /// What an agent connected to the server may do.
 enum AgentModeView {
@@ -245,6 +254,36 @@ class LoadedSettingsView {
           runtimeType == other.runtimeType &&
           settings == other.settings &&
           damagedCopy == other.damagedCopy;
+}
+
+/// A region phone numbers can be read in.
+class PhoneRegionView {
+  /// ISO 3166 code, for example `DE`.
+  final String code;
+
+  /// English name.
+  final String name;
+
+  /// International calling code without the plus sign.
+  final int callingCode;
+
+  const PhoneRegionView({
+    required this.code,
+    required this.name,
+    required this.callingCode,
+  });
+
+  @override
+  int get hashCode => code.hashCode ^ name.hashCode ^ callingCode.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PhoneRegionView &&
+          runtimeType == other.runtimeType &&
+          code == other.code &&
+          name == other.name &&
+          callingCode == other.callingCode;
 }
 
 /// Every setting of the application.

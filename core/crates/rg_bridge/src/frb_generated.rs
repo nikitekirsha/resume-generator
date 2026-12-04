@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1343428161;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1460513354;
 
 // Section: executor
 
@@ -5918,6 +5918,65 @@ fn wire__crate__api__settings__load_settings_impl(
         },
     )
 }
+fn wire__crate__api__settings__paper_size_for_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "paper_size_for",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_region = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::settings::paper_size_for(api_region))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__settings__phone_regions_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "phone_regions",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::settings::phone_regions())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__on_page__read_phone_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -7288,6 +7347,20 @@ impl SseDecode for Vec<crate::api::editing::PageRectView> {
     }
 }
 
+impl SseDecode for Vec<crate::api::settings::PhoneRegionView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::settings::PhoneRegionView>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8025,6 +8098,20 @@ impl SseDecode for crate::api::on_page::PhoneInputView {
             display: var_display,
             number: var_number,
             region: var_region,
+        };
+    }
+}
+
+impl SseDecode for crate::api::settings::PhoneRegionView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_code = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_callingCode = <u16>::sse_decode(deserializer);
+        return crate::api::settings::PhoneRegionView {
+            code: var_code,
+            name: var_name,
+            calling_code: var_callingCode,
         };
     }
 }
@@ -9039,7 +9126,7 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         113 => wire__crate__api__glyphs__glyph_outlines_impl(port, ptr, rust_vec_len, data_len),
         115 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -9086,9 +9173,11 @@ fn pde_ffi_dispatcher_sync_impl(
         104 => wire__crate__api__session__ResumeSession_tag_line_impl(ptr, rust_vec_len, data_len),
         111 => wire__crate__api__settings__default_settings_impl(ptr, rust_vec_len, data_len),
         114 => wire__crate__api__settings__is_backup_due_impl(ptr, rust_vec_len, data_len),
-        116 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
-        117 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
+        116 => wire__crate__api__settings__paper_size_for_impl(ptr, rust_vec_len, data_len),
+        117 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
+        118 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
+        119 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -10751,6 +10840,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::on_page::PhoneInputView>
     for crate::api::on_page::PhoneInputView
 {
     fn into_into_dart(self) -> crate::api::on_page::PhoneInputView {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::settings::PhoneRegionView {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.code.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.calling_code.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::settings::PhoneRegionView
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::settings::PhoneRegionView>
+    for crate::api::settings::PhoneRegionView
+{
+    fn into_into_dart(self) -> crate::api::settings::PhoneRegionView {
         self
     }
 }
@@ -12470,6 +12581,16 @@ impl SseEncode for Vec<crate::api::editing::PageRectView> {
     }
 }
 
+impl SseEncode for Vec<crate::api::settings::PhoneRegionView> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::settings::PhoneRegionView>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<f32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13033,6 +13154,15 @@ impl SseEncode for crate::api::on_page::PhoneInputView {
         <String>::sse_encode(self.display, serializer);
         <Option<String>>::sse_encode(self.number, serializer);
         <Option<String>>::sse_encode(self.region, serializer);
+    }
+}
+
+impl SseEncode for crate::api::settings::PhoneRegionView {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.code, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <u16>::sse_encode(self.calling_code, serializer);
     }
 }
 

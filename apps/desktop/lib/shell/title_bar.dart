@@ -9,8 +9,8 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'app_route.dart';
 import 'commands/command_palette.dart';
-import 'commands/command_registry.dart';
 import 'commands/export_pdf.dart';
+import 'commands/shortcut_catalog.dart';
 import 'window_chrome.dart';
 import 'window_title_bar.dart';
 
@@ -73,13 +73,14 @@ class _TitleBarState extends ConsumerState<TitleBar> {
     final editor = ref.watch(editorControllerProvider).value;
     final ui = ref.watch(editorUiProvider);
     final uiController = ref.read(editorUiProvider.notifier);
+    final shortcuts = ref.watch(shortcutMapProvider);
     final controller = ref.read(editorControllerProvider.notifier);
     final content = Row(
       spacing: RgSpacing.x2,
       children: [
         RgTooltip(
           message: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
-          shortcut: const RgKeyCombo('\\', command: true),
+          shortcut: shortcuts.combo('toggle-outline'),
           child: RgIconButton(
             icon: RgIcons.panelLeft,
             label: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
@@ -89,6 +90,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         if (editor != null) ...[
           _Breadcrumb(
             editor: editor,
+            shortcut: shortcuts.combo('go-to-library'),
             onBack: () => ref.read(navigationProvider).showLibrary(),
           ),
           LanguageChip(editor: editor),
@@ -98,10 +100,10 @@ class _TitleBarState extends ConsumerState<TitleBar> {
           width: TitleBar.commandBarWidth,
           child: RgTooltip(
             message: 'Search commands, resumes and sections',
-            shortcut: const RgKeyCombo('K', command: true),
+            shortcut: shortcuts.combo('search'),
             child: RgSearchField.trigger(
               placeholder: 'Search or run a command',
-              shortcut: const RgKeyCombo('K', command: true),
+              shortcut: shortcuts.combo('search'),
               onPressed: () => showCommandPalette(context, ref),
             ),
           ),
@@ -109,7 +111,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         const Spacer(),
         RgTooltip(
           message: 'Undo${_stepName(editor?.undoLabel)}',
-          shortcut: const RgKeyCombo('z', command: true),
+          shortcut: shortcuts.combo('undo'),
           child: RgIconButton(
             icon: RgIcons.undo,
             label: 'Undo${_stepName(editor?.undoLabel)}',
@@ -118,7 +120,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         ),
         RgTooltip(
           message: 'Redo${_stepName(editor?.redoLabel)}',
-          shortcut: const RgKeyCombo('z', command: true, shift: true),
+          shortcut: shortcuts.combo('redo'),
           child: RgIconButton(
             icon: RgIcons.redo,
             label: 'Redo${_stepName(editor?.redoLabel)}',
@@ -129,7 +131,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
           message: ui.inspectorOpen
               ? 'Hide the inspector'
               : 'Show the inspector',
-          shortcut: const RgKeyCombo('\\', command: true, option: true),
+          shortcut: shortcuts.combo('toggle-inspector'),
           child: RgIconButton(
             icon: RgIcons.panelRight,
             label: ui.inspectorOpen
@@ -182,9 +184,16 @@ class _TitleBarState extends ConsumerState<TitleBar> {
 }
 
 class _Breadcrumb extends StatelessWidget {
-  const _Breadcrumb({required this.editor, required this.onBack});
+  const _Breadcrumb({
+    required this.editor,
+    required this.onBack,
+    required this.shortcut,
+  });
 
   final EditorState editor;
+
+  /// The hint for the shortcut of "Go to library".
+  final RgKeyCombo? shortcut;
 
   /// Goes back to the library.
   final VoidCallback onBack;
@@ -199,7 +208,7 @@ class _Breadcrumb extends StatelessWidget {
         children: [
           RgTooltip(
             message: 'Back to the library',
-            shortcut: goToLibraryShortcut.combo,
+            shortcut: shortcut,
             child: RgPressable(
               onPressed: onBack,
               semanticLabel: 'Back to the library from ${editor.resumeName}',

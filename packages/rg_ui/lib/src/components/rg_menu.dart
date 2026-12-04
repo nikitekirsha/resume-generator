@@ -101,11 +101,14 @@ class _RgMenuState extends State<RgMenu> {
         borderRadius: RgRadii.popover,
         boxShadow: RgShadows.popover,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: RgMenu.itemGap,
-        children: widget.children,
+      // A menu taller than the room it is given scrolls (a select of every region).
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: RgMenu.itemGap,
+          children: widget.children,
+        ),
       ),
     );
     panel = widget.width != null

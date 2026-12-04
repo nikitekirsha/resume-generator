@@ -81,6 +81,7 @@ pub use settings::{
     AgentMode, AgentSettings, BackupFrequency, DEFAULT_KEEP_BACKUPS, DEFAULT_THEME_ID,
     EditingSettings, ExportSettings, GeneralSettings, ImportSettings, KEEP_BACKUP_CHOICES,
     KeyboardSettings, LoadedSettings, SETTINGS_VERSION, Settings, StorageSettings,
+    paper_size_for_region,
 };
 pub use states::StatePreview;
 pub use storage::{BackupReport, backup_due};

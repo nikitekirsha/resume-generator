@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/language_names.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
+import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
 import 'package:resume_generator/src/bridge/api/versions.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -66,7 +67,7 @@ class _LanguageChipState extends ConsumerState<LanguageChip> {
       child: RgTooltip(
         message:
             'Resume language: ${LanguageNames.of(current)}. Switch to see the other translation',
-        shortcut: const RgKeyCombo('L', control: true),
+        shortcut: ref.watch(shortcutMapProvider).combo('next-language'),
         child: RgLanguageChip(
           code: LanguageNames.code(current),
           onPressed: () => _menu.isOpen ? _menu.hide() : _open(),

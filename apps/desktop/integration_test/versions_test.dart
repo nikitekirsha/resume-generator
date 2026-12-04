@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/app/run_app.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
@@ -17,6 +16,7 @@ import 'package:resume_generator/shell/app_shell.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
+import 'support/test_config.dart';
 
 Finder _inOutline(Finder finder) =>
     find.descendant(of: find.byType(OutlinePanel), matching: finder);
@@ -31,9 +31,7 @@ void main() {
       final folder = Directory.systemTemp.createTempSync('rg_integration');
       addTearDown(() => folder.deleteSync(recursive: true));
       await tester.pumpWidget(
-        await prepareApp(
-          config: AppConfig(dataFolder: folder.path, createSample: true),
-        ),
+        await prepareApp(config: testConfig(folder.path, createSample: true)),
       );
       await openFirstResume(tester);
       final container = ProviderScope.containerOf(

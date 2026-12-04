@@ -7,6 +7,7 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/languages/controller/untranslated_review.dart';
 import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 
 /// What the main window shows.
 @immutable
@@ -55,14 +56,29 @@ final class ImportRoute extends AppRoute {
   int get hashCode => (ImportRoute).hashCode;
 }
 
+/// The first-run welcome: two steps that end in the library, an import or a blank resume.
+final class OnboardingRoute extends AppRoute {
+  /// The onboarding.
+  const OnboardingRoute();
+
+  @override
+  bool operator ==(Object other) => other is OnboardingRoute;
+
+  @override
+  int get hashCode => (OnboardingRoute).hashCode;
+}
+
 /// The field of the person's name: `<header id>.name`.
 const String nameField = 'header.name';
 
 /// The screen the window starts on.
 ///
-/// This is the single place that decides it: the library today; the first-run onboarding goes
-/// in front of it by overriding or extending this provider.
-final startRouteProvider = Provider<AppRoute>((ref) => const LibraryRoute());
+/// This is the single place that decides it: the first-run onboarding while the settings say it
+/// is not done, else the library. The shell builds the route only once the settings are loaded.
+final startRouteProvider = Provider<AppRoute>((ref) {
+  final done = ref.read(currentSettingsProvider).onboardingCompleted;
+  return done ? const LibraryRoute() : const OnboardingRoute();
+});
 
 /// Which screen the main window shows.
 final appRouteProvider = NotifierProvider<AppRouteController, AppRoute>(
@@ -108,6 +124,9 @@ class AppNavigation {
     await _go(EditorRoute(resumeId));
     if (focusName) unawaited(_focusName());
   }
+
+  /// Shows the onboarding.
+  Future<void> showOnboarding() => _go(const OnboardingRoute());
 
   /// Shows the import screens.
   Future<void> showImport() => _go(const ImportRoute());

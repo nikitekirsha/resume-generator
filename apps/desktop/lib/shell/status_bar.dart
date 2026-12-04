@@ -6,6 +6,8 @@ import 'package:resume_generator/features/inspector/view/screening_score.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'commands/shortcut_catalog.dart';
+
 /// The status bar under the editor: save status, pages and words, zoom and screening score.
 class StatusBar extends ConsumerWidget {
   /// Creates the status bar.
@@ -120,6 +122,7 @@ class _ZoomControls extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ui = ref.watch(editorUiProvider);
     final controller = ref.read(editorUiProvider.notifier);
+    final shortcuts = ref.watch(shortcutMapProvider);
     final percent = (ui.effectiveZoom * 100).round();
     Widget action(
       String label,
@@ -154,7 +157,7 @@ class _ZoomControls extends ConsumerWidget {
           '−',
           'Zoom out',
           controller.zoomOut,
-          shortcut: const RgKeyCombo('-', command: true),
+          shortcut: shortcuts.combo('zoom-out'),
         ),
         SizedBox(
           width: 44,
@@ -168,13 +171,13 @@ class _ZoomControls extends ConsumerWidget {
           '+',
           'Zoom in',
           controller.zoomIn,
-          shortcut: const RgKeyCombo('=', command: true),
+          shortcut: shortcuts.combo('zoom-in'),
         ),
         action(
           'Fit',
           'Fit the page width',
           controller.fit,
-          shortcut: const RgKeyCombo('9', command: true),
+          shortcut: shortcuts.combo('zoom-fit'),
           active: ui.fitWidth,
         ),
       ],

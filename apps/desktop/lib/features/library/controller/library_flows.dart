@@ -1,9 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/import/controller/import_controller.dart';
+import 'package:resume_generator/features/settings/controller/export_folder.dart';
+import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/shell/file_revealer.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
@@ -160,7 +161,7 @@ abstract final class LibraryFlows {
     final reveal = ref.read(fileRevealerProvider);
     try {
       final library = await ref.read(libraryProvider.future);
-      final file = await library.exportPdf(id, _exportsFolder(ref));
+      final file = await library.exportPdf(id, ref.read(pdfFolderProvider));
       toaster?.show(
         RgToastData(
           message: 'Downloaded: ${file.fileName}',
@@ -201,12 +202,12 @@ abstract final class LibraryFlows {
   /// Shows the file of a resume in the file manager.
   static Future<void> reveal(WidgetRef ref, LibraryEntry entry) async {
     if (entry.file.isEmpty) return;
-    final folder = ref.read(appConfigProvider).dataFolder;
+    final folder = ref.read(activeDataFolderProvider);
     await ref.read(fileRevealerProvider)(p.join(folder, entry.file));
   }
 
   static String _exportsFolder(WidgetRef ref) =>
-      p.join(ref.read(appConfigProvider).dataFolder, 'exports');
+      p.join(ref.read(activeDataFolderProvider), exportsFolderName);
 
   static Future<void> _guard(
     BuildContext context,

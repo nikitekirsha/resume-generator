@@ -17,6 +17,7 @@ pub mod lang;
 pub mod node;
 pub mod op;
 pub mod ops;
+pub mod phone_regions;
 pub mod resolve;
 pub mod resume;
 pub mod section;
@@ -38,6 +39,7 @@ pub use input::{DateInput, PhoneInput, format_phone_international, parse_date, p
 pub use lang::{LangTag, Languages};
 pub use node::{NodeData, NodeKind, ParentRef};
 pub use op::{NodeValue, Op, TextScope, apply, apply_all};
+pub use phone_regions::{PhoneRegion, calling_code, phone_regions};
 pub use resolve::{ResolvedResume, resolve, untranslated_fields};
 pub use resume::{
     Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION, SourceFile, SourceKind,

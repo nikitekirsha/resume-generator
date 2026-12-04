@@ -1,9 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:resume_generator/app/app_config.dart';
 import 'package:resume_generator/core/core_providers.dart';
+import 'package:resume_generator/features/settings/controller/export_folder.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
@@ -171,11 +170,12 @@ class EditorController extends AsyncNotifier<EditorState> {
     return failure;
   }
 
-  /// Writes the PDF of the open version into the `exports` folder of the data folder.
+  /// Writes the PDF of the open version into the folder of "Save PDFs to" (the `exports` folder
+  /// of the data folder unless the settings choose another).
   ///
   /// A check that blocks the export is a result, not an exception.
   Future<ExportOutcome> exportPdf() async {
-    final folder = p.join(ref.read(appConfigProvider).dataFolder, 'exports');
+    final folder = ref.read(pdfFolderProvider);
     late ExportOutcome outcome;
     await _exclusive(() async {
       final current = _current;

@@ -382,6 +382,23 @@ impl Settings {
     }
 }
 
+/// Regions whose people mostly print resumes on US Letter paper.
+const LETTER_REGIONS: [&str; 16] = [
+    "US", "CA", "MX", "PH", "CL", "CO", "VE", "CR", "GT", "PA", "DO", "PR", "NI", "SV", "HN", "BO",
+];
+
+/// The paper size a person in `region` (an ISO 3166 code, case ignored) most likely wants: US
+/// Letter in North and parts of Central and South America and the Philippines, A4 elsewhere
+/// and when the region is unknown.
+pub fn paper_size_for_region(region: Option<&str>) -> PageSize {
+    match region {
+        Some(code) if LETTER_REGIONS.iter().any(|r| r.eq_ignore_ascii_case(code)) => {
+            PageSize::UsLetter
+        }
+        _ => PageSize::A4,
+    }
+}
+
 /// The scalar and array values of a JSON tree with the keys leading to them.
 fn collect_leaves(value: &Value, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, Value)>) {
     match value {
@@ -420,6 +437,21 @@ mod tests {
 
     fn clock() -> TestClock {
         TestClock::new("2026-11-21T14:36:05Z".parse().unwrap())
+    }
+
+    #[test]
+    fn the_paper_follows_the_region_and_defaults_to_a4() {
+        for code in ["US", "ca", "MX", "PH"] {
+            assert_eq!(
+                paper_size_for_region(Some(code)),
+                PageSize::UsLetter,
+                "{code}"
+            );
+        }
+        for code in ["DE", "GB", "JP"] {
+            assert_eq!(paper_size_for_region(Some(code)), PageSize::A4, "{code}");
+        }
+        assert_eq!(paper_size_for_region(None), PageSize::A4);
     }
 
     fn load_text(text: &str) -> (tempfile::TempDir, PathBuf, LoadedSettings) {
