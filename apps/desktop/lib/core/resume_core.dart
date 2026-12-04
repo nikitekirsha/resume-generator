@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'package:resume_generator/src/bridge/api/fill_form.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
@@ -160,6 +161,10 @@ abstract interface class CoreLibrary {
   /// Opens the resume with [resumeId] for editing.
   Future<CoreSession> openSession(String resumeId);
 
+  /// Reads the resume with [resumeId] for the Fill a form window. Nothing is written: the
+  /// resume is not marked as opened and no editing session exists.
+  Future<CoreFillForm> openFillForm(String resumeId);
+
   /// Gives the library the settings: new resumes take their paper size, theme and date style,
   /// exports their template, structured data and links, imports keep the original or not.
   /// Call it after loading the settings and after each change.
@@ -216,6 +221,22 @@ abstract interface class CoreLibrary {
 
   /// Rejects every change not decided yet; changes already accepted are applied.
   Future<ProposalOutcomeView> rejectAllProposalChanges(String resumeId);
+}
+
+/// A resume read for the Fill a form window.
+abstract interface class CoreFillForm {
+  /// The title of the resume.
+  Future<String> name();
+
+  /// The versions in the order of the outline.
+  Future<List<FormVersionView>> versions();
+
+  /// The fields of [version] (the first one when `null`) in [language] (the resume's main
+  /// language when `null`).
+  Future<FormFieldsView> fields({String? version, String? language});
+
+  /// Reads the resume again when its file changed since it was read; says whether it did.
+  Future<bool> reloadIfChanged();
 }
 
 /// One open resume.

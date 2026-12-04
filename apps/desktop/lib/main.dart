@@ -1,3 +1,3 @@
 import 'app/run_app.dart';
 
-Future<void> main() => runResumeGenerator();
+Future<void> main(List<String> arguments) => runResumeGenerator(arguments);

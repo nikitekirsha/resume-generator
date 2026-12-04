@@ -3,6 +3,7 @@
 pub mod agents;
 pub mod editing;
 pub mod error;
+pub mod fill_form;
 pub mod glyphs;
 pub mod import;
 pub mod inspector;

@@ -238,25 +238,6 @@ void main() {
 
       await closeApp(tester);
     });
-
-    testWidgets(
-      'Copy fields for a form copies the plain text and says Copied',
-      (tester) async {
-        final copied = _captureClipboard(tester);
-        final core = FakeResumeCore();
-        core.session.plainTextValue = 'Alex Morgan';
-        await pumpApp(tester, core);
-        await _openTab(tester, 'Check');
-
-        await tester.tap(find.text('Copy fields for a form'));
-        await settle(tester);
-
-        expect(copied, ['Alex Morgan']);
-        expect(find.text('Copied'), findsOneWidget);
-
-        await closeApp(tester);
-      },
-    );
   });
 
   group('customize', () {

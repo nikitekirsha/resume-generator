@@ -76,6 +76,14 @@ pub fn format_phone_international(e164: &str) -> String {
     )
 }
 
+/// The international calling code of a number stored as E.164 ("+4915123456789" is 49), or
+/// `None` for text that is not a number the `phonenumber` crate can parse.
+pub fn phone_calling_code(e164: &str) -> Option<u16> {
+    phonenumber::parse(None, e164)
+        .ok()
+        .map(|number| number.code().value())
+}
+
 /// A phone number as typed: how to show it, and what to store when it is a number.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PhoneInput {
@@ -268,6 +276,13 @@ mod tests {
         for (e164, expected) in cases {
             assert_eq!(format_phone_international(e164), expected, "{e164}");
         }
+    }
+
+    #[test]
+    fn the_calling_code_is_read_from_the_number() {
+        assert_eq!(phone_calling_code("+4915123456789"), Some(49));
+        assert_eq!(phone_calling_code("+16502530000"), Some(1));
+        assert_eq!(phone_calling_code("call me"), None);
     }
 
     #[test]

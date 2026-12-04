@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/fill_form/controller/fill_form_flows.dart';
 import 'package:resume_generator/features/history/view/version_history_dialog.dart';
 import 'package:resume_generator/features/languages/view/language_chip.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -154,6 +155,15 @@ class _TitleBarState extends ConsumerState<TitleBar> {
                 onPressed: () {
                   _moreMenu.hide();
                   showVersionHistoryDialog(this.context);
+                },
+              ),
+              RgMenuItem(
+                label: 'Fill a form…',
+                icon: RgIcons.clipboard,
+                shortcut: shortcuts.combo('fill-form'),
+                onPressed: () {
+                  _moreMenu.hide();
+                  FillFormFlows.open(this.context, ref);
                 },
               ),
             ],

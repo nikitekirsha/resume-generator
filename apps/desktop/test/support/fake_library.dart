@@ -12,6 +12,7 @@ import 'package:resume_generator/src/bridge/api/storage.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 import 'fake_agents.dart';
+import 'fake_fill_form.dart';
 
 /// A 1 by 1 white PNG: what the fake core answers a thumbnail request with.
 final Uint8List whitePng = Uint8List.fromList(const [
@@ -189,6 +190,12 @@ final class FakeLibrary extends Object
   bool sampleRequested = false;
 
   final List<String> openedSessions = [];
+
+  /// The resume the Fill a form window reads, whichever id it asks for.
+  FakeFillForm fillForm = FakeFillForm();
+
+  /// The ids the Fill a form window read.
+  final List<String> openedFillForms = [];
   CoreSession Function(String id)? sessionFor;
 
   /// The settings the library was given, oldest first.
@@ -602,6 +609,12 @@ final class FakeLibrary extends Object
     calls.add('discardImport $id');
     pending.remove(id);
     entries.removeWhere((entry) => entry.id == id);
+  }
+
+  @override
+  Future<CoreFillForm> openFillForm(String resumeId) async {
+    openedFillForms.add(resumeId);
+    return fillForm;
   }
 
   @override

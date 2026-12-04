@@ -270,7 +270,27 @@ as ops. It depends on `rg_model` only (layout facts are passed in as plain value
   skill's group) as one undo step. `Intent::IgnoreKeyword` and `Intent::FitToJob` are one step each;
   the change reports how many bullets "Fit to the job" unticked (`affected`).
 - The plain text "What a parser receives" stays in `rg_export`; the interface shows it in a dialog
-  and "Copy fields for a form" copies it until the Fill a form window exists.
+  and "Copy all as text" of the Fill a form window copies the field values (below).
+
+### Fill a form
+
+`rg_session::form_fields(resume, version, lang)` lists the fields employer forms ask for, in that
+order: the header name split into first and last name, email, phone in international form with
+its country calling code (`rg_model::phone_calling_code`), the city (the place up to the first
+comma) and links; then one list per job (title, company, from, to or "Present"/"heute", the
+bullets as plain lines) and per school (degree, school, from, to). Dates read "03 / 2021"; a
+missing value leaves its row out. `FormFields::text` is "Copy all as text". `Workspace::fill_form`
+reads a resume without an editing session (nothing is written, the resume is not marked opened);
+`fill_form_is_current` compares the file's revision, which the window checks once a second.
+The bridge exposes it as `Library::open_fill_form` (`api/fill_form.rs`).
+
+The window is a second process of the application, started by `FillFormLauncher` with
+`--fill-form <resume id> --folder <data folder>` (and `--version`, `--language`); `main` reads the
+arguments (`LaunchMode`) and runs `FillFormApp` instead of the main window. The macOS runner
+forwards the command line to Dart (`dartEntrypointArguments`); the Windows and Linux runners
+already pass it. A window holds a lock on a file in the temporary folder for its lifetime; a
+second request finds the lock held and leaves a request file, which the window finds at its next
+check and answers by coming to the front. When the window does not answer, nothing is started.
 
 ### Import
 

@@ -26,6 +26,7 @@ mod edit;
 mod editing;
 mod error;
 mod export;
+mod form;
 mod ids;
 mod intent;
 mod job_actions;
@@ -61,6 +62,7 @@ pub use edit::Draft;
 pub use editing::EditableField;
 pub use error::{Result, SessionError};
 pub use export::{ExportOptions, ExportedFile};
+pub use form::{FillForm, FormField, FormFields, form_fields};
 pub use intent::{
     BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
     TextTarget, VersionStart,

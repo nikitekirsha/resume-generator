@@ -125,6 +125,11 @@ final List<ShortcutEntry> shortcutCatalog = [
     CommandShortcut(LogicalKeyboardKey.keyL, 'L', shift: true),
   ),
   const ShortcutEntry(
+    'fill-form',
+    'Fill a form…',
+    CommandShortcut(LogicalKeyboardKey.keyF, 'F', option: true),
+  ),
+  const ShortcutEntry(
     'duplicate-entry',
     'Duplicate this entry',
     CommandShortcut(LogicalKeyboardKey.keyD, 'D'),

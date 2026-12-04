@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:resume_generator/src/bridge/api/agents.dart' as agents_api;
 import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'package:resume_generator/src/bridge/api/fill_form.dart';
 import 'package:resume_generator/src/bridge/api/glyphs.dart' as bridge;
 import 'package:resume_generator/src/bridge/api/glyphs.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
@@ -95,6 +96,25 @@ final class NativeResumeCore implements ResumeCore {
     developmentFolder: developmentFolder,
     searchFrom: searchFrom,
   );
+}
+
+final class _NativeFillForm implements CoreFillForm {
+  const _NativeFillForm(this._source);
+
+  final FillFormSource _source;
+
+  @override
+  Future<String> name() => _source.name();
+
+  @override
+  Future<List<FormVersionView>> versions() => _source.versions();
+
+  @override
+  Future<FormFieldsView> fields({String? version, String? language}) =>
+      _source.fields(version: version, language: language);
+
+  @override
+  Future<bool> reloadIfChanged() => _source.reloadIfChanged();
 }
 
 final class _NativeLibrary implements CoreLibrary {
@@ -201,6 +221,10 @@ final class _NativeLibrary implements CoreLibrary {
   @override
   Future<CoreSession> openSession(String resumeId) async =>
       _NativeSession(await _library.openSession(resumeId: resumeId));
+
+  @override
+  Future<CoreFillForm> openFillForm(String resumeId) async =>
+      _NativeFillForm(await _library.openFillForm(resumeId: resumeId));
 
   @override
   Future<void> applySettings(SettingsView settings) =>

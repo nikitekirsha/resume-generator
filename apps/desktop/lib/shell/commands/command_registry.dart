@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/language_names.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/fill_form/controller/fill_form_flows.dart';
 import 'package:resume_generator/features/import/controller/import_controller.dart';
 import 'package:resume_generator/features/inspector/controller/fit_to_job.dart';
 import 'package:resume_generator/features/inspector/view/customize_panel.dart';
@@ -256,6 +257,15 @@ List<AppCommand> _editorCommands(
       icon: RgIcons.fit,
       shortcut: shortcuts.of('zoom-fit'),
       run: (_) => uiController.fit(),
+    ),
+    AppCommand(
+      id: 'fill-form',
+      title: 'Fill a form…',
+      group: commandsGroup,
+      icon: RgIcons.clipboard,
+      shortcut: shortcuts.of('fill-form'),
+      enabled: state != null,
+      run: (host) => FillFormFlows.open(host.context, host.ref),
     ),
     AppCommand(
       id: 'mark-state',

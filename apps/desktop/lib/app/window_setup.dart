@@ -15,6 +15,9 @@ abstract final class WindowSetup {
   /// sideways; below it the panels would have to overlap the page.
   static const Size minimumSize = Size(1120, 720);
 
+  /// The size of the Fill a form window: the design frame. It cannot be made smaller.
+  static const Size fillFormSize = Size(400, 760);
+
   /// Who draws the title bar on this platform.
   static WindowChrome get chrome => Platform.isMacOS
       ? WindowChrome.macos
@@ -26,14 +29,33 @@ abstract final class WindowSetup {
   /// the design frame clamps the window, which then never reaches it.
   static const Duration sizeTimeout = Duration(seconds: 1);
 
-  /// Sizes and shows the window, and returns once Flutter sees the new size.
+  /// Sizes and shows the main window, and returns once Flutter sees the new size.
   ///
   /// On macOS the title bar is hidden with the native traffic lights kept, and the window
   /// background is transparent. On Windows and Linux the title bar is hidden altogether (the
   /// application draws the caption buttons). Resizing is asynchronous on the native side;
   /// waiting for it keeps the first frames from being laid out for the old size and then
   /// jumping, which also moves what a first click lands on.
-  static Future<void> configure() async {
+  static Future<void> configure() => _configure(
+    title: 'Resume Generator',
+    size: initialSize,
+    minimum: minimumSize,
+  );
+
+  /// Sizes and shows the Fill a form window, always on top, like [configure].
+  static Future<void> configureFillForm() => _configure(
+    title: 'Fill a form',
+    size: fillFormSize,
+    minimum: fillFormSize,
+    alwaysOnTop: true,
+  );
+
+  static Future<void> _configure({
+    required String title,
+    required Size size,
+    required Size minimum,
+    bool alwaysOnTop = false,
+  }) async {
     final window = WindowManager.instance.getCurrent();
     if (window == null) return;
     switch (chrome) {
@@ -50,12 +72,13 @@ abstract final class WindowSetup {
         break;
     }
     window
-      ..title = 'Resume Generator'
-      ..setSize(initialSize.toNative(), false)
-      ..minimumSize = minimumSize.toNative()
+      ..title = title
+      ..setSize(size.toNative(), false)
+      ..minimumSize = minimum.toNative()
       ..center()
       ..show();
-    await _waitForSize(initialSize);
+    if (alwaysOnTop) window.isAlwaysOnTop = true;
+    await _waitForSize(size);
   }
 
   static Future<void> _waitForSize(Size size) async {

@@ -6,6 +6,7 @@
 import 'api/agents.dart';
 import 'api/editing.dart';
 import 'api/error.dart';
+import 'api/fill_form.dart';
 import 'api/glyphs.dart';
 import 'api/import.dart';
 import 'api/inspector.dart';
@@ -32,6 +33,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_FillFormSourcePtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSourcePtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_LibraryPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibraryPtr;
 
@@ -43,6 +48,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  FillFormSource
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    dynamic raw,
+  );
+
+  @protected
   Library
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     dynamic raw,
@@ -51,6 +62,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ResumeSession
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+    dynamic raw,
+  );
+
+  @protected
+  FillFormSource
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
     dynamic raw,
   );
 
@@ -68,6 +85,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
+
+  @protected
+  FillFormSource
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    dynamic raw,
+  );
 
   @protected
   Library
@@ -366,6 +389,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FlushOutcome dco_decode_flush_outcome(dynamic raw);
 
   @protected
+  FormFieldView dco_decode_form_field_view(dynamic raw);
+
+  @protected
+  FormFieldsView dco_decode_form_fields_view(dynamic raw);
+
+  @protected
+  FormVersionView dco_decode_form_version_view(dynamic raw);
+
+  @protected
   GeneralSettingsView dco_decode_general_settings_view(dynamic raw);
 
   @protected
@@ -453,6 +485,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FindingView> dco_decode_list_finding_view(dynamic raw);
 
   @protected
+  List<FormFieldView> dco_decode_list_form_field_view(dynamic raw);
+
+  @protected
+  List<FormVersionView> dco_decode_list_form_version_view(dynamic raw);
+
+  @protected
   List<GlyphOutline> dco_decode_list_glyph_outline(dynamic raw);
 
   @protected
@@ -472,6 +510,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<LibraryVersion> dco_decode_list_library_version(dynamic raw);
+
+  @protected
+  List<List<FormFieldView>> dco_decode_list_list_form_field_view(dynamic raw);
 
   @protected
   List<PageBlockView> dco_decode_list_page_block_view(dynamic raw);
@@ -848,6 +889,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  FillFormSource
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Library
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     SseDeserializer deserializer,
@@ -856,6 +903,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   ResumeSession
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FillFormSource
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
     SseDeserializer deserializer,
   );
 
@@ -873,6 +926,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  FillFormSource
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
     SseDeserializer deserializer,
   );
 
@@ -1249,6 +1308,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FlushOutcome sse_decode_flush_outcome(SseDeserializer deserializer);
 
   @protected
+  FormFieldView sse_decode_form_field_view(SseDeserializer deserializer);
+
+  @protected
+  FormFieldsView sse_decode_form_fields_view(SseDeserializer deserializer);
+
+  @protected
+  FormVersionView sse_decode_form_version_view(SseDeserializer deserializer);
+
+  @protected
   GeneralSettingsView sse_decode_general_settings_view(
     SseDeserializer deserializer,
   );
@@ -1354,6 +1422,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FindingView> sse_decode_list_finding_view(SseDeserializer deserializer);
 
   @protected
+  List<FormFieldView> sse_decode_list_form_field_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<FormVersionView> sse_decode_list_form_version_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<GlyphOutline> sse_decode_list_glyph_outline(
     SseDeserializer deserializer,
   );
@@ -1385,6 +1463,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<LibraryVersion> sse_decode_list_library_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<List<FormFieldView>> sse_decode_list_list_form_field_view(
     SseDeserializer deserializer,
   );
 
@@ -1871,6 +1954,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    FillFormSource self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(
     Library self,
     SseSerializer serializer,
@@ -1880,6 +1970,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerResumeSession(
     ResumeSession self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    FillFormSource self,
     SseSerializer serializer,
   );
 
@@ -1900,6 +1997,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_Map_String_String_None(
     Map<String, String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    FillFormSource self,
     SseSerializer serializer,
   );
 
@@ -2374,6 +2478,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_flush_outcome(FlushOutcome self, SseSerializer serializer);
 
   @protected
+  void sse_encode_form_field_view(FormFieldView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_form_fields_view(
+    FormFieldsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_form_version_view(
+    FormVersionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_general_settings_view(
     GeneralSettingsView self,
     SseSerializer serializer,
@@ -2524,6 +2643,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_form_field_view(
+    List<FormFieldView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_form_version_view(
+    List<FormVersionView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_glyph_outline(
     List<GlyphOutline> self,
     SseSerializer serializer,
@@ -2562,6 +2693,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_library_version(
     List<LibraryVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_list_form_field_view(
+    List<List<FormFieldView>> self,
     SseSerializer serializer,
   );
 
@@ -3188,6 +3325,40 @@ class RustLibWire implements BaseWire {
   /// The symbols are looked up in [dynamicLibrary].
   RustLibWire(ffi.DynamicLibrary dynamicLibrary)
     : _lookup = dynamicLibrary.lookup;
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSourcePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_resume_generator_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSourcePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSourcePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_resume_generator_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSource =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFillFormSourcePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerLibrary(

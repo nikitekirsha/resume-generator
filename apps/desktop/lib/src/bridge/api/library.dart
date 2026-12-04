@@ -6,6 +6,7 @@
 import '../frb_generated.dart';
 import 'agents.dart';
 import 'error.dart';
+import 'fill_form.dart';
 import 'import.dart';
 import 'inspector.dart';
 import 'on_page.dart';
@@ -117,6 +118,10 @@ abstract class Library implements RustOpaqueInterface {
   /// Opens the data folder at `folder`, creating it when missing.
   static Future<Library> open({required String folder}) =>
       RustLib.instance.api.crateApiLibraryLibraryOpen(folder: folder);
+
+  /// Reads a resume for the Fill a form window. Nothing is written and the resume is not
+  /// marked as opened.
+  Future<FillFormSource> openFillForm({required String resumeId});
 
   /// Opens a resume for editing.
   Future<ResumeSession> openSession({required String resumeId});
