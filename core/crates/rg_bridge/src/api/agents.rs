@@ -899,11 +899,13 @@ mod tests {
             repo.path().display().to_string(),
         )
         .expect("a command");
-        assert!(
-            command
-                .program
-                .ends_with("core/target/debug/resume-generator")
-        );
+        let expected = repo
+            .path()
+            .join("core")
+            .join("target")
+            .join("debug")
+            .join(format!("resume-generator{}", std::env::consts::EXE_SUFFIX));
+        assert_eq!(command.program, expected.display().to_string());
         assert_eq!(
             command.args,
             vec![
