@@ -433,7 +433,10 @@ class PageEditingController extends Notifier<PageEditingState>
     if (connection == null || !connection.attached) {
       connection = TextInput.attach(
         _input,
-        const TextInputConfiguration(
+        TextInputConfiguration(
+          // The engine routes text input to a view; Windows refuses a client without one.
+          viewId:
+              WidgetsBinding.instance.platformDispatcher.implicitView?.viewId,
           inputType: TextInputType.multiline,
           inputAction: TextInputAction.newline,
           enableDeltaModel: true,

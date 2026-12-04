@@ -138,7 +138,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining(RegExp(r'^\d+ not translated$')), findsOne);
       await tester.tap(find.text('Done'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await pumpUntil(
+        tester,
+        () => find.text('Resume languages').evaluate().isEmpty,
+        reason: 'the languages dialog to close',
+      );
 
       await tester.tap(find.text('EN'));
       await tester.pump(const Duration(milliseconds: 300));
