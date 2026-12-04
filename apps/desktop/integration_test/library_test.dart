@@ -13,6 +13,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
 import 'support/test_config.dart';
+import 'support/data_folder.dart';
 
 /// The plain text of the design's resume, with an end date the importer is unsure about.
 const String _sample = '''Alex Morgan
@@ -36,8 +37,7 @@ void main() {
 
   testWidgets('a text file is imported, reviewed and created; the editor shows '
       'it and the library lists its card', (tester) async {
-    final folder = Directory.systemTemp.createTempSync('rg_library');
-    addTearDown(() => folder.deleteSync(recursive: true));
+    final folder = temporaryDataFolder('rg_library');
     final file = File('${folder.path}/alex-morgan.txt')
       ..writeAsStringSync(_sample);
 

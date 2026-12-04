@@ -12,6 +12,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'app_test.dart' show openSample;
 import 'support/open_resume.dart' show pumpUntil;
+import 'support/shortcuts.dart';
 
 /// Fit to the job with Undo from the toast, the parser view, Customize and the command palette,
 /// all on the real core.
@@ -129,9 +130,7 @@ void main() {
       );
 
       // ⌘K opens the palette; a section is a command that jumps to it.
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await sendPrimaryShortcut(tester, LogicalKeyboardKey.keyK);
       await pumpUntil(
         tester,
         () => find.byType(CommandPalette).evaluate().isNotEmpty,

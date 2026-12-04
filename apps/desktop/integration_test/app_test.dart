@@ -29,6 +29,8 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
 import 'support/test_config.dart';
+import 'support/data_folder.dart';
+import 'support/shortcuts.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +40,7 @@ void main() {
   testWidgets('the sample resume is drawn from the real core with its status', (
     tester,
   ) async {
-    final folder = Directory.systemTemp.createTempSync('rg_integration');
-    addTearDown(() => folder.deleteSync(recursive: true));
+    final folder = temporaryDataFolder('rg_integration');
     final semantics = tester.ensureSemantics();
 
     await tester.pumpWidget(
@@ -104,8 +105,7 @@ void main() {
   testWidgets('an edit goes through the core, shows on the page and is saved', (
     tester,
   ) async {
-    final folder = Directory.systemTemp.createTempSync('rg_integration');
-    addTearDown(() => folder.deleteSync(recursive: true));
+    final folder = temporaryDataFolder('rg_integration');
 
     await tester.pumpWidget(
       await prepareApp(config: testConfig(folder.path, createSample: true)),
@@ -122,10 +122,7 @@ void main() {
     );
     final controller = container.read(editorControllerProvider.notifier);
     final before = container.read(editorControllerProvider).requireValue;
-    final file = folder.listSync().whereType<File>().firstWhere(
-      (file) =>
-          file.path.endsWith('.json') && !file.path.endsWith('index.json'),
-    );
+    final file = onlyResumeFile(folder);
     final savedBefore = file.lastModifiedSync();
 
     await tester.runAsync(
@@ -157,8 +154,7 @@ void main() {
   testWidgets(
     'the inspector, the outline and Export PDF work on the real core',
     (tester) async {
-      final folder = Directory.systemTemp.createTempSync('rg_integration');
-      addTearDown(() => folder.deleteSync(recursive: true));
+      final folder = temporaryDataFolder('rg_integration');
 
       await tester.pumpWidget(
         await prepareApp(config: testConfig(folder.path, createSample: true)),
@@ -188,7 +184,9 @@ void main() {
       await tester.tap(find.text('Classic'));
       await pumpUntil(
         tester,
-        () => editor().revision > revision,
+        () =>
+            editor().revision > revision &&
+            editor().views.design.themeId == 'classic',
         reason: 'the page to be laid out in the Classic theme',
       );
       expect(editor().views.design.themeId, 'classic');
@@ -199,7 +197,7 @@ void main() {
       await tester.tap(find.text('US Letter'));
       await pumpUntil(
         tester,
-        () => editor().revision > revision,
+        () => editor().views.design.page == PageSizeView.usLetter,
         reason: 'the page to be laid out on US Letter',
       );
       expect(editor().views.design.page, PageSizeView.usLetter);
@@ -219,7 +217,9 @@ void main() {
       await tester.tap(eyes.at(1));
       await pumpUntil(
         tester,
-        () => editor().revision > revision,
+        () => editor().outline.sections
+            .firstWhere((row) => row.id == hiding.id)
+            .hidden,
         reason: 'the page without the hidden section',
       );
       expect(
@@ -267,8 +267,7 @@ void editingTests() {
   testWidgets(
     'typing in a bullet, Return, Backspace on an empty bullet and undo edit the real document',
     (tester) async {
-      final folder = Directory.systemTemp.createTempSync('rg_integration');
-      addTearDown(() => folder.deleteSync(recursive: true));
+      final folder = temporaryDataFolder('rg_integration');
       await tester.pumpWidget(
         await prepareApp(config: testConfig(folder.path, createSample: true)),
       );
@@ -350,9 +349,7 @@ void editingTests() {
       expect(find.text('new bullet'), findsOneWidget);
 
       // To the end of the whole bullet, then type; every keystroke is timed.
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await sendPrimaryShortcut(tester, endOfFieldKey);
       await settleEditing();
       expect(editing.state.value.selection.extentOffset, original.length);
 
@@ -433,10 +430,7 @@ void editingTests() {
       expect(editing.state.value.selection.extentOffset, 13);
 
       // The autosave wrote the typed text to the file.
-      final file = folder.listSync().whereType<File>().firstWhere(
-        (file) =>
-            file.path.endsWith('.json') && !file.path.endsWith('index.json'),
-      );
+      final file = onlyResumeFile(folder);
       await pumpUntil(
         tester,
         () => utf8.decode(file.readAsBytesSync()).contains('Second bullet'),
@@ -446,9 +440,7 @@ void editingTests() {
       // Undo goes back through the steps: the deleted bullet, the third bullet, the second
       // bullet's typing and the bullet, then the whole first typing burst in one step.
       Future<void> undo() async {
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await sendPrimaryShortcut(tester, LogicalKeyboardKey.keyZ);
         await settleEditing();
       }
 
@@ -490,8 +482,7 @@ void editingTests() {
 
 /// Opens the sample resume on the real core and waits for the editor.
 Future<ProviderContainer> openSample(WidgetTester tester) async {
-  final folder = Directory.systemTemp.createTempSync('rg_integration');
-  addTearDown(() => folder.deleteSync(recursive: true));
+  final folder = temporaryDataFolder('rg_integration');
   await tester.pumpWidget(
     await prepareApp(config: testConfig(folder.path, createSample: true)),
   );
@@ -510,9 +501,10 @@ Future<ProviderContainer> openSample(WidgetTester tester) async {
 /// Scrolls the canvas so that point [y] of the first page is in the middle of the window.
 Future<void> bringIntoView(WidgetTester tester, double y) async {
   final surface = find.byType(PageEditingSurface).first;
-  final scene = ProviderScope.containerOf(
-    tester.element(surface),
-  ).read(editorControllerProvider).requireValue.scene;
+  final scene = ProviderScope.containerOf(tester.element(surface))
+      .read(editorControllerProvider)
+      .requireValue
+      .scene;
   final scale = tester.getSize(surface).width / scene.pages.first.size.width;
   final scrollable = tester.state<ScrollableState>(
     find
@@ -536,9 +528,10 @@ Future<void> bringIntoView(WidgetTester tester, double y) async {
 /// The screen position of [points] of the first page.
 Offset screenOf(WidgetTester tester, Offset points) {
   final surface = find.byType(PageEditingSurface).first;
-  final scene = ProviderScope.containerOf(
-    tester.element(surface),
-  ).read(editorControllerProvider).requireValue.scene;
+  final scene = ProviderScope.containerOf(tester.element(surface))
+      .read(editorControllerProvider)
+      .requireValue
+      .scene;
   final scale = tester.getSize(surface).width / scene.pages.first.size.width;
   return tester.getTopLeft(surface) + points * scale;
 }

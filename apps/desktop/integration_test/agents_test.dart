@@ -21,6 +21,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
 import 'support/test_config.dart';
+import 'support/data_folder.dart';
 
 /// A bare MCP client: the token as the first line, then newline-delimited JSON-RPC, as the
 /// `resume-generator mcp` bridge speaks to the app.
@@ -93,8 +94,7 @@ void main() {
     'an agent proposes changes over the local socket: the banner and the marks '
     'show, Accept all applies them as one undo step and Undo reverts them',
     (tester) async {
-      final folder = Directory.systemTemp.createTempSync('rg_agents');
-      addTearDown(() => folder.deleteSync(recursive: true));
+      final folder = temporaryDataFolder('rg_agents');
       final semantics = tester.ensureSemantics();
 
       await tester.pumpWidget(

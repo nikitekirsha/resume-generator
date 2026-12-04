@@ -22,6 +22,11 @@ Future<void> pumpUntil(
 
 /// The application starts on the library: waits for it and opens its first resume in the editor.
 Future<void> openFirstResume(WidgetTester tester) async {
+  await pumpUntil(
+    tester,
+    () => find.byType(AppShell).evaluate().isNotEmpty,
+    reason: 'the application window',
+  );
   final container = ProviderScope.containerOf(
     tester.element(find.byType(AppShell)),
   );

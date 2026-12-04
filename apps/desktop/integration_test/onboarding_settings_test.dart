@@ -12,6 +12,7 @@ import 'package:resume_generator/shell/app_shell.dart';
 
 import 'support/open_resume.dart';
 import 'support/test_config.dart';
+import 'support/data_folder.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -20,8 +21,7 @@ void main() {
       'the hidden settings file, and the settings show the real library', (
     tester,
   ) async {
-    final folder = Directory.systemTemp.createTempSync('rg_onboarding');
-    addTearDown(() => folder.deleteSync(recursive: true));
+    final folder = temporaryDataFolder('rg_onboarding');
     final data = '${folder.path}/data';
 
     await tester.pumpWidget(

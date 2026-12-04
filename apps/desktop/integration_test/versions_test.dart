@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -17,6 +15,8 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'support/open_resume.dart';
 import 'support/test_config.dart';
+import 'support/data_folder.dart';
+import 'support/shortcuts.dart';
 
 Finder _inOutline(Finder finder) =>
     find.descendant(of: find.byType(OutlinePanel), matching: finder);
@@ -28,8 +28,7 @@ void main() {
     'versions, languages and history on the real core: a blank version is created, renamed and '
     'deleted, German is added and reviewed, a marked state is restored from the history',
     (tester) async {
-      final folder = Directory.systemTemp.createTempSync('rg_integration');
-      addTearDown(() => folder.deleteSync(recursive: true));
+      final folder = temporaryDataFolder('rg_integration');
       await tester.pumpWidget(
         await prepareApp(config: testConfig(folder.path, createSample: true)),
       );
@@ -173,18 +172,16 @@ void main() {
       );
 
       // ⌘S keeps the state; after a change the history brings it back.
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.meta);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.meta);
+      await sendPrimaryShortcut(tester, LogicalKeyboardKey.keyS);
       await pumpUntil(
         tester,
         () => find.text('Saved to the version history').evaluate().isNotEmpty,
         reason: 'the toast about the kept state',
       );
       expect(
-        (await tester.runAsync(
-          () => editor().session.history(),
-        ))!.single.detail,
+        (await tester.runAsync(() => editor().session.history()))!
+            .single
+            .detail,
         'Marked with ⌘S',
       );
 
