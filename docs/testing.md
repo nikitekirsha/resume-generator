@@ -19,6 +19,12 @@ that describe that behavior; they do not add tests named after a defect.
 - `rg_import`: fixture files with expected drafts and doubts (snapshots).
 - `rg_store`: atomic writes, migrations, history retention, conflict detection, using a temporary
   directory.
+- `rg_mcp`: every tool through MCP JSON-RPC over the real socket against a temporary workspace
+  (results, errors, read-only refusals, an invalid change rejected with its index); the transport
+  (wrong or missing token closes the connection, the connection file is 0600 and removed on stop,
+  loopback only); the `resume-generator mcp` bridge as a child process (`initialize` and
+  `tools/list` through it, and the one-line error when no server runs). Proposals, review,
+  staleness, the preview page and open versus closed resumes are tested in `rg_session`.
 - `rg_bridge`: the type conversions and the calls it forwards (library, page JSON, outline,
   glyph outlines, intents, undo, autosave) against a temporary data folder; the generated
   `frb_generated.rs` is not tested.

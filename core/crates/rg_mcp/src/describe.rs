@@ -1,0 +1,184 @@
+//! A resume as an agent reads it: every node with its id and the name of each text field, so a
+//! change can address it.
+
+use rg_model::{
+    Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, Text,
+    Version,
+};
+use serde_json::{Value, json};
+
+struct Reader<'a> {
+    resume: &'a Resume,
+    version: &'a Version,
+    lang: &'a LangTag,
+}
+
+/// The resume for `version` in `lang`: the header, contacts, sections with their entries,
+/// bullets and skills, the versions and what each hides. Texts are what the version shows in
+/// `lang` (its own text, else the shared one, else the main language's). Nodes the version hides
+/// are listed with `"included": false` so they can be shown again.
+pub fn describe(resume: &Resume, version: &Version, lang: &LangTag, plain_text: &str) -> Value {
+    let reader = Reader {
+        resume,
+        version,
+        lang,
+    };
+    let contacts_shown = !version.excluded.contains(&NodeId::contacts());
+    json!({
+        "id": resume.id,
+        "name": resume.name,
+        "version": { "id": version.id, "name": version.name },
+        "language": lang,
+        "languages": resume.languages.all().collect::<Vec<_>>(),
+        "primary_language": resume.languages.primary,
+        "header": {
+            "id": NodeId::header(),
+            "name": reader.text(&NodeId::header(), FieldKind::Name, &resume.header.name),
+            "headline": reader.text(&NodeId::header(), FieldKind::Headline, &resume.header.headline),
+        },
+        "contacts": {
+            "id": NodeId::contacts(),
+            "included": contacts_shown,
+            "items": resume.contacts.iter().map(|c| reader.contact(c, contacts_shown)).collect::<Vec<_>>(),
+        },
+        "sections": resume.sections.iter().map(|s| reader.section(s)).collect::<Vec<_>>(),
+        "versions": resume.versions.iter().map(|v| version_summary(resume, v)).collect::<Vec<_>>(),
+        "plain_text": plain_text,
+    })
+}
+
+fn version_summary(resume: &Resume, version: &Version) -> Value {
+    json!({
+        "id": version.id,
+        "name": version.name,
+        "theme": match &version.design.theme {
+            rg_model::ThemeRef::Builtin(id) => json!(id),
+            rg_model::ThemeRef::Custom(_) => json!("custom"),
+        },
+        "has_job_post": version.job.is_some(),
+        "sections": resume.sections.iter().map(|section| json!({
+            "id": section.id,
+            "included": !version.excluded.contains(&section.id),
+        })).collect::<Vec<_>>(),
+        "hidden_nodes": version.excluded,
+    })
+}
+
+impl Reader<'_> {
+    fn text(&self, node: &NodeId, kind: FieldKind, shared: &Text) -> Value {
+        let field = FieldRef::new(node.clone(), kind);
+        let own = self.version.overrides.get(&field);
+        let primary = &self.resume.languages.primary;
+        let pick = |lang: &LangTag| -> Option<(String, bool)> {
+            own.and_then(|t| t.get(lang))
+                .map(|t| (t.to_owned(), true))
+                .or_else(|| shared.get(lang).map(|t| (t.to_owned(), false)))
+        };
+        let found = pick(self.lang);
+        let translated = found.is_some();
+        let (text, own_text) = found.or_else(|| pick(primary)).unwrap_or_default();
+        json!({
+            "node": node,
+            "field": kind.as_str(),
+            "text": text,
+            "own_text": own_text,
+            "translated": translated,
+        })
+    }
+
+    fn included(&self, node: &NodeId, parent_included: bool) -> bool {
+        parent_included && !self.version.excluded.contains(node)
+    }
+
+    fn contact(&self, contact: &Contact, shown: bool) -> Value {
+        let included = self.included(contact.id(), shown);
+        match contact {
+            Contact::Location { id, text } => json!({
+                "id": id, "kind": "location", "included": included,
+                "text": self.text(id, FieldKind::Location, text),
+            }),
+            Contact::Email { id, address } => json!({
+                "id": id, "kind": "email", "included": included, "value": address,
+            }),
+            Contact::Phone { id, number, .. } => json!({
+                "id": id, "kind": "phone", "included": included, "value": number,
+            }),
+            Contact::Link { id, kind, url } => json!({
+                "id": id, "kind": "link", "link_kind": kind, "included": included, "value": url,
+            }),
+        }
+    }
+
+    fn section(&self, section: &Section) -> Value {
+        let included = self.included(&section.id, true);
+        let title = section.title.clone().unwrap_or_default();
+        let body = match &section.body {
+            SectionBody::Prose(text) => {
+                json!({ "text": self.text(&section.id, FieldKind::Prose, text) })
+            }
+            SectionBody::Entries(entries) => {
+                json!({ "entries": entries.iter().map(|e| self.entry(e, included)).collect::<Vec<_>>() })
+            }
+            SectionBody::SkillGroups(groups) => json!({
+                "skill_groups": groups.iter().map(|group| {
+                    let shown = self.included(&group.id, included);
+                    json!({
+                        "id": group.id,
+                        "included": shown,
+                        "label": self.text(&group.id, FieldKind::GroupLabel, &group.label),
+                        "skills": group.skills.iter().map(|skill| json!({
+                            "id": skill.id,
+                            "included": self.included(&skill.id, shown),
+                            "name": self.text(&skill.id, FieldKind::Skill, &skill.name),
+                        })).collect::<Vec<_>>(),
+                    })
+                }).collect::<Vec<_>>(),
+            }),
+            SectionBody::Languages(items) => json!({
+                "languages": items.iter().map(|item| json!({
+                    "id": item.id,
+                    "included": self.included(&item.id, included),
+                    "language": self.text(&item.id, FieldKind::Language, &item.language),
+                    "level": self.text(&item.id, FieldKind::Level, &item.level),
+                })).collect::<Vec<_>>(),
+            }),
+            SectionBody::Items(items) => json!({
+                "items": items.iter().map(|item| json!({
+                    "id": item.id,
+                    "included": self.included(&item.id, included),
+                    "text": self.text(&item.id, FieldKind::Item, &item.text),
+                })).collect::<Vec<_>>(),
+            }),
+        };
+        json!({
+            "id": section.id,
+            "kind": section.kind,
+            "included": included,
+            "title": self.text(&section.id, FieldKind::SectionTitle, &title),
+            "content": body,
+        })
+    }
+
+    fn entry(&self, entry: &Entry, section_included: bool) -> Value {
+        let included = self.included(&entry.id, section_included);
+        json!({
+            "id": entry.id,
+            "included": included,
+            "title": self.text(&entry.id, FieldKind::Title, &entry.title),
+            "organization": self.text(&entry.id, FieldKind::Organization, &entry.organization),
+            "place": self.text(&entry.id, FieldKind::Place, &entry.place),
+            "description": self.text(&entry.id, FieldKind::Description, &entry.description),
+            "dates": entry.dates,
+            "link": entry.link,
+            "bullets": entry.bullets.iter().map(|bullet| json!({
+                "id": bullet.id,
+                "included": self.included(&bullet.id, included),
+                "text": self.text(&bullet.id, FieldKind::Bullet, &bullet.text),
+            })).collect::<Vec<_>>(),
+            "keywords": entry.keywords.iter().map(|keyword| json!({
+                "id": keyword.id,
+                "text": self.text(&keyword.id, FieldKind::Keyword, &keyword.text),
+            })).collect::<Vec<_>>(),
+        })
+    }
+}

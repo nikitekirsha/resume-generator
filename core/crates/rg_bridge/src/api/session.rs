@@ -1,13 +1,13 @@
 //! One open resume.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::MutexGuard;
 
 use std::path::Path;
 
 use rg_model::{FieldRef, LangTag};
 use rg_scene::Point;
 use rg_scene::hit::{TextPosition, caret, hit_test_on_line, selection};
-use rg_session::{Clock, Intent, NewContent, Session, SystemClock, TextTarget};
+use rg_session::{Clock, Intent, NewContent, Session, SharedSession, SystemClock, TextTarget};
 
 use super::editing::{
     BulletPlacementView, EditableFieldView, PageRectView, TextHitView, TextTargetView, on_page,
@@ -30,14 +30,12 @@ use super::views::{
 /// An open resume. Calls on one session run one at a time.
 #[flutter_rust_bridge::frb(opaque)]
 pub struct ResumeSession {
-    inner: Mutex<Session>,
+    inner: SharedSession,
 }
 
 impl ResumeSession {
-    pub(crate) fn new(session: Session) -> Self {
-        Self {
-            inner: Mutex::new(session),
-        }
+    pub(crate) fn new(session: SharedSession) -> Self {
+        Self { inner: session }
     }
 
     pub(crate) fn lock(&self) -> Result<MutexGuard<'_, Session>, BridgeError> {

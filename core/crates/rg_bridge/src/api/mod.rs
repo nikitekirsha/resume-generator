@@ -1,5 +1,6 @@
 //! What Dart can call.
 
+pub mod agents;
 pub mod editing;
 pub mod error;
 pub mod glyphs;

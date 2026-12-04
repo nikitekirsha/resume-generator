@@ -9,7 +9,7 @@ import 'on_page.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'views.dart';
 
-// These functions are ignored because they are not marked as `pub`: `date_of`, `doubt_view`, `find_doubt`, `outcome`, `pending_view`, `progress`, `read_import_events`, `read_import_with`, `read_source`, `review_summary`, `row_view`, `settle`, `today_month`
+// These functions are ignored because they are not marked as `pub`: `date_of`, `doubt_view`, `find_doubt`, `outcome`, `pending_view`, `progress`, `read_import_events`, `read_import_with`, `read_source`, `row_view`, `settle`, `today_month`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Counts what the importer would recognize in `text`, for the line under the paste box. Cheap

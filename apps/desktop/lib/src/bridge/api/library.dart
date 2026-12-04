@@ -4,6 +4,7 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'agents.dart';
 import 'error.dart';
 import 'import.dart';
 import 'inspector.dart';
@@ -14,11 +15,19 @@ import 'settings.dart';
 import 'storage.dart';
 import 'views.dart';
 
-// These functions are ignored because they are not marked as `pub`: `blank`
+// These functions are ignored because they are not marked as `pub`: `agent_server_slot`, `blank`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Library>>
 abstract class Library implements RustOpaqueInterface {
+  /// Accepts every change that still applies and applies them as one undo step.
+  Future<ProposalOutcomeView> acceptAllProposalChanges({
+    required String resumeId,
+  });
+
+  /// Whether the agent server runs, its port, the agents seen and the recent activity.
+  Future<AgentServerView> agentServerStatus();
+
   /// Gives the library the settings: new resumes take their paper size, theme and date style,
   /// imports keep the original when asked, backups keep the number chosen, and sessions export
   /// with the export options. Call it after loading the settings and after each change.
@@ -52,6 +61,15 @@ abstract class Library implements RustOpaqueInterface {
   /// Creates the sample resume when the library is empty and returns its id. Returns `None`
   /// when the library has resumes already, and always in a build without the `sample` feature.
   Future<String?> createSampleIfEmpty();
+
+  /// Accepts or rejects one change. When it was the last undecided one the accepted changes
+  /// are applied together as one undo step; the outcome says so. A change the document no
+  /// longer allows cannot be accepted (kind `Core`, the message says why).
+  Future<ProposalOutcomeView> decideProposalChange({
+    required String resumeId,
+    required int index,
+    required bool accept,
+  });
 
   /// Throws a pending import away, a damaged one too.
   Future<void> discardImport({required String id});
@@ -110,6 +128,17 @@ abstract class Library implements RustOpaqueInterface {
   /// left side; empty when the source has no text (a JSON backup).
   Future<String> pendingImportText({required String id});
 
+  /// The pending proposals of all resumes, oldest first.
+  Future<List<ProposalSummaryView>> pendingProposals();
+
+  /// The pending proposal of a resume with the decisions so far; `None` when there is none.
+  Future<ProposalView?> proposal({required String resumeId});
+
+  /// The page of the pending proposal of a resume with the additions and edits applied, the
+  /// removals still present and the blocks of each change, so the interface only paints marks
+  /// and places the popover. `None` when the resume has no pending proposal.
+  Future<ProposalPageView?> proposalPage({required String resumeId});
+
   /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
   /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
   /// `.txt`).
@@ -119,6 +148,11 @@ abstract class Library implements RustOpaqueInterface {
   /// steps of reading (with the page count of a PDF) and ends with the draft or with the
   /// failure, whose kind is `ImportNoTextLayer` (a scan), `ImportUnreadable` or `ImportEmpty`.
   Stream<ImportEventView> readImportText({required String text});
+
+  /// Rejects every change that is not decided yet; changes already accepted are applied.
+  Future<ProposalOutcomeView> rejectAllProposalChanges({
+    required String resumeId,
+  });
 
   /// Drops the `index`-th group the importer proposes for a long list of skills; its skills
   /// join a group called "Other", and dropping that one drops the whole proposal.
@@ -164,6 +198,16 @@ abstract class Library implements RustOpaqueInterface {
 
   /// Archives a resume or brings it back to "All resumes".
   Future<void> setArchived({required String resumeId, required bool archived});
+
+  /// Turns the agent server on: it listens on a free port of 127.0.0.1 and writes its
+  /// connection file into `folder` (the app's support folder, `.devdata` in a debug build).
+  /// `events` receives what the server and the proposals do until the server stops. Starting a
+  /// running server does nothing.
+  Stream<AgentEventView> startAgentServer({required String folder});
+
+  /// Turns the agent server off: connections close and the connection file goes. Pending
+  /// proposals stay for review.
+  Future<void> stopAgentServer();
 
   /// The numbers of the Storage pane.
   Future<StorageStatsView> storageStats();

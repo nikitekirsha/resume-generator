@@ -853,7 +853,11 @@ fn apply_proposal(ops: Vec<Op>, accepted: usize, proposed: usize, source: &str) 
     let mut edit = Edit::new("Agent changes", ops);
     edit.snapshot_before = Some(SnapshotBefore {
         reason: SnapshotReason::AgentChanges,
-        detail: format!("{accepted} of {proposed} changes from {source}"),
+        detail: match (accepted == proposed, accepted) {
+            (true, 1) => format!("1 change from {source}"),
+            (true, _) => format!("{accepted} changes from {source}"),
+            (false, _) => format!("{accepted} of {proposed} changes from {source}"),
+        },
     });
     Prepared::of(edit)
 }

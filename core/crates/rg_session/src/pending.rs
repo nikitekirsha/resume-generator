@@ -101,6 +101,19 @@ impl PendingItem {
     }
 }
 
+/// "6 sections, 2 need a look": what the library and the review say about a draft.
+pub fn review_summary(sections: usize, to_check: usize) -> String {
+    let sections_text = match sections {
+        1 => "1 section".to_owned(),
+        n => format!("{n} sections"),
+    };
+    match to_check {
+        0 => sections_text,
+        1 => format!("{sections_text}, 1 needs a look"),
+        n => format!("{sections_text}, {n} need a look"),
+    }
+}
+
 fn source_kind(source: &ImportSource) -> SourceKind {
     match source {
         ImportSource::Pdf(_) => SourceKind::Pdf,

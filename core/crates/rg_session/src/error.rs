@@ -81,6 +81,28 @@ pub enum SessionError {
     /// There is no pending import with this id.
     #[error("no pending import {0}")]
     UnknownImport(NodeId),
+    /// A change of an agent's proposal does not apply; nothing of the proposal is kept.
+    #[error("changes[{index}] ({kind}): {reason}")]
+    InvalidChange {
+        /// Position in the proposal, from 0.
+        index: usize,
+        /// The kind of change, as the tool names it.
+        kind: &'static str,
+        /// What is wrong.
+        reason: String,
+    },
+    /// Agents may only read: the mode in Settings is "read-only".
+    #[error("agents can only read resumes: the mode in Settings is read-only")]
+    AgentsReadOnly,
+    /// Another agent's proposal for the resume waits for review.
+    #[error("{0} has a proposal for this resume waiting for review; try again after it is decided")]
+    ProposalWaiting(String),
+    /// The resume has no pending proposal.
+    #[error("there is no proposal waiting for review")]
+    NoProposal,
+    /// The document changed so that a change of a proposal no longer applies.
+    #[error("{0}")]
+    StaleChange(String),
     /// The files of a pending import cannot be read; it can still be discarded.
     #[error("the pending import {id} is damaged: {reason}")]
     DamagedImport {

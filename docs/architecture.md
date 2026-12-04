@@ -39,8 +39,8 @@ Decision records are in [decisions/](decisions/).
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
 │ rg_import  PDF / DOCX / text / LinkedIn ZIP / JSON → draft + doubts    │
-│ rg_mcp     MCP tools, proposal protocol, local socket                  │
-│ rg_cli     `resume-generator mcp` stdio bridge, developer commands     │
+│ rg_mcp     MCP tools, local socket server, `resume-generator mcp` stdio│
+│            bridge                                                      │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -427,13 +427,73 @@ counter of the paste dialog.
 
 ## Agents (MCP)
 
-- `rg_mcp` implements the MCP tools listed in [product.md](product.md) with the `rmcp` crate.
-- The running app listens on a local socket (Unix domain socket / Windows named pipe) only while
-  the agent server is on. `resume-generator mcp` is a stdio process launched by the agent; it
-  forwards MCP messages to that socket.
-- `propose_changes` produces a `Proposal` (list of ops with ids). In "ask first" mode the editor
-  shows it as an inline diff; accepted ops are applied as one undo group with one history snapshot.
-  In read-only mode write tools return an error.
+- **Crate `rg_mcp`** (library and the binary `resume-generator`). The library implements the tools
+  of [product.md](product.md) with `rmcp`, the official Rust MCP SDK (`tokio` is its runtime; the
+  server owns a small runtime of two threads). Tool inputs are Rust types with generated schemas
+  (`schemars`): the changes of `propose_changes` are the `rg_session::ProposedChange` types the
+  core plans, so agents see the schema the core validates. Tools are plain functions of the
+  `Workspace` (`Tools`); the `rmcp` handler only decodes arguments, runs them on a blocking thread
+  and encodes the result. A failed call is a tool result with `isError` and a readable message.
+- **Transport.** While the agent server is on, the app listens on TCP `127.0.0.1`, an ephemeral
+  port, never another interface. On start it writes `.agent-server.json` (`protocol_version`,
+  `port`, a random 256-bit `token` in hex, `pid`) into the folder the caller passes (the
+  application-support folder, `.devdata` in a debug build) with owner-only permissions (0600 on
+  Unix), and removes it on stop. A connection must send the token as its first line, within five
+  seconds and at most 128 bytes, else it is closed; then the stream carries newline-delimited MCP
+  JSON-RPC, as MCP over stdio does. Several clients may be connected. No sockets or named pipes
+  are used, so the same code serves macOS, Windows and Linux.
+- **The bridge.** `resume-generator mcp [--folder <path>]` reads `.agent-server.json` from
+  `--folder` or the platform's support folder ("Resume Generator", the rules of
+  `apps/desktop/lib/app/data_folder.dart`), connects, sends the token and copies standard input to
+  the socket and the socket to standard output until either side closes. Without a file or with a
+  refused connection it prints one line to stderr ("Resume Generator is not running or its agent
+  server is off. Turn it on in Settings → Agents.") and exits with 1; it prints nothing else on
+  standard output. `rg_mcp::paths::bridge_command` gives the command Settings shows: the absolute
+  path of the `resume-generator` next to the app's executable when it exists there, else (debug)
+  `core/target/debug/resume-generator` of the repository, plus `mcp` and, in debug,
+  `--folder <.devdata>`. Putting the binary into the app bundle belongs to packaging (stage 10).
+- **In the app process.** `AgentServer::start(workspace, folder, events)` works on the same
+  `Workspace` as the editor. `Workspace::open_shared_session` hands the editor its `Session` as
+  `Arc<Mutex<Session>>` and registers it weakly by resume id; agent changes to an open resume go
+  through that session (one undo step, autosave as for any change), to a closed resume through a
+  session opened for the call, applied, saved and closed (`Workspace::with_session`). Reading,
+  checking and exporting a version use a copy of the document (`check_copy`, `plain_text_copy`,
+  `export_pdf_copy`), so the version the editor has open is never switched. The editor learns
+  about agent changes from events, never by polling.
+- **Proposals** live in `rg_session` (`proposal.rs`, `proposals.rs`), in memory for the app
+  session. Each change is planned with the editor's own intents on a scratch copy of the document
+  (so the same validation), in order, so a later change sees the earlier ones; the first invalid
+  change refuses the whole proposal (`changes[1] (set_field): …`) and nothing is stored. The mode
+  of the settings decides: "read-only" refuses write tools (`propose_changes`, `import_text`),
+  "apply automatically" applies the proposal at once as one `Intent::ApplyProposal`, "ask first"
+  keeps it as the resume's pending proposal. A new proposal of the same agent for the resume
+  replaces the pending one; one of another agent is refused until the first is decided.
+- **Review.** `proposal_review` lists the changes (index, kind, title, reason, target node, text
+  before and after, decision, stale reason); `decide_change` accepts or rejects one,
+  `accept_all` and `reject_all` decide the rest. When every change is decided the accepted ones
+  are applied together as one undo step with one history snapshot, "N changes from <agent>" or
+  "A of N changes from <agent>". A change the document has moved away from (its ops no longer
+  apply, tried in order on a copy of the current document) is stale and cannot be accepted;
+  "accept all" leaves it out. `proposal_page` lays the page out with the additions and edits of
+  the changes that are not rejected or stale applied and the removals (and nodes hidden in the
+  proposal's version) still present, and returns for each change its mark (added, changed,
+  removed, moved, other) and the rectangles of its block (`blocks.rs`: the bullet, else the entry,
+  else the section around the node), so the interface only paints bars and places the popover.
+  Theme, new-version and hidden-in-another-version changes have no rectangles.
+- **Events and activity.** The server reports through an `EventSink`: server started (port) and
+  stopped, agent connected and disconnected (by the name in the MCP `initialize` client info),
+  activity entries, proposal arrived, updated and resolved, resume changed by an agent (resume id
+  and the open session's revision, so an open editor reloads its views), pending import created
+  by an agent. The activity log keeps the last 200 entries in memory ("get_resume Senior",
+  "propose 6 changes", "accepted 5, rejected 1", "export_pdf Senior") and each agent's last-seen
+  time.
+- **Bridge API** (`rg_bridge::api::agents`, on `Library`): `start_agent_server(folder, events)`,
+  `stop_agent_server`, `agent_server_status`, `pending_proposals`, `proposal(resume)`,
+  `decide_proposal_change(resume, index, accept)`, `accept_all_proposal_changes`,
+  `reject_all_proposal_changes`, `proposal_page(resume)` and the top-level
+  `agent_bridge_command(app_executable, development_folder, search_from)`. The mode and the
+  on/off state are in the settings (`AgentSettings`); the interface starts and stops the server
+  from them.
 
 ## Flutter application structure
 

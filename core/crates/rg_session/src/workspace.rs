@@ -94,6 +94,7 @@ pub struct Workspace {
     /// Held while `library.json` is read, changed and written.
     pub(crate) state_lock: Arc<Mutex<()>>,
     pub(crate) thumbnails: SharedThumbnails,
+    pub(crate) agents: crate::agent_access::AgentAccess,
 }
 
 impl Workspace {
@@ -110,6 +111,7 @@ impl Workspace {
             settings: SharedSettings::default(),
             state_lock: Arc::default(),
             thumbnails: SharedThumbnails::default(),
+            agents: crate::agent_access::AgentAccess::default(),
         })
     }
 
@@ -284,9 +286,16 @@ impl Workspace {
     /// it was"; see [`Workspace::relink`]); a damaged one is `Store(Damaged)` ("This resume can't
     /// be opened"; see [`Workspace::saved_states`]).
     pub fn open_session(&self, id: &NodeId) -> Result<Session> {
-        let loaded = self.store.load(id)?;
+        let session = self.load_session(id)?;
         // A resume that opens is worth more than a remembered time: a failed write is ignored.
         let _ = self.mark_opened(id);
+        Ok(session)
+    }
+
+    /// Reads a resume into a session without remembering that it was opened: what a tool that
+    /// works on a resume in the background (an agent) uses.
+    pub(crate) fn load_session(&self, id: &NodeId) -> Result<Session> {
+        let loaded = self.store.load(id)?;
         Ok(Session::new(
             Shared {
                 store: Arc::clone(&self.store),

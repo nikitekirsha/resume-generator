@@ -323,18 +323,7 @@ pub fn recognize_import_text(text: String) -> RecognitionView {
     }
 }
 
-/// "6 sections, 2 need a look".
-pub(crate) fn review_summary(sections: usize, to_check: usize) -> String {
-    let sections_text = match sections {
-        1 => "1 section".to_owned(),
-        n => format!("{n} sections"),
-    };
-    match to_check {
-        0 => sections_text,
-        1 => format!("{sections_text}, 1 needs a look"),
-        n => format!("{sections_text}, {n} need a look"),
-    }
-}
+pub(crate) use rg_session::review_summary;
 
 fn doubt_view(doubt: &Doubt) -> DoubtView {
     let (suggested_dates, suggested_groups) = match &doubt.suggestion {

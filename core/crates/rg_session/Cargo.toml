@@ -19,6 +19,7 @@ rg_raster = { path = "../rg_raster" }
 rg_scene = { path = "../rg_scene" }
 rg_store = { path = "../rg_store" }
 rg_theme = { path = "../rg_theme" }
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -1,5 +1,8 @@
 //! The data folder and its resumes.
 
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use rg_mcp::AgentServer;
 use rg_model::LangTag;
 use rg_session::{
     LibraryFilter, LibraryItem, PendingItem, ResumeListing, Settings, SystemClock, Workspace,
@@ -181,14 +184,24 @@ pub struct TrashedEntry {
 /// The data folder with the resumes in it.
 #[flutter_rust_bridge::frb(opaque)]
 pub struct Library {
-    pub(crate) workspace: Workspace,
+    pub(crate) workspace: Arc<Workspace>,
+    agent_server: Mutex<Option<AgentServer>>,
 }
 
 impl Library {
+    pub(crate) fn agent_server_slot(
+        &self,
+    ) -> Result<MutexGuard<'_, Option<AgentServer>>, BridgeError> {
+        self.agent_server
+            .lock()
+            .map_err(|_| BridgeError::session_poisoned())
+    }
+
     /// Opens the data folder at `folder`, creating it when missing.
     pub fn open(folder: String) -> Result<Library, BridgeError> {
         Ok(Self {
-            workspace: Workspace::open(folder, SystemClock)?,
+            workspace: Arc::new(Workspace::open(folder, SystemClock)?),
+            agent_server: Mutex::new(None),
         })
     }
 
@@ -320,7 +333,7 @@ impl Library {
     /// Opens a resume for editing.
     pub fn open_session(&self, resume_id: String) -> Result<ResumeSession, BridgeError> {
         let id = parse_id(&resume_id)?;
-        Ok(ResumeSession::new(self.workspace.open_session(&id)?))
+        Ok(ResumeSession::new(self.workspace.open_shared_session(&id)?))
     }
 }
 

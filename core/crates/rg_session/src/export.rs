@@ -43,7 +43,7 @@ impl Default for ExportOptions {
 }
 
 impl ExportOptions {
-    fn pdf_options(&self) -> PdfOptions {
+    pub(crate) fn pdf_options(&self) -> PdfOptions {
         PdfOptions {
             clickable_links: self.clickable_links,
             embed_structured_data: self.embed_structured_data,
@@ -252,7 +252,7 @@ impl Session {
 }
 
 /// The file name of one PDF: the template filled in with the person's name in `lang`.
-fn file_name(
+pub(crate) fn file_name(
     resume: &Resume,
     options: &ExportOptions,
     version: &str,
@@ -294,7 +294,7 @@ fn zip_files(files: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>> {
     Ok(cursor.into_inner())
 }
 
-fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn write_file(path: &Path, bytes: &[u8]) -> Result<()> {
     let io = |source| SessionError::Io {
         path: PathBuf::from(path),
         source,

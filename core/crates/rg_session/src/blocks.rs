@@ -64,6 +64,41 @@ impl Session {
     }
 }
 
+/// The blocks of a laid-out document with a way to find the block a node belongs to.
+pub(crate) struct BlockMap {
+    pub(crate) blocks: PageBlocks,
+    places: HashMap<NodeId, Place>,
+    contacts: Vec<NodeId>,
+}
+
+impl BlockMap {
+    /// Finds the blocks of `document`, which was laid out from `resolved`.
+    pub(crate) fn of(document: &Document, resolved: &ResolvedResume) -> Self {
+        let places = places(resolved);
+        Self {
+            blocks: blocks_of(document, resolved, &places),
+            places,
+            contacts: resolved.contacts.iter().map(|c| c.id.clone()).collect(),
+        }
+    }
+
+    /// The innermost block that shows `node`: its bullet, else its entry, else its section; the
+    /// contact line for a contact. `None` for what has no block (the name, the headline).
+    pub(crate) fn block_of(&self, node: &NodeId) -> Option<NodeId> {
+        if self.contacts.contains(node) {
+            return Some(NodeId::contacts());
+        }
+        let place = self.places.get(node)?;
+        Some(
+            place
+                .bullet
+                .clone()
+                .or_else(|| place.entry.clone())
+                .unwrap_or_else(|| place.section.clone()),
+        )
+    }
+}
+
 fn places(resolved: &ResolvedResume) -> HashMap<NodeId, Place> {
     let mut places = HashMap::new();
     for section in &resolved.sections {

@@ -16,6 +16,7 @@
 //! - Exports ([`Session::export_pdf`], [`Session::export_all_zip`], [`Session::plain_text`],
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
 
+mod agent_access;
 mod autosave;
 mod blocks;
 mod bullets;
@@ -35,6 +36,8 @@ mod names;
 mod pending;
 mod pickers;
 mod pipeline;
+mod proposal;
+mod proposals;
 mod restore;
 mod save;
 mod session;
@@ -49,6 +52,7 @@ mod view_cache;
 mod views;
 mod workspace;
 
+pub use agent_access::SharedSession;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use blocks::{BlockKind, PageBlock, PageBlocks};
 pub use change::Change;
@@ -64,9 +68,15 @@ pub use intent::{
 pub use languages::{LanguageStatus, UntranslatedText};
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
-pub use pending::{PendingImport, PendingItem, PendingListing, UNTITLED_IMPORT};
+pub use pending::{PendingImport, PendingItem, PendingListing, UNTITLED_IMPORT, review_summary};
 pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use pipeline::base_theme;
+pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
+pub use proposals::{
+    Applied, ChangeMark, ChangeReview, Decision, Mark, MarkRect, ProposalEvent, ProposalListener,
+    ProposalPage, ProposalRequest, ProposalReview, ProposalSummary, ReviewOutcome, Submission,
+    Subscription,
+};
 pub use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
     ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,

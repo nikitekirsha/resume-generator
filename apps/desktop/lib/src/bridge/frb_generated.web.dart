@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/agents.dart';
 import 'api/editing.dart';
 import 'api/error.dart';
 import 'api/glyphs.dart';
@@ -83,6 +84,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AgentEventView> dco_decode_StreamSink_agent_event_view_Sse(
+    dynamic raw,
+  );
+
+  @protected
   RustStreamSink<ImportEventView> dco_decode_StreamSink_import_event_view_Sse(
     dynamic raw,
   );
@@ -94,10 +100,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccentView dco_decode_accent_view(dynamic raw);
 
   @protected
+  AgentActivityView dco_decode_agent_activity_view(dynamic raw);
+
+  @protected
+  AgentEventKindView dco_decode_agent_event_kind_view(dynamic raw);
+
+  @protected
+  AgentEventView dco_decode_agent_event_view(dynamic raw);
+
+  @protected
   AgentModeView dco_decode_agent_mode_view(dynamic raw);
 
   @protected
+  AgentServerView dco_decode_agent_server_view(dynamic raw);
+
+  @protected
   AgentSettingsView dco_decode_agent_settings_view(dynamic raw);
+
+  @protected
+  AgentView dco_decode_agent_view(dynamic raw);
+
+  @protected
+  AppliedChangesView dco_decode_applied_changes_view(dynamic raw);
 
   @protected
   BackupFrequencyView dco_decode_backup_frequency_view(dynamic raw);
@@ -118,10 +142,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccentView dco_decode_box_autoadd_accent_view(dynamic raw);
 
   @protected
+  AgentActivityView dco_decode_box_autoadd_agent_activity_view(dynamic raw);
+
+  @protected
+  AppliedChangesView dco_decode_box_autoadd_applied_changes_view(dynamic raw);
+
+  @protected
   BodyKindView dco_decode_box_autoadd_body_kind_view(dynamic raw);
 
   @protected
   bool dco_decode_box_autoadd_bool(dynamic raw);
+
+  @protected
+  BridgeCommandView dco_decode_box_autoadd_bridge_command_view(dynamic raw);
 
   @protected
   BridgeError dco_decode_box_autoadd_bridge_error(dynamic raw);
@@ -194,6 +227,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PendingImportView dco_decode_box_autoadd_pending_import_view(dynamic raw);
 
   @protected
+  ProposalPageView dco_decode_box_autoadd_proposal_page_view(dynamic raw);
+
+  @protected
+  ProposalView dco_decode_box_autoadd_proposal_view(dynamic raw);
+
+  @protected
   SectionInfoView dco_decode_box_autoadd_section_info_view(dynamic raw);
 
   @protected
@@ -222,6 +261,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ValueKindView dco_decode_box_autoadd_value_kind_view(dynamic raw);
+
+  @protected
+  BridgeCommandView dco_decode_bridge_command_view(dynamic raw);
 
   @protected
   BridgeError dco_decode_bridge_error(dynamic raw);
@@ -395,6 +437,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<AgentActivityView> dco_decode_list_agent_activity_view(dynamic raw);
+
+  @protected
+  List<AgentView> dco_decode_list_agent_view(dynamic raw);
+
+  @protected
   List<ColumnView> dco_decode_list_column_view(dynamic raw);
 
   @protected
@@ -438,6 +486,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<ProposalChangeView> dco_decode_list_proposal_change_view(dynamic raw);
+
+  @protected
+  List<ProposalMarkedChangeView> dco_decode_list_proposal_marked_change_view(
+    dynamic raw,
+  );
+
+  @protected
+  List<ProposalRectView> dco_decode_list_proposal_rect_view(dynamic raw);
+
+  @protected
+  List<ProposalSummaryView> dco_decode_list_proposal_summary_view(dynamic raw);
 
   @protected
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
@@ -490,10 +552,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccentView? dco_decode_opt_box_autoadd_accent_view(dynamic raw);
 
   @protected
+  AgentActivityView? dco_decode_opt_box_autoadd_agent_activity_view(
+    dynamic raw,
+  );
+
+  @protected
+  AppliedChangesView? dco_decode_opt_box_autoadd_applied_changes_view(
+    dynamic raw,
+  );
+
+  @protected
   BodyKindView? dco_decode_opt_box_autoadd_body_kind_view(dynamic raw);
 
   @protected
   bool? dco_decode_opt_box_autoadd_bool(dynamic raw);
+
+  @protected
+  BridgeCommandView? dco_decode_opt_box_autoadd_bridge_command_view(
+    dynamic raw,
+  );
 
   @protected
   BridgeError? dco_decode_opt_box_autoadd_bridge_error(dynamic raw);
@@ -563,6 +640,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProposalPageView? dco_decode_opt_box_autoadd_proposal_page_view(dynamic raw);
+
+  @protected
+  ProposalView? dco_decode_opt_box_autoadd_proposal_view(dynamic raw);
+
+  @protected
   SectionInfoView? dco_decode_opt_box_autoadd_section_info_view(dynamic raw);
 
   @protected
@@ -615,6 +698,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneRegionView dco_decode_phone_region_view(dynamic raw);
+
+  @protected
+  ProposalChangeKindView dco_decode_proposal_change_kind_view(dynamic raw);
+
+  @protected
+  ProposalChangeView dco_decode_proposal_change_view(dynamic raw);
+
+  @protected
+  ProposalDecisionView dco_decode_proposal_decision_view(dynamic raw);
+
+  @protected
+  ProposalMarkView dco_decode_proposal_mark_view(dynamic raw);
+
+  @protected
+  ProposalMarkedChangeView dco_decode_proposal_marked_change_view(dynamic raw);
+
+  @protected
+  ProposalOutcomeView dco_decode_proposal_outcome_view(dynamic raw);
+
+  @protected
+  ProposalPageView dco_decode_proposal_page_view(dynamic raw);
+
+  @protected
+  ProposalRectView dco_decode_proposal_rect_view(dynamic raw);
+
+  @protected
+  ProposalSummaryView dco_decode_proposal_summary_view(dynamic raw);
+
+  @protected
+  ProposalView dco_decode_proposal_view(dynamic raw);
 
   @protected
   RecognitionView dco_decode_recognition_view(dynamic raw);
@@ -775,6 +888,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AgentEventView> sse_decode_StreamSink_agent_event_view_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   RustStreamSink<ImportEventView> sse_decode_StreamSink_import_event_view_Sse(
     SseDeserializer deserializer,
   );
@@ -786,10 +904,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccentView sse_decode_accent_view(SseDeserializer deserializer);
 
   @protected
+  AgentActivityView sse_decode_agent_activity_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AgentEventKindView sse_decode_agent_event_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AgentEventView sse_decode_agent_event_view(SseDeserializer deserializer);
+
+  @protected
   AgentModeView sse_decode_agent_mode_view(SseDeserializer deserializer);
 
   @protected
+  AgentServerView sse_decode_agent_server_view(SseDeserializer deserializer);
+
+  @protected
   AgentSettingsView sse_decode_agent_settings_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AgentView sse_decode_agent_view(SseDeserializer deserializer);
+
+  @protected
+  AppliedChangesView sse_decode_applied_changes_view(
     SseDeserializer deserializer,
   );
 
@@ -814,12 +956,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccentView sse_decode_box_autoadd_accent_view(SseDeserializer deserializer);
 
   @protected
+  AgentActivityView sse_decode_box_autoadd_agent_activity_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AppliedChangesView sse_decode_box_autoadd_applied_changes_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BodyKindView sse_decode_box_autoadd_body_kind_view(
     SseDeserializer deserializer,
   );
 
   @protected
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  BridgeCommandView sse_decode_box_autoadd_bridge_command_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeError sse_decode_box_autoadd_bridge_error(SseDeserializer deserializer);
@@ -918,6 +1075,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProposalPageView sse_decode_box_autoadd_proposal_page_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalView sse_decode_box_autoadd_proposal_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SectionInfoView sse_decode_box_autoadd_section_info_view(
     SseDeserializer deserializer,
   );
@@ -960,6 +1127,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ValueKindView sse_decode_box_autoadd_value_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  BridgeCommandView sse_decode_bridge_command_view(
     SseDeserializer deserializer,
   );
 
@@ -1159,6 +1331,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<AgentActivityView> sse_decode_list_agent_activity_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<AgentView> sse_decode_list_agent_view(SseDeserializer deserializer);
+
+  @protected
   List<ColumnView> sse_decode_list_column_view(SseDeserializer deserializer);
 
   @protected
@@ -1222,6 +1402,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ProposalChangeView> sse_decode_list_proposal_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ProposalMarkedChangeView> sse_decode_list_proposal_marked_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ProposalRectView> sse_decode_list_proposal_rect_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<ProposalSummaryView> sse_decode_list_proposal_summary_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<(String, String)> sse_decode_list_record_string_string(
@@ -1296,12 +1496,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  AgentActivityView? sse_decode_opt_box_autoadd_agent_activity_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  AppliedChangesView? sse_decode_opt_box_autoadd_applied_changes_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   BodyKindView? sse_decode_opt_box_autoadd_body_kind_view(
     SseDeserializer deserializer,
   );
 
   @protected
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
+
+  @protected
+  BridgeCommandView? sse_decode_opt_box_autoadd_bridge_command_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BridgeError? sse_decode_opt_box_autoadd_bridge_error(
@@ -1395,6 +1610,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ProposalPageView? sse_decode_opt_box_autoadd_proposal_page_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalView? sse_decode_opt_box_autoadd_proposal_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   SectionInfoView? sse_decode_opt_box_autoadd_section_info_view(
     SseDeserializer deserializer,
   );
@@ -1461,6 +1686,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PhoneRegionView sse_decode_phone_region_view(SseDeserializer deserializer);
+
+  @protected
+  ProposalChangeKindView sse_decode_proposal_change_kind_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalChangeView sse_decode_proposal_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalDecisionView sse_decode_proposal_decision_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalMarkView sse_decode_proposal_mark_view(SseDeserializer deserializer);
+
+  @protected
+  ProposalMarkedChangeView sse_decode_proposal_marked_change_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalOutcomeView sse_decode_proposal_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalPageView sse_decode_proposal_page_view(SseDeserializer deserializer);
+
+  @protected
+  ProposalRectView sse_decode_proposal_rect_view(SseDeserializer deserializer);
+
+  @protected
+  ProposalSummaryView sse_decode_proposal_summary_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ProposalView sse_decode_proposal_view(SseDeserializer deserializer);
 
   @protected
   RecognitionView sse_decode_recognition_view(SseDeserializer deserializer);
@@ -1645,6 +1912,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_agent_event_view_Sse(
+    RustStreamSink<AgentEventView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_StreamSink_import_event_view_Sse(
     RustStreamSink<ImportEventView> self,
     SseSerializer serializer,
@@ -1657,11 +1930,44 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_accent_view(AccentView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_agent_activity_view(
+    AgentActivityView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_agent_event_kind_view(
+    AgentEventKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_agent_event_view(
+    AgentEventView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_agent_mode_view(AgentModeView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_agent_server_view(
+    AgentServerView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_agent_settings_view(
     AgentSettingsView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_agent_view(AgentView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_applied_changes_view(
+    AppliedChangesView self,
     SseSerializer serializer,
   );
 
@@ -1690,6 +1996,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_agent_activity_view(
+    AgentActivityView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_applied_changes_view(
+    AppliedChangesView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_body_kind_view(
     BodyKindView self,
     SseSerializer serializer,
@@ -1697,6 +2015,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_bridge_command_view(
+    BridgeCommandView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_bridge_error(
@@ -1828,6 +2152,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_proposal_page_view(
+    ProposalPageView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_proposal_view(
+    ProposalView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_section_info_view(
     SectionInfoView self,
     SseSerializer serializer,
@@ -1878,6 +2214,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_value_kind_view(
     ValueKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_bridge_command_view(
+    BridgeCommandView self,
     SseSerializer serializer,
   );
 
@@ -2140,6 +2482,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_agent_activity_view(
+    List<AgentActivityView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_agent_view(
+    List<AgentView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_column_view(
     List<ColumnView> self,
     SseSerializer serializer,
@@ -2226,6 +2580,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_proposal_change_view(
+    List<ProposalChangeView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_proposal_marked_change_view(
+    List<ProposalMarkedChangeView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_proposal_rect_view(
+    List<ProposalRectView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_proposal_summary_view(
+    List<ProposalSummaryView> self,
     SseSerializer serializer,
   );
 
@@ -2320,6 +2698,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_agent_activity_view(
+    AgentActivityView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_applied_changes_view(
+    AppliedChangesView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_body_kind_view(
     BodyKindView? self,
     SseSerializer serializer,
@@ -2327,6 +2717,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_bridge_command_view(
+    BridgeCommandView? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_bridge_error(
@@ -2440,6 +2836,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_proposal_page_view(
+    ProposalPageView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_proposal_view(
+    ProposalView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_section_info_view(
     SectionInfoView? self,
     SseSerializer serializer,
@@ -2525,6 +2933,63 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     PhoneRegionView self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_proposal_change_kind_view(
+    ProposalChangeKindView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_change_view(
+    ProposalChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_decision_view(
+    ProposalDecisionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_mark_view(
+    ProposalMarkView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_marked_change_view(
+    ProposalMarkedChangeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_outcome_view(
+    ProposalOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_page_view(
+    ProposalPageView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_rect_view(
+    ProposalRectView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_summary_view(
+    ProposalSummaryView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_proposal_view(ProposalView self, SseSerializer serializer);
 
   @protected
   void sse_encode_recognition_view(
