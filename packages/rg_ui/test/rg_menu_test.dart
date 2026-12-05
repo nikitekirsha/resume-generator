@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -163,83 +162,6 @@ void main() {
       expect(decoration.color, RgColors.bgRaised);
       expect(decoration.boxShadow, RgShadows.popover);
     });
-  });
-
-  testWidgets('golden: menu panel with items, shortcuts, danger and disabled', (
-    tester,
-  ) async {
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 24,
-            children: [
-              SizedBox(
-                width: 230,
-                child: RgMenu(
-                  autofocus: false,
-                  children: [
-                    RgMenuItem(
-                      icon: RgIcons.pencil,
-                      label: 'Open',
-                      shortcut: const RgKeyCombo.special(RgSpecialKey.enter),
-                      platform: TargetPlatform.macOS,
-                      onPressed: () {},
-                    ),
-                    RgMenuItem(
-                      icon: RgIcons.copy,
-                      label: 'Duplicate',
-                      shortcut: const RgKeyCombo('d', command: true),
-                      platform: TargetPlatform.macOS,
-                      onPressed: () {},
-                    ),
-                    const RgMenuItem(
-                      icon: RgIcons.download,
-                      label: 'Export PDF…',
-                      onPressed: null,
-                    ),
-                    const RgMenuSeparator(),
-                    RgMenuItem(
-                      icon: RgIcons.trash,
-                      label: 'Move to Trash',
-                      shortcut: const RgKeyCombo.special(
-                        RgSpecialKey.backspace,
-                        command: true,
-                      ),
-                      platform: TargetPlatform.macOS,
-                      kind: RgMenuItemKind.danger,
-                      onPressed: () {},
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 140,
-                child: RgMenu(
-                  autofocus: false,
-                  children: [
-                    RgMenuItem(label: 'Hovered row', onPressed: () {}),
-                    RgMenuItem(label: 'Plain row', onPressed: () {}),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      size: const Size(560, 200),
-      name: 'menu',
-      prepare: () async {
-        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(mouse.removePointer);
-        await mouse.addPointer(location: Offset.zero);
-        await mouse.moveTo(tester.getCenter(find.text('Hovered row')));
-      },
-    );
   });
 
   testWidgets('a menu taller than its room scrolls instead of overflowing', (

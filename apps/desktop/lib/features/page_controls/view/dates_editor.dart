@@ -8,7 +8,7 @@ import 'package:rg_ui/rg_ui.dart';
 import '../model/date_text.dart';
 
 /// One end of the dates of an entry, edited where it is printed: the text of that end becomes a
-/// field on the page ("Mar 2021", "Present") and the month grid of the design's date picker
+/// field on the page ("Mar 2021", "Present") and the month grid of the date picker
 /// opens below it. What is typed ("mar 21", "3/2021", "now") goes to the core on every key; text
 /// that is not a date stays a draft ("Unsaved changes") and the reason shows under the field.
 class DatesEditor extends ConsumerStatefulWidget {

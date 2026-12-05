@@ -17,7 +17,7 @@ fn workspace() -> PathBuf {
 }
 
 /// The PDF variants every extractor is required to read correctly. The letter-spaced variant uses
-/// the design's maximum of 0.08 em, which `pdfminer.six` still reads as whole words.
+/// the themes' maximum of 0.08 em, which `pdfminer.six` still reads as whole words.
 fn variants() -> Vec<(&'static str, Features)> {
     let off = Features::default();
     vec![

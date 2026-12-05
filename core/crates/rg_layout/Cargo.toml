@@ -17,8 +17,6 @@ rg_theme = { path = "../rg_theme" }
 [dev-dependencies]
 pretty_assertions.workspace = true
 rg_model = { path = "../rg_model", features = ["fixtures"] }
-rg_raster = { path = "../rg_raster" }
-tiny-skia.workspace = true
 
 [lints]
 workspace = true

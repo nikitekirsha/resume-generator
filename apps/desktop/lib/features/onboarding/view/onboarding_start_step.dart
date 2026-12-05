@@ -11,13 +11,13 @@ class OnboardingStartStep extends ConsumerWidget {
   /// Creates the step.
   const OnboardingStartStep({super.key});
 
-  /// Share of the width the left half takes in the design (440 of 958).
+  /// Share of the width the left half takes (440 of 958).
   static const int _leftFlex = 440;
 
-  /// Share of the width the right half takes in the design (518 of 958).
+  /// Share of the width the right half takes (518 of 958).
   static const int _rightFlex = 518;
 
-  /// Widths of the text on the left and of the choices on the right in the design's window; in
+  /// Widths of the text on the left and of the choices on the right in the smallest window; in
   /// a larger window they stay this wide, centred in their halves.
   static const double _welcomeWidth = 344;
   static const double _choicesWidth = 437;

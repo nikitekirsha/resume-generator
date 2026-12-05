@@ -31,7 +31,7 @@ Future<(ProviderContainer, FakeResumeCore)> _open(
 }
 
 void main() {
-  testWidgets('the pane shows the texts of the design', (tester) async {
+  testWidgets('the pane shows its texts', (tester) async {
     await _open(tester);
     for (final text in [
       'Agents',

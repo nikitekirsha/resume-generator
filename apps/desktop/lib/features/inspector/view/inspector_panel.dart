@@ -18,7 +18,7 @@ class InspectorPanel extends ConsumerWidget {
   /// The open resume.
   final EditorState editor;
 
-  /// Width from the design (`Inspector`).
+  /// Width of the inspector.
   static const double width = 288;
 
   @override

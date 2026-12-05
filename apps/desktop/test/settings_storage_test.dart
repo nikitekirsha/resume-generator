@@ -43,32 +43,31 @@ Future<void> _press(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets(
-    'the pane shows the design texts and the numbers of the library',
-    (tester) async {
-      await _pump(tester, FakeResumeCore(), FakeSettingsPicker());
-      for (final text in [
-        'Where your resumes are saved',
-        'Reveal',
-        'Change…',
-        'Backups',
-        'Back up automatically',
-        'A copy of everything, as a ZIP, in the folder below.',
-        'How often',
-        'Keep',
-        'Back up now',
-        'Restore from backup…',
-        'Version history',
-        'Snapshots before exports, agent edits and restores. Kept for 90 days.',
-        'Clear history…',
-        '3 resumes · 7 versions · 41 MB · 126 history snapshots. '
-            'Plain JSON files plus photos, readable without this app.',
-      ]) {
-        expect(find.text(text), findsOneWidget, reason: text);
-      }
-      await closeApp(tester);
-    },
-  );
+  testWidgets('the pane shows its texts and the numbers of the library', (
+    tester,
+  ) async {
+    await _pump(tester, FakeResumeCore(), FakeSettingsPicker());
+    for (final text in [
+      'Where your resumes are saved',
+      'Reveal',
+      'Change…',
+      'Backups',
+      'Back up automatically',
+      'A copy of everything, as a ZIP, in the folder below.',
+      'How often',
+      'Keep',
+      'Back up now',
+      'Restore from backup…',
+      'Version history',
+      'Snapshots before exports, agent edits and restores. Kept for 90 days.',
+      'Clear history…',
+      '3 resumes · 7 versions · 41 MB · 126 history snapshots. '
+          'Plain JSON files plus photos, readable without this app.',
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    await closeApp(tester);
+  });
 
   testWidgets('Reveal shows the data folder in the file manager', (
     tester,

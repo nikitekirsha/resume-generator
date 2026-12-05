@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../tokens/colors.g.dart';
 
-/// Sets the tone of the [RgIcon]s below it, like the design's Icon variable
+/// Sets the tone of the [RgIcon]s below it, like an icon color variable
 /// modes.
 ///
 /// Components wrap their content in an [RgIconTheme] so that icons follow the

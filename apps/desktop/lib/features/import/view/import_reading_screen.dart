@@ -10,7 +10,7 @@ class ImportReadingScreen extends ConsumerWidget {
   /// The reading screen for [stage].
   const ImportReadingScreen({required this.stage, super.key});
 
-  /// Width of the progress bar from the design.
+  /// Width of the progress bar.
   static const double barWidth = 320;
 
   /// What is being read and how far it is.

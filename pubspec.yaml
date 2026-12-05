@@ -10,4 +10,3 @@ workspace:
   - packages/rg_ui
   - apps/desktop
   - apps/desktop/rust_builder
-  - apps/gallery

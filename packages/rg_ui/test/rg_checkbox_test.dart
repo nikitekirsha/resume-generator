@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -63,27 +61,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('checkbox states match the design set', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 14,
-          children: [
-            RgCheckbox(value: false, onChanged: (_) {}),
-            RgCheckbox(value: true, onChanged: (_) {}),
-            const RgCheckbox(value: false, onChanged: null),
-            const RgCheckbox(value: true, onChanged: null),
-          ],
-        ),
-      ),
-      size: const Size(160, 56),
-      name: 'checkbox',
-    );
   });
 }

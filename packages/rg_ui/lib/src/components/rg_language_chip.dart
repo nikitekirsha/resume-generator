@@ -13,7 +13,7 @@ import '../tokens/text_styles.dart';
 /// A chip showing a language code with a chevron, which opens a language
 /// choice.
 ///
-/// The design has a single state. Hover and pressed add the `bg/hover` and
+/// The chip has a single state. Hover and pressed add the `bg/hover` and
 /// `bg/pressed` fills with a primary-tone code; disabled (null [onPressed])
 /// uses `border/subtle` and disabled tones.
 class RgLanguageChip extends StatelessWidget {

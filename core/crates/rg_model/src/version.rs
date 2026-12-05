@@ -19,7 +19,7 @@ pub enum ThemeRef {
     Custom(serde_json::Value),
 }
 
-/// Named accent colors of the design.
+/// Named accent colors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AccentName {

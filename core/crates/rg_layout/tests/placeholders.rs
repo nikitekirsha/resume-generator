@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{design_resume, options, resolved};
+use common::{options, resolved, sample_resume};
 use rg_layout::{Layout, LayoutOptions, Layouter};
 use rg_model::resolve::{ResolvedBody, ResolvedResume};
 use rg_model::{DateRange, FieldKind, NodeId, PageSize, SectionKind};
@@ -52,10 +52,10 @@ fn hint_of_field(document: &Document, node: &NodeId, kind: FieldKind) -> Option<
         .map(|(text, _)| text.to_owned())
 }
 
-/// The design resume with the name, headline and contacts emptied, and the first entry of each
+/// The sample resume with the name, headline and contacts emptied, and the first entry of each
 /// kind of section stripped of its texts and dates.
 fn emptied() -> ResolvedResume {
-    let mut resolved = resolved(&design_resume(), "en");
+    let mut resolved = resolved(&sample_resume(), "en");
     resolved.header.name.text.clear();
     resolved.header.headline.text.clear();
     resolved.contacts.clear();

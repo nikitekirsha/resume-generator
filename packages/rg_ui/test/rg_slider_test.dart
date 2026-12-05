@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/overlay_app.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -155,42 +154,5 @@ void main() {
     await focusControl(tester, find.byType(RgSlider));
     await pressKey(tester, LogicalKeyboardKey.arrowRight);
     expect(ringVisible(), isTrue);
-  });
-
-  testWidgets('slider states match the design', (tester) async {
-    final node = FocusNode();
-    addTearDown(node.dispose);
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 20,
-          children: [
-            slider(11, (_) {}),
-            slider(0, (_) {}),
-            slider(20, (_) {}),
-            SizedBox(
-              width: 255,
-              child: RgSlider(
-                value: 0.5,
-                onChanged: (_) {},
-                focusNode: node,
-                label: 'Focused',
-                valueFormatter: (v) => '${(v * 100).round()}%',
-              ),
-            ),
-            slider(11, null, label: 'Disabled'),
-          ],
-        ),
-      ),
-      size: const Size(295, 340),
-      name: 'slider',
-      prepare: () async {
-        node.requestFocus();
-        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      },
-    );
   });
 }

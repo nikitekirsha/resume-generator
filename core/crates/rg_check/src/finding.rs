@@ -27,12 +27,12 @@ pub enum Severity {
 }
 
 /// Every rule of the screening check, in the order findings are listed. Each rule's reason is
-/// stated on its variant; "research" refers to `docs/research/ats-screening.md`.
+/// stated on its variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Rule {
-    /// Error: the header has no name. Every parser and every reader looks for the name first
-    /// (research: name present, first line).
+    /// Error: the header has no name. Every parser and every reader looks for the name first,
+    /// on the first line.
     NoName,
     /// Error: the version shows no section; the PDF would be empty.
     NoSections,
@@ -45,8 +45,7 @@ pub enum Rule {
 
     /// Hint: no email among the contacts. Parsers file contacts by email first.
     NoEmail,
-    /// Hint: a phone number without a country code. Research: phone with country code; a number
-    /// without one is ambiguous to a recruiter abroad and to form validators.
+    /// Hint: a phone number without a country code. A number without one is ambiguous to a recruiter abroad and to form validators.
     PhoneWithoutCountryCode,
     /// Hint: no `LinkedIn` link. Recruiters look for it; it is soft because it is not required.
     NoLinkedIn,
@@ -58,11 +57,11 @@ pub enum Rule {
     /// Hint: skills that no bullet, description or summary mentions. Skills with no evidence are
     /// what keyword stuffing looks like, and what an interviewer asks about first.
     SkillsOnlyInSkills,
-    /// Hint: an experience entry without a complete date range. Research: every job has a
-    /// complete date range; parsers build the timeline from it.
+    /// Hint: an experience entry without a complete date range. Parsers build the timeline
+    /// from the date ranges.
     MissingDates,
-    /// Hint: a section mixes dates with months and dates with years only. Research: consistent
-    /// format across entries.
+    /// Hint: a section mixes dates with months and dates with years only, which
+    /// reads as careless.
     InconsistentDateFormats,
     /// Hint: entries are not in reverse chronological order, which is what readers and parsers
     /// expect.
@@ -81,14 +80,14 @@ pub enum Rule {
     /// Hint: text wider than its line (a long link, an unbroken word). Added by
     /// [`check_layout`](crate::check_layout).
     OverflowingText,
-    /// Hint: a photo is shown. Research: no photo by default; many screening systems ignore it
+    /// Hint: a photo is shown. Many screening systems ignore it
     /// and some employers prefer none.
     PhotoShown,
     /// Hint: bullets longer than 240 characters (about three lines) are skimmed, not read.
     LongBullets,
 
     /// Pass: text is real text in a single column. Always true: every theme has one column and
-    /// the PDF writer embeds text with a text map (research: text layer, single column).
+    /// the PDF writer embeds text with a text map.
     SelectableText,
     /// Pass: at least one contact was found. Lists what was found.
     ContactsFound,

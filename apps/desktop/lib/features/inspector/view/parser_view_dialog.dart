@@ -16,7 +16,7 @@ Future<void> showParserView(
   (_) => ParserViewDialog(text: text, words: words, toaster: toaster),
 );
 
-/// The dialog "What a parser receives", from the design's "Dialog / What a parser receives".
+/// The dialog "What a parser receives".
 class ParserViewDialog extends ConsumerStatefulWidget {
   /// Creates the dialog for [text], a version of [words] words.
   const ParserViewDialog({
@@ -26,10 +26,10 @@ class ParserViewDialog extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// Width from the design.
+  /// Width of the dialog.
   static const double width = 640;
 
-  /// Height of the text view from the design.
+  /// Height of the text view.
   static const double textHeight = 280;
 
   /// The plain text.

@@ -28,10 +28,10 @@ class VersionHistoryDialog extends ConsumerStatefulWidget {
   /// [toaster] shows what a restore did.
   const VersionHistoryDialog({this.now, this.toaster, super.key});
 
-  /// Width from the design.
+  /// Width of the dialog.
   static const double width = 780;
 
-  /// Height from the design.
+  /// Height of the dialog.
   static const double height = 440;
 
   /// Width of the list of states.

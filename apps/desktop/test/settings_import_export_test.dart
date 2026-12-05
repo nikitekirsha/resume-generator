@@ -30,7 +30,7 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
-  testWidgets('the pane shows the design texts', (tester) async {
+  testWidgets('the pane shows its texts', (tester) async {
     await _pump(tester, FakeResumeCore(), FakeSettingsPicker());
     for (final text in [
       'How resumes come in and how PDFs go out.',

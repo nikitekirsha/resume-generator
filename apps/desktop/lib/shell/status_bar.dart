@@ -13,7 +13,7 @@ class StatusBar extends ConsumerWidget {
   /// Creates the status bar.
   const StatusBar({super.key});
 
-  /// Height from the design (`Status bar`).
+  /// Height of the status bar.
   static const double height = 26;
 
   @override

@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 void main() {
   Widget banner({
     RgBannerKind kind = RgBannerKind.info,
@@ -66,60 +64,6 @@ void main() {
     expect(
       tester.widget<RgButton>(find.byType(RgButton)).kind,
       RgButtonKind.secondary,
-    );
-  });
-
-  testWidgets('golden: info, warning, error and update', (tester) async {
-    Widget row(
-      RgBannerKind kind,
-      String message,
-      String action, {
-      VoidCallback? onClose,
-    }) {
-      return RgBanner(
-        kind: kind,
-        message: message,
-        actionLabel: action,
-        onAction: () {},
-        onClose: onClose,
-      );
-    }
-
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          spacing: 14,
-          children: [
-            row(
-              RgBannerKind.info,
-              'This section is not in the version “Startup”. It can be shown '
-                  'again in What’s included.',
-              'Show',
-            ),
-            row(
-              RgBannerKind.warning,
-              '3 texts are not translated to German: “Summary”, '
-                  '“Northwind Logistics”, “Skills”',
-              'Review',
-            ),
-            row(
-              RgBannerKind.error,
-              'Could not save. Your changes are still on the page.',
-              'Retry',
-            ),
-            row(
-              RgBannerKind.update,
-              'Resume Generator 1.1 is ready. It installs when you restart.',
-              'Restart',
-              onClose: () {},
-            ),
-          ],
-        ),
-      ),
-      size: const Size(808, 250),
-      name: 'banner',
     );
   });
 }

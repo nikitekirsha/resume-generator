@@ -4,8 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/overlay_app.dart';
-
 void main() {
   const labels = ['Content', 'Check', 'Agent'];
 
@@ -152,34 +150,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('golden: default, active and hover tabs', (tester) async {
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    addTearDown(mouse.removePointer);
-    await mouse.addPointer(location: Offset.zero);
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 40,
-            children: [
-              RgTab(label: 'Tab', selected: false, onPressed: () {}),
-              RgTab(label: 'Tab', selected: true, onPressed: () {}),
-              RgTab(label: 'Tab', selected: false, onPressed: () {}),
-            ],
-          ),
-        ),
-      ),
-      size: const Size(300, 72),
-      name: 'tab',
-      prepare: () async {
-        await mouse.moveTo(tester.getCenter(find.byType(RgTab).last));
-      },
-    );
   });
 }

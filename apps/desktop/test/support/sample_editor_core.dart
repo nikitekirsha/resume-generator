@@ -3,9 +3,9 @@ import 'package:resume_generator/src/bridge/api/views.dart';
 import 'fake_resume_core.dart';
 import 'fixture_core.dart';
 
-/// The sample resume as the design's editor frames show it: the recorded page of the sample, the
-/// design's outline rows, versions and scores.
-FakeResumeCore designEditorCore() {
+/// The sample resume in the editor: the recorded page of the sample, its outline rows, versions
+/// and scores.
+FakeResumeCore sampleEditorCore() {
   final core = fixtureCore();
   core.session
     ..status = const StatusBarView(

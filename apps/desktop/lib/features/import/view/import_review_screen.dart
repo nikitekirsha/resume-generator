@@ -17,7 +17,7 @@ class ImportReviewScreen extends ConsumerWidget {
   /// The review of [stage].
   const ImportReviewScreen({required this.stage, super.key});
 
-  /// Width of the original's column from the design (`Source`).
+  /// Width of the original's column.
   static const double sourceWidth = 600;
 
   static const EdgeInsets _parsedPadding = EdgeInsets.fromLTRB(32, 24, 32, 0);

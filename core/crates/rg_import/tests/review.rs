@@ -1,4 +1,4 @@
-//! The behavior shown in the design's import screens: the paste counter, the review with its
+//! The import review: the paste counter, the review with its
 //! doubts, and what happens when a doubt is settled.
 
 mod common;

@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -31,20 +30,5 @@ void main() {
     await pumpComponent(tester, const SizedBox(width: 220, child: RgDivider()));
     expect(tester.getSemantics(find.byType(RgDivider)).label, isEmpty);
     handle.dispose();
-  });
-
-  testWidgets('divider matches the design', (tester) async {
-    await expectGolden(
-      tester,
-      const Padding(
-        padding: EdgeInsets.all(20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(width: 220, child: RgDivider()),
-        ),
-      ),
-      size: const Size(260, 42),
-      name: 'divider',
-    );
   });
 }

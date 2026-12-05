@@ -5,7 +5,7 @@ import '../tokens/colors.g.dart';
 
 /// The round mark of a radio: a ring that thickens to a 4 px accent ring when
 /// selected. Shared by `RgRadio` and `RgRadioCard`, which differ in size,
-/// border width and fill in the design.
+/// border width and fill.
 ///
 /// Not exported.
 class RadioIndicator extends StatelessWidget {

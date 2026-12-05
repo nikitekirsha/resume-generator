@@ -183,7 +183,7 @@ class _Swatch extends StatelessWidget {
   }
 }
 
-/// A 1 px circle outline inside its box, drawn with the design's dash
+/// A 1 px circle outline inside its box, drawn with a fixed dash
 /// pattern (3 px dash, 2 px gap).
 class _DashedCirclePainter extends CustomPainter {
   const _DashedCirclePainter(this.color);

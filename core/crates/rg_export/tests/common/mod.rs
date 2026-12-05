@@ -5,7 +5,7 @@
 //! ligature glyphs. `rg_layout` is not involved.
 
 // Each test crate uses a different part of these helpers; the fixture is one long literal scene
-// and the flags mirror the design features it switches.
+// and the flags mirror the theme features it switches.
 #![allow(
     dead_code,
     clippy::too_many_lines,
@@ -230,10 +230,10 @@ impl Expected {
     }
 }
 
-/// The design features that put text extraction at risk. Each one is off in the plain baseline.
+/// The theme features that put text extraction at risk. Each one is off in the plain baseline.
 #[derive(Clone, Copy, Default)]
 pub struct Features {
-    /// Headings are uppercase with 0.08 em of letter spacing, the design's maximum.
+    /// Headings are uppercase with 0.08 em of letter spacing, the themes' maximum.
     pub letter_spaced_headings: bool,
     /// The contacts share one line, separated by a decorative "  ·  " run.
     pub separated_contacts: bool,

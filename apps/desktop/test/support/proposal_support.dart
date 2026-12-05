@@ -1,17 +1,17 @@
 import 'package:resume_generator/src/bridge/api/agents.dart';
 
-import 'design_core.dart';
+import 'sample_editor_core.dart';
 import 'fake_agents.dart';
 import 'fake_resume_core.dart';
 import 'fixture_core.dart';
 
-/// Where the design puts the added block of its review: the title of the Northwind entry.
+/// Where the sample proposal adds a block: the title of the Northwind entry.
 ProposalRectView get addedRect => fakeRect(36, 190.5, 523.5, 15);
 
-/// Where the design puts the removed block: the first bullet below it.
+/// Where the sample proposal removes a block: the first bullet below it.
 ProposalRectView get removedRect => fakeRect(36, 219, 523.5, 15);
 
-/// The proposal of the design's review frame: six changes by Claude Code to "Senior", the first
+/// The sample proposal: six changes by Claude Code to "Senior", the first
 /// an edit marked at the Northwind entry, the second a removal, the rest without a block on the
 /// page.
 ProposalPageView designProposal({
@@ -87,9 +87,9 @@ ProposalPageView designProposal({
   );
 }
 
-/// The design's editor on the fake core with the design's proposal pending for its resume.
+/// The sample editor on the fake core with the sample proposal pending for its resume.
 FakeResumeCore proposalCore({ProposalPageView? proposal}) {
-  final core = designEditorCore();
+  final core = sampleEditorCore();
   core.library.proposals['resume000001'] = proposal ?? designProposal();
   return core;
 }

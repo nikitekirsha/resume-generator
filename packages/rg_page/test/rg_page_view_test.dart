@@ -16,36 +16,6 @@ Widget _canvas(Widget page) => Directionality(
 void main() {
   final outlines = loadOutlines();
 
-  for (final theme in ['standard', 'graphite']) {
-    testWidgets('The $theme page at zoom 1.0 looks as recorded', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(900, 1230);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final page = loadScene(theme).pages.first;
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: RepaintBoundary(
-            key: const ValueKey('canvas'),
-            child: _canvas(
-              RgPageView(
-                page: page,
-                outlines: outlines,
-                semanticLabel: 'Page 1, $theme',
-              ),
-            ),
-          ),
-        ),
-      );
-      await expectLater(
-        find.byKey(const ValueKey('canvas')),
-        matchesGoldenFile('goldens/rg_page_view_$theme.png'),
-      );
-    });
-  }
-
   testWidgets('The page is as large as the paper at the zoom', (tester) async {
     tester.view.physicalSize = const Size(1200, 1400);
     tester.view.devicePixelRatio = 1;

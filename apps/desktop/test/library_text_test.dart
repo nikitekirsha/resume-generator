@@ -78,7 +78,7 @@ void main() {
   });
 
   group('the paste box counter', () {
-    test('reads like the design', () {
+    test('reads as the cards say it', () {
       expect(
         recognitionText(const RecognitionView(words: 70, sections: 2, jobs: 2)),
         '70 words · 2 sections and 2 jobs recognized so far',

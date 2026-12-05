@@ -16,7 +16,7 @@ class FillFormScreen extends ConsumerWidget {
   /// The screen for [chrome].
   const FillFormScreen({this.chrome = WindowChrome.system, super.key});
 
-  /// The size of the window, from the design.
+  /// The size of the window.
   static const Size windowSize = Size(400, 760);
 
   /// Who draws the window's controls.
@@ -72,7 +72,7 @@ class _Content extends ConsumerWidget {
       'Click a value to copy it, then paste into the application form. '
       'Nothing leaves this Mac.';
 
-  /// Line height of the hint, from the design.
+  /// Line height of the hint.
   static const double _hintHeight = 1.45;
 
   @override

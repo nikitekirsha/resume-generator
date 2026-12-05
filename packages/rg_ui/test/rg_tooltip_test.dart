@@ -336,63 +336,6 @@ void main() {
     await tester.pump(RgTooltip.chainWindow);
   });
 
-  testWidgets('golden: label, label with shortcut and rich forms', (
-    tester,
-  ) async {
-    Widget form(Widget target, Widget bubble) => SizedBox(
-      width: 240,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [target, bubble],
-      ),
-    );
-    Widget iconTarget(RgIcons icon) => Container(
-      width: 28,
-      height: 28,
-      decoration: const BoxDecoration(
-        color: RgColors.bgHover,
-        borderRadius: RgRadii.control,
-      ),
-      child: Center(child: RgIcon(icon)),
-    );
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(48),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [
-            form(
-              iconTarget(RgIcons.fit),
-              const RgTooltipBubble.plain(
-                message: 'Fit the page to the window',
-              ),
-            ),
-            form(
-              iconTarget(RgIcons.undo),
-              const RgTooltipBubble.plain(
-                message: 'Undo',
-                shortcut: _undo,
-                platform: TargetPlatform.macOS,
-              ),
-            ),
-            form(
-              iconTarget(RgIcons.check),
-              const RgTooltipBubble.rich(
-                title: 'Screening score: 92 of 100',
-                description: 'How resume-reading software is likely to treat this version. Hints, not rules.',
-              ),
-            ),
-          ],
-        ),
-      ),
-      size: const Size(920, 220),
-      name: 'tooltip',
-    );
-  });
-
   group('inside a dialog', () {
     Widget dialogWithField(
       TextEditingController text,

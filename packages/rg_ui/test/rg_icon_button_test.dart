@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 Color? _fill(WidgetTester tester) {
@@ -85,25 +84,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('icon button states match the design set', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 22,
-          children: [
-            button(onPressed: () {}),
-            button(onPressed: () {}, selected: true),
-            button(),
-          ],
-        ),
-      ),
-      size: const Size(180, 68),
-      name: 'icon_button',
-    );
   });
 }

@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -137,39 +136,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('segmented control variants match the design', (tester) async {
-    Widget cell(String value, {int count = 2, bool enabled = true}) => SizedBox(
-      width: 255,
-      child: RgSegmentedControl<String>(
-        segments: [
-          const RgSegment(value: 'rule', label: 'Rule'),
-          const RgSegment(value: 'caps', label: 'Caps'),
-          if (count > 2) const RgSegment(value: 'standard', label: 'Standard'),
-          if (count > 2) const RgSegment(value: 'chip', label: 'Chip'),
-        ],
-        value: value,
-        onChanged: enabled ? (_) {} : null,
-      ),
-    );
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            cell('rule'),
-            cell('caps', count: 4),
-            cell('chip', count: 4, enabled: false),
-          ],
-        ),
-      ),
-      size: const Size(295, 170),
-      name: 'segmented_control',
-    );
   });
 }

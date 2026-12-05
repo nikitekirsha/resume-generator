@@ -35,7 +35,7 @@ class RgTooltipBubble extends StatelessWidget {
   /// Corner radius of the plain forms; the rich form uses [RgRadii.control].
   static const double plainRadius = 5;
 
-  /// Height of the plain form without its 1 px border: 24 px in the design.
+  /// Height of the plain form without its 1 px border.
   static const double plainMinInnerHeight = 22;
 
   /// The message.

@@ -32,7 +32,7 @@ class TitleBar extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// Height from the design (`Title bar`).
+  /// Height of the title bar.
   static const double height = WindowTitleBar.height;
 
   /// Where the content starts on macOS, to the right of the traffic lights.

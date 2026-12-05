@@ -1,6 +1,3 @@
-# Local design workspace (exported from the design file, never versioned)
-/design/
-
 # Development data of the desktop app in debug builds (see apps/desktop)
 /.devdata/
 

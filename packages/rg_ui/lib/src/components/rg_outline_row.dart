@@ -31,7 +31,7 @@ class RgOutlineRow extends StatefulWidget {
     super.key,
   });
 
-  /// Corner radius of the row; the design uses 5 px.
+  /// Corner radius of the row.
   static const double radius = 5;
 
   /// The section icon.

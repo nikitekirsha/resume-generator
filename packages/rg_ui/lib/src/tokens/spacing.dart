@@ -1,4 +1,4 @@
-/// Spacing scale and control sizes of the design system (4 px grid).
+/// Spacing scale and control sizes of the interface (4 px grid).
 abstract final class RgSpacing {
   RgSpacing._();
 

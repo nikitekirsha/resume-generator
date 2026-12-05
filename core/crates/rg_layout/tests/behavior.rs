@@ -12,7 +12,7 @@ mod common;
 
 use std::collections::BTreeSet;
 
-use common::{design_resume, lay_out, options, resolved, themes};
+use common::{lay_out, options, resolved, sample_resume, themes};
 use rg_layout::{Language, LayoutOptions, Layouter};
 use rg_model::resolve::{ResolvedBody, ResolvedSection};
 use rg_model::{PageSize, ResolvedResume, SectionKind};
@@ -56,7 +56,7 @@ fn long_resume() -> ResolvedResume {
 
 /// The same with text blocks of `text_repeat` copies of the summary.
 fn long_resume_with_text(text_repeat: usize) -> ResolvedResume {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     let experience = resolved
         .sections
@@ -89,7 +89,7 @@ fn long_resume_with_text(text_repeat: usize) -> ResolvedResume {
 
 #[test]
 fn contacts_wrap_only_between_contacts_and_a_separator_stays_at_the_end_of_a_line() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut theme = standard().clone();
     // A content width of about 190 pt: no two long contacts fit one line.
@@ -251,9 +251,9 @@ fn body_size(document: &Document) -> f32 {
         .unwrap()
 }
 
-/// The design resume with `jobs` experience entries (the three jobs repeated).
+/// The sample resume with `jobs` experience entries (the three jobs repeated).
 fn resume_with_jobs(jobs: usize) -> ResolvedResume {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     let experience = resolved
         .sections
@@ -324,7 +324,7 @@ fn content_that_cannot_fit_returns_the_smallest_layout_and_reports_it() {
 
 #[test]
 fn content_that_fits_is_not_changed_by_fit_to_one_page() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     let plain = layouter.layout(&resolved, standard(), PageSize::A4, &options("en"));
@@ -339,7 +339,7 @@ fn content_that_fits_is_not_changed_by_fit_to_one_page() {
 
 #[test]
 fn the_center_of_every_glyph_maps_back_to_the_start_of_its_cluster() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     let mut checked = 0;
@@ -386,7 +386,7 @@ fn the_center_of_every_glyph_maps_back_to_the_start_of_its_cluster() {
 
 #[test]
 fn cyrillic_text_in_the_classic_theme_is_set_in_pt_serif_and_latin_text_stays_in_gelasio() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     resolved.header.headline.text = "Старший инженер данных".to_owned();
     let theme = builtin_by_id("classic").unwrap();
@@ -411,7 +411,7 @@ fn cyrillic_text_in_the_classic_theme_is_set_in_pt_serif_and_latin_text_stays_in
 
 #[test]
 fn contacts_and_entry_links_are_link_areas_with_mailto_tel_and_https_targets() {
-    let resume = design_resume();
+    let resume = sample_resume();
     // "Platform · Stripe" shows the project with a link.
     let platform = resume.versions[1].id.clone();
     let resolved = rg_model::resolve(&resume, &platform, &rg_model::LangTag::parse("en").unwrap());
@@ -446,7 +446,7 @@ fn contacts_and_entry_links_are_link_areas_with_mailto_tel_and_https_targets() {
 
 #[test]
 fn default_section_titles_and_dates_are_generated_text_in_the_layout_language() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     for section in &mut resolved.sections {
         section.title = None;
@@ -491,7 +491,7 @@ fn default_section_titles_and_dates_are_generated_text_in_the_layout_language() 
 
 #[test]
 fn a_case_transform_keeps_the_source_range_of_the_text_it_changes() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let ruled = builtin_by_id("ruled").unwrap();
     let laid = Layouter::new().layout(&resolved, ruled, PageSize::A4, &options("en"));
@@ -505,7 +505,7 @@ fn a_case_transform_keeps_the_source_range_of_the_text_it_changes() {
 
 #[test]
 fn every_decoration_is_an_artifact_and_content_nodes_hold_only_text_and_links() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     for theme in themes() {
@@ -537,7 +537,7 @@ fn every_decoration_is_an_artifact_and_content_nodes_hold_only_text_and_links() 
 
 #[test]
 fn bullets_are_labels_with_the_theme_glyph_in_front_of_an_indented_body() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let theme = standard();
     let laid = Layouter::new().layout(&resolved, theme, PageSize::A4, &options("en"));
@@ -557,7 +557,7 @@ fn bullets_are_labels_with_the_theme_glyph_in_front_of_an_indented_body() {
 
 #[test]
 fn the_mono_theme_draws_its_dashed_header_rule_as_one_dashed_line_in_an_artifact() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let theme = builtin_by_id("mono").unwrap();
     let laid = Layouter::new().layout(&resolved, theme, PageSize::A4, &options("en"));
@@ -589,7 +589,7 @@ fn the_mono_theme_draws_its_dashed_header_rule_as_one_dashed_line_in_an_artifact
 
 #[test]
 fn cards_and_timelines_are_drawn_as_a_rounded_fill_and_a_line_with_dots() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     let cards = lay_out(
@@ -630,7 +630,7 @@ fn cards_and_timelines_are_drawn_as_a_rounded_fill_and_a_line_with_dots() {
 
 #[test]
 fn a_word_wider_than_its_line_is_reported_as_an_overflowing_field() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     resolved.header.headline.text = "Supercalifragilisticexpialidocious".repeat(4);
     let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
@@ -640,13 +640,13 @@ fn a_word_wider_than_its_line_is_reported_as_an_overflowing_field() {
     );
 }
 
-/// Words of the design's resume as the status bar counts them (bullets and separators are not
+/// Words of the sample resume as the status bar counts them (bullets and separators are not
 /// words).
 const WORDS_IN_DESIGN_RESUME: usize = 195;
 
 #[test]
 fn the_report_counts_pages_and_the_words_of_the_content_but_not_of_decoration() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
     let text = common::reading_order(&laid.document);
@@ -658,7 +658,7 @@ fn the_report_counts_pages_and_the_words_of_the_content_but_not_of_decoration() 
 
 #[test]
 fn the_photo_flag_does_not_change_the_page_yet() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     let without = layouter.layout(&resolved, standard(), PageSize::A4, &options("en"));
@@ -679,7 +679,7 @@ fn the_photo_flag_does_not_change_the_page_yet() {
 #[test]
 #[ignore = "timing, meaningful only in release mode"]
 fn benchmark_laying_out_the_fixture() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     let _ = layouter.layout(&resolved, standard(), PageSize::A4, &options("en"));
@@ -706,7 +706,7 @@ fn child_kinds(node: &rg_scene::StructNode) -> Vec<String> {
 
 #[test]
 fn separators_sit_between_the_items_they_separate_in_every_theme_and_language() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut layouter = Layouter::new();
     for theme in themes() {
         for lang in ["en", "de"] {
@@ -752,7 +752,7 @@ fn separators_sit_between_the_items_they_separate_in_every_theme_and_language() 
 
 #[test]
 fn a_separator_is_drawn_between_the_runs_it_separates_on_the_line() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let laid = Layouter::new().layout(
         &resolved(&resume, "en"),
         standard(),
@@ -802,7 +802,7 @@ fn runs_of_field<'a>(document: &'a Document, field: &rg_model::FieldRef) -> Vec<
 
 #[test]
 fn an_empty_field_being_edited_keeps_a_line_with_an_empty_run_the_caret_can_use() {
-    let mut resolved = resolved(&design_resume(), "en");
+    let mut resolved = resolved(&sample_resume(), "en");
     let field = blank_first_bullet(&mut resolved);
     let mut layouter = Layouter::new();
     let plain = lay_out(&mut layouter, &resolved, standard(), PageSize::A4, "en");
@@ -830,7 +830,7 @@ fn an_empty_field_being_edited_keeps_a_line_with_an_empty_run_the_caret_can_use(
 
 #[test]
 fn the_field_being_edited_does_not_change_the_layout_of_fields_that_have_text() {
-    let resolved = resolved(&design_resume(), "en");
+    let resolved = resolved(&sample_resume(), "en");
     let mut layouter = Layouter::new();
     let plain = lay_out(&mut layouter, &resolved, standard(), PageSize::A4, "en");
     let field = resolved.header.name.field.clone();

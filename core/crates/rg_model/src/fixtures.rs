@@ -122,7 +122,7 @@ fn excluding(ids: &[&NodeId]) -> BTreeSet<NodeId> {
     ids.iter().map(|id| (*id).clone()).collect()
 }
 
-/// The sample resume of the design: Alex Morgan, a senior data engineer.
+/// The sample resume: Alex Morgan, a senior data engineer.
 ///
 /// Languages: English (primary) and German. In German three texts are missing: the summary, the
 /// organization of the Northwind entry and the title of the Skills section.

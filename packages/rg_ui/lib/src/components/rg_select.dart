@@ -16,7 +16,7 @@ import 'rg_menu.dart';
 import 'rg_menu_item.dart';
 import 'rg_select_option.dart';
 
-/// Space after the label and right padding of the control, 6 px in the design.
+/// Space after the label and right padding of the control.
 const double _trailingPadding = 6;
 
 /// A dropdown that picks one of [options].

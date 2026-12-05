@@ -31,7 +31,7 @@ pub enum Accent {
 }
 
 impl Accent {
-    /// The color of the accent. Swatch colors are those of the design's Accent control.
+    /// The color of the accent. Swatch colors are those of the Accent control.
     pub fn color(self) -> Color {
         match self {
             Self::Violet => Color::rgb(0x5B, 0x4B, 0xD1),
@@ -138,7 +138,7 @@ impl Theme {
     /// The theme with the accent applied.
     ///
     /// The theme lists in `tokens.accent_roles` which color tokens follow its accent: those that
-    /// equal the accent in the design (headline, headings, period, header bar, the accent itself)
+    /// equal the accent (headline, headings, period, header bar, the accent itself)
     /// and those that are a tint of it (rules, header and card fills). Each followed token becomes
     /// the new accent, mixed toward white by its tint; alpha is kept. Ink, muted text, contacts
     /// and the page never change. Applying an accent twice gives the same result as applying the
@@ -176,7 +176,7 @@ impl Theme {
     /// has to the built-in Standard theme for that token (for example body 11.7/12.4, section gap
     /// 10.5/15.5). Applied to Standard it therefore yields Compact's own numbers; applied to any
     /// other theme it gives the same relative tightening. Line heights, top and bottom margins and
-    /// small inner gaps do not change, as in the design.
+    /// small inner gaps do not change.
     pub fn with_density(&self, density: Density) -> Self {
         let Density::Compact = density else {
             return self.clone();

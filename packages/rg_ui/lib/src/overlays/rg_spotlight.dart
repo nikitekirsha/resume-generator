@@ -24,7 +24,7 @@ enum RgSpotlightSide {
 }
 
 /// A coach mark: the window dimmed except for one [target], which is outlined in the accent
-/// color, and a popover with an arrow that points at it (the design's interface tour).
+/// color, and a popover with an arrow that points at it.
 ///
 /// The widget fills the box it is given and works in that box's coordinates, so [target] is a
 /// rectangle relative to the spotlight itself. The popover takes the first of [sides] where it

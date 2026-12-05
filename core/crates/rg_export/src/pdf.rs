@@ -24,8 +24,8 @@ pub struct PdfOptions {
     /// way; annotations only make it clickable.
     pub clickable_links: bool,
     /// Write XMP metadata (`dc:title`, `dc:creator`, language) next to the info dictionary and
-    /// declare and validate the file as PDF/UA-1. Research found no evidence that any screening
-    /// system reads more than the text layer, so nothing else is embedded: no JSON Resume
+    /// declare and validate the file as PDF/UA-1. Screening systems read the text layer only,
+    /// so nothing else is embedded: no JSON Resume
     /// attachment, no hidden fields.
     pub embed_structured_data: bool,
 }

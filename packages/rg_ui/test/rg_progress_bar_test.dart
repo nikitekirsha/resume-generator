@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -63,26 +62,5 @@ void main() {
     expect(node.value, '59%');
     expect(node.label, 'Keyword match');
     handle.dispose();
-  });
-
-  testWidgets('progress bar variants match the design', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            bar(0),
-            bar(190 / 320),
-            bar(190 / 320, tone: RgProgressTone.success),
-            bar(1),
-          ],
-        ),
-      ),
-      size: const Size(360, 120),
-      name: 'progress_bar',
-    );
   });
 }

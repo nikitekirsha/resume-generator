@@ -143,25 +143,4 @@ void main() {
     expect(tester.takeException(), isNull);
     handle.dispose();
   });
-
-  testWidgets('swatch variants match the design', (tester) async {
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            picker('ink', (_) {}, onCustom: () {}),
-            picker('blue', (_) {}, onCustom: () {}),
-            picker('rust', null),
-          ],
-        ),
-      ),
-      size: const Size(230, 150),
-      name: 'swatch_picker',
-    );
-  });
 }

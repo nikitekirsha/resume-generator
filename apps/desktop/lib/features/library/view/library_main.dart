@@ -23,7 +23,7 @@ class LibraryMain extends ConsumerWidget {
     super.key,
   });
 
-  /// Padding from the design (`Main`).
+  /// Padding of the main area.
   static const EdgeInsets padding = EdgeInsets.fromLTRB(36, 28, 36, 28);
 
   /// Space between the header, the start strip and the grid.

@@ -91,7 +91,7 @@ class _RgMenuState extends State<RgMenu> {
 
   @override
   Widget build(BuildContext context) {
-    // Container adds the border width to the padding, as the design's
+    // Container adds the border width to the padding, as the menu's
     // inside stroke does.
     Widget panel = Container(
       padding: const EdgeInsets.all(RgMenu.padding),

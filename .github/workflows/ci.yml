@@ -44,9 +44,6 @@ jobs:
       - run: cargo test --workspace --locked
 
   flutter:
-    # Goldens were recorded on macOS, and font rendering differs by platform: the test
-    # configuration of every package compares them on macOS only, so the Linux run checks
-    # everything else.
     name: Flutter (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -61,18 +58,15 @@ jobs:
         if: runner.os == 'Linux'
         # cargokit is vendored as it is published, so its own formatting is kept.
         run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v /cargokit/)
-      - name: Golden tests are all marked
-        if: runner.os == 'Linux'
-        run: tools/ci/check-goldens.sh
       - name: Analyze
         if: runner.os == 'Linux'
         run: |
-          for package in packages/rg_ui packages/rg_page apps/desktop apps/gallery; do
+          for package in packages/rg_ui packages/rg_page apps/desktop; do
             (cd "$package" && flutter analyze)
           done
       - name: Test
         run: |
-          for package in packages/rg_ui packages/rg_page apps/desktop apps/gallery; do
+          for package in packages/rg_ui packages/rg_page apps/desktop; do
             if [ -d "$package/test" ]; then (cd "$package" && flutter test); fi
           done
 

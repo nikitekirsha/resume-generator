@@ -1,6 +1,6 @@
 import 'package:flutter/painting.dart';
 
-/// Corner radii of the design system.
+/// Corner radii of the interface.
 abstract final class RgRadii {
   RgRadii._();
 

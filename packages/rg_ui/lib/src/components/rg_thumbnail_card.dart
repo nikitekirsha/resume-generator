@@ -8,7 +8,7 @@ import '../tokens/text_styles.dart';
 
 /// A card of a grid: a picture of the thing, its title and a line of meta text.
 ///
-/// The picture is [thumbnail], drawn as given (the design's white page is 220 by 286). Pressing
+/// The picture is [thumbnail], drawn as given (a page is 220 by 286). Pressing
 /// the card calls [onPressed] (select) and [onActivate] runs on a double click. A context menu is
 /// the caller's: wrap the card in an `RgContextMenuRegion`. A [selected] card sits on
 /// `bg/selected` inside a `border/focus` outline.

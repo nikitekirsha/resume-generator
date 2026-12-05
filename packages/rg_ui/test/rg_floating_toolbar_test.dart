@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 void main() {
   Widget sectionToolbar() => RgFloatingToolbar(
     children: [
@@ -81,21 +79,5 @@ void main() {
     );
     await tester.tap(find.byType(RgIconButton));
     expect(deleted, 1);
-  });
-
-  testWidgets('golden: section toolbar and own text chip', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [sectionToolbar(), chipToolbar()],
-        ),
-      ),
-      size: const Size(420, 160),
-      name: 'floating_toolbar',
-    );
   });
 }

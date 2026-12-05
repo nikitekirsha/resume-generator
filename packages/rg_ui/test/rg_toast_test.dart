@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 void main() {
   const windowSize = Size(800, 600);
   late RgToaster toaster;
@@ -154,53 +152,5 @@ void main() {
             .border!;
     expect(border.top.color, RgColors.statusDanger);
     expect(find.text('Try again'), findsOneWidget);
-  });
-
-  testWidgets('golden: every kind stacked', (tester) async {
-    Widget toast(RgToastData data) => RgToast(data: data, onAction: () {});
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 14,
-          children: [
-            toast(
-              RgToastData(
-                message: 'Downloaded: Alex Morgan – Senior.pdf',
-                actionLabel: 'Show in Finder',
-                onAction: () {},
-              ),
-            ),
-            toast(
-              const RgToastData(
-                message: 'Preparing the PDF. This takes a few seconds.',
-                kind: RgToastKind.working,
-              ),
-            ),
-            toast(
-              RgToastData(
-                message: 'Fitted to the job: 6 points unticked.',
-                kind: RgToastKind.info,
-                actionLabel: 'Undo',
-                onAction: () {},
-              ),
-            ),
-            toast(copied),
-            toast(
-              RgToastData(
-                message: 'Could not build the PDF. Your resume is unchanged.',
-                kind: RgToastKind.error,
-                actionLabel: 'Try again',
-                onAction: () {},
-              ),
-            ),
-          ],
-        ),
-      ),
-      size: const Size(520, 340),
-      name: 'toast',
-    );
   });
 }

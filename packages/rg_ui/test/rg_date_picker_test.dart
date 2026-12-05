@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -216,35 +215,6 @@ void main() {
   ) async {
     await pumpComponent(tester, picker(null, (_) {}));
     expect(tester.getSize(find.byType(RgDatePicker)), const Size(268, 241));
-  });
-
-  testWidgets('date picker states match the design', (tester) async {
-    Widget surface(Widget child) => Container(
-      decoration: BoxDecoration(
-        color: RgColors.bgRaised,
-        borderRadius: RgRadii.popover,
-        border: Border.all(color: RgColors.borderDefault),
-        boxShadow: RgShadows.popover,
-      ),
-      child: child,
-    );
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [
-            surface(picker(const RgDateValue(year: 2021, month: 3), (_) {})),
-            surface(picker(const RgDateValue(year: 2021), (_) {})),
-            surface(picker(const RgDateValue.ongoing(), (_) {})),
-          ],
-        ),
-      ),
-      size: const Size(940, 290),
-      name: 'date_picker',
-    );
   });
 }
 

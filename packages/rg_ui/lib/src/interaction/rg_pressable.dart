@@ -9,7 +9,7 @@ typedef RgInteractionBuilder = Widget Function(
   RgInteraction interaction,
 );
 
-/// The interaction base of every pressable control in the design system.
+/// The interaction base of every pressable control in the interface.
 ///
 /// Tracks hover, press and keyboard focus, activates [onPressed] on click,
 /// Return or Space, and describes the control to assistive technology. The

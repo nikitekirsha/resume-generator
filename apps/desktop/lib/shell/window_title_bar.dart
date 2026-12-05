@@ -5,7 +5,7 @@ import 'package:window_manager/window_manager.dart';
 import 'caption_buttons.dart';
 import 'window_chrome.dart';
 
-/// The frame every screen's title bar shares: the design's 44 px bar with a bottom border, the
+/// The frame every screen's title bar shares: a 44 px bar with a bottom border, the
 /// room for the platform's window controls and the drag area behind [content].
 ///
 /// On macOS the system's traffic lights stay where the system puts them and [content] starts to
@@ -21,10 +21,10 @@ class WindowTitleBar extends StatelessWidget {
     super.key,
   });
 
-  /// Height from the design (`Title bar`).
+  /// Height of the title bar.
   static const double height = 44;
 
-  /// Where the content starts on macOS: the native traffic lights end before it (the design's
+  /// Where the content starts on macOS: the native traffic lights end before it (a
   /// 14 px padding, three lights, and the gaps after them).
   static const double trafficLightsInset = 88;
 

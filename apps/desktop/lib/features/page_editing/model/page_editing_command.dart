@@ -355,7 +355,7 @@ abstract final class PageEditingKeymap {
     ),
   ];
 
-  /// The hints under the bullet being edited: what the keys do, in the order of the design.
+  /// The hints under the bullet being edited: what the keys do.
   static const List<KeyHint> bulletHints = [
     KeyHint('new bullet', [RgKeyCombo.special(RgSpecialKey.enter)]),
     KeyHint('delete empty', [RgKeyCombo.special(RgSpecialKey.backspace)]),

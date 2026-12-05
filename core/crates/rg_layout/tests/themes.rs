@@ -5,7 +5,7 @@ mod common;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use common::{design_resume, lay_out, outline, reading_order, resolved, themes};
+use common::{lay_out, outline, reading_order, resolved, sample_resume, themes};
 use pretty_assertions::assert_eq;
 use rg_layout::Layouter;
 use rg_model::PageSize;
@@ -19,7 +19,7 @@ fn snapshot_path(theme: &str) -> PathBuf {
 
 #[test]
 fn every_theme_page_size_and_language_gives_a_valid_one_page_document_starting_with_the_name() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut layouter = Layouter::new();
     for lang in ["en", "de"] {
         let resolved = resolved(&resume, lang);
@@ -51,7 +51,7 @@ fn every_theme_page_size_and_language_gives_a_valid_one_page_document_starting_w
 
 #[test]
 fn reading_order_does_not_depend_on_the_page_size() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     let mut layouter = Layouter::new();
     for theme in themes() {
@@ -73,7 +73,7 @@ fn reading_order_does_not_depend_on_the_page_size() {
 /// --test themes` and review the diff.
 #[test]
 fn the_structure_and_reading_order_of_every_theme_match_the_snapshot() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let mut layouter = Layouter::new();
     for theme in themes() {
         let mut actual = String::new();
@@ -102,7 +102,7 @@ fn the_structure_and_reading_order_of_every_theme_match_the_snapshot() {
 
 #[test]
 fn layout_is_deterministic() {
-    let resume = design_resume();
+    let resume = sample_resume();
     let resolved = resolved(&resume, "en");
     for theme in themes() {
         let first = lay_out(&mut Layouter::new(), &resolved, theme, PageSize::A4, "en");

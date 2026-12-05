@@ -8,8 +8,8 @@ import 'settings_panel.dart';
 
 /// The settings panel over a dimmed window. A click on the dimmed area or Escape closes it.
 ///
-/// Flutter has no stable multi-window API yet, so the design's separate Settings window is a
-/// panel of the same size inside the main window; it shrinks when the window is smaller.
+/// Flutter has no stable multi-window API yet, so Settings is not a window of its own but a
+/// panel of a fixed size inside the main window; it shrinks when the window is smaller.
 /// Focus moves into the panel while it is open and goes back to where it was when it closes.
 class SettingsOverlay extends ConsumerStatefulWidget {
   /// Creates the overlay.

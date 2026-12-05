@@ -10,7 +10,7 @@ import '../tokens/radii.dart';
 
 /// A two-state checkbox.
 ///
-/// Disabled when [onChanged] is null. The design has no disabled variant:
+/// Disabled when [onChanged] is null. There is no disabled variant:
 /// a disabled checkbox uses `border/subtle` for the box and, when checked,
 /// the `bg/hover` fill with a disabled-tone check mark, like a disabled
 /// primary button.

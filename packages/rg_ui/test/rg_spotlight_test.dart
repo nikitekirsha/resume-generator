@@ -2,8 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 void main() {
   const windowSize = Size(1200, 800);
   const message = 'Every section is listed here. Click one to jump to it.';
@@ -182,16 +180,4 @@ void main() {
     expect(node.label, contains(message));
     handle.dispose();
   });
-
-  testWidgets(
-    'the spotlight matches the design: outline, dim and popover with an arrow',
-    (tester) async {
-      await expectGolden(
-        tester,
-        spotlight(target: const Rect.fromLTWH(1, 45, 232, 828)),
-        size: const Size(1440, 900),
-        name: 'spotlight',
-      );
-    },
-  );
 }

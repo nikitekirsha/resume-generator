@@ -11,7 +11,7 @@ import 'package:rg_ui/rg_ui.dart';
 import 'page_canvas.dart';
 
 /// The editor: the outline on the left, the canvas with the pages of the open version in the
-/// middle and the inspector on the right. While the resume opens, the design's skeleton stands
+/// middle and the inspector on the right. While the resume opens, a skeleton stands
 /// in for them.
 class EditorScreen extends ConsumerWidget {
   /// Creates the editor screen.

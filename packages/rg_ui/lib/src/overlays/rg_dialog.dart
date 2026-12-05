@@ -10,7 +10,7 @@ import 'rg_dialog_scope.dart';
 /// The panel of a dialog: a title, an optional description, a body and a
 /// footer of actions.
 ///
-/// The panel is [width] wide (380 to 780 px in the design) and as tall as its
+/// The panel is [width] wide (380 to 780 px) and as tall as its
 /// content. [actions] sit in the footer aligned to the right; list the
 /// primary action last so it is the right-most. Close the dialog from an
 /// action with `Navigator.pop(context, result)`. Present it with
@@ -35,7 +35,7 @@ class RgDialog extends StatelessWidget {
   /// Space between footer actions.
   static const double actionGap = RgSpacing.x2;
 
-  /// Line height of the description, 140% in the design.
+  /// Line height of the description.
   static const double _descriptionHeight = 1.4;
 
   /// The outer width of the panel.

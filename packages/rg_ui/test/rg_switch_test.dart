@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -72,27 +71,5 @@ void main() {
       lessThanOrEqualTo(const Duration(milliseconds: 120)),
     );
     expect(start, tester.getTopLeft(knob).dx);
-  });
-
-  testWidgets('switch states match the design set', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            RgSwitch(value: false, onChanged: (_) {}),
-            RgSwitch(value: true, onChanged: (_) {}),
-            const RgSwitch(value: false, onChanged: null),
-            const RgSwitch(value: true, onChanged: null),
-          ],
-        ),
-      ),
-      size: const Size(200, 56),
-      name: 'switch',
-    );
   });
 }

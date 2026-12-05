@@ -23,7 +23,7 @@ class NameDialog extends StatefulWidget {
     super.key,
   });
 
-  /// Width of the small forms in the design.
+  /// Width of the dialog.
   static const double width = 440;
 
   /// The title of the dialog.

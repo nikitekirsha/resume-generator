@@ -15,7 +15,7 @@ import 'support/open_resume.dart';
 import 'support/test_config.dart';
 import 'support/data_folder.dart';
 
-/// The plain text of the design's resume, with an end date the importer is unsure about.
+/// The plain text of the sample resume, with an end date the importer is unsure about.
 const String _sample = '''Alex Morgan
 Senior Data Engineer
 Berlin, Germany · alex.morgan@example.com · +49 1512 3456789

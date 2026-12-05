@@ -22,7 +22,7 @@ List<FormFieldView> _job(
   ),
 ];
 
-/// The fields of the design's frame: Alex Morgan's contact rows, three jobs and a school.
+/// The fields of the sample: Alex Morgan's contact rows, three jobs and a school.
 FormFieldsView designFields() => FormFieldsView(
   contact: [
     _field('First name', 'Alex'),

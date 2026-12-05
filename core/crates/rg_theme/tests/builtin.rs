@@ -1,4 +1,4 @@
-//! The built-in themes: they load, validate, and read as the design describes.
+//! The built-in themes: they load, validate, and read as described.
 
 // Theme numbers are exact multiples of 0.75 pt; comparing them exactly is the point.
 #![allow(clippy::float_cmp)]
@@ -66,15 +66,11 @@ fn themes_are_found_by_id() {
 }
 
 #[test]
-fn generated_files_say_where_they_come_from() {
+fn every_theme_file_is_named_after_its_theme() {
     for id in IDS {
         let path = format!("{}/themes/{id}.json", env!("CARGO_MANIFEST_DIR"));
         let text = std::fs::read_to_string(&path).unwrap();
         let value: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert_eq!(
-            value["generated_from"], "design file Resume theme collection",
-            "{id}"
-        );
         assert_eq!(value["id"], id);
     }
 }

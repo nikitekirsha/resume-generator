@@ -1,4 +1,4 @@
-/// Icons of the design system, one per file in `assets/icons`.
+/// Icons of the interface, one per file in `assets/icons`.
 ///
 /// Icons are 16 px, except key and mini icons which are 12 px.
 enum RgIcons {

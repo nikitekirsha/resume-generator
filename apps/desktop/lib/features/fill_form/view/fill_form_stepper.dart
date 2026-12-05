@@ -13,7 +13,7 @@ class FillFormStepper extends StatelessWidget {
     super.key,
   });
 
-  /// Side of one arrow button, from the design.
+  /// Side of one arrow button.
   static const double buttonSize = 22;
 
   /// Goes to the previous entry; `null` at the first.

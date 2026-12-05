@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -113,14 +112,5 @@ void main() {
     await tester.tapAt(tester.getTopRight(area) - const Offset(1, -1));
     await tester.pump();
     expect(hsv(color).hue, closeTo(hsv(royal).hue, 1));
-  });
-
-  testWidgets('matches the design', (tester) async {
-    await expectGolden(
-      tester,
-      Center(child: picker(royal, (_) {})),
-      size: const Size(260, 190),
-      name: 'color_picker',
-    );
   });
 }

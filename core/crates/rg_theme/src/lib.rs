@@ -3,8 +3,7 @@
 //! A [`Theme`] is a set of [`Tokens`] (fonts, sizes, colors, spacing, every number the layout
 //! needs, all in PDF points) and a few [`LayoutSwitches`] (heading style, header layout, how
 //! entries look). Layout code reads a theme and contains no design constants of its
-//! own. The 13 built-in themes are generated from the design file's "Resume theme" variables and
-//! component variants and embedded as JSON ([`builtin`]).
+//! own. The 13 built-in themes are embedded as JSON ([`builtin`]).
 //!
 //! A theme can be adapted without leaving the data model: [`Theme::customized`] applies the
 //! choices of the Customize panel, [`Theme::with_accent`], [`Theme::with_density`] and

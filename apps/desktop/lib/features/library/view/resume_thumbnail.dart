@@ -5,20 +5,20 @@ import 'package:resume_generator/features/library/model/library_item.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// The picture on a card: the first page of the resume as the core renders it, the design's
+/// The picture on a card: the first page of the resume as the core renders it, a
 /// sketch of a page while it loads and for an import that is not a resume yet, and a notice
 /// for a file that cannot be opened.
 class ResumeThumbnail extends ConsumerWidget {
   /// The picture of [entry].
   const ResumeThumbnail({required this.entry, super.key});
 
-  /// Width from the design (`Resume thumbnail`).
+  /// Width of the thumbnail.
   static const double width = 220;
 
-  /// Height from the design.
+  /// Height of the thumbnail.
   static const double height = 286;
 
-  /// Corner radius from the design.
+  /// Corner radius of the thumbnail.
   static const double radius = 3;
 
   /// The card whose page is shown.
@@ -58,7 +58,7 @@ class ResumeThumbnail extends ConsumerWidget {
   }
 }
 
-/// The design's sketch of a resume page: a white sheet with bars for the name, the headings and
+/// A sketch of a resume page: a white sheet with bars for the name, the headings and
 /// the lines of text.
 class PageSketch extends StatelessWidget {
   /// A sketch of a page.

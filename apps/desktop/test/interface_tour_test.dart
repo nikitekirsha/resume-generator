@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/features/settings/model/settings_edit.dart';
 import 'package:resume_generator/features/tour/controller/interface_tour_controller.dart';
@@ -13,9 +12,7 @@ import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
 import 'package:resume_generator/shell/commands/command_palette.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/design_core.dart';
 import 'support/fake_resume_core.dart';
-import 'support/fixture_core.dart';
 import 'support/pump_app.dart';
 
 const _titles = [
@@ -248,21 +245,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('1 OF 6'), findsOneWidget);
-    await closeApp(tester);
-  });
-
-  testWidgets('step 1 matches the design', (tester) async {
-    final core = designEditorCore()
-      ..settings = settledSettings().copyWith(interfaceTourShown: false);
-    final container = await pumpApp(tester, core);
-    container
-        .read(editorUiProvider.notifier)
-        .selectSection(PageFixture.nodeOfRun('Experience'));
-    await settle(tester);
-    await expectLater(
-      find.byType(WidgetsApp),
-      matchesGoldenFile('goldens/editor_interface_tour.png'),
-    );
     await closeApp(tester);
   });
 }

@@ -2065,7 +2065,6 @@ dependencies = [
  "rg_fonts",
  "rg_layout",
  "rg_model",
- "rg_raster",
  "rg_scene",
  "rg_theme",
  "serde_json",
@@ -2132,10 +2131,8 @@ dependencies = [
  "pretty_assertions",
  "rg_fonts",
  "rg_model",
- "rg_raster",
  "rg_scene",
  "rg_theme",
- "tiny-skia",
 ]
 
 [[package]]

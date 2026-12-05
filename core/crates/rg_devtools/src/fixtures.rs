@@ -12,9 +12,6 @@ use rg_scene::{Document, Item};
 use rg_theme::builtin;
 use serde_json::{Map, Number, Value, json};
 
-/// Pixels per point of the rendered pages: 1 pt = 4/3 px, as on screen at 100 %.
-pub const PIXELS_PER_POINT: f32 = 4.0 / 3.0;
-
 /// Why the fixtures could not be written.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -56,10 +53,6 @@ pub fn write_all(out: &Path) -> Result<(), Error> {
             source,
         })?;
         write(&out.join(format!("{}.scene.json", theme.id)), &scene)?;
-        if let Some(page) = layout.document.pages.first() {
-            let png = rg_raster::render_png(page, PIXELS_PER_POINT);
-            write(&out.join(format!("{}.png", theme.id)), &png)?;
-        }
     }
     let glyphs = serde_json::to_vec(&glyph_outlines(&used)).map_err(|source| Error::Serialize {
         what: "the glyph outlines".to_owned(),

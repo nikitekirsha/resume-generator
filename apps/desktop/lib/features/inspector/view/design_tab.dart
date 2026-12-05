@@ -19,7 +19,7 @@ class DesignTab extends ConsumerStatefulWidget {
   /// The open resume.
   final EditorState editor;
 
-  /// The accent swatches. The first is the theme's own accent, drawn as the ink of the design.
+  /// The accent swatches. The first is the theme's own accent, drawn as ink.
   static const List<RgSwatchOption<AccentView>> accents = [
     RgSwatchOption(
       value: AccentView.themeDefault,

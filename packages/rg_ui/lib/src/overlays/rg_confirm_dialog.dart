@@ -29,7 +29,7 @@ class RgConfirmDialog extends StatelessWidget {
     super.key,
   });
 
-  /// Width of the confirmations in the design is 400 to 420 px.
+  /// Width of a confirmation, 400 to 420 px.
   static const double defaultWidth = 400;
 
   /// The question.

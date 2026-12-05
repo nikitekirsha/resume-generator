@@ -19,7 +19,7 @@ class LibrarySidebar extends ConsumerWidget {
     super.key,
   });
 
-  /// Width from the design (`Sidebar`).
+  /// Width of the sidebar.
   static const double width = 220;
 
   static const EdgeInsets _padding = EdgeInsets.fromLTRB(8, 14, 8, 12);

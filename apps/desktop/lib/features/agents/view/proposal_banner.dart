@@ -13,7 +13,7 @@ class ProposalBanner extends ConsumerWidget {
   /// The proposal under review.
   final ProposalReview review;
 
-  /// Height from the design.
+  /// Height of the banner.
   static const double height = 40;
 
   static const EdgeInsets _padding = EdgeInsets.only(left: 14, right: 12);

@@ -36,7 +36,7 @@ void main() {
       );
     });
 
-    test('every state has a hint in the voice of the design', () {
+    test('every state has a hint', () {
       expect(
         updateHint(UpdateUpToDate(DateTime(2026, 12, 5, 9, 12)), _now),
         'You are up to date. Checked today at 09:12.',

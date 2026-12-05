@@ -14,7 +14,7 @@ class FillFormRow extends StatelessWidget {
     super.key,
   });
 
-  /// Width of the label column, from the design.
+  /// Width of the label column.
   static const double labelWidth = 92;
 
   /// Left padding of a copied row: its fill extends to the left of the label column.

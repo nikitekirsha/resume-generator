@@ -10,7 +10,7 @@ import 'package:window_manager/window_manager.dart';
 
 /// Window geometry and chrome of the main window.
 abstract final class WindowSetup {
-  /// The size of the window when it opens: the design frame.
+  /// The size of the window when it opens.
   static const Size initialSize = Size(1440, 900);
 
   /// The smallest window. With the outline (232) and the inspector (288) open it leaves the
@@ -18,7 +18,7 @@ abstract final class WindowSetup {
   /// sideways; below it the panels would have to overlap the page.
   static const Size minimumSize = Size(1120, 720);
 
-  /// The size of the Fill a form window: the design frame. It cannot be made smaller.
+  /// The size of the Fill a form window. It cannot be made smaller.
   static const Size fillFormSize = Size(400, 760);
 
   /// Who draws the title bar on this platform.
@@ -40,7 +40,7 @@ abstract final class WindowSetup {
   );
 
   /// How long [configure] waits for the window to take its initial size. A screen smaller than
-  /// the design frame clamps the window, which then never reaches it.
+  /// the initial size clamps the window, which then never reaches it.
   static const Duration sizeTimeout = Duration(seconds: 1);
 
   /// Sizes and shows the main window, and returns once Flutter sees the new size.

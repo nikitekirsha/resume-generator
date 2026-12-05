@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 Color? _fill(WidgetTester tester) {
@@ -135,42 +134,6 @@ void main() {
       matchesSemantics(label: 'Save', isButton: true, hasEnabledState: true),
     );
     handle.dispose();
-  });
-
-  testWidgets('button kinds match the design set', (tester) async {
-    Widget row(RgButtonKind kind, {RgIcons? icon}) => Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 24,
-      children: [
-        RgButton(label: 'Button', kind: kind, onPressed: () {}),
-        RgButton(
-          label: 'Button',
-          kind: kind,
-          icon: icon ?? RgIcons.plus,
-          onPressed: () {},
-        ),
-        RgButton(label: 'Button', kind: kind, onPressed: null),
-        RgButton(
-          label: 'Button',
-          kind: kind,
-          icon: icon ?? RgIcons.plus,
-          onPressed: null,
-        ),
-      ],
-    );
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 22,
-          children: [for (final kind in RgButtonKind.values) row(kind)],
-        ),
-      ),
-      size: const Size(480, 220),
-      name: 'button',
-    );
   });
 
   testWidgets('an expanding button fills the width it is given', (

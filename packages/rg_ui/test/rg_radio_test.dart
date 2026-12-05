@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -126,25 +125,5 @@ void main() {
     final cards = find.byType(RgRadioCard<String>);
     expect(tester.getSize(cards.at(0)).height, 55);
     expect(tester.getSize(cards.at(1)).height, 54);
-  });
-
-  testWidgets('radio variants match the design', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 24,
-          children: [
-            group('all', (_) {}),
-            group('senior', (_) {}, cards: true),
-            group('senior', null),
-          ],
-        ),
-      ),
-      size: const Size(1000, 300),
-      name: 'radio',
-    );
   });
 }

@@ -39,9 +39,9 @@ pub fn themes() -> &'static [Theme] {
     builtin()
 }
 
-/// The resume of the design file: Summary, three jobs, Skills, Education, Languages (the
+/// The sample resume: Summary, three jobs, Skills, Education, Languages (the
 /// fixture's "Senior" version, which also shows the Brightpath job).
-pub fn design_resume() -> Resume {
+pub fn sample_resume() -> Resume {
     let mut resume = alex_morgan();
     let en = LangTag::parse("en").unwrap();
     let brightpath = resume

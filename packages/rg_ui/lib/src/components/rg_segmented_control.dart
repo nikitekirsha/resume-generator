@@ -13,7 +13,7 @@ import 'rg_segment.dart';
 /// segments, so it fills the width it is given; with [expand] off every
 /// segment is as wide as its label and the control is only as wide as they are. The selected segment is
 /// raised; keyboard focus shows as a 1 px `border/focus` outline inside the
-/// segment, because the control clips its content like the design does.
+/// segment, because the control clips its content.
 /// Left and Right select the neighbouring segment and move focus to it; Tab
 /// reaches only the selected segment. The control is disabled when
 /// [onChanged] is null.

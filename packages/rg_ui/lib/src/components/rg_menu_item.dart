@@ -40,7 +40,7 @@ class RgMenuItem extends StatelessWidget {
   /// Row height.
   static const double height = RgSpacing.row;
 
-  /// Corner radius of the highlight; the design uses 5 px for menu items.
+  /// Corner radius of the highlight.
   static const double radius = 5;
 
   /// The text of the item.

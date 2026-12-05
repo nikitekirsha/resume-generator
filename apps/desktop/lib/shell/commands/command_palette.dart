@@ -137,7 +137,7 @@ class CommandPalette extends StatefulWidget {
     super.key,
   });
 
-  /// Width from the design.
+  /// Width of the palette.
   static const double width = 560;
 
   /// Height of a result row.

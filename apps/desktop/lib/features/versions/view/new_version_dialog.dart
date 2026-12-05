@@ -27,7 +27,7 @@ class NewVersionDialog extends StatefulWidget {
     super.key,
   });
 
-  /// Width from the design.
+  /// Width of the dialog.
   static const double width = 520;
 
   /// The version a new one can copy.

@@ -224,7 +224,7 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('a right click opens the card menu with the design\'s items', (
+  testWidgets('a right click opens the card menu with its items', (
     tester,
   ) async {
     await _pumpLibrary(tester);

@@ -1,4 +1,4 @@
-//! The 14 built-in themes, embedded as JSON generated from the design file.
+//! The 13 built-in themes, embedded as JSON.
 
 use std::sync::OnceLock;
 
@@ -9,12 +9,10 @@ use crate::layout::LayoutSwitches;
 use crate::theme::Theme;
 use crate::tokens::Tokens;
 
-/// A generated theme file: a theme plus the note on where it came from.
+/// A built-in theme file.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct GeneratedFile {
-    #[serde(rename = "generated_from")]
-    _generated_from: String,
+struct BuiltinFile {
     id: String,
     name: String,
     tokens: Tokens,
@@ -49,8 +47,8 @@ fn parse_all() -> Vec<Theme> {
     FILES
         .iter()
         .map(|source| {
-            // The files are generated and covered by tests; a failure here is a build defect.
-            let file: GeneratedFile =
+            // The files are embedded and covered by tests; a failure here is a build defect.
+            let file: BuiltinFile =
                 serde_json::from_str(source).expect("embedded theme file is valid");
             Theme {
                 id: file.id,

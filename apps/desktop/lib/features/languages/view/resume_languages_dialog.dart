@@ -17,7 +17,7 @@ class ResumeLanguagesDialog extends ConsumerStatefulWidget {
   /// Creates the dialog.
   const ResumeLanguagesDialog({super.key});
 
-  /// Width from the design.
+  /// Width of the dialog.
   static const double width = 500;
 
   @override

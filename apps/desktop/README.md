@@ -26,7 +26,7 @@ folder ("Resume Generator").
 
 ## Window
 
-The window opens at 1440 × 900 (the design frame) and cannot be made smaller than 1120 × 720.
+The window opens at 1440 × 900 and cannot be made smaller than 1120 × 720.
 On macOS the title bar is hidden and the native traffic lights stay; the application draws its
 own title bar to their right. On Windows and Linux the window is frameless and the same bar ends
 in caption buttons (the integration tests run it on both in CI).
@@ -64,10 +64,10 @@ the repository's releases must be public for it to see them.
 
 ## Icons
 
-The application icon comes from the design export (`design/app-icon/app-icon-1024.png`, local
-and not committed). `python3 tools/icons/generate.py` (Pillow) rewrites the committed icons:
+`python3 tools/icons/generate.py <icon-1024.png>` (Pillow) rewrites the committed icons from one
+1024 × 1024 PNG:
 `macos/Runner/Assets.xcassets/AppIcon.appiconset`, `windows/runner/resources/app_icon.ico`
-and `linux/icons/` (used by the AppImage), and the gallery's macOS and Windows icons.
+and `linux/icons/` (used by the AppImage).
 
 ## Tests
 

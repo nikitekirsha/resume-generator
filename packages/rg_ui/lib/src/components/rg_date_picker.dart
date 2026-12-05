@@ -38,7 +38,7 @@ class RgDatePicker extends StatefulWidget {
   });
 
   /// Width of the picker including its padding. A popover with a 1 px border
-  /// around it is 270 px wide, as in the design.
+  /// around it is 270 px wide.
   static const double width = 268;
 
   /// Height of a month cell.

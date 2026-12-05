@@ -96,7 +96,7 @@ class AgentTab extends ConsumerWidget {
             else
               Text(
                 [
-                  // The core keeps the newest first; the log reads in time order, as the design.
+                  // The core keeps the newest first; the log reads in time order.
                   for (final entry
                       in server.activity.take(activityLines).toList().reversed)
                     activityLine(entry),

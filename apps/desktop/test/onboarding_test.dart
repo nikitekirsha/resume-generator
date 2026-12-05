@@ -45,34 +45,33 @@ void main() {
   });
 
   group('step 1', () {
-    testWidgets(
-      'shows the design texts with three ways to start, numbered 1 to 3',
-      (tester) async {
-        await pumpApp(tester, _fresh(), start: null);
-        for (final text in [
-          'WELCOME',
-          'Bring the resume you already have, or start from scratch',
-          'Write it once, keep a version for every job, and export a PDF that '
-              'people and screening software both read correctly.',
-          'Everything stays on this Mac. No account.',
-          'HOW DO YOU WANT TO START?',
-          'Import a resume',
-          'PDF, DOCX, plain text, or LinkedIn data ZIP',
-          '1',
-          'Have an agent draft it',
-          'Claude Code, Cursor and others, over a local connection',
-          '2',
-          'Start with a blank page',
-          'Type your name and build from there',
-          '3',
-          'Skip, open the library',
-          'Continue',
-        ]) {
-          expect(find.text(text), findsOneWidget, reason: text);
-        }
-        await closeApp(tester);
-      },
-    );
+    testWidgets('shows its texts with three ways to start, numbered 1 to 3', (
+      tester,
+    ) async {
+      await pumpApp(tester, _fresh(), start: null);
+      for (final text in [
+        'WELCOME',
+        'Bring the resume you already have, or start from scratch',
+        'Write it once, keep a version for every job, and export a PDF that '
+            'people and screening software both read correctly.',
+        'Everything stays on this Mac. No account.',
+        'HOW DO YOU WANT TO START?',
+        'Import a resume',
+        'PDF, DOCX, plain text, or LinkedIn data ZIP',
+        '1',
+        'Have an agent draft it',
+        'Claude Code, Cursor and others, over a local connection',
+        '2',
+        'Start with a blank page',
+        'Type your name and build from there',
+        '3',
+        'Skip, open the library',
+        'Continue',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await closeApp(tester);
+    });
 
     testWidgets('the keys 1, 2 and 3 choose a way to start', (tester) async {
       final container = await pumpApp(tester, _fresh(), start: null);
@@ -164,9 +163,7 @@ void main() {
   });
 
   group('step 2', () {
-    testWidgets('shows the design texts with the agents switch off', (
-      tester,
-    ) async {
+    testWidgets('shows its texts with the agents switch off', (tester) async {
       await pumpApp(tester, _fresh(), start: null);
       await _continue(tester);
       for (final text in [

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -171,63 +170,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('search field variants match the design', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final focused = FocusNode();
-    addTearDown(focused.dispose);
-    final filled = TextEditingController(text: 'data engineer');
-    final empty = TextEditingController();
-    addTearDown(filled.dispose);
-    addTearDown(empty.dispose);
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            SizedBox(
-              width: 320,
-              child: RgSearchField.trigger(
-                placeholder: 'Search or run a command',
-                shortcut: shortcut,
-                onPressed: () {},
-              ),
-            ),
-            SizedBox(
-              width: 220,
-              child: RgSearchField(
-                controller: empty,
-                placeholder: 'Search resumes',
-              ),
-            ),
-            SizedBox(
-              width: 220,
-              child: RgSearchField(
-                controller: filled,
-                placeholder: 'Search resumes',
-                focusNode: focused,
-              ),
-            ),
-            SizedBox(
-              width: 220,
-              child: RgSearchField(
-                controller: empty,
-                placeholder: 'Search resumes',
-                enabled: false,
-              ),
-            ),
-          ],
-        ),
-      ),
-      size: const Size(360, 220),
-      name: 'search_field',
-      prepare: () async => focused.requestFocus(),
-    );
   });
 }

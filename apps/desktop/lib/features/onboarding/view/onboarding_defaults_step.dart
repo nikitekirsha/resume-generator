@@ -13,7 +13,7 @@ class OnboardingDefaultsStep extends ConsumerWidget {
   /// Creates the step.
   const OnboardingDefaultsStep({super.key});
 
-  /// Width of the card in the design.
+  /// Width of the card.
   static const double cardWidth = 480;
 
   static const double _stepSize = 10.5;

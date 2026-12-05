@@ -171,7 +171,7 @@ void main() {
         ])
           tester.getCenter(_iconButton(label)).dx,
       ];
-      expect(order, [...order]..sort(), reason: 'the order of the design');
+      expect(order, [...order]..sort(), reason: 'top to bottom');
       await tester.tap(_iconButton('Section settings'));
       await settle(tester);
       expect(

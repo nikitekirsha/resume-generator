@@ -54,7 +54,7 @@ LibraryEntry fakeResume(
 /// The text of the sample import: two jobs, one date to confirm and 14 skills in one line.
 const String sampleImportText = 'Alex Morgan\nSenior Data Engineer\n…';
 
-/// The draft the fake core reads from [sampleImportText]: the design's review.
+/// The draft the fake core reads from [sampleImportText].
 PendingImportView fakePending({
   String id = 'draft00000001',
   String name = 'alex-morgan-cv.pdf',

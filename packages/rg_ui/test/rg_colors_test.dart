@@ -4,7 +4,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 void main() {
   group('generated semantic colors', () {
-    test('match the design values', () {
+    test('match the token values', () {
       expect(RgColors.bgWindow, const Color(0xFF101014));
       expect(RgColors.accentDefault, const Color(0xFF7C66F0));
       expect(RgColors.textPrimary, const Color(0xFFF1F1F5));
@@ -25,7 +25,7 @@ void main() {
       expect(RgIconTone.disabled.color, RgColors.textDisabled);
     });
 
-    test('cover the nine modes of the design', () {
+    test('cover the nine icon modes', () {
       expect(RgIconTone.values, hasLength(9));
     });
   });

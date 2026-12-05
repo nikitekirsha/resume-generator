@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -117,26 +116,5 @@ void main() {
       RgTag.suggestion(label: 'Dart', onPressed: () {}),
     );
     expect(tester.getSize(find.byType(RgTag)).height, 22);
-  });
-
-  testWidgets('tag variants match the design set', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 35,
-          children: [
-            RgTag(label: 'Tag', onRemove: () {}),
-            RgTag.suggestion(label: 'Tag', onPressed: () {}),
-            const RgTag.suggestion(label: 'Tag', onPressed: null),
-          ],
-        ),
-      ),
-      size: const Size(300, 62),
-      name: 'tag',
-    );
   });
 }

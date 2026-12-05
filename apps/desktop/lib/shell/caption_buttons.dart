@@ -6,7 +6,7 @@ import 'package:window_manager/window_manager.dart';
 /// window (Windows and Linux).
 ///
 /// Written for those platforms and not run anywhere yet: the buttons call the current window of
-/// `window_manager`, drawn from the design system's icons.
+/// `window_manager`, drawn with the app's own icons.
 class CaptionButtons extends StatelessWidget {
   /// Creates the three buttons.
   const CaptionButtons({super.key});

@@ -6,7 +6,7 @@ import '../tokens/colors.g.dart';
 
 /// An on/off switch.
 ///
-/// Disabled when [onChanged] is null. The design has no disabled variant: a
+/// Disabled when [onChanged] is null. There is no disabled variant: a
 /// disabled switch uses `bg/hover` for the track and `text/disabled` for the
 /// knob. Only the knob moves with a short animation.
 class RgSwitch extends StatelessWidget {

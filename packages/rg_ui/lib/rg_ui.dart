@@ -1,4 +1,4 @@
-/// The Resume Generator design system: tokens, icons and components.
+/// The Resume Generator interface kit: tokens, icons and components.
 library;
 
 export 'src/tokens/colors.g.dart' show RgColors, RgIconTone;

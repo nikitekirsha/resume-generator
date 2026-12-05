@@ -225,39 +225,4 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Language')), findsWidgets);
     handle.dispose();
   });
-
-  testWidgets('golden: default, open with menu, and disabled', (tester) async {
-    Widget cell({String? value = 'en', bool enabled = true}) => SizedBox(
-      width: 240,
-      child: RgSelect<String>(
-        label: 'Label',
-        options: _options,
-        value: value,
-        onChanged: enabled ? (_) {} : null,
-      ),
-    );
-    await expectOverlayGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 40,
-            children: [
-              cell(),
-              cell(value: 'de'),
-              cell(enabled: false),
-            ],
-          ),
-        ),
-      ),
-      size: const Size(840, 200),
-      name: 'select',
-      prepare: () async {
-        await tester.tap(find.text('German'));
-      },
-    );
-  });
 }

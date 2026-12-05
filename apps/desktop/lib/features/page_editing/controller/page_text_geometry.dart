@@ -118,7 +118,7 @@ final class PageTextGeometry {
 
   /// The caret, the selection, the composing range and the block outline of [field] for
   /// [value], as the core has laid the text out. With [wide] the outline spans the text column
-  /// of its page, as the design draws a bullet or a paragraph being edited.
+  /// of its page, the way a bullet or a paragraph being edited is outlined.
   ({
     PageRect? caret,
     List<PageRect> selection,

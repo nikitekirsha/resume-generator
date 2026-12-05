@@ -188,7 +188,7 @@ class LibraryController extends AsyncNotifier<LibraryState> {
 /// The picture of a card: a resume's id and when it was saved, so a changed resume asks again.
 typedef ThumbnailKey = ({String id, int modified});
 
-/// The width in pixels a thumbnail is asked for: twice the design's 220 for sharp screens.
+/// The width in pixels a thumbnail is asked for: twice the card's 220 for sharp screens.
 const int thumbnailRequestWidth = 440;
 
 /// The PNG of a resume's first page.

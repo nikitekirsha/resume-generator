@@ -32,7 +32,7 @@ impl Builder<'_> {
         entries: &[ResolvedEntry],
     ) {
         // The card or timeline decorates a section whose entries have more than a title line:
-        // a section of bare title lines (the design's education) stays plain.
+        // a section of bare title lines (an education section) stays plain.
         let style = if entries.iter().any(has_body) {
             self.theme.layout.entry_style
         } else {

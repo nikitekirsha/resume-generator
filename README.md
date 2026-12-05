@@ -9,7 +9,5 @@ Flutter interface, Rust core. macOS, Windows, Linux.
 - [Product](docs/product.md)
 - [Architecture](docs/architecture.md)
 - [Core model](docs/core-model.md)
-- [Design system](docs/design-system.md)
 - [Testing](docs/testing.md)
-- [Roadmap](docs/roadmap.md)
-- [Contributing rules](AGENTS.md)
+- [Contributing](AGENTS.md)

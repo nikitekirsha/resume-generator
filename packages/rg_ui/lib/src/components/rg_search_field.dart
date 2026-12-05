@@ -19,7 +19,7 @@ import 'rg_text_input.dart';
 /// reports [onPressed], for a command bar that opens a palette instead of
 /// taking text itself.
 ///
-/// The box is 28 px high and as wide as its parent. The design gives the
+/// The box is 28 px high and as wide as its parent. The box gives the
 /// search box a `border/subtle` outline, lighter than [RgTextField]; hovering
 /// the trigger raises it to `border/default`.
 class RgSearchField extends StatelessWidget {

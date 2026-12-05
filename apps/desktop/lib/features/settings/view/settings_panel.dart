@@ -9,16 +9,15 @@ import 'import_export_pane.dart';
 import 'keyboard_pane.dart';
 import 'storage_pane.dart';
 
-/// The settings as the design draws them in their own window, shown as a panel inside the main
-/// window: a title bar with a close button, a sidebar of panes and the open pane.
+/// The settings, shown as a panel inside the main window: a title bar with a close button, a sidebar of panes and the open pane.
 class SettingsPanel extends ConsumerWidget {
   /// Creates the panel.
   const SettingsPanel({super.key});
 
-  /// Width of the window in the design.
+  /// Width of the panel.
   static const double width = 1000;
 
-  /// Height of the window in the design (title bar and body).
+  /// Height of the panel (title bar and body).
   static const double height = 760;
 
   /// Height of the title bar.

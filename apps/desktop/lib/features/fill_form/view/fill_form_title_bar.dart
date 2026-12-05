@@ -18,7 +18,7 @@ class FillFormTitleBar extends StatelessWidget {
     super.key,
   });
 
-  /// Height from the design (`Title bar`).
+  /// Height of the title bar.
   static const double height = 40;
 
   /// The width the three native traffic lights take, and the same on the other side to keep the

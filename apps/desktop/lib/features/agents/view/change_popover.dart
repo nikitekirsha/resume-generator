@@ -14,7 +14,7 @@ class ChangePopover extends StatelessWidget {
     super.key,
   });
 
-  /// Width from the design.
+  /// Width of the popover.
   static const double width = 300;
 
   /// The change.

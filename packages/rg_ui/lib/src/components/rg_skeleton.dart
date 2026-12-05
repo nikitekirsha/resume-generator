@@ -21,7 +21,7 @@ enum RgSkeletonTone {
 /// The default constructor is one rounded bar. [RgSkeleton.outline] is the
 /// placeholder of the outline panel (a heading bar and four row bars) and
 /// [RgSkeleton.page] is the placeholder of the page with a spinner icon and a
-/// message. Skeletons are static: the design has no shimmer.
+/// message. Skeletons are static, without shimmer.
 class RgSkeleton extends StatelessWidget {
   /// A bar [width] by [height].
   const RgSkeleton({

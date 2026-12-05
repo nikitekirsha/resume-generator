@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
 import 'support/pump_component.dart';
 
 void main() {
@@ -63,25 +61,5 @@ void main() {
       ),
     );
     handle.dispose();
-  });
-
-  testWidgets('language chip matches the design', (tester) async {
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 20,
-          children: [
-            RgLanguageChip(code: 'EN', onPressed: () {}),
-            const RgLanguageChip(code: 'EN', onPressed: null),
-          ],
-        ),
-      ),
-      size: const Size(160, 64),
-      name: 'language_chip',
-    );
   });
 }

@@ -1,9 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// The mark in the margin beside a field the open version rewrote for itself. The design has no
-/// separate mark, only its tooltip ("Rewritten for “Senior” only. Click to go back to the shared
-/// text"), so this is a small accent dot; pressing it gives the field back to the shared text.
+/// The mark in the margin beside a field the open version rewrote for itself: a small accent dot
+/// with a tooltip; pressing it gives the field back to the shared text.
 class OwnTextMark extends StatelessWidget {
   /// A mark for a field rewritten for [versionName].
   const OwnTextMark({

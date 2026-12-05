@@ -29,7 +29,7 @@ AgentActivityView _call(DateTime time, String summary) => AgentActivityView(
   summary: summary,
 );
 
-/// The editor on the Agent tab, with the server [on] and the agents and calls the design shows.
+/// The editor on the Agent tab, with the server [on] and a few agents and calls.
 Future<(ProviderContainer, FakeResumeCore)> _open(
   WidgetTester tester, {
   bool on = true,

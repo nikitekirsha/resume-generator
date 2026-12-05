@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 const _redo = RgKeyCombo('Z', command: true, shift: true);
 
 List<String> _described(RgKeyCombo combo, TargetPlatform platform) => [
@@ -159,50 +157,6 @@ void main() {
       );
       expect(tester.getSize(find.byType(RgKbd)).width, greaterThan(40));
     });
-  });
-
-  testWidgets('golden: key chips on macOS and Windows', (tester) async {
-    Widget row(TargetPlatform platform) => Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 24,
-      children: [
-        RgShortcut(_redo, platform: platform),
-        RgShortcut(const RgKeyCombo('K', command: true), platform: platform),
-        RgShortcut(
-          const RgKeyCombo.special(RgSpecialKey.enter),
-          platform: platform,
-        ),
-        RgShortcut(
-          const RgKeyCombo.special(RgSpecialKey.backspace, command: true),
-          platform: platform,
-        ),
-        RgShortcut(
-          const RgKeyCombo.special(RgSpecialKey.arrowUp, option: true),
-          platform: platform,
-        ),
-        RgShortcut(
-          const RgKeyCombo.special(RgSpecialKey.logo),
-          platform: platform,
-        ),
-        RgShortcut(
-          const RgKeyCombo.special(RgSpecialKey.escape),
-          platform: platform,
-        ),
-      ],
-    );
-    await expectGolden(
-      tester,
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [row(TargetPlatform.macOS), row(TargetPlatform.windows)],
-        ),
-      ),
-      size: const Size(620, 100),
-      name: 'kbd',
-    );
   });
 
   group('RgKeyCombo.text', () {

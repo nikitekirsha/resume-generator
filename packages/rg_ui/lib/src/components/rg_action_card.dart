@@ -25,7 +25,7 @@ class RgActionCard extends StatelessWidget {
     super.key,
   });
 
-  /// Height of the card in the design.
+  /// Height of the card.
   static const double height = 89;
 
   /// Space between the icon and the text, and inside the card.

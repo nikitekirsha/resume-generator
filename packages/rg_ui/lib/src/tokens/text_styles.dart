@@ -4,11 +4,11 @@ const String _package = 'rg_ui';
 const String _inter = 'Inter';
 const String _mono = 'JetBrains Mono';
 
-/// Base text styles of the design system.
+/// Base text styles of the interface.
 ///
 /// Inter is the interface font and JetBrains Mono is for keys, paths and code.
 /// Styles carry no color; components apply one from `RgColors`. A line height
-/// of `auto` in the design is the font's natural height (`height: null`); a
+/// of `auto` is the font's natural height (`height: null`); a
 /// percent line height maps to `height: percent / 100`.
 abstract final class RgTextStyles {
   RgTextStyles._();

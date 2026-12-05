@@ -1,8 +1,8 @@
 //! A software rasterizer for scene pages.
 //!
 //! It paints the same display list the screen painter and the PDF writer consume, with glyph
-//! outlines from `rg_fonts` and `tiny-skia`. It serves library thumbnails and the layout previews
-//! that tests compare with the design; the application paints pages with its own painter.
+//! outlines from `rg_fonts` and `tiny-skia`. It serves library thumbnails; the application
+//! paints pages with its own painter.
 
 use std::collections::HashMap;
 
@@ -13,7 +13,7 @@ use tiny_skia::{
     StrokeDash, Transform,
 };
 
-/// Paints `page` at `scale` pixels per point (4/3 gives the design's 96 dpi pixels) on a white
+/// Paints `page` at `scale` pixels per point (4/3 gives 96 dpi pixels) on a white
 /// sheet. A page too small to hold one pixel is painted as one pixel.
 pub fn render_page(page: &Page, scale: f32) -> Pixmap {
     let width = pixels(page.size.width * scale);

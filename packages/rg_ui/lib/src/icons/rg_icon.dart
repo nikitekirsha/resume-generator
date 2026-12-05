@@ -5,7 +5,7 @@ import '../tokens/colors.g.dart';
 import 'rg_icon_theme.dart';
 import 'rg_icons.dart';
 
-/// An icon of the design system, tinted with a tone.
+/// An icon of the interface, tinted with a tone.
 ///
 /// The tone is [tone] when given, otherwise the one set by the closest
 /// [RgIconTheme]. The icon is hidden from semantics unless [semanticLabel] is

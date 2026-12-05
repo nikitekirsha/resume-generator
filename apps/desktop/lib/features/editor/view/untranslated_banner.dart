@@ -30,7 +30,7 @@ class UntranslatedBanner extends ConsumerStatefulWidget {
   /// The width of the page.
   final double width;
 
-  /// Height from the design (`Banner / Warning`).
+  /// Height of the banner.
   static const double height = RgBanner.height;
 
   /// How many texts the message names.

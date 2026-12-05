@@ -25,7 +25,7 @@ class OutlinePanel extends ConsumerWidget {
   /// The open resume.
   final EditorState editor;
 
-  /// Width from the design (`Sidebar`).
+  /// Width of the panel.
   static const double width = 232;
 
   static const Object _sectionsGroup = 'outline sections';
@@ -206,7 +206,7 @@ class OutlineRail extends ConsumerWidget {
   /// The open resume.
   final EditorState editor;
 
-  /// Width from the design (`Sidebar (collapsed)`).
+  /// Width of the collapsed panel.
   static const double width = 52;
 
   @override

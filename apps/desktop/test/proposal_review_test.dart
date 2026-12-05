@@ -16,7 +16,7 @@ import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/design_core.dart';
+import 'support/sample_editor_core.dart';
 import 'support/fake_agents.dart';
 import 'support/fake_library.dart';
 import 'support/fake_resume_core.dart';
@@ -119,7 +119,7 @@ void main() {
     });
 
     testWidgets('is not there without a proposal', (tester) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       await pumpApp(tester, core);
       expect(find.text('Accept all'), findsNothing);
       expect(find.byType(PageEditingSurface), findsWidgets);
@@ -210,7 +210,7 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('sits by its block as the design has it: 37 px above the '
+    testWidgets('sits by its block: 37 px above the '
         'block and its right edge 19 px past the block', (tester) async {
       await _open(tester);
       final page = tester.getTopLeft(find.byType(RgPageView));
@@ -425,7 +425,7 @@ void main() {
     testWidgets('while the resume is open shows the banner at once', (
       tester,
     ) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       await pumpApp(tester, core);
       expect(find.text('Accept all'), findsNothing);
 
@@ -491,7 +491,7 @@ void main() {
     testWidgets('for a resume that is not open is a toast that opens it', (
       tester,
     ) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       core.library.proposals['resume000001'] = designProposal();
       final container = await pumpApp(
         tester,
@@ -548,7 +548,7 @@ void main() {
   group('what agents do besides proposing', () {
     testWidgets('an edit applied automatically reloads the open resume and '
         'its undo history has the step', (tester) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       final container = await pumpApp(tester, core);
       final before = container.read(editorControllerProvider).value!;
       expect(before.undoLabel, isNull);
@@ -576,7 +576,7 @@ void main() {
     testWidgets('a change to another resume leaves the open one alone', (
       tester,
     ) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       final container = await pumpApp(tester, core);
       final before = container.read(editorControllerProvider).value!;
       core.session.revision += 1;
@@ -600,7 +600,7 @@ void main() {
 
     testWidgets('a draft an agent leaves to review is a toast that opens '
         'the review', (tester) async {
-      final core = _serverOn(designEditorCore());
+      final core = _serverOn(sampleEditorCore());
       final draft = fakePending(id: 'draft00000007', name: 'Pasted resume');
       core.library.pending[draft.id] = draft;
       final container = await pumpApp(

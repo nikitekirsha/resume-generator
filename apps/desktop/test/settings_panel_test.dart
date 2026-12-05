@@ -98,15 +98,13 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('the panel has the design size of 1000 by 760', (tester) async {
+    testWidgets('the panel is 1000 by 760', (tester) async {
       await _pump(tester, FakeResumeCore());
       expect(tester.getSize(find.byType(SettingsPanel)), const Size(1000, 760));
       await closeApp(tester);
     });
 
-    testWidgets('the sidebar lists the panes in the order of the design', (
-      tester,
-    ) async {
+    testWidgets('the sidebar lists the panes in a fixed order', (tester) async {
       await _pump(tester, FakeResumeCore());
       final labels = [
         'General',
@@ -137,7 +135,7 @@ void main() {
   });
 
   group('General', () {
-    testWidgets('shows the texts of the design', (tester) async {
+    testWidgets('shows its texts', (tester) async {
       await _pump(tester, FakeResumeCore());
       for (final text in [
         'Defaults for new resumes',

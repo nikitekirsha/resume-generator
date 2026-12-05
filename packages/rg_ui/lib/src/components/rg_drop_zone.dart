@@ -23,7 +23,7 @@ class RgDropZone extends StatelessWidget {
   /// What the zone says.
   final Widget child;
 
-  /// Corner radius; the design uses 10, and 12 for the narrow zone beside the steps.
+  /// Corner radius: 10, and 12 for the narrow zone beside the steps.
   final double radius;
 
   @override

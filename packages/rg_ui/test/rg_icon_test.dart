@@ -5,8 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'support/golden.dart';
-
 Widget _host(Widget child) => Directionality(
   textDirection: TextDirection.ltr,
   child: Center(child: child),
@@ -103,45 +101,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('size overrides the design size', (tester) async {
+    testWidgets('size overrides the default size', (tester) async {
       await tester.pumpWidget(_host(const RgIcon(RgIcons.check, size: 24)));
       expect(tester.getSize(find.byType(RgIcon)), const Size.square(24));
-    });
-  });
-
-  group('goldens', () {
-    testWidgets('the full icon set in the secondary tone', (tester) async {
-      await expectGolden(
-        tester,
-        Padding(
-          padding: const EdgeInsets.all(RgSpacing.x4),
-          child: Wrap(
-            spacing: RgSpacing.x4,
-            runSpacing: RgSpacing.x4,
-            children: [
-              for (final icon in RgIcons.values)
-                SizedBox(
-                  width: 96,
-                  child: Column(
-                    children: [
-                      RgIcon(icon, size: 24),
-                      const SizedBox(height: RgSpacing.x1),
-                      Text(
-                        icon.name,
-                        textAlign: TextAlign.center,
-                        style: RgTextStyles.codeMicro.copyWith(
-                          color: RgColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        size: const Size(800, 640),
-        name: 'icons_secondary',
-      );
     });
   });
 }

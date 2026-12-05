@@ -159,7 +159,7 @@ class _Mark extends StatelessWidget {
 }
 
 /// Puts the popover by its block, inside the page: its right edge a little past the block's,
-/// its top above the block's top, as the design has it.
+/// its top above the block's top.
 class _PopoverLayout extends SingleChildLayoutDelegate {
   const _PopoverLayout({required this.anchor});
 

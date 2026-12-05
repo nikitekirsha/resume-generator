@@ -35,7 +35,7 @@ class RgPopover extends StatefulWidget {
     super.key,
   });
 
-  /// Padding of the panel content, 14 px in the design's popovers.
+  /// Padding of the panel content.
   static const double defaultPadding = 14;
 
   /// Distance between the anchor and the panel.
