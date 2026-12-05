@@ -1,85 +1,204 @@
-# Resume Generator
+<p align="center">
+  <img src="apps/desktop/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png" width="128" height="128" alt="Resume Generator icon">
+</p>
 
-**One resume, a version for every job.**
+<h1 align="center">Resume Generator</h1>
 
-A desktop app for writing your resume once, keeping a tailored version for each application and
-each language, and exporting a PDF that both recruiters and screening software read correctly.
-Everything stays on your computer: no account, no cloud.
+<p align="center">
+  <b>One resume, a version for every job.</b><br>
+  Write your resume once, keep a tailored version for each application,<br>
+  and export a PDF that recruiters and screening software both read correctly.
+</p>
 
-![The editor](docs/screenshots/editor.jpg)
+<p align="center">
+  <a href="https://github.com/nikitekirsha/resume-generator-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nikitekirsha/resume-generator-desktop?style=flat-square&label=release&color=6d5dfc"></a>
+  <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-desktop-3a3a3a?style=flat-square">
+  <img alt="Flutter and Rust" src="https://img.shields.io/badge/Flutter%20%2B%20Rust-native-b7410e?style=flat-square">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square"></a>
+</p>
 
-## What it does
+<p align="center">
+  <a href="https://github.com/nikitekirsha/resume-generator-desktop/releases/latest"><b>Download</b></a>
+  &nbsp;&nbsp;
+  <a href="#features">Features</a>
+  &nbsp;&nbsp;
+  <a href="#ai-agents">AI agents</a>
+  &nbsp;&nbsp;
+  <a href="#install">Install</a>
+  &nbsp;&nbsp;
+  <a href="#build-from-source">Build from source</a>
+</p>
 
-- **Edit on the page.** No forms. Click any text on the resume and type. Bullets behave like a
-  list: Return adds one, Backspace on an empty one removes it, ⌥↑ and ⌥↓ move it.
-- **Versions.** A version picks which sections and entries to show and has its own title, theme
-  and accent. The text is shared, so fixing a typo fixes it everywhere. A version can still
-  rewrite a line for itself.
-- **Languages.** Keep the same resume in English, German, Spanish and more. Missing translations
-  are listed, and dates and section titles follow the language.
-- **Target a job.** Paste a job post to see which keywords your version covers. "Fit to the job"
-  hides the bullets that don't help, in one undoable step.
-- **Screening check.** A score with concrete hints: missing contacts, bullets without numbers,
-  date problems, more than one page. "View as a parser sees it" shows the plain text a screening
-  system gets.
-- **PDFs that parse.** One column, real text, embedded fonts, working links, tagged PDF. The page
-  on screen and the PDF come from the same layout, so they match exactly.
-- **Import.** Bring a PDF, a DOCX, pasted text or your LinkedIn data export. The app reads it,
-  asks about anything it is unsure of, and builds the resume.
-- **AI agents, on your terms.** Claude Code, Cursor, Codex and other MCP clients can read your
-  resumes and propose edits through a local connection. You review every change on the page
-  before it is applied. Off by default.
-- **Fill a form.** A small window with every field employer forms ask for. Click to copy.
-- **13 themes**, a Customize panel, US Letter or A4, and "Fit to one page".
-- **Autosave and history.** Every change is saved at once. Snapshots before exports and agent
-  edits are kept for 90 days.
+<br>
 
-![Tailoring a version to a job post](docs/screenshots/job.jpg)
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="The editor: the outline and the versions on the left, a product designer's resume in the Editorial theme in the middle, the Design tab with the theme, page size, density, font and accent on the right" width="100%">
+  <br>
+  <sub>The editor. You type on the page itself; the outline, the versions and the design settings sit around it.</sub>
+</p>
 
-![The screening check](docs/screenshots/check.jpg)
+<br>
 
-![The library](docs/screenshots/library.jpg)
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <h3>Edit on the page</h3>
+      There are no forms. Click any text on the resume and type. Return adds a bullet, Backspace on an empty one removes it.
+    </td>
+    <td width="25%" valign="top">
+      <h3>A version per job</h3>
+      Each version picks what to show and has its own title, theme and accent. The text is shared, so a typo is fixed everywhere at once.
+    </td>
+    <td width="25%" valign="top">
+      <h3>PDFs that parse</h3>
+      One column, real text, embedded fonts, working links, tagged PDF. The page you see and the PDF come from the same layout.
+    </td>
+    <td width="25%" valign="top">
+      <h3>Yours, offline</h3>
+      Everything stays on your computer. No account, no cloud, no upload. Each resume is a plain JSON file in a folder you choose.
+    </td>
+  </tr>
+</table>
 
-## Install
+<br>
 
-Download the package for your system from the
-[latest release](https://github.com/nikitekirsha/resume-generator-desktop/releases/latest).
+## Features
 
-| System | File |
-|---|---|
-| macOS 12+ (Apple silicon and Intel) | `Resume-Generator-<version>-macos.dmg` |
-| Windows 10+ | `Resume-Generator-<version>-windows-setup.exe`, or the portable `.zip` |
-| Linux x86_64 | `Resume-Generator-<version>-linux-x86_64.AppImage` |
+The screenshots below are the app itself with the example resumes it ships with. The people and companies in them are made up.
 
-- **macOS:** open the disk image and drag the app to Applications. If macOS says it can't check
-  the app for malicious software, right-click it, choose Open, and confirm once.
-- **Windows:** the installer needs no administrator rights. If SmartScreen stops it, choose
-  More info, then Run anyway.
-- **Linux:** make the file executable (`chmod +x Resume-Generator-*.AppImage`) and run it.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/job.png" alt="The Content tab with a pasted job post for a senior product designer: 8 of 16 keywords are in this version, the missing ones are listed as chips, and a Fit to the job button sits below" width="100%">
+      <br>
+      <sub>A job post pasted into the Content tab, matched against the open version.</sub>
+      <h3>Tailor it to the job</h3>
+      Paste a job post or its link and see which of its keywords your version already covers, which ones you have in another version, and whether your title matches.
+      <br><br>
+      Fit to the job hides the bullets that don't help for this post, in one step you can undo. Add a missing word only if you really did the thing; the cross next to it tells the app to stop counting it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/check.png" alt="The Check tab: a score of 92, Ready to send, three passed checks and two hints, one about bullets without numbers and one about skills listed only in Skills" width="100%">
+      <br>
+      <sub>The screening check of a version: a score and the two things that could be better.</sub>
+      <h3>Check it before you send it</h3>
+      Every version gets a score from 0 to 100 with concrete hints: a missing contact, bullets without numbers, dates out of order, a second page. Open on a hint takes you to the place on the page.
+      <br><br>
+      Only real errors block the export, like a resume without a name or a broken link. The rest is advice.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/parser.png" alt="The What a parser receives dialog showing the resume as plain text in reading order, with a Copy the text button" width="100%">
+      <br>
+      <sub>What a parser receives: the PDF as plain text, in reading order.</sub>
+      <h3>See what the robots see</h3>
+      Screening systems read your PDF as plain text. This dialog shows you exactly that text, so you can catch a jumbled line or a date in the wrong place before anyone else does.
+      <br><br>
+      The same text is handy for application forms and chat assistants: one click copies it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/agent.png" alt="A banner saying Claude Code proposed 2 changes, with Reject all, Next change and Accept all; two bullets are marked on the page and a popover explains the first change" width="100%">
+      <br>
+      <sub>Claude Code proposed two changes. Each one is marked on the page with the agent's reason.</sub>
+      <h3>AI agents, with you in charge</h3>
+      Claude Code, Cursor, Codex and other MCP clients can read your resumes and suggest edits over a local connection. Suggestions show up on the page, and you accept or reject each one.
+      <br><br>
+      The server is off until you turn it on, listens on your computer only, and can also run in read-only mode. <a href="#ai-agents">How to connect one</a>.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/import.png" alt="The import review: the pasted text on the left; on the right the name, headline, contacts, summary, two jobs, education and skills that were found, with date fields for a job without dates and a proposal to group the skills" width="100%">
+      <br>
+      <sub>Importing pasted text. The app asks about the two things it wasn't sure of.</sub>
+      <h3>Bring what you already have</h3>
+      Import a PDF, a Word file or plain text, or drop it anywhere in the window. The app reads it on your computer, shows what it found and asks about anything it is unsure of before it creates the resume.
+      <br><br>
+      Scanned PDFs without a text layer can't be read; the app says so and offers to paste the text instead.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/themes.png" alt="A Spanish data analyst's resume in the Timeline theme, with the Customize panel open: section headings, bullets, section gap and line height" width="100%">
+      <br>
+      <sub>The Timeline theme on a Spanish resume, with the Customize panel open.</sub>
+      <h3>Thirteen themes, all readable by machines</h3>
+      Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono, Editorial, Portfolio, Chips, Ruled and Cards. Every one keeps a single column of content so parsers read it in order.
+      <br><br>
+      Customize changes headings, bullets, spacing, fonts and colors with the page updating as you go. Save the result to a file to reuse it or share it. Fit to one page tightens the spacing within what the theme allows.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/languages.png" alt="The interface in German, with a German backend engineer's resume open and the check tab showing a score of 92" width="100%">
+      <br>
+      <sub>The interface in German, on a resume written in German.</sub>
+      <h3>Your language, and your resume's</h3>
+      The interface speaks English, Spanish, Brazilian Portuguese, French, German, Italian, Russian, Ukrainian, Polish, Turkish, Simplified Chinese and Japanese.
+      <br><br>
+      Separately, one resume can hold several languages. Switch the language in the title bar to translate it, and the app lists what is still untranslated. Dates and section titles follow the language of the resume.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: import a file, ask an agent, or a blank resume" width="100%">
+      <br>
+      <sub>The library. A new one starts with three example resumes to look around in.</sub>
+      <h3>Everything in one library</h3>
+      All your resumes in one place, with search, recent and archived. Start from a file, from an agent, or from a blank page.
+      <br><br>
+      Every change is saved as you type. Snapshots are taken before exports and agent edits and kept for 90 days, so you can always go back.
+    </td>
+  </tr>
+</table>
 
-The app checks for updates once a day. A new version is downloaded, verified and installed when
-you choose Restart to update.
+<br>
 
-A new library starts with three example resumes, so you can look around before writing your own.
+## Also in the box
 
-## Connect an AI agent
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <h4>Editing</h4>
+      Bullets that behave like a list: Return, Backspace, ⌥↑ and ⌥↓ to move one. Pasting several lines makes several bullets. Skills, tools and places get suggestions as you type. Dates accept "mar 21", "3/2021" or "now". Phone numbers are formatted while you type them.
+    </td>
+    <td width="33%" valign="top">
+      <h4>Exports</h4>
+      A PDF of any version on A4 or US Letter. A ZIP with every version in every language. The plain text a parser receives. A JSON copy for backups or moving to another computer. File names follow a template you set.
+    </td>
+    <td width="33%" valign="top">
+      <h4>Desktop details</h4>
+      A command palette (⌘K), shortcuts shown right next to the commands, undo for everything, automatic backups to a folder of your choice, and a small Fill a form window that copies each field employer forms ask for with one click.
+    </td>
+  </tr>
+</table>
 
-Turn on the agent server in Settings → Agents. The pane shows the exact command for your client,
-for example for Claude Code on macOS:
+## AI agents
+
+Turn on the agent server in Settings, Agents. The pane shows the exact command for Claude Code, Claude Desktop, Codex, Cursor and OpenCode, plus a JSON snippet for any other MCP client. For Claude Code on macOS it looks like this:
 
 ```bash
 claude mcp add resume-generator -- "/Applications/Resume Generator.app/Contents/MacOS/resume-generator" mcp
 ```
 
-The server listens on `127.0.0.1` only and needs a token that only programs running as you can
-read. Agents can list and read resumes, run the check, export PDFs and propose changes. In the
-default mode every proposal waits for your review.
+An agent can list and read your resumes, search your skills and wording, run the screening check, export a PDF, import text and propose changes. It never writes to a resume directly: by default every proposal waits for your review on the page, and accepting it is one undo step. The server listens on `127.0.0.1` only and needs a token that only programs running as you can read.
+
+## Install
+
+Download the file for your system from the [latest release](https://github.com/nikitekirsha/resume-generator-desktop/releases/latest).
+
+| System | File |
+|---|---|
+| macOS 12 or later, Apple silicon and Intel | `Resume-Generator-<version>-macos.dmg` |
+| Windows 10 or later | `Resume-Generator-<version>-windows-setup.exe`, or the portable `.zip` |
+| Linux x86_64 | `Resume-Generator-<version>-linux-x86_64.AppImage` |
+
+- **macOS:** open the disk image and drag the app to Applications. If macOS says it can't check the app for malicious software, right-click the app, choose Open and confirm once.
+- **Windows:** the installer doesn't need administrator rights. If SmartScreen stops it, choose More info, then Run anyway.
+- **Linux:** make the file executable with `chmod +x Resume-Generator-*.AppImage` and run it.
+
+The app checks for updates once a day. A new version is downloaded and verified in the background and installed when you choose Restart to update.
 
 ## Build from source
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) (stable) with desktop support
-for your system and [Rust](https://rustup.rs). On macOS also Xcode, on Windows the Visual Studio
-C++ tools, on Linux Flutter's Linux packages.
+You need [Flutter](https://docs.flutter.dev/get-started/install) (stable) with desktop support for your system, and [Rust](https://rustup.rs). On macOS you also need Xcode, on Windows the Visual Studio C++ tools, on Linux Flutter's Linux packages.
 
 ```bash
 git clone https://github.com/nikitekirsha/resume-generator-desktop.git
@@ -89,17 +208,12 @@ git clone https://github.com/nikitekirsha/resume-generator-desktop.git
 cd resume-generator-desktop/apps/desktop && flutter run -d macos
 ```
 
-Use `-d windows` or `-d linux` on those systems. The first build compiles the Rust core, which
-takes a few minutes. Debug builds keep their data in `.devdata/` inside the checkout.
+Use `-d windows` or `-d linux` on those systems. The first build compiles the Rust core and takes a few minutes. Debug builds keep their data in `.devdata/` inside the checkout, away from your real library.
 
-Packaging, signing and releases are described in [apps/desktop/README.md](apps/desktop/README.md).
-How the code is organized: [architecture](docs/architecture.md), [product](docs/product.md),
-[core model](docs/core-model.md), [testing](docs/testing.md), [contributing](AGENTS.md).
+The interface is Flutter; everything about resumes (the model, layout, PDF, import, the check, the agent server) lives in a Rust core under `core/`. Packaging, signing and releases are described in [apps/desktop/README.md](apps/desktop/README.md). More on how it's built: [architecture](docs/architecture.md), [product](docs/product.md), [core model](docs/core-model.md), [testing](docs/testing.md), [contributing](AGENTS.md).
 
 ## License
 
 [MIT](LICENSE).
 
-Bundled fonts keep their own licenses, the SIL Open Font License 1.1: Inter, JetBrains Mono,
-Arimo, Cousine, Gelasio, PT Sans and PT Serif. The license texts are next to the font files in
-`core/crates/rg_fonts/fonts/` and `packages/rg_ui/fonts/`.
+The bundled fonts keep their own license, the SIL Open Font License 1.1: Inter, JetBrains Mono, Arimo, Cousine, Gelasio, PT Sans and PT Serif. The license texts sit next to the font files in `core/crates/rg_fonts/fonts/` and `packages/rg_ui/fonts/`.
