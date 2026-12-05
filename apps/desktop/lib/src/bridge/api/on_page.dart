@@ -93,7 +93,8 @@ class ContactInput {
   /// The region a phone number is read in.
   final String? region;
 
-  /// For a link, what it is; a website when not given.
+  /// For a link, what it is; when not given, what its address says (a `LinkedIn` or `GitHub`
+  /// profile, else a website).
   final LinkKindView? linkKind;
 
   const ContactInput({

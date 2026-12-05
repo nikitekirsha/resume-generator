@@ -105,6 +105,24 @@ pub enum LinkKind {
     Other,
 }
 
+impl LinkKind {
+    /// The kind of a link from its address: a `LinkedIn` or a `GitHub` profile, else a website.
+    pub fn of_url(url: &str) -> Self {
+        let lower = url.to_lowercase();
+        let host = lower
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .trim_start_matches("www.");
+        if host.starts_with("linkedin.") {
+            Self::LinkedIn
+        } else if host.starts_with("github.") {
+            Self::GitHub
+        } else {
+            Self::Website
+        }
+    }
+}
+
 /// A way to reach the person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]

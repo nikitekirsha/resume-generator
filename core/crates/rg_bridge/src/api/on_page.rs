@@ -321,7 +321,8 @@ pub struct ContactInput {
     pub value: String,
     /// The region a phone number is read in.
     pub region: Option<String>,
-    /// For a link, what it is; a website when not given.
+    /// For a link, what it is; when not given, what its address says (a `LinkedIn` or `GitHub`
+    /// profile, else a website).
     pub link_kind: Option<LinkKindView>,
 }
 
@@ -339,7 +340,9 @@ impl ContactInput {
                 }
             }
             ContactKindView::Link => NewContact::Link {
-                kind: self.link_kind.map_or(LinkKind::Website, Into::into),
+                kind: self
+                    .link_kind
+                    .map_or_else(|| LinkKind::of_url(&self.value), Into::into),
                 url: self.value,
             },
         })
@@ -490,6 +493,17 @@ mod tests {
             region: Some("DE".to_owned()),
             link_kind: None,
         }
+    }
+
+    #[test]
+    fn a_link_is_a_linkedin_or_github_profile_by_its_address() {
+        let kind = |url: &str| match input(ContactKindView::Link, url).new_contact() {
+            Some(NewContact::Link { kind, .. }) => kind,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(kind("linkedin.com/in/alexmorgan"), LinkKind::LinkedIn);
+        assert_eq!(kind("https://www.github.com/amorgan"), LinkKind::GitHub);
+        assert_eq!(kind("alexmorgan.dev"), LinkKind::Website);
     }
 
     #[test]

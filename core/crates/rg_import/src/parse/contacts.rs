@@ -129,21 +129,6 @@ fn is_link(text: &str) -> bool {
         && labels.all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
 }
 
-fn link_kind(url: &str) -> LinkKind {
-    let lower = url.to_lowercase();
-    let host = lower
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_start_matches("www.");
-    if host.starts_with("linkedin.") {
-        LinkKind::LinkedIn
-    } else if host.starts_with("github.") {
-        LinkKind::GitHub
-    } else {
-        LinkKind::Website
-    }
-}
-
 /// Reads a phone number; `None` when the text is not a valid number.
 fn parse_phone(text: &str, region: PhoneRegion) -> Option<ParsedContact> {
     let digits = text.chars().filter(char::is_ascii_digit).count();
@@ -193,7 +178,7 @@ fn read_piece(piece: &str, region: PhoneRegion, out: &mut ContactLine) -> bool {
     } else if is_link(piece) {
         let url = piece.trim_end_matches(['.', ',', ';', ')']);
         out.contacts.push(ParsedContact::Link {
-            kind: link_kind(url),
+            kind: LinkKind::of_url(url),
             url: url.to_owned(),
         });
     } else {

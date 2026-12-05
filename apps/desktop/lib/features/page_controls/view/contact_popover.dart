@@ -71,12 +71,8 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     super.dispose();
   }
 
-  ContactInput _input(String text) => ContactInput(
-    kind: _kind,
-    value: text,
-    region: _region,
-    linkKind: _kind == ContactKindView.link ? LinkKindView.website : null,
-  );
+  ContactInput _input(String text) =>
+      ContactInput(kind: _kind, value: text, region: _region);
 
   Future<void> _typed(String text) async {
     var shown = text;
