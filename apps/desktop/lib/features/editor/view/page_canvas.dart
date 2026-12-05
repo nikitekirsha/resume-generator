@@ -40,6 +40,9 @@ class PageCanvas extends ConsumerStatefulWidget {
   /// Space between two pages.
   static const double pageGap = RgSpacing.x6;
 
+  /// Space between the banner about untranslated texts and the first page.
+  static const double bannerGap = RgSpacing.x3;
+
   /// Space left and right of the page when it is fitted to the width.
   static const double fitMargin = RgSpacing.x8;
 
@@ -82,6 +85,9 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   double _pageTop(int index) {
     final pages = _scene.pages;
     var top = PageCanvas.topPadding;
+    if (_review == null && widget.editor.views.untranslated != null) {
+      top += UntranslatedBanner.height + PageCanvas.bannerGap;
+    }
     for (var i = 0; i < index; i++) {
       top += pages[i].size.height * _scale + PageCanvas.pageGap;
     }
@@ -246,6 +252,8 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                               versionKey: widget.editor.openVersion?.id ?? '',
                               width: paperWidth,
                             ),
+                          if (missing != null)
+                            const SizedBox(height: PageCanvas.bannerGap),
                           for (var i = 0; i < pages.length; i++) ...[
                             if (i > 0)
                               const SizedBox(height: PageCanvas.pageGap),

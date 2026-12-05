@@ -16,16 +16,19 @@ import 'rg_toaster_scope.dart';
 /// [RgToaster.autoDismissAfter]; one with an action stays until it is pressed.
 class RgToasterHost extends StatefulWidget {
   /// Hosts toasts over [child].
-  const RgToasterHost({required this.child, super.key});
+  const RgToasterHost({required this.child, this.bottomInset = 0, super.key});
 
-  /// Distance between the stack and the window bottom.
-  static const double bottomMargin = RgSpacing.x6;
+  /// Distance between the stack and the bottom of the window's content.
+  static const double bottomMargin = RgSpacing.x4;
 
   /// Space between stacked toasts.
   static const double stackGap = RgSpacing.x3;
 
   /// The application.
   final Widget child;
+
+  /// The height of a bar along the window bottom (a status bar) that toasts stay above.
+  final double bottomInset;
 
   @override
   State<RgToasterHost> createState() => _RgToasterHostState();
@@ -88,7 +91,7 @@ class _RgToasterHostState extends State<RgToasterHost> implements RgToaster {
             Positioned(
               left: RgSpacing.x4,
               right: RgSpacing.x4,
-              bottom: RgToasterHost.bottomMargin,
+              bottom: widget.bottomInset + RgToasterHost.bottomMargin,
               child: Semantics(
                 container: true,
                 liveRegion: true,

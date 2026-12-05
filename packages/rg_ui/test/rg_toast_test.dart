@@ -8,7 +8,7 @@ void main() {
   const windowSize = Size(800, 600);
   late RgToaster toaster;
 
-  Future<void> pumpHost(WidgetTester tester) async {
+  Future<void> pumpHost(WidgetTester tester, {double bottomInset = 0}) async {
     tester.view
       ..physicalSize = windowSize
       ..devicePixelRatio = 1;
@@ -19,6 +19,7 @@ void main() {
         child: MediaQuery(
           data: const MediaQueryData(size: windowSize),
           child: RgToasterHost(
+            bottomInset: bottomInset,
             child: Builder(
               builder: (context) {
                 toaster = RgToaster.of(context);
@@ -40,6 +41,14 @@ void main() {
     final rect = tester.getRect(find.byType(RgToast));
     expect(rect.center.dx, windowSize.width / 2);
     expect(rect.bottom, windowSize.height - RgToasterHost.bottomMargin);
+  });
+
+  testWidgets('stays above a bar along the window bottom', (tester) async {
+    await pumpHost(tester, bottomInset: 26);
+    toaster.show(copied);
+    await tester.pump();
+    final rect = tester.getRect(find.byType(RgToast));
+    expect(rect.bottom, windowSize.height - 26 - RgToasterHost.bottomMargin);
   });
 
   testWidgets('a toast without an action disappears after 4 seconds', (

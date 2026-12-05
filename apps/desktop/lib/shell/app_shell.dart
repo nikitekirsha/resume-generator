@@ -17,6 +17,7 @@ import 'app_notices.dart';
 import 'app_route.dart';
 import 'commands/app_command.dart';
 import 'editor_window.dart';
+import 'status_bar.dart';
 import 'window_chrome.dart';
 
 /// The frame of the main window: the screen of the current route (the library, the editor, the
@@ -44,7 +45,10 @@ class AppShell extends ConsumerWidget {
     final loading = ref.watch(
       settingsProvider.select((settings) => settings.isLoading),
     );
+    // The route is read once the settings are loaded: they decide the first screen.
+    final editing = !loading && ref.watch(appRouteProvider) is EditorRoute;
     return RgToasterHost(
+      bottomInset: editing ? StatusBar.height : 0,
       child: AppNoticeHost(
         child: loading
             ? const ColoredBox(
