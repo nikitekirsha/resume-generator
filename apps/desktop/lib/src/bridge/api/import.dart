@@ -188,7 +188,7 @@ enum ImportSourceKindView {
   /// A Word document.
   docx,
 
-  /// `LinkedIn`'s data archive.
+  /// `LinkedIn`'s data archive, which earlier versions of the app read.
   linkedInZip,
 
   /// Pasted or dropped text.

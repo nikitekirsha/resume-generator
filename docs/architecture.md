@@ -37,7 +37,7 @@ interface looks the same on macOS, Windows and Linux.
 │ rg_raster  page to PNG for library thumbnails                          │
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
-│ rg_import  PDF / DOCX / text / LinkedIn ZIP / JSON → draft + doubts    │
+│ rg_import  PDF / DOCX / text / JSON → draft + doubts                   │
 │ rg_mcp     MCP tools, local server, `resume-generator mcp` bridge      │
 │ rg_update  release feed, package choice, checksums                     │
 └───────────────────────────────────────────────────────────────────────┘
@@ -107,9 +107,9 @@ without a matching keyword, applied as one undo step.
 
 ## Import
 
-`rg_import` turns a PDF with a text layer, a DOCX, pasted text, a LinkedIn data export or a JSON
-backup into a draft resume with one version and a list of doubts (ambiguous or swapped dates,
-entries without dates, a long skills list with a proposed grouping, lines that fit nowhere). PDFs
+`rg_import` turns a PDF with a text layer, a DOCX, pasted text or a JSON backup into a draft
+resume with one version and a list of doubts (ambiguous or swapped dates, entries without dates,
+a long skills list with a proposed grouping, lines that fit nowhere). PDFs
 are read by an own content stream interpreter over `lopdf`: characters with positions become
 rows, words and columns. DOCX is read with `zip` and `quick-xml`. One text parser handles
 headings in English, German and Russian, contacts (phones via `phonenumber`), entries, skills and

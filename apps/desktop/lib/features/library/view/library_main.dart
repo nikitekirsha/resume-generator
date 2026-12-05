@@ -117,8 +117,8 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The START FROM strip: Import a file, Paste text, LinkedIn data, Ask an agent and Blank
-/// resume, with the keys 1 to 5. "Ask an agent" opens Settings → Agents.
+/// The START FROM strip: Import a file, Ask an agent and Blank resume, with the keys 1 to 3.
+/// "Ask an agent" opens Settings → Agents.
 class StartStrip extends ConsumerWidget {
   /// The strip.
   const StartStrip({super.key});
@@ -161,26 +161,10 @@ class StartStrip extends ConsumerWidget {
             tile(
               icon: RgIcons.upload,
               title: 'Import a file',
-              hint: 'PDF, DOCX or plain text',
+              hint: 'PDF, DOCX, plain text or pasted text',
               tooltip: 'Import a file: or drop one anywhere in this window',
               key: '1',
               onPressed: flow.showDrop,
-            ),
-            tile(
-              icon: RgIcons.clipboard,
-              title: 'Paste text',
-              hint: 'From a chat, a doc, anywhere',
-              tooltip: 'Paste the text of a resume',
-              key: '2',
-              onPressed: flow.showPaste,
-            ),
-            tile(
-              icon: RgIcons.folder,
-              title: 'LinkedIn data',
-              hint: 'Drop the ZIP LinkedIn gave you',
-              tooltip: 'Import the copy of your data LinkedIn gives you',
-              key: '3',
-              onPressed: flow.showLinkedIn,
             ),
             tile(
               icon: RgIcons.terminal,
@@ -188,7 +172,7 @@ class StartStrip extends ConsumerWidget {
               hint: 'Claude Code, Cursor and others',
               tooltip:
                   'Connect Claude Code, Cursor or another tool to draft one',
-              key: '4',
+              key: '2',
               onPressed: () => ref
                   .read(settingsPanelProvider.notifier)
                   .show(SettingsPane.agents),
@@ -198,7 +182,7 @@ class StartStrip extends ConsumerWidget {
               title: 'Blank resume',
               hint: 'Start from an empty page',
               tooltip: 'Start from an empty page',
-              key: '5',
+              key: '3',
               onPressed: () => LibraryFlows.newResume(context, ref),
             ),
           ],

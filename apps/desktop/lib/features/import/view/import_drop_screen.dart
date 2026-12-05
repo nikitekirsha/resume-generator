@@ -64,7 +64,7 @@ class DropZoneContent extends StatelessWidget {
 }
 
 /// The text of the two drop screens that names what can be dropped.
-const String dropHint = 'PDF, DOCX, plain text or a LinkedIn data export (ZIP)';
+const String dropHint = 'PDF, DOCX or plain text';
 
 /// "Drop your resume here" with "Choose file..." and "Paste text".
 class ImportDropScreen extends ConsumerWidget {

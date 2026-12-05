@@ -15,17 +15,14 @@ void main() {
         child: RgChoiceCard(
           icon: RgIcons.upload,
           title: 'Import a resume',
-          hint: 'PDF, DOCX, plain text, or LinkedIn data ZIP',
+          hint: 'PDF, DOCX or plain text',
           keyLabel: '1',
           onPressed: () {},
         ),
       ),
     );
     expect(find.text('Import a resume'), findsOneWidget);
-    expect(
-      find.text('PDF, DOCX, plain text, or LinkedIn data ZIP'),
-      findsOneWidget,
-    );
+    expect(find.text('PDF, DOCX or plain text'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
   });
 

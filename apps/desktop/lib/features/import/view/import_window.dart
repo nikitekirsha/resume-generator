@@ -9,7 +9,6 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'import_drop_screen.dart';
 import 'import_failed_screen.dart';
-import 'import_linkedin_screen.dart';
 import 'import_paste_screen.dart';
 import 'import_reading_screen.dart';
 import 'import_review_screen.dart';
@@ -84,8 +83,7 @@ class ImportWindow extends ConsumerWidget {
   Widget _body(ImportStage stage) {
     if (stage is ImportReviewStage) return ImportReviewScreen(stage: stage);
     final Widget content = switch (stage) {
-      ImportDropStage(linkedIn: false) => const ImportDropScreen(),
-      ImportDropStage(linkedIn: true) => const ImportLinkedInScreen(),
+      ImportDropStage() => const ImportDropScreen(),
       ImportPasteStage() => const ImportPasteScreen(),
       ImportReadingStage() => ImportReadingScreen(stage: stage),
       ImportFailedStage() => ImportFailedScreen(stage: stage),

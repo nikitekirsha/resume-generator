@@ -10,7 +10,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'settings_pane_scaffold.dart';
 
-/// Width of the file name field (design: `Input`).
+/// Width of the file name field.
 const double fileNameFieldWidth = 260;
 
 /// The Import & export pane: how PDFs are named and written, and what importing keeps.
@@ -111,7 +111,7 @@ class ImportExportPane extends ConsumerWidget {
             ),
             const RgSettingsRow(
               title: 'Supported files',
-              hint: 'PDF, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
+              hint: 'PDF, DOCX, plain text, JSON backups.',
             ),
           ],
         ),

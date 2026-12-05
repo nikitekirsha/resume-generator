@@ -151,8 +151,7 @@ abstract class Library implements RustOpaqueInterface {
   Future<ProposalPageView?> proposalPage({required String resumeId});
 
   /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
-  /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
-  /// `.txt`).
+  /// taken from its extension (`.pdf`, `.docx`, `.json`, `.txt`).
   Stream<ImportEventView> readImportFile({required String path});
 
   /// Reads pasted text into a draft and saves it as a pending import. `events` receives the

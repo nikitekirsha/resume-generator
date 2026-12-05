@@ -57,7 +57,7 @@ void main() {
         'Everything stays on this Mac. No account.',
         'HOW DO YOU WANT TO START?',
         'Import a resume',
-        'PDF, DOCX, plain text, or LinkedIn data ZIP',
+        'PDF, DOCX or plain text',
         '1',
         'Have an agent draft it',
         'Claude Code, Cursor and others, over a local connection',

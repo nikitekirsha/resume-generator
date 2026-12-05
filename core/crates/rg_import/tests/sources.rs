@@ -1,4 +1,4 @@
-//! Each kind of source: a Word document, the `LinkedIn` archive, a PDF without text, a JSON backup.
+//! Each kind of source: a Word document, a PDF without text, a JSON backup.
 
 mod common;
 
@@ -6,11 +6,10 @@ use std::io::{Cursor, Write};
 
 use common::{en, import_source, options};
 use pretty_assertions::assert_eq;
-use rg_import::{DoubtKind, ImportError, ImportSource, import, original_text};
+use rg_import::{ImportError, ImportSource, import, original_text};
 use rg_model::fixtures::alex_morgan;
 use rg_model::{
-    Contact, DateEnd, DateRange, LinkKind, PartialDate, SectionBody, SectionKind, SeededIds,
-    SourceKind, validate,
+    DateEnd, DateRange, PartialDate, SectionBody, SectionKind, SeededIds, SourceKind, validate,
 };
 use zip::write::SimpleFileOptions;
 
@@ -183,111 +182,6 @@ fn a_zip_that_is_not_a_document_is_an_error() {
     assert!(matches!(result, Err(ImportError::InvalidDocx(_))));
 }
 
-fn linkedin_zip() -> Vec<u8> {
-    let profile = "First Name,Last Name,Maiden Name,Address,Birth Date,Headline,Summary,Industry,Zip Code,Geo Location,Twitter Handles,Websites,Instant Messengers\n\
-Alex,Morgan,,,,Senior Data Engineer,Builds data platforms.,Technology,10115,\"Berlin, Berlin, Germany\",,\"[PERSONAL:https://alexmorgan.dev],[OTHER:github.com/amorgan]\",\n";
-    let positions = "Company Name,Title,Description,Location,Started On,Finished On\n\
-Northwind Logistics,Senior Data Engineer,\"Designed the warehouse.\n- Cut load time\n- Moved jobs to dbt\",\"Berlin, Germany\",Mar 2021,\n\
-Clinic Labs,Data Engineer,Built a streaming ingest.,Remote,Jun 2018,Feb 2021\n";
-    let education = "School Name,Start Date,End Date,Notes,Degree Name,Activities\n\
-Technical University of Berlin,2012,2016,,BSc Computer Science,\n";
-    let skills = "Name\nPython\nSQL\nScala\nGo\nSpark\nFlink\nKafka\ndbt\nAirflow\nAWS\n";
-    zip_of(&[
-        ("Basic_LinkedInDataExport/Profile.csv", profile),
-        ("Basic_LinkedInDataExport/Positions.csv", positions),
-        ("Basic_LinkedInDataExport/Education.csv", education),
-        ("Basic_LinkedInDataExport/Skills.csv", skills),
-        (
-            "Basic_LinkedInDataExport/Connections.csv",
-            "First Name,Last Name\nA,B\n",
-        ),
-    ])
-}
-
-#[test]
-fn a_linkedin_archive_imports_profile_positions_education_and_skills() {
-    let draft = import_source(ImportSource::LinkedInZip(linkedin_zip()));
-    let resume = &draft.resume;
-    assert_eq!(validate(resume), vec![]);
-    assert_eq!(resume.header.name.get(&en()), Some("Alex Morgan"));
-    assert_eq!(
-        resume.header.headline.get(&en()),
-        Some("Senior Data Engineer")
-    );
-    let kinds: Vec<_> = resume.sections.iter().map(|s| s.kind).collect();
-    assert_eq!(
-        kinds,
-        [
-            SectionKind::Summary,
-            SectionKind::Experience,
-            SectionKind::Education,
-            SectionKind::Skills
-        ]
-    );
-    assert!(resume.contacts.iter().any(|c| matches!(
-        c,
-        Contact::Location { text, .. } if text.get(&en()) == Some("Berlin, Germany")
-    )));
-    assert!(resume.contacts.iter().any(|c| matches!(
-        c,
-        Contact::Link { kind: LinkKind::GitHub, url, .. } if url == "github.com/amorgan"
-    )));
-    let SectionBody::Entries(jobs) = &resume.sections[1].body else {
-        panic!("experience holds entries");
-    };
-    assert_eq!(jobs[0].organization.get(&en()), Some("Northwind Logistics"));
-    assert_eq!(jobs[0].place.get(&en()), Some("Berlin, Germany"));
-    assert_eq!(
-        jobs[0].description.get(&en()),
-        Some("Designed the warehouse.")
-    );
-    assert_eq!(jobs[0].bullets.len(), 2);
-    assert_eq!(
-        jobs[0].dates,
-        DateRange {
-            start: Some(PartialDate {
-                year: 2021,
-                month: Some(3)
-            }),
-            end: DateEnd::Present,
-        }
-    );
-    assert_eq!(
-        jobs[1].dates.end,
-        DateEnd::Date(PartialDate {
-            year: 2021,
-            month: Some(2)
-        })
-    );
-    let SectionBody::Entries(schools) = &resume.sections[2].body else {
-        panic!("education holds entries");
-    };
-    assert_eq!(schools[0].title.get(&en()), Some("BSc Computer Science"));
-    assert_eq!(
-        schools[0].organization.get(&en()),
-        Some("Technical University of Berlin")
-    );
-    let SectionBody::SkillGroups(groups) = &resume.sections[3].body else {
-        panic!("skills hold groups");
-    };
-    assert_eq!(groups[0].skills.len(), 10);
-    assert!(draft.doubts().any(|d| d.kind == DoubtKind::GroupedSkills));
-    assert_eq!(
-        draft.original.as_ref().unwrap().kind,
-        SourceKind::LinkedInZip
-    );
-}
-
-#[test]
-fn a_zip_without_the_profile_files_is_not_a_linkedin_export() {
-    let result = import(
-        ImportSource::LinkedInZip(zip_of(&[("Connections.csv", "First Name\nA\n")])),
-        &mut SeededIds::new(1),
-        &options(),
-    );
-    assert!(matches!(result, Err(ImportError::InvalidLinkedIn(_))));
-}
-
 /// A one-page PDF that shows a single picture and no text.
 fn scanned_pdf() -> Vec<u8> {
     use krilla::Document;
@@ -365,14 +259,13 @@ fn a_json_backup_of_a_newer_schema_or_of_another_shape_is_refused() {
 
 #[test]
 fn the_original_text_of_each_kind_of_source_is_what_was_read() {
-    let now = options().now;
     let draft = import_source(ImportSource::Docx(docx()));
-    let text = original_text(draft.original.as_ref().unwrap(), now).unwrap();
+    let text = original_text(draft.original.as_ref().unwrap()).unwrap();
     assert!(text.lines().next().unwrap().contains("Alex Morgan"));
     assert!(text.contains("EXPERIENCE") || text.contains("Experience"));
 
     let draft = import_source(ImportSource::Text("Alex Morgan\nEXPERIENCE\n".to_owned()));
-    let text = original_text(draft.original.as_ref().unwrap(), now).unwrap();
+    let text = original_text(draft.original.as_ref().unwrap()).unwrap();
     assert_eq!(text, "Alex Morgan\nEXPERIENCE\n");
 
     let original = rg_import::OriginalFile {
@@ -380,5 +273,5 @@ fn the_original_text_of_each_kind_of_source_is_what_was_read() {
         file_name: "original.json".to_owned(),
         bytes: Vec::new(),
     };
-    assert_eq!(original_text(&original, now).unwrap(), "");
+    assert_eq!(original_text(&original).unwrap(), "");
 }

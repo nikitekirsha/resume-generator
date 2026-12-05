@@ -31,7 +31,7 @@ class OnboardingStartStep extends ConsumerWidget {
       OnboardingStart.importResume,
       RgIcons.upload,
       'Import a resume',
-      'PDF, DOCX, plain text, or LinkedIn data ZIP',
+      'PDF, DOCX or plain text',
     ),
     (
       OnboardingStart.agent,

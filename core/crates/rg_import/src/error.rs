@@ -18,9 +18,6 @@ pub enum ImportError {
     /// The file is not a Word document this reader can open.
     #[error("the document cannot be read: {0}")]
     InvalidDocx(String),
-    /// The ZIP is not a readable `LinkedIn` export or lacks the files that hold the profile.
-    #[error("the LinkedIn archive cannot be read: {0}")]
-    InvalidLinkedIn(String),
     /// The JSON is not a resume backup of a supported version.
     #[error("the backup cannot be read: {0}")]
     InvalidBackup(#[from] MigrateError),

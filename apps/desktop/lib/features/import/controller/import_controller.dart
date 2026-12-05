@@ -38,9 +38,6 @@ class ImportFlow extends Notifier<ImportStage> {
   /// Shows the screen where a file is dropped or chosen.
   void showDrop() => _show(const ImportDropStage());
 
-  /// Shows the LinkedIn data screen.
-  void showLinkedIn() => _show(const ImportDropStage(linkedIn: true));
-
   /// Shows the paste box.
   void showPaste() => _show(const ImportPasteStage());
 

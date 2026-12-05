@@ -22,7 +22,7 @@ pub enum ImportSourceKindView {
     Pdf,
     /// A Word document.
     Docx,
-    /// `LinkedIn`'s data archive.
+    /// `LinkedIn`'s data archive, which earlier versions of the app read.
     LinkedInZip,
     /// Pasted or dropped text.
     Text,
@@ -411,7 +411,6 @@ fn read_source(path: &str) -> Result<(ImportSource, Option<String>), BridgeError
     let source = match extension.as_str() {
         "pdf" => ImportSource::Pdf(bytes),
         "docx" => ImportSource::Docx(bytes),
-        "zip" => ImportSource::LinkedInZip(bytes),
         "json" => ImportSource::Json(bytes),
         "txt" | "md" | "text" => ImportSource::Text(String::from_utf8_lossy(&bytes).into_owned()),
         _ => {
@@ -435,8 +434,7 @@ impl Library {
     }
 
     /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
-    /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
-    /// `.txt`).
+    /// taken from its extension (`.pdf`, `.docx`, `.json`, `.txt`).
     pub fn read_import_file(&self, path: String, events: StreamSink<ImportEventView>) {
         self.read_import_events(read_source(&path), &mut |event| {
             let _ = events.add(event);
@@ -483,8 +481,7 @@ impl Library {
         let Some(original) = &pending.draft.original else {
             return Ok(String::new());
         };
-        rg_import::original_text(original, jiff::Timestamp::now())
-            .map_err(|error| BridgeError::core(error.to_string()))
+        rg_import::original_text(original).map_err(|error| BridgeError::core(error.to_string()))
     }
 
     /// Confirms what the importer proposes for a doubt (the dates it read, the groups it

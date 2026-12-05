@@ -454,15 +454,6 @@ pub(crate) fn find_range(
     })
 }
 
-/// A single date written alone: `Mar 2021`, `2021`, `03/2021`.
-pub(crate) fn parse_date_text(text: &str, today: PartialDate) -> Option<PartialDate> {
-    let found = find_range(text.trim(), Placement::Whole, today)?;
-    found
-        .range
-        .start
-        .filter(|_| found.range.end == DateEnd::None)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

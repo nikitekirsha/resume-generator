@@ -68,10 +68,7 @@ void main() {
     expect(container.read(appRouteProvider), const ImportRoute());
     expect(find.text('Import'), findsOneWidget);
     expect(find.text('Drop your resume here'), findsOneWidget);
-    expect(
-      find.text('PDF, DOCX, plain text or a LinkedIn data export (ZIP)'),
-      findsOneWidget,
-    );
+    expect(find.text('PDF, DOCX or plain text'), findsOneWidget);
     expect(find.text('Choose file...'), findsOneWidget);
     expect(find.text('Paste text'), findsOneWidget);
     expect(
@@ -110,32 +107,12 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the LinkedIn screen lists the steps and takes the ZIP', (
-    tester,
-  ) async {
-    final (_, core) = await _pumpLibrary(
-      tester,
-      pickedPath: '/home/Basic_LinkedInDataExport.zip',
-    );
-    await tester.tap(find.text('LinkedIn data'));
-    await settle(tester);
-    expect(find.text('Import · LinkedIn data'), findsOneWidget);
-    expect(find.text('Import from LinkedIn'), findsOneWidget);
-    expect(find.text('Drop the ZIP here'), findsOneWidget);
-    expect(find.textContaining('LinkedIn emails a link'), findsOneWidget);
-    await tester.tap(find.text('Choose a file...'));
-    await settle(tester);
-    expect(
-      core.library.pending.values.single.name,
-      'Basic_LinkedInDataExport.zip',
-    );
-    await closeApp(tester);
-  });
-
   testWidgets('the paste screen counts what it recognizes and reads the text', (
     tester,
   ) async {
     final (container, core) = await _pumpLibrary(tester);
+    await tester.tap(find.text('Import a file'));
+    await settle(tester);
     await tester.tap(find.text('Paste text'));
     await settle(tester);
     expect(find.text('Import · Paste text'), findsOneWidget);

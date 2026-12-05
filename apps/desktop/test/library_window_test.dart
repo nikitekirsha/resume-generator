@@ -428,33 +428,28 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the start tiles import, paste, read LinkedIn data, ask an agent '
-      'or start blank, and 1 to 5 do the same', (tester) async {
+  testWidgets('the start tiles import a file, ask an agent or start blank, '
+      'and 1 to 3 do the same', (tester) async {
     final (container, core) = await _pumpLibrary(tester);
-    for (final title in [
-      'Import a file',
-      'Paste text',
-      'LinkedIn data',
-      'Ask an agent',
-      'Blank resume',
-    ]) {
+    for (final title in ['Import a file', 'Ask an agent', 'Blank resume']) {
       expect(find.text(title), findsOneWidget);
     }
+    expect(find.text('Paste text'), findsNothing);
     expect(find.text('Claude Code, Cursor and others'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
     await settle(tester);
-    expect(find.text('Paste the text of your resume'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
+    expect(find.text('Drop your resume here'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Back to the library'));
     await settle(tester);
     expect(container.read(appRouteProvider), const LibraryRoute());
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await settle(tester);
     final panel = container.read(settingsPanelProvider);
     expect(panel.open, isTrue);
     expect(panel.pane, SettingsPane.agents);
     container.read(settingsPanelProvider.notifier).close();
     await settle(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await settle(tester);
     expect(core.library.calls, contains('createBlank  en'));
     await closeApp(tester);

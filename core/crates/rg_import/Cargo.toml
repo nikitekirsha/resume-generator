@@ -1,13 +1,12 @@
 [package]
 name = "rg_import"
 version = "0.1.0"
-description = "Import: PDF, DOCX, plain text, LinkedIn data export and JSON backup into a resume draft with a list of doubts."
+description = "Import: PDF, DOCX, plain text and JSON backup into a resume draft with a list of doubts."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-csv.workspace = true
 jiff.workspace = true
 lopdf.workspace = true
 phonenumber.workspace = true

@@ -11,19 +11,15 @@ sealed class ImportStage {
   String get title;
 }
 
-/// Where a file is dropped or chosen: the general screen or the one for LinkedIn's ZIP.
+/// Where a file is dropped or chosen, or text is pasted.
 final class ImportDropStage extends ImportStage {
-  /// The drop screen; [linkedIn] shows the steps to get LinkedIn's archive beside it.
-  const ImportDropStage({this.linkedIn = false});
-
-  /// Whether this is the "LinkedIn data" screen.
-  final bool linkedIn;
+  /// The drop screen.
+  const ImportDropStage();
 
   @override
-  String get title => linkedIn ? 'Import · LinkedIn data' : 'Import';
+  String get title => 'Import';
 }
 
-/// The paste box.
 final class ImportPasteStage extends ImportStage {
   /// The paste screen.
   const ImportPasteStage();

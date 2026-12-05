@@ -1,14 +1,12 @@
-//! Import: a PDF with a text layer, a Word document, pasted or dropped text, the `LinkedIn` "Get a
-//! copy of your data" archive or a JSON backup becomes an [`ImportDraft`]: a valid resume, a
-//! review with a summary and a status per part, and a list of doubts the user confirms before the
-//! resume is created.
+//! Import: a PDF with a text layer, a Word document, pasted or dropped text or a JSON backup
+//! becomes an [`ImportDraft`]: a valid resume, a review with a summary and a status per part, and a
+//! list of doubts the user confirms before the resume is created.
 //!
 //! ```text
 //! ImportSource ──► lines (text, position, size, weight, style) ──► Parsed ──► ImportDraft
 //!   Pdf             rg import::pdf   lopdf + glyph positions        parse      build: ids,
 //!   Docx            docx             zip + quick-xml                           texts, doubts
 //!   Text            lines_from_text
-//!   LinkedInZip     linkedin         zip + csv ────────────────────► Parsed
 //!   Json            rg_store::migrate ───────────────────────────────────────► Resume
 //! ```
 //!
@@ -29,7 +27,6 @@ mod error;
 mod json;
 mod language;
 mod line;
-mod linkedin;
 mod parse;
 mod pdf;
 mod recognize;
@@ -60,9 +57,6 @@ pub enum ImportSource {
     Docx(Vec<u8>),
     /// Plain text.
     Text(String),
-    /// The ZIP of `LinkedIn`'s "Get a copy of your data" (Profile, Positions, Education and Skills
-    /// as CSV files).
-    LinkedInZip(Vec<u8>),
     /// A JSON backup of a resume, any supported schema version.
     Json(Vec<u8>),
 }
@@ -154,21 +148,6 @@ pub fn import_with_progress(
                 None,
             )
         }
-        ImportSource::LinkedInZip(bytes) => {
-            let export = linkedin::read(&bytes, today(options.now))?;
-            let language = options
-                .language
-                .as_ref()
-                .map_or_else(|| detect(&export.text), Lang::from_tag);
-            let original = original(SourceKind::LinkedInZip, "original.zip", bytes);
-            let read = Read {
-                parsed: export.parsed,
-                words: export.words,
-                language,
-                original,
-            };
-            (read, None)
-        }
         ImportSource::Json(bytes) => {
             let resume = json::read(&bytes)?;
             progress(ImportProgress::Finished {
@@ -207,8 +186,9 @@ pub fn import_with_progress(
 }
 
 /// The text of the file an import was read from, one line per line of the source: what the review
-/// shows beside what was found. A JSON backup has no text and reads as an empty string.
-pub fn original_text(original: &OriginalFile, now: Timestamp) -> Result<String, ImportError> {
+/// shows beside what was found. A JSON backup has no text and reads as an empty string, and so
+/// does a `LinkedIn` archive kept by an earlier version of the app.
+pub fn original_text(original: &OriginalFile) -> Result<String, ImportError> {
     let join = |lines: Vec<Line>| {
         lines
             .into_iter()
@@ -220,8 +200,7 @@ pub fn original_text(original: &OriginalFile, now: Timestamp) -> Result<String, 
         SourceKind::Pdf => Ok(join(pdf::read(&original.bytes)?.lines)),
         SourceKind::Docx => Ok(join(docx::read(&original.bytes)?)),
         SourceKind::Text => Ok(String::from_utf8_lossy(&original.bytes).into_owned()),
-        SourceKind::LinkedInZip => Ok(linkedin::read(&original.bytes, today(now))?.text),
-        SourceKind::Json => Ok(String::new()),
+        SourceKind::LinkedInZip | SourceKind::Json => Ok(String::new()),
     }
 }
 

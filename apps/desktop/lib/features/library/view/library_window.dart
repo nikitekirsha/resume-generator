@@ -20,8 +20,8 @@ import 'library_sidebar.dart';
 /// The library window: a title bar with the search box, the sidebar and the main area.
 ///
 /// Keys: ⌘F the search, the arrow keys move the selection, Return opens the selected card, ⌘D
-/// duplicates it, ⌘E exports it, ⌘⌫ moves it to the trash (after asking), 1, 2, 3, 4 and 5 start an
-/// import, a paste, a LinkedIn import, an agent (Settings → Agents) and a blank resume, ⌘K the command palette. Esc in the
+/// duplicates it, ⌘E exports it, ⌘⌫ moves it to the trash (after asking), 1, 2 and 3 start an
+/// import, an agent (Settings → Agents) and a blank resume, ⌘K the command palette. Esc in the
 /// search box clears it.
 class LibraryWindow extends ConsumerStatefulWidget {
   /// The library window for [chrome].
@@ -37,7 +37,7 @@ class LibraryWindow extends ConsumerStatefulWidget {
   /// Whether the title bar moves the window when dragged.
   final bool draggable;
 
-  /// Width of the search box in the title bar (design: `Command bar`).
+  /// Width of the search box in the title bar.
   static const double searchWidth = 220;
 
   @override
@@ -113,11 +113,9 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
       command(LogicalKeyboardKey.backspace): _trashSelected,
       command(LogicalKeyboardKey.delete): _trashSelected,
       const RgKeyActivator(LogicalKeyboardKey.digit1): flow.showDrop,
-      const RgKeyActivator(LogicalKeyboardKey.digit2): flow.showPaste,
-      const RgKeyActivator(LogicalKeyboardKey.digit3): flow.showLinkedIn,
-      const RgKeyActivator(LogicalKeyboardKey.digit4): () =>
+      const RgKeyActivator(LogicalKeyboardKey.digit2): () =>
           ref.read(settingsPanelProvider.notifier).show(SettingsPane.agents),
-      const RgKeyActivator(LogicalKeyboardKey.digit5): () =>
+      const RgKeyActivator(LogicalKeyboardKey.digit3): () =>
           LibraryFlows.newResume(context, ref),
     };
   }

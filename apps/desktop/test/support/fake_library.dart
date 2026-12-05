@@ -501,7 +501,6 @@ final class FakeLibrary extends Object
     final source = switch (name.split('.').last.toLowerCase()) {
       'pdf' => ImportSourceKindView.pdf,
       'docx' => ImportSourceKindView.docx,
-      'zip' => ImportSourceKindView.linkedInZip,
       'json' => ImportSourceKindView.json,
       _ => ImportSourceKindView.text,
     };

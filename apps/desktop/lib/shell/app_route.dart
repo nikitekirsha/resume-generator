@@ -44,7 +44,7 @@ final class EditorRoute extends AppRoute {
   int get hashCode => resumeId.hashCode;
 }
 
-/// The import screens (drop, paste, LinkedIn data, reading, review); the import flow's own
+/// The import screens (drop, paste, reading, review); the import flow's own
 /// state says which one.
 final class ImportRoute extends AppRoute {
   /// The import screens.

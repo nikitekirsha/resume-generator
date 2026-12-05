@@ -119,7 +119,6 @@ fn source_kind(source: &ImportSource) -> SourceKind {
         ImportSource::Pdf(_) => SourceKind::Pdf,
         ImportSource::Docx(_) => SourceKind::Docx,
         ImportSource::Text(_) => SourceKind::Text,
-        ImportSource::LinkedInZip(_) => SourceKind::LinkedInZip,
         ImportSource::Json(_) => SourceKind::Json,
     }
 }

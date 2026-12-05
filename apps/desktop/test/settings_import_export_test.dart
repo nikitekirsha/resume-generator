@@ -48,7 +48,7 @@ void main() {
       'Keep the original file',
       'Stores a copy of the imported PDF or ZIP with the resume.',
       'Supported files',
-      'PDF, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
+      'PDF, DOCX, plain text, JSON backups.',
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
