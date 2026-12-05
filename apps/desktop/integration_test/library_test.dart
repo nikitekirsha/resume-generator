@@ -78,7 +78,7 @@ void main() {
     expect(find.text('Export PDF'), findsOneWidget);
 
     // The breadcrumb goes back to the library, where the resume has its card.
-    await tester.tap(find.bySemanticsLabel(RegExp(r'^Back to the library')));
+    await tester.tap(find.bySemanticsLabel('Back to the library'));
     await pumpUntil(
       tester,
       () => find.byType(ResumeCard).evaluate().isNotEmpty,
