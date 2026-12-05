@@ -132,6 +132,14 @@ final class FakeDocumentSession extends FakeCoreSession {
 
   SceneDocument get scene => _parsed ??= SceneDocument.parse(sceneJson);
 
+  /// A hidden node leaves the page blocks, as it leaves the page.
+  @override
+  Future<ChangeView> setIncluded(String nodeId, {required bool included}) {
+    final change = super.setIncluded(nodeId, included: included);
+    _changed();
+    return change;
+  }
+
   /// Shows or hides the hint of the empty contact line.
   void showContactsHint({required bool shown}) {
     contactsHint = shown;
@@ -406,30 +414,34 @@ final class FakeDocumentSession extends FakeCoreSession {
         for (final bullet in entry.bullets) bullet.id,
       },
     };
+    final blocks = [
+      ?block(summarySection, BlockKindView.section, summarySection, {
+        summarySection,
+      }, body: BodyKindView.prose),
+      if (entryNodes.isNotEmpty)
+        ?block(
+          entriesSection,
+          BlockKindView.section,
+          entriesSection,
+          entryNodes,
+          body: BodyKindView.entries,
+        ),
+      for (final entry in _model.entries) ...[
+        ?block(entry.id, BlockKindView.entry, entriesSection, {
+          entry.id,
+          for (final bullet in entry.bullets) bullet.id,
+        }),
+        for (final bullet in entry.bullets)
+          ?block(bullet.id, BlockKindView.bullet, entriesSection, {bullet.id}),
+      ],
+      ...extraBlocks,
+    ];
     return PageBlocksView(
       blocks: [
-        ?block(summarySection, BlockKindView.section, summarySection, {
-          summarySection,
-        }, body: BodyKindView.prose),
-        if (entryNodes.isNotEmpty)
-          ?block(
-            entriesSection,
-            BlockKindView.section,
-            entriesSection,
-            entryNodes,
-            body: BodyKindView.entries,
-          ),
-        for (final entry in _model.entries) ...[
-          ?block(entry.id, BlockKindView.entry, entriesSection, {
-            entry.id,
-            for (final bullet in entry.bullets) bullet.id,
-          }),
-          for (final bullet in entry.bullets)
-            ?block(bullet.id, BlockKindView.bullet, entriesSection, {
-              bullet.id,
-            }),
-        ],
-        ...extraBlocks,
+        for (final block in blocks)
+          if (!hiddenNodes.contains(block.node) &&
+              !hiddenNodes.contains(block.section))
+            block,
       ],
       columns: [ColumnView(left: column.$1, right: column.$2)],
     );

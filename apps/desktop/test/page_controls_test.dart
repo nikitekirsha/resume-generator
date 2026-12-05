@@ -346,6 +346,30 @@ void main() {
 
   group('the toolbar', () {
     testWidgets(
+      'hiding a block from its toolbar leaves the other blocks their toolbars',
+      (tester) async {
+        final (session, _) = await _open(tester);
+        final mouse = await _hover(
+          tester,
+          _screen(
+            tester,
+            _centerOf(session, FakeDocumentSession.summarySection),
+          ),
+        );
+        final hide = _iconButton('Hide in "Senior" only');
+        await mouse.moveTo(tester.getCenter(hide));
+        await tester.pump();
+        await tester.tap(hide);
+        await settle(tester);
+        expect(find.byType(BlockToolbar), findsNothing);
+
+        await _hover(tester, _screen(tester, _centerOf(session, _bullet)));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(BlockToolbar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'moves, hides and adds through intents without moving the caret',
       (tester) async {
         final (session, container) = await _open(tester);
