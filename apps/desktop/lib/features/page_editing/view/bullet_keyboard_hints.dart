@@ -2,8 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:resume_generator/features/page_editing/model/page_editing_command.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// The strip under the bullet being edited: what Return, Backspace, ⌥↑↓ and ⌘V do (design:
-/// `Keyboard hints`). The keys follow the platform's names.
+/// The strip under the bullet being edited: what Return, Backspace, ⌥↑↓ and ⌘V do. The
+/// keys follow the platform's names.
 class BulletKeyboardHints extends StatelessWidget {
   /// Shows the hints of the bullet editor.
   const BulletKeyboardHints({super.key});

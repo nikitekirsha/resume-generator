@@ -11,8 +11,8 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'page_tag_chip.dart';
 
-/// A line of skills, keywords or items turned into tags with an inline input (design: `Skills
-/// tag input`). Typing shows suggestions from the vocabulary and "Add "py" as new"; Return adds,
+/// A line of skills, keywords or items turned into tags with an inline input. Typing shows
+/// suggestions from the vocabulary and "Add "py" as new"; Return adds,
 /// Backspace on an empty input removes the last tag, ← and → select a tag and ⌥← ⌥→ move it,
 /// dragging a tag onto another puts it in front; Esc or a click outside closes. Every change is
 /// an intent at once.

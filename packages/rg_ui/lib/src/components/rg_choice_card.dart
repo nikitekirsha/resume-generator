@@ -11,7 +11,7 @@ import '../tokens/text_styles.dart';
 import 'rg_kbd.dart';
 
 /// A choice among a few big options, such as the onboarding's ways to start: an icon, a title
-/// with a line under it and the key that picks it (design: `Choice`, `Choice / selected`).
+/// with a line under it and the key that picks it.
 class RgChoiceCard extends StatelessWidget {
   /// A card with [icon], [title] and [hint]; [keyLabel] is the key that picks it.
   const RgChoiceCard({

@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// Width of the selects at the right of a settings row (design: `Select`).
+/// Width of the selects at the right of a settings row.
 const double settingsSelectWidth = 200;
 
 /// An [RgSelect] named for assistive tools by [label] (the row's title, which is visible

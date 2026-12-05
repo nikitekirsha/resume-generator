@@ -4,8 +4,7 @@ import '../tokens/colors.g.dart';
 import '../tokens/spacing.dart';
 import 'rg_settings_card.dart';
 
-/// A card of settings without rows: a surface with a border that holds one free-form [child]
-/// (design: `Card / Location`, `Card / History`, `Card / Updates`).
+/// A card of settings without rows: a surface with a border that holds one free-form [child].
 class RgSettingsBox extends StatelessWidget {
   /// A box around [child].
   const RgSettingsBox({

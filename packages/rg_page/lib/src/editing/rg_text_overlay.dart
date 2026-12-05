@@ -25,10 +25,10 @@ class RgTextOverlay extends StatefulWidget {
     super.key,
   });
 
-  /// The width of the caret in logical pixels (design: `Caret`, 1.5 px).
+  /// The width of the caret in logical pixels.
   static const double caretWidth = 1.5;
 
-  /// The width of the block outline in logical pixels (design: `Focus ring`).
+  /// The width of the block outline in logical pixels.
   static const double blockStrokeWidth = 1.5;
 
   /// The corner radius of the block outline.

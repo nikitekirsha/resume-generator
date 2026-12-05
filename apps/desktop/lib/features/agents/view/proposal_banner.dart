@@ -5,7 +5,7 @@ import 'package:resume_generator/features/agents/model/agent_text.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The strip over the canvas while an agent's proposal is under review: who proposed how many
-/// changes to which version, "Reject all", "Next change" and "Accept all" (design: `Review bar`).
+/// changes to which version, "Reject all", "Next change" and "Accept all".
 class ProposalBanner extends ConsumerWidget {
   /// The banner for [review].
   const ProposalBanner({required this.review, super.key});

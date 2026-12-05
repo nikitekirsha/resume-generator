@@ -15,7 +15,7 @@ import '../model/region_names.dart';
 /// A contact: email, phone or link, with a value input. A phone number is formatted as you
 /// type (unless the setting is off) and read in the region of the settings when it has no
 /// country code. With no [contact] a new one is added by Done; Done with a value that does not
-/// fit the kind keeps the popover open and says why (design: `Phone and contacts`).
+/// fit the kind keeps the popover open and says why.
 class ContactPopover extends ConsumerStatefulWidget {
   /// The popover of [contact], or of a contact to add.
   const ContactPopover({required this.onDone, this.contact, super.key});

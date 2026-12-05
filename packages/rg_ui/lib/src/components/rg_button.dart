@@ -31,8 +31,8 @@ enum RgButtonKind {
 /// The button is [RgSpacing.control] high and as wide as its content unless
 /// its parent forces a width. It is disabled when [onPressed] is null.
 ///
-/// Hover and disabled colors come from the button variants. The
-/// design has no pressed variant, so pressing uses the next step of the same
+/// Hover and disabled colors come from the button variants. There is no
+/// pressed variant, so pressing uses the next step of the same
 /// ramp: `accent/pressed` for primary and `bg/pressed` for ghost; secondary
 /// and danger already use `bg/pressed` and `status/danger-bg` when hovered, so
 /// they keep that look while pressed.

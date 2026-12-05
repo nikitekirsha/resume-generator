@@ -2,208 +2,208 @@
 ///
 /// Icons are 16 px, except key and mini icons which are 12 px.
 enum RgIcons {
-  /// Design icon `alert`.
+  /// The icon `alert`.
   alert('alert'),
 
-  /// Design icon `arrowRight`.
+  /// The icon `arrowRight`.
   arrowRight('arrowRight'),
 
-  /// Design icon `back`.
+  /// The icon `back`.
   back('back'),
 
-  /// Design icon `briefcase`.
+  /// The icon `briefcase`.
   briefcase('briefcase'),
 
-  /// Design icon `bullets`.
+  /// The icon `bullets`.
   bullets('bullets'),
 
-  /// Design icon `calendar`.
+  /// The icon `calendar`.
   calendar('calendar'),
 
-  /// Design icon `check`.
+  /// The icon `check`.
   check('check'),
 
-  /// Design icon `chevronDown`.
+  /// The icon `chevronDown`.
   chevronDown('chevronDown'),
 
-  /// Design icon `chevronRight`.
+  /// The icon `chevronRight`.
   chevronRight('chevronRight'),
 
-  /// Design icon `chevronUp`.
+  /// The icon `chevronUp`.
   chevronUp('chevronUp'),
 
-  /// Design icon `clipboard`.
+  /// The icon `clipboard`.
   clipboard('clipboard'),
 
-  /// Design icon `close`.
+  /// The icon `close`.
   close('close'),
 
-  /// Design icon `command`.
+  /// The icon `command`.
   command('command'),
 
-  /// Design icon `copy`.
+  /// The icon `copy`.
   copy('copy'),
 
-  /// Design icon `doc`.
+  /// The icon `doc`.
   doc('doc'),
 
-  /// Design icon `dot`.
+  /// The icon `dot`.
   dot('dot'),
 
-  /// Design icon `download`.
+  /// The icon `download`.
   download('download'),
 
-  /// Design icon `drag`.
+  /// The icon `drag`.
   drag('drag'),
 
-  /// Design icon `external`.
+  /// The icon `external`.
   external('external'),
 
-  /// Design icon `eye`.
+  /// The icon `eye`.
   eye('eye'),
 
-  /// Design icon `eyeOff`.
+  /// The icon `eyeOff`.
   eyeOff('eyeOff'),
 
-  /// Design icon `fit`.
+  /// The icon `fit`.
   fit('fit'),
 
-  /// Design icon `folder`.
+  /// The icon `folder`.
   folder('folder'),
 
-  /// Design icon `gear`.
+  /// The icon `gear`.
   gear('gear'),
 
-  /// Design icon `globe`.
+  /// The icon `globe`.
   globe('globe'),
 
-  /// Design icon `grip`.
+  /// The icon `grip`.
   grip('grip'),
 
-  /// Design icon `help`.
+  /// The icon `help`.
   help('help'),
 
-  /// Design icon `history`.
+  /// The icon `history`.
   history('history'),
 
-  /// Design icon `image`.
+  /// The icon `image`.
   image('image'),
 
-  /// Design icon `key/arrowDown`.
+  /// The icon `key/arrowDown`.
   keyArrowDown('key_arrowDown'),
 
-  /// Design icon `key/arrowUp`.
+  /// The icon `key/arrowUp`.
   keyArrowUp('key_arrowUp'),
 
-  /// Design icon `key/backspace`.
+  /// The icon `key/backspace`.
   keyBackspace('key_backspace'),
 
-  /// Design icon `key/command`.
+  /// The icon `key/command`.
   keyCommand('key_command'),
 
-  /// Design icon `key/control`.
+  /// The icon `key/control`.
   keyControl('key_control'),
 
-  /// Design icon `key/option`.
+  /// The icon `key/option`.
   keyOption('key_option'),
 
-  /// Design icon `key/return`.
+  /// The icon `key/return`.
   keyReturn('key_return'),
 
-  /// Design icon `key/shift`.
+  /// The icon `key/shift`.
   keyShift('key_shift'),
 
-  /// Design icon `key/win`.
+  /// The icon `key/win`.
   keyWin('key_win'),
 
-  /// Design icon `link`.
+  /// The icon `link`.
   link('link'),
 
-  /// Design icon `link2`.
+  /// The icon `link2`.
   link2('link2'),
 
-  /// Design icon `lock`.
+  /// The icon `lock`.
   lock('lock'),
 
-  /// Design icon `lockOpen`.
+  /// The icon `lockOpen`.
   lockOpen('lockOpen'),
 
-  /// Design icon `mail`.
+  /// The icon `mail`.
   mail('mail'),
 
-  /// Design icon `mini/chevronDown`.
+  /// The icon `mini/chevronDown`.
   miniChevronDown('mini_chevronDown'),
 
-  /// Design icon `minus`.
+  /// The icon `minus`.
   minus('minus'),
 
-  /// Design icon `minusCircle`.
+  /// The icon `minusCircle`.
   minusCircle('minusCircle'),
 
-  /// Design icon `more`.
+  /// The icon `more`.
   more('more'),
 
-  /// Design icon `panelLeft`.
+  /// The icon `panelLeft`.
   panelLeft('panelLeft'),
 
-  /// Design icon `panelRight`.
+  /// The icon `panelRight`.
   panelRight('panelRight'),
 
-  /// Design icon `pencil`.
+  /// The icon `pencil`.
   pencil('pencil'),
 
-  /// Design icon `phone`.
+  /// The icon `phone`.
   phone('phone'),
 
-  /// Design icon `plug`.
+  /// The icon `plug`.
   plug('plug'),
 
-  /// Design icon `plus`.
+  /// The icon `plus`.
   plus('plus'),
 
-  /// Design icon `plusCircle`.
+  /// The icon `plusCircle`.
   plusCircle('plusCircle'),
 
-  /// Design icon `redo`.
+  /// The icon `redo`.
   redo('redo'),
 
-  /// Design icon `refresh`.
+  /// The icon `refresh`.
   refresh('refresh'),
 
-  /// Design icon `rows`.
+  /// The icon `rows`.
   rows('rows'),
 
-  /// Design icon `search`.
+  /// The icon `search`.
   search('search'),
 
-  /// Design icon `sliders`.
+  /// The icon `sliders`.
   sliders('sliders'),
 
-  /// Design icon `tag`.
+  /// The icon `tag`.
   tag('tag'),
 
-  /// Design icon `target`.
+  /// The icon `target`.
   target('target'),
 
-  /// Design icon `terminal`.
+  /// The icon `terminal`.
   terminal('terminal'),
 
-  /// Design icon `trash`.
+  /// The icon `trash`.
   trash('trash'),
 
-  /// Design icon `type`.
+  /// The icon `type`.
   type('type'),
 
-  /// Design icon `undo`.
+  /// The icon `undo`.
   undo('undo'),
 
-  /// Design icon `upload`.
+  /// The icon `upload`.
   upload('upload'),
 
-  /// Design icon `user`.
+  /// The icon `user`.
   user('user'),
 
-  /// Design icon `zap`.
+  /// The icon `zap`.
   zap('zap');
 
   const RgIcons(this._name);

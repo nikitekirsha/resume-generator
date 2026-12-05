@@ -31,7 +31,7 @@ class ProposalOverlay extends ConsumerWidget {
   /// Logical pixels per point.
   final double scale;
 
-  /// Opacity of a tint over the page (design: `Added`, `Removed`).
+  /// Opacity of a tint over the page.
   static const double addedTint = 0.12;
   static const double removedTint = 0.13;
 

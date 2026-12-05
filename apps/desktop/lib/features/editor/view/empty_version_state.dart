@@ -8,7 +8,7 @@ import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// What the first page says while the open version has no section: under the header, the way
-/// to add one or to include the sections that exist (design: `Empty version`). It is laid over
+/// to add one or to include the sections that exist. It is laid over
 /// the page, so the header stays editable above it.
 class EmptyVersionState extends ConsumerWidget {
   /// The message for [page] drawn at [scale] logical pixels per point.

@@ -36,7 +36,7 @@ class RgEmptyState extends StatelessWidget {
   /// Buttons under the explanation.
   final List<Widget> actions;
 
-  /// The icon's size; its design size when null.
+  /// The icon's size; its own size when null.
   final double? iconSize;
 
   /// The icon's tone.

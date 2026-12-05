@@ -2,8 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The chip above a field whose text only the open version has: the "Own text" badge, what it
-/// means, and a button that gives the field back to the shared text (design: `Toolbar / Own
-/// text chip`).
+/// means, and a button that gives the field back to the shared text.
 class OwnTextChip extends StatelessWidget {
   /// A chip for a field rewritten for [versionName].
   const OwnTextChip({

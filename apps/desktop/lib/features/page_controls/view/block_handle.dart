@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The handle beside a block: a plus that adds below, and a grip that drags the block to a new
-/// place (design: `Editing a bullet`, left of the block).
+/// place.
 class BlockHandle extends StatelessWidget {
   /// A handle with the given actions.
   const BlockHandle({

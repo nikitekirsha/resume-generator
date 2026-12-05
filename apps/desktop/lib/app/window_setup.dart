@@ -29,7 +29,7 @@ abstract final class WindowSetup {
       : WindowChrome.system;
 
   /// The left edge of the first traffic light, a light's diameter and the distance between
-  /// the centres of two lights (design: `Traffic lights` in the title bars).
+  /// the centres of two lights.
   static const double trafficLightsLeft = 14;
   static const double trafficLightDiameter = 12;
   static const double trafficLightsSpacing = 20;

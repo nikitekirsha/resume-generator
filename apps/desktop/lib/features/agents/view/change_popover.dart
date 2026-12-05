@@ -3,7 +3,7 @@ import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The card next to the change under review: the agent's title for it, its reason and the
-/// buttons to reject or accept that one change (design: `Change popover`). A change the
+/// buttons to reject or accept that one change. A change the
 /// document has moved away from says why and cannot be accepted.
 class ChangePopover extends StatelessWidget {
   /// The popover for [change].

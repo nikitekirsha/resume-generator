@@ -90,7 +90,7 @@ class LibrarySidebar extends ConsumerWidget {
   );
 }
 
-/// "Agent server on" with a green dot (design: `Agent status`).
+/// "Agent server on" with a green dot.
 class _AgentStatus extends StatelessWidget {
   const _AgentStatus();
 

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// A tag as the page draws it while a line of skills is edited: a light chip with dark text and
-/// a small ×, on the paper (design: `Editor / Skills tag input`, `Chip`). It is page chrome and
+/// a small ×, on the paper. It is page chrome and
 /// follows the zoom through [zoom]; the dark `RgTag` belongs to the application's own panels.
 class PageTagChip extends StatelessWidget {
   /// A chip for [label] drawn at [zoom] (1 at 100 %).

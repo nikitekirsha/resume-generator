@@ -33,7 +33,7 @@ class AddableSection {
 }
 
 /// "Add section": a search row and the kinds of section; the new section goes into the open
-/// version only (design: `Editor / Add section menu`).
+/// version only.
 class AddSectionMenu extends StatefulWidget {
   /// A menu that calls [onPick] with the chosen kind and [onClose] on Escape.
   const AddSectionMenu({

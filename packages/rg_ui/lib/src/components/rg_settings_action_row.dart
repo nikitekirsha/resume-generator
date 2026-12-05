@@ -3,8 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../tokens/colors.g.dart';
 import '../tokens/spacing.dart';
 
-/// The last row of an [RgSettingsCard] when it only holds buttons (design: the row of
-/// "Back up now" and "Restore from backup...").
+/// The last row of an [RgSettingsCard] when it only holds buttons.
 class RgSettingsActionRow extends StatelessWidget {
   /// A row of [children], placed from the left.
   const RgSettingsActionRow({required this.children, super.key});

@@ -14,7 +14,7 @@ import 'rg_button.dart';
 /// on the clipboard.
 ///
 /// The text wraps; the button stays at the right and reads "Copied" for a moment after a press.
-/// A one-line block is 50 px high (design: `Code block`).
+/// A one-line block is 50 px high.
 class RgCodeBlock extends StatefulWidget {
   /// A block showing [text].
   const RgCodeBlock({

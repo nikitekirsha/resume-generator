@@ -7,7 +7,7 @@ import '../model/page_blocks.dart';
 
 /// The toolbar above the entry or section under the pointer: move up and down, hide in this
 /// version, section settings, duplicate (entries only; dimmed on a section), delete, and the
-/// ghost button that adds the next entry (design: `Toolbar / Section (on page)`).
+/// ghost button that adds the next entry.
 class BlockToolbar extends StatelessWidget {
   /// A toolbar for [block].
   const BlockToolbar({

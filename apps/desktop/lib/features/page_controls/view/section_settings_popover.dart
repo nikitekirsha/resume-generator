@@ -8,7 +8,7 @@ import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The settings of a section: how items are shown, the label before the keywords of each
-/// entry, hide in this version and delete (design: `Popover / Section settings`).
+/// entry, hide in this version and delete.
 class SectionSettingsPopover extends ConsumerStatefulWidget {
   /// Settings of [section].
   const SectionSettingsPopover({

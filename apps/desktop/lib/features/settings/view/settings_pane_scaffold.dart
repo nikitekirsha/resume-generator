@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The frame every pane shares: a scrolling column with the pane's title (and an optional line
-/// under it) and its cards (design: `Content`).
+/// under it) and its cards.
 class SettingsPaneScaffold extends StatelessWidget {
   /// A pane titled [title] holding [children].
   const SettingsPaneScaffold({
