@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
 import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
@@ -90,6 +92,55 @@ void main() {
       await closeApp(tester);
     },
   );
+
+  testWidgets('a mouse wheel with Ctrl held zooms instead of scrolling', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, FakeResumeCore());
+    final page = find.bySemanticsLabel(RegExp('^Page 1')).first;
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    pointer.hover(tester.getCenter(page));
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(tester);
+    final zoomedIn = container.read(editorUiProvider).effectiveZoom;
+    expect(zoomedIn, greaterThan(1));
+    expect(container.read(editorUiProvider).fitWidth, isFalse);
+
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+    await settle(tester);
+    expect(
+      container.read(editorUiProvider).effectiveZoom,
+      zoomedIn,
+      reason: 'without a modifier the wheel scrolls',
+    );
+    await closeApp(tester);
+  });
+
+  testWidgets('pinching on a trackpad zooms with the pinch, within the steps', (
+    tester,
+  ) async {
+    final container = await pumpApp(tester, FakeResumeCore());
+    container.read(editorUiProvider.notifier).actualSize();
+    await settle(tester);
+    final center = tester.getCenter(
+      find.bySemanticsLabel(RegExp('^Page 1')).first,
+    );
+    final pointer = TestPointer(2, PointerDeviceKind.trackpad);
+
+    await tester.sendEventToBinding(pointer.panZoomStart(center));
+    await tester.sendEventToBinding(pointer.panZoomUpdate(center, scale: 1.5));
+    await settle(tester);
+    expect(container.read(editorUiProvider).effectiveZoom, closeTo(1.5, 1e-9));
+
+    await tester.sendEventToBinding(pointer.panZoomUpdate(center, scale: 10));
+    await tester.sendEventToBinding(pointer.panZoomEnd());
+    await settle(tester);
+    expect(container.read(editorUiProvider).effectiveZoom, zoomSteps.last);
+    await closeApp(tester);
+  });
 
   testWidgets('Add a section in the empty state opens the menu of sections', (
     tester,

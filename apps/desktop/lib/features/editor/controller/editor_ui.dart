@@ -152,6 +152,13 @@ class EditorUiController extends Notifier<EditorUiState> {
   /// Zooms out one step.
   void zoomOut() => _stepZoom(-1);
 
+  /// Sets the zoom to [zoom] within the first and the last zoom step: pinching and scrolling
+  /// with ⌘ or Ctrl zoom smoothly, between the steps.
+  void zoomTo(double zoom) => state = state.copyWith(
+    zoom: zoom.clamp(zoomSteps.first, zoomSteps.last).toDouble(),
+    fitWidth: false,
+  );
+
   /// Sets 100 %.
   void actualSize() => state = state.copyWith(zoom: 1, fitWidth: false);
 

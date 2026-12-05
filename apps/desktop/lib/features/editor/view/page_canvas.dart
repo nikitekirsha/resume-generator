@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/agents/controller/proposal_review_controller.dart';
@@ -62,6 +66,15 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   final ScrollController _horizontal = ScrollController();
   double _zoom = 1;
   bool _jumping = false;
+
+  /// The zoom when a pinch began; the pinch's scale is relative to it.
+  double? _pinchStart;
+
+  /// Where the canvas scrolls once a zoom asked for since the last frame is laid out.
+  Offset? _pendingScroll;
+
+  /// Scrolling this far with ⌘ or Ctrl held scales the page by e (about 2.7 times).
+  static const double _wheelZoomDistance = 400;
   ProposalReview? _review;
 
   @override
@@ -142,6 +155,62 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     ref
         .read(editorUiProvider.notifier)
         .selectSection(inView ?? ScenePositions.headerId);
+  }
+
+  /// Zooms to [zoom], keeping [point] of the content (as laid out now) under the pointer.
+  void _zoomAround(Offset point, double zoom) {
+    final ui = ref.read(editorUiProvider.notifier);
+    final before = ref.read(editorUiProvider).effectiveZoom;
+    ui.zoomTo(zoom);
+    final after = ref.read(editorUiProvider).effectiveZoom;
+    if (after == before) return;
+    final laidOut = Offset(
+      _horizontal.hasClients ? _horizontal.offset : 0,
+      _vertical.hasClients ? _vertical.offset : 0,
+    );
+    final inViewport = point - laidOut;
+    final scheduled = _pendingScroll != null;
+    _pendingScroll =
+        (inViewport + (_pendingScroll ?? laidOut)) * (after / before) -
+        inViewport;
+    if (scheduled) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final to = _pendingScroll;
+      _pendingScroll = null;
+      if (to == null) return;
+      for (final (controller, offset) in [
+        (_horizontal, to.dx),
+        (_vertical, to.dy),
+      ]) {
+        if (!controller.hasClients) continue;
+        controller.jumpTo(
+          offset.clamp(0, controller.position.maxScrollExtent).toDouble(),
+        );
+      }
+    });
+  }
+
+  /// A mouse wheel with ⌘ or Ctrl held zooms instead of scrolling.
+  void _wheel(PointerSignalEvent event) {
+    final keys = HardwareKeyboard.instance;
+    if (event is! PointerScrollEvent ||
+        !(keys.isMetaPressed || keys.isControlPressed)) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      final scroll = event as PointerScrollEvent;
+      _zoomAround(
+        scroll.localPosition,
+        ref.read(editorUiProvider).effectiveZoom *
+            math.exp(-scroll.scrollDelta.dy / _wheelZoomDistance),
+      );
+    });
+  }
+
+  void _pinch(PointerPanZoomUpdateEvent event) {
+    final start = _pinchStart;
+    if (start == null || event.scale == 1) return;
+    _zoomAround(event.localPosition, start * event.scale);
   }
 
   /// Scrolls just far enough to bring the block of the change under review into view.
@@ -236,59 +305,70 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                 child: SingleChildScrollView(
                   controller: _horizontal,
                   scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        top: PageCanvas.topPadding,
-                        bottom: PageCanvas.bottomPadding,
+                  // Inside the scroll views, so that a wheel with ⌘ or Ctrl zooms before
+                  // they scroll.
+                  child: Listener(
+                    onPointerSignal: _wheel,
+                    onPointerPanZoomStart: (_) =>
+                        _pinchStart = ref.read(editorUiProvider).effectiveZoom,
+                    onPointerPanZoomUpdate: _pinch,
+                    onPointerPanZoomEnd: (_) => _pinchStart = null,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
                       ),
-                      child: Column(
-                        children: [
-                          if (missing != null)
-                            UntranslatedBanner(
-                              missing: missing,
-                              revision: widget.editor.revision,
-                              versionKey: widget.editor.openVersion?.id ?? '',
-                              width: paperWidth,
-                            ),
-                          if (missing != null)
-                            const SizedBox(height: PageCanvas.bannerGap),
-                          for (var i = 0; i < pages.length; i++) ...[
-                            if (i > 0)
-                              const SizedBox(height: PageCanvas.pageGap),
-                            RgPageView(
-                              page: pages[i],
-                              outlines:
-                                  review?.outlines ?? widget.editor.outlines,
-                              zoom: _zoom,
-                              overlay: review != null
-                                  ? ProposalOverlay(
-                                      review: review,
-                                      page: i,
-                                      scale: _scale,
-                                    )
-                                  : Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        Positioned.fill(
-                                          child: PageEditingSurface(
-                                            page: i,
-                                            scale: _scale,
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          top: PageCanvas.topPadding,
+                          bottom: PageCanvas.bottomPadding,
+                        ),
+                        child: Column(
+                          children: [
+                            if (missing != null)
+                              UntranslatedBanner(
+                                missing: missing,
+                                revision: widget.editor.revision,
+                                versionKey: widget.editor.openVersion?.id ?? '',
+                                width: paperWidth,
+                              ),
+                            if (missing != null)
+                              const SizedBox(height: PageCanvas.bannerGap),
+                            for (var i = 0; i < pages.length; i++) ...[
+                              if (i > 0)
+                                const SizedBox(height: PageCanvas.pageGap),
+                              RgPageView(
+                                page: pages[i],
+                                outlines:
+                                    review?.outlines ?? widget.editor.outlines,
+                                zoom: _zoom,
+                                overlay: review != null
+                                    ? ProposalOverlay(
+                                        review: review,
+                                        page: i,
+                                        scale: _scale,
+                                      )
+                                    : Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Positioned.fill(
+                                            child: PageEditingSurface(
+                                              page: i,
+                                              scale: _scale,
+                                            ),
                                           ),
-                                        ),
-                                        if (empty && i == 0)
-                                          EmptyVersionState(
-                                            page: pages[i],
-                                            scale: _scale,
-                                          ),
-                                      ],
-                                    ),
-                              semanticLabel:
-                                  'Page ${i + 1} of ${pages.length}: ${scene.title}',
-                            ),
+                                          if (empty && i == 0)
+                                            EmptyVersionState(
+                                              page: pages[i],
+                                              scale: _scale,
+                                            ),
+                                        ],
+                                      ),
+                                semanticLabel:
+                                    'Page ${i + 1} of ${pages.length}: ${scene.title}',
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
