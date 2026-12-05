@@ -161,7 +161,7 @@ void main() {
         'Format phone numbers as I type',
         'International style, for example +49 1512 3456789.',
         'Show keyboard hints while editing a bullet',
-        'Resume Generator 0.1.0',
+        'Resume Generator 0.2.0',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
       }
