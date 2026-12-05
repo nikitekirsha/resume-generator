@@ -77,10 +77,7 @@ void main() {
     expect(find.text('Choose file…'), findsOneWidget);
     expect(find.text('Paste text'), findsOneWidget);
     expect(
-      find.text(
-        'Files are read on this Mac. Nothing is uploaded. Scanned PDFs '
-        'without text can’t be read yet.',
-      ),
+      find.text('Files are read on this Mac. Nothing is uploaded.'),
       findsOneWidget,
     );
     await closeApp(tester);
@@ -387,10 +384,7 @@ void main() {
     await settle(tester);
     expect(find.text('Import · scan.pdf'), findsOneWidget);
     expect(find.text('This PDF has no text to read'), findsOneWidget);
-    expect(
-      find.textContaining('It looks like a scan: every page is a picture.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('every page is a picture.'), findsOneWidget);
     expect(find.text('Choose another file…'), findsOneWidget);
     await tester.tap(find.text('Paste the text instead'));
     await settle(tester);

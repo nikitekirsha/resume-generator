@@ -41,13 +41,13 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
   dates accept "mar 21", "3/2021", "now"; phone numbers are formatted while typing.
 
 ### Import
-- Sources: PDF with a text layer, DOCX, pasted or dropped plain text, a LinkedIn data export ZIP
+- Sources: PDF, DOCX, pasted or dropped plain text, a LinkedIn data export ZIP
   (Profile, Positions, Education, Skills), a JSON backup.
 - A review step lists what was found, marks uncertain items (dates, grouped skills, unmatched
   lines) and asks for confirmation before a resume is created.
 - PDF parsing is best effort: words with positions → lines and columns → headings, dates and
-  contacts → schema. Scanned PDFs without text are not supported in v1; the app says so and offers
-  pasting text.
+  contacts → schema. A PDF without text (every page a picture) fails with a message that
+  says so and offers pasting text.
 
 ### Versions and screening
 - A new version starts from everything, from another version or from a blank page, with an
@@ -90,6 +90,12 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 ### Desktop conventions
 Command palette, native title bar, status bar, shortcuts shown inline, no Save button (everything is
 saved continuously and has history).
+
+### Interface tour
+Six steps in the editor (outline, page, language, inspector, search, Export PDF), each with a
+popover over a dimmed window. It starts the first time the editor opens after the onboarding (the
+settings remember that it was shown) and on demand from the palette command "Take the interface
+tour". Esc skips, → and Return go on, ← goes back.
 
 ## Out of scope for v1
 OCR, a free-form template designer, job search, cloud sync or accounts, a light theme, mobile and

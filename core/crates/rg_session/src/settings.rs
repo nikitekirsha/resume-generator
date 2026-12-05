@@ -226,6 +226,8 @@ pub struct Settings {
     pub keyboard: KeyboardSettings,
     /// Whether the first-run onboarding is done.
     pub onboarding_completed: bool,
+    /// Whether the interface tour has been shown in the editor.
+    pub interface_tour_shown: bool,
 }
 
 impl Default for Settings {
@@ -241,6 +243,7 @@ impl Default for Settings {
             updates: UpdateSettings::default(),
             keyboard: KeyboardSettings::default(),
             onboarding_completed: false,
+            interface_tour_shown: false,
         }
     }
 }
@@ -503,6 +506,7 @@ mod tests {
         assert_eq!(settings.updates.last_checked, None);
         assert!(settings.keyboard.overrides.is_empty());
         assert!(!settings.onboarding_completed);
+        assert!(!settings.interface_tour_shown);
     }
 
     #[test]
@@ -539,6 +543,7 @@ mod tests {
             .overrides
             .insert("file.new".to_owned(), "cmd+shift+n".to_owned());
         settings.onboarding_completed = true;
+        settings.interface_tour_shown = true;
 
         settings.save(&path).unwrap();
         let loaded = Settings::load(&path, &clock()).unwrap();

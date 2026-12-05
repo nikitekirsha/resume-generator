@@ -17,9 +17,8 @@ class ImportFailedScreen extends ConsumerWidget {
   static (String, String) _words(BridgeError error) => switch (error.kind) {
     BridgeErrorKind.importNoTextLayer => (
       'This PDF has no text to read',
-      'It looks like a scan: every page is a picture. Reading pictures is not '
-          'supported yet. Export the original as a PDF with selectable text, or '
-          'paste the text.',
+      'This PDF has no text to read: every page is a picture. Export the '
+          'original as a PDF with selectable text, or paste the text.',
     ),
     BridgeErrorKind.importEmpty => (
       'There is no text to read',

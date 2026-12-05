@@ -111,8 +111,7 @@ class ImportExportPane extends ConsumerWidget {
             ),
             const RgSettingsRow(
               title: 'Supported files',
-              hint: 'PDF with a text layer, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
-              trailing: RgBadge(label: 'No scans (OCR) yet'),
+              hint: 'PDF, DOCX, plain text, LinkedIn data ZIP, JSON backups.',
             ),
           ],
         ),

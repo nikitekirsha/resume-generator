@@ -15,7 +15,11 @@ AppConfig testConfig(
   settings.parent.createSync(recursive: true);
   if (onboardingDone) {
     settings.writeAsStringSync(
-      jsonEncode({'settings_version': 1, 'onboarding_completed': true}),
+      jsonEncode({
+        'settings_version': 1,
+        'onboarding_completed': true,
+        'interface_tour_shown': true,
+      }),
     );
   }
   return AppConfig(dataFolder: dataFolder, createSample: createSample);

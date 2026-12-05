@@ -15,6 +15,7 @@ extension SettingsEdit on SettingsView {
     int? lastUpdateCheckUnixMs,
     Map<String, String>? keyboardOverrides,
     bool? onboardingCompleted,
+    bool? interfaceTourShown,
   }) => SettingsView(
     general: general ?? this.general,
     editing: editing ?? this.editing,
@@ -25,6 +26,7 @@ extension SettingsEdit on SettingsView {
     lastUpdateCheckUnixMs: lastUpdateCheckUnixMs ?? this.lastUpdateCheckUnixMs,
     keyboardOverrides: keyboardOverrides ?? this.keyboardOverrides,
     onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+    interfaceTourShown: interfaceTourShown ?? this.interfaceTourShown,
   );
 }
 

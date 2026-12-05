@@ -8154,8 +8154,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsView dco_decode_settings_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return SettingsView(
       general: dco_decode_general_settings_view(arr[0]),
       editing: dco_decode_editing_settings_view(arr[1]),
@@ -8166,6 +8166,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastUpdateCheckUnixMs: dco_decode_opt_box_autoadd_i_64(arr[6]),
       keyboardOverrides: dco_decode_Map_String_String_None(arr[7]),
       onboardingCompleted: dco_decode_bool(arr[8]),
+      interfaceTourShown: dco_decode_bool(arr[9]),
     );
   }
 
@@ -11327,6 +11328,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
     var var_keyboardOverrides = sse_decode_Map_String_String_None(deserializer);
     var var_onboardingCompleted = sse_decode_bool(deserializer);
+    var var_interfaceTourShown = sse_decode_bool(deserializer);
     return SettingsView(
       general: var_general,
       editing: var_editing,
@@ -11337,6 +11339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       lastUpdateCheckUnixMs: var_lastUpdateCheckUnixMs,
       keyboardOverrides: var_keyboardOverrides,
       onboardingCompleted: var_onboardingCompleted,
+      interfaceTourShown: var_interfaceTourShown,
     );
   }
 
@@ -14194,6 +14197,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_i_64(self.lastUpdateCheckUnixMs, serializer);
     sse_encode_Map_String_String_None(self.keyboardOverrides, serializer);
     sse_encode_bool(self.onboardingCompleted, serializer);
+    sse_encode_bool(self.interfaceTourShown, serializer);
   }
 
   @protected

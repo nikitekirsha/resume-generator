@@ -1,12 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:resume_generator/features/editor/view/editor_screen.dart';
+import 'package:resume_generator/features/tour/view/interface_tour_layer.dart';
 
 import 'editor_shortcuts.dart';
 import 'status_bar.dart';
 import 'title_bar.dart';
 import 'window_chrome.dart';
 
-/// The editor window: title bar, the editor and the status bar under the editor's shortcuts.
+/// The editor window: title bar, the editor and the status bar under the editor's shortcuts, and
+/// the interface tour over them while it runs.
 class EditorWindow extends StatelessWidget {
   /// The editor window for [chrome].
   const EditorWindow({
@@ -24,11 +26,18 @@ class EditorWindow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EditorShortcuts(
-      child: Column(
+      child: Stack(
         children: [
-          TitleBar(chrome: chrome, draggable: draggable),
-          const Expanded(child: EditorScreen()),
-          const StatusBar(),
+          Positioned.fill(
+            child: Column(
+              children: [
+                TitleBar(chrome: chrome, draggable: draggable),
+                const Expanded(child: EditorScreen()),
+                const StatusBar(),
+              ],
+            ),
+          ),
+          const InterfaceTourLayer(),
         ],
       ),
     );

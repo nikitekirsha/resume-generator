@@ -84,6 +84,7 @@ extension SettingsTestEdit on SettingsView {
     lastUpdateCheckUnixMs: lastUpdateCheckUnixMs,
     keyboardOverrides: keyboardOverrides,
     onboardingCompleted: onboardingCompleted,
+    interfaceTourShown: interfaceTourShown,
   );
 
   /// These settings with the shortcut [overrides].
@@ -97,5 +98,6 @@ extension SettingsTestEdit on SettingsView {
     lastUpdateCheckUnixMs: lastUpdateCheckUnixMs,
     keyboardOverrides: overrides,
     onboardingCompleted: onboardingCompleted,
+    interfaceTourShown: interfaceTourShown,
   );
 }

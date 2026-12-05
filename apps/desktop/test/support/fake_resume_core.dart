@@ -101,10 +101,12 @@ SettingsView freshSettings() => const SettingsView(
   agents: AgentSettingsView(serverOn: false, mode: AgentModeView.askFirst),
   keyboardOverrides: {},
   onboardingCompleted: false,
+  interfaceTourShown: false,
 );
 
 /// The settings the fake core starts with: a fresh installation that has been through the
-/// onboarding, so that tests of other screens are not sent there.
+/// onboarding and has seen the interface tour, so that tests of other screens are neither sent
+/// there nor covered by it.
 SettingsView settledSettings() {
   final fresh = freshSettings();
   return SettingsView(
@@ -117,6 +119,7 @@ SettingsView settledSettings() {
     lastUpdateCheckUnixMs: fresh.lastUpdateCheckUnixMs,
     keyboardOverrides: fresh.keyboardOverrides,
     onboardingCompleted: true,
+    interfaceTourShown: true,
   );
 }
 

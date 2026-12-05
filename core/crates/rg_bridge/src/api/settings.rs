@@ -160,6 +160,8 @@ pub struct SettingsView {
     pub keyboard_overrides: HashMap<String, String>,
     /// Whether the first-run onboarding is done.
     pub onboarding_completed: bool,
+    /// Whether the interface tour has been shown in the editor.
+    pub interface_tour_shown: bool,
 }
 
 /// What loading the settings file found.
@@ -183,6 +185,7 @@ impl From<Settings> for SettingsView {
             updates,
             keyboard,
             onboarding_completed,
+            interface_tour_shown,
             ..
         } = settings;
         Self {
@@ -228,6 +231,7 @@ impl From<Settings> for SettingsView {
             last_update_check_unix_ms: updates.last_checked.map(Timestamp::as_millisecond),
             keyboard_overrides: keyboard.overrides.into_iter().collect(),
             onboarding_completed,
+            interface_tour_shown,
         }
     }
 }
@@ -286,6 +290,7 @@ impl From<SettingsView> for Settings {
                 overrides: view.keyboard_overrides.into_iter().collect(),
             },
             onboarding_completed: view.onboarding_completed,
+            interface_tour_shown: view.interface_tour_shown,
             ..Self::default()
         }
         .normalized()

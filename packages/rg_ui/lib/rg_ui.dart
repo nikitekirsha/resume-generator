@@ -76,6 +76,7 @@ export 'src/overlays/rg_dialog.dart';
 export 'src/overlays/rg_dialog_scope.dart';
 export 'src/overlays/rg_popover.dart';
 export 'src/overlays/rg_popover_controller.dart';
+export 'src/overlays/rg_spotlight.dart';
 export 'src/overlays/rg_toaster.dart';
 export 'src/overlays/rg_toaster_host.dart';
 export 'src/overlays/rg_toaster_scope.dart';

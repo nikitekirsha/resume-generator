@@ -138,6 +138,10 @@ class EditorUiController extends Notifier<EditorUiState> {
   void toggleInspector() =>
       state = state.copyWith(inspectorOpen: !state.inspectorOpen);
 
+  /// Shows the outline and the inspector, both open.
+  void showPanels() =>
+      state = state.copyWith(outlineOpen: true, inspectorOpen: true);
+
   /// Opens [tab], showing the inspector when it was hidden.
   void showTab(InspectorTab tab) =>
       state = state.copyWith(tab: tab, inspectorOpen: true);

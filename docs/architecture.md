@@ -646,6 +646,11 @@ counter of the paste dialog.
   the core (`confirm`, typed dates, dropping a proposed skill group, `create_from_import`).
   The original on the review's left is the text the core extracted (`pending_import_text`).
 
+- **Interface tour** (`features/tour/`). `interfaceTourProvider` holds the step showing (`null`
+  when not running); `start` opens both panels and sets `interface_tour_shown` in the settings.
+  `TourTargetMarker` gives each part of the window a `GlobalKey`; `InterfaceTourLayer` (a child
+  of the editor window's `Stack`) starts the tour once and shows `InterfaceTourOverlay`, which
+  measures the target and draws it with `RgSpotlight` from `rg_ui`.
 - **Settings, onboarding and keyboard shortcuts** (`features/settings/`, `features/onboarding/`,
   `lib/shell/commands/shortcut_catalog.dart`). `settingsProvider` loads the settings once through
   `ResumeCore.loadSettings` (the shell shows nothing until it has) and writes the file on every

@@ -316,6 +316,9 @@ class SettingsView {
   /// Whether the first-run onboarding is done.
   final bool onboardingCompleted;
 
+  /// Whether the interface tour has been shown in the editor.
+  final bool interfaceTourShown;
+
   const SettingsView({
     required this.general,
     required this.editing,
@@ -326,6 +329,7 @@ class SettingsView {
     this.lastUpdateCheckUnixMs,
     required this.keyboardOverrides,
     required this.onboardingCompleted,
+    required this.interfaceTourShown,
   });
 
   @override
@@ -338,7 +342,8 @@ class SettingsView {
       agents.hashCode ^
       lastUpdateCheckUnixMs.hashCode ^
       keyboardOverrides.hashCode ^
-      onboardingCompleted.hashCode;
+      onboardingCompleted.hashCode ^
+      interfaceTourShown.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -353,7 +358,8 @@ class SettingsView {
           agents == other.agents &&
           lastUpdateCheckUnixMs == other.lastUpdateCheckUnixMs &&
           keyboardOverrides == other.keyboardOverrides &&
-          onboardingCompleted == other.onboardingCompleted;
+          onboardingCompleted == other.onboardingCompleted &&
+          interfaceTourShown == other.interfaceTourShown;
 }
 
 /// Data folder and backups.

@@ -16,6 +16,7 @@ import 'package:resume_generator/features/page_controls/model/page_blocks.dart';
 import 'package:resume_generator/features/page_editing/controller/clipboard_access.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
+import 'package:resume_generator/features/tour/controller/interface_tour_controller.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
@@ -173,6 +174,14 @@ List<AppCommand> _editorCommands(
       shortcut: shortcuts.of('search'),
       inPalette: false,
       run: (_) => openPalette(),
+    ),
+    AppCommand(
+      id: 'interface-tour',
+      title: 'Take the interface tour',
+      group: commandsGroup,
+      icon: RgIcons.help,
+      enabled: state != null,
+      run: (host) => host.ref.read(interfaceTourProvider.notifier).start(),
     ),
     AppCommand(
       id: 'export-pdf',

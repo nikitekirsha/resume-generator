@@ -6,6 +6,8 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/fill_form/controller/fill_form_flows.dart';
 import 'package:resume_generator/features/history/view/version_history_dialog.dart';
 import 'package:resume_generator/features/languages/view/language_chip.dart';
+import 'package:resume_generator/features/tour/model/interface_tour_step.dart';
+import 'package:resume_generator/features/tour/view/tour_target_marker.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'app_route.dart';
@@ -94,18 +96,24 @@ class _TitleBarState extends ConsumerState<TitleBar> {
             shortcut: shortcuts.combo('go-to-library'),
             onBack: () => ref.read(navigationProvider).showLibrary(),
           ),
-          LanguageChip(editor: editor),
+          TourTargetMarker(
+            target: TourTarget.language,
+            child: LanguageChip(editor: editor),
+          ),
         ],
         const Spacer(),
-        SizedBox(
-          width: TitleBar.commandBarWidth,
-          child: RgTooltip(
-            message: 'Search commands, resumes and sections',
-            shortcut: shortcuts.combo('search'),
-            child: RgSearchField.trigger(
-              placeholder: 'Search or run a command',
+        TourTargetMarker(
+          target: TourTarget.search,
+          child: SizedBox(
+            width: TitleBar.commandBarWidth,
+            child: RgTooltip(
+              message: 'Search commands, resumes and sections',
               shortcut: shortcuts.combo('search'),
-              onPressed: () => showCommandPalette(context, ref),
+              child: RgSearchField.trigger(
+                placeholder: 'Search or run a command',
+                shortcut: shortcuts.combo('search'),
+                onPressed: () => showCommandPalette(context, ref),
+              ),
             ),
           ),
         ),
@@ -177,11 +185,14 @@ class _TitleBarState extends ConsumerState<TitleBar> {
             ),
           ),
         ),
-        RgButton(
-          label: 'Export PDF',
-          icon: RgIcons.download,
-          kind: RgButtonKind.primary,
-          onPressed: editor == null || _exporting ? null : _export,
+        TourTargetMarker(
+          target: TourTarget.export,
+          child: RgButton(
+            label: 'Export PDF',
+            icon: RgIcons.download,
+            kind: RgButtonKind.primary,
+            onPressed: editor == null || _exporting ? null : _export,
+          ),
         ),
       ],
     );

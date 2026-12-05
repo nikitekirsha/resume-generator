@@ -4,6 +4,8 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/inspector/view/inspector_panel.dart';
 import 'package:resume_generator/features/outline/view/outline_panel.dart';
+import 'package:resume_generator/features/tour/model/interface_tour_step.dart';
+import 'package:resume_generator/features/tour/view/tour_target_marker.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'page_canvas.dart';
@@ -23,11 +25,23 @@ class EditorScreen extends ConsumerWidget {
       data: (state) => Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ui.outlineOpen
-              ? OutlinePanel(editor: state)
-              : OutlineRail(editor: state),
-          Expanded(child: PageCanvas(editor: state)),
-          if (ui.inspectorOpen) InspectorPanel(editor: state),
+          TourTargetMarker(
+            target: TourTarget.outline,
+            child: ui.outlineOpen
+                ? OutlinePanel(editor: state)
+                : OutlineRail(editor: state),
+          ),
+          Expanded(
+            child: TourTargetMarker(
+              target: TourTarget.page,
+              child: PageCanvas(editor: state),
+            ),
+          ),
+          if (ui.inspectorOpen)
+            TourTargetMarker(
+              target: TourTarget.inspector,
+              child: InspectorPanel(editor: state),
+            ),
         ],
       ),
       loading: () => const _Opening(),

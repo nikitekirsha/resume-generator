@@ -9885,6 +9885,7 @@ impl SseDecode for crate::api::settings::SettingsView {
         let mut var_keyboardOverrides =
             <std::collections::HashMap<String, String>>::sse_decode(deserializer);
         let mut var_onboardingCompleted = <bool>::sse_decode(deserializer);
+        let mut var_interfaceTourShown = <bool>::sse_decode(deserializer);
         return crate::api::settings::SettingsView {
             general: var_general,
             editing: var_editing,
@@ -9895,6 +9896,7 @@ impl SseDecode for crate::api::settings::SettingsView {
             last_update_check_unix_ms: var_lastUpdateCheckUnixMs,
             keyboard_overrides: var_keyboardOverrides,
             onboarding_completed: var_onboardingCompleted,
+            interface_tour_shown: var_interfaceTourShown,
         };
     }
 }
@@ -13369,6 +13371,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::settings::SettingsView {
             self.last_update_check_unix_ms.into_into_dart().into_dart(),
             self.keyboard_overrides.into_into_dart().into_dart(),
             self.onboarding_completed.into_into_dart().into_dart(),
+            self.interface_tour_shown.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -16062,6 +16065,7 @@ impl SseEncode for crate::api::settings::SettingsView {
             serializer,
         );
         <bool>::sse_encode(self.onboarding_completed, serializer);
+        <bool>::sse_encode(self.interface_tour_shown, serializer);
     }
 }
 
