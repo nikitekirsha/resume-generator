@@ -23,6 +23,21 @@ final tourTargetKeysProvider = Provider<Map<TourTarget, GlobalKey>>(
   },
 );
 
+/// Counts the tour targets that were laid out, so the tour measures again when a target it
+/// points at appears after the tour started (the editor's parts are built after its window).
+final tourTargetsLaidOutProvider = NotifierProvider<TourTargetsLaidOut, int>(
+  TourTargetsLaidOut.new,
+);
+
+/// Controller behind [tourTargetsLaidOutProvider].
+class TourTargetsLaidOut extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  /// Records that a target was laid out.
+  void laidOut() => state++;
+}
+
 /// Controller behind [interfaceTourProvider].
 class InterfaceTourController extends Notifier<int?> {
   @override

@@ -1,10 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/features/settings/model/settings_edit.dart';
 import 'package:resume_generator/features/tour/controller/interface_tour_controller.dart';
+import 'package:resume_generator/features/tour/model/interface_tour_step.dart';
+import 'package:resume_generator/features/tour/view/interface_tour_overlay.dart';
+import 'package:resume_generator/features/tour/view/tour_target_marker.dart';
+import 'package:resume_generator/shell/commands/shortcut_catalog.dart';
 import 'package:resume_generator/shell/commands/command_palette.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -37,6 +42,64 @@ Future<void> _next(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('the tour points at a part that appears after it started', (
+    tester,
+  ) async {
+    final showTarget = ValueNotifier(false);
+    addTearDown(showTarget.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          shortcutMapProvider.overrideWithValue(const ShortcutMap.defaults()),
+        ],
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(800, 600)),
+            child: Overlay(
+              initialEntries: [
+                OverlayEntry(
+                  builder: (_) => Stack(
+                    children: [
+                      ValueListenableBuilder(
+                        valueListenable: showTarget,
+                        builder: (_, show, _) => show
+                            ? const Positioned(
+                                left: 0,
+                                top: 0,
+                                width: 240,
+                                height: 600,
+                                child: TourTargetMarker(
+                                  target: TourTarget.outline,
+                                  child: SizedBox.expand(),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      const Positioned.fill(
+                        child: InterfaceTourOverlay(step: 0),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(tester.widget<RgSpotlight>(find.byType(RgSpotlight)).target, isNull);
+
+    showTarget.value = true;
+    await settle(tester);
+    expect(
+      tester.widget<RgSpotlight>(find.byType(RgSpotlight)).target,
+      const Rect.fromLTWH(0, 0, 240, 600),
+    );
+    await closeApp(tester);
+  });
+
   testWidgets('the tour starts the first time the editor opens', (
     tester,
   ) async {

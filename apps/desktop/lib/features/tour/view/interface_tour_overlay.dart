@@ -85,6 +85,8 @@ class _InterfaceTourOverlayState extends ConsumerState<InterfaceTourOverlay> {
   @override
   Widget build(BuildContext context) {
     final shortcuts = ref.watch(shortcutMapProvider);
+    // A target laid out after the tour started is measured on the next frame.
+    ref.watch(tourTargetsLaidOutProvider);
     final controller = ref.read(interfaceTourProvider.notifier);
     final platform = defaultTargetPlatform;
     final steps = interfaceTourSteps(
