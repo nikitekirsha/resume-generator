@@ -44,6 +44,7 @@ void main() {
       'Claude Code',
       'Cursor',
       'Claude Desktop',
+      'OpenCode',
       'Other (JSON)',
       'Copy',
       'The command starts a small bridge that talks to this app. The app must '
@@ -155,6 +156,34 @@ void main() {
       await settle(tester);
       expect(find.text(entry), findsOneWidget);
       expect(find.textContaining('claude_desktop_config.json'), findsOneWidget);
+      await closeApp(tester);
+    });
+
+    testWidgets('OpenCode gets a local entry with the command as a list', (
+      tester,
+    ) async {
+      await _open(tester);
+      await tester.tap(find.text('OpenCode'));
+      await settle(tester);
+      expect(
+        find.text('''{
+  "mcp": {
+    "resume-generator": {
+      "type": "local",
+      "command": [
+        "$_program",
+        "mcp"
+      ],
+      "enabled": true
+    }
+  }
+}'''),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('~/.config/opencode/opencode.json'),
+        findsOneWidget,
+      );
       await closeApp(tester);
     });
 

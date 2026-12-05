@@ -13,6 +13,9 @@ enum AgentClient {
   /// The Claude desktop app.
   claudeDesktop('Claude Desktop'),
 
+  /// The OpenCode agent in the terminal.
+  opencode('OpenCode'),
+
   /// Any other client that starts an MCP server over stdio.
   other('Other (JSON)');
 
@@ -30,6 +33,15 @@ enum AgentClient {
     cursor || claudeDesktop => _json({
       'mcpServers': {serverName: _entry(command)},
     }),
+    opencode => _json({
+      'mcp': {
+        serverName: {
+          'type': 'local',
+          'command': [command.program, ...command.args],
+          'enabled': true,
+        },
+      },
+    }),
     other => _json({'type': 'stdio', ..._entry(command)}),
   };
 
@@ -44,6 +56,9 @@ enum AgentClient {
     claudeDesktop =>
       'Add it to claude_desktop_config.json (Settings → Developer → Edit Config) '
           'and restart Claude Desktop. The app must be open for agents to edit.',
+    opencode =>
+      'Add it to ~/.config/opencode/opencode.json, or to opencode.json in a project. '
+          'The app must be open for agents to edit.',
     other =>
       'Any client that starts an MCP server over stdio can use this entry. The app '
           'must be open for agents to edit.',
