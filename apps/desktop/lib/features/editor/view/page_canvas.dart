@@ -70,6 +70,12 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   /// The zoom when a pinch began; the pinch's scale is relative to it.
   double? _pinchStart;
 
+  /// Whether Space is held outside a text field: dragging then moves the canvas.
+  bool _spaceHeld = false;
+
+  /// Where the pointer that moves the canvas was last, while it drags.
+  Offset? _panFrom;
+
   /// Where the canvas scrolls once a zoom asked for since the last frame is laid out.
   Offset? _pendingScroll;
 
@@ -81,10 +87,12 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   void initState() {
     super.initState();
     _vertical.addListener(_selectSectionInView);
+    HardwareKeyboard.instance.addHandler(_space);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_space);
     _vertical.dispose();
     _horizontal.dispose();
     super.dispose();
@@ -190,8 +198,19 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     });
   }
 
-  /// A mouse wheel with ⌘ or Ctrl held zooms instead of scrolling.
+  /// A mouse wheel with ⌘ or Ctrl held zooms instead of scrolling, and so does a scale
+  /// gesture a platform sends as a signal.
   void _wheel(PointerSignalEvent event) {
+    if (event is PointerScaleEvent) {
+      GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+        final scale = event as PointerScaleEvent;
+        _zoomAround(
+          scale.localPosition,
+          ref.read(editorUiProvider).effectiveZoom * scale.scale,
+        );
+      });
+      return;
+    }
     final keys = HardwareKeyboard.instance;
     if (event is! PointerScrollEvent ||
         !(keys.isMetaPressed || keys.isControlPressed)) {
@@ -205,6 +224,49 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
             math.exp(-scroll.scrollDelta.dy / _wheelZoomDistance),
       );
     });
+  }
+
+  /// Space held outside a text field turns dragging into moving the canvas, as in design
+  /// tools. The key is left to others.
+  bool _space(KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.space) return false;
+    final held = event is! KeyUpEvent && !_editingText();
+    if (held != _spaceHeld && mounted) setState(() => _spaceHeld = held);
+    return false;
+  }
+
+  static bool _editingText() =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
+
+  /// A drag with the middle button, or with Space held, moves the canvas.
+  void _panStart(PointerDownEvent event) {
+    if (_spaceHeld || event.buttons & kMiddleMouseButton != 0) {
+      setState(() => _panFrom = event.position);
+    }
+  }
+
+  void _panMove(PointerMoveEvent event) {
+    final from = _panFrom;
+    if (from == null) return;
+    final delta = event.position - from;
+    _panFrom = event.position;
+    for (final (controller, by) in [
+      (_horizontal, delta.dx),
+      (_vertical, delta.dy),
+    ]) {
+      if (!controller.hasClients) continue;
+      controller.jumpTo(
+        (controller.offset - by)
+            .clamp(0, controller.position.maxScrollExtent)
+            .toDouble(),
+      );
+    }
+  }
+
+  void _panEnd(PointerEvent _) {
+    if (_panFrom != null) setState(() => _panFrom = null);
   }
 
   void _pinch(PointerPanZoomUpdateEvent event) {
@@ -309,6 +371,10 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                   // they scroll.
                   child: Listener(
                     onPointerSignal: _wheel,
+                    onPointerDown: _panStart,
+                    onPointerMove: _panMove,
+                    onPointerUp: _panEnd,
+                    onPointerCancel: _panEnd,
                     onPointerPanZoomStart: (_) =>
                         _pinchStart = ref.read(editorUiProvider).effectiveZoom,
                     onPointerPanZoomUpdate: _pinch,
@@ -379,9 +445,27 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
         },
       ),
     );
+    final panning = _spaceHeld || _panFrom != null;
     return Stack(
       children: [
         Positioned.fill(child: canvas),
+        // While Space is held the page takes no clicks: a drag moves the canvas.
+        if (panning)
+          Positioned.fill(
+            child: MouseRegion(
+              cursor: _panFrom == null
+                  ? SystemMouseCursors.grab
+                  : SystemMouseCursors.grabbing,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerSignal: _wheel,
+                onPointerDown: _panStart,
+                onPointerMove: _panMove,
+                onPointerUp: _panEnd,
+                onPointerCancel: _panEnd,
+              ),
+            ),
+          ),
         if (review != null)
           Positioned(
             top: 0,

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
 import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
@@ -116,6 +117,30 @@ void main() {
       zoomedIn,
       reason: 'without a modifier the wheel scrolls',
     );
+    await closeApp(tester);
+  });
+
+  testWidgets('dragging with Space held moves the canvas instead of the page', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeResumeCore());
+    final canvas = find.byType(PageCanvas);
+    final scroll = Scrollable.of(
+      tester.element(find.bySemanticsLabel(RegExp('^Page 1')).first),
+      axis: Axis.vertical,
+    ).position;
+    final center = tester.getCenter(canvas);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    final gesture = await tester.startGesture(
+      center,
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(0, -120));
+    await gesture.up();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await settle(tester);
+    expect(scroll.pixels, greaterThan(0));
     await closeApp(tester);
   });
 
