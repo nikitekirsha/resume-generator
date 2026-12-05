@@ -440,7 +440,7 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('a custom accent fills the Custom… swatch', (tester) async {
+    testWidgets('a custom accent selects the Custom… swatch', (tester) async {
       final core = FakeResumeCore();
       core.session.designValue = const DesignView(
         themeId: 'standard',
@@ -456,7 +456,8 @@ void main() {
       final picker = tester.widget<RgSwatchPicker<AccentView>>(
         find.byType(RgSwatchPicker<AccentView>),
       );
-      expect(picker.customColor, const Color(0xFF336699));
+      expect(picker.customSelected, isTrue);
+      expect(picker.value, isNull);
 
       await closeApp(tester);
     });

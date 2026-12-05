@@ -85,7 +85,9 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('a picked custom color fills the custom swatch', (tester) async {
+  testWidgets('a custom choice rings the dashed swatch without filling it', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       overlayApp(
         Align(
@@ -96,20 +98,22 @@ void main() {
             onChanged: (_) {},
             onCustom: () {},
             customLabel: 'Custom…',
-            customColor: const Color(0xFF336699),
+            customSelected: true,
           ),
         ),
       ),
     );
-    final filled = tester
+    final boxes = tester
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
-        .where(
-          (box) =>
-              box.decoration is BoxDecoration &&
-              (box.decoration as BoxDecoration).color ==
-                  const Color(0xFF336699),
-        );
-    expect(filled, isNotEmpty);
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>();
+    final rings = boxes.where((box) => box.border != null);
+    expect(rings, hasLength(1));
+    final custom = find.bySemanticsLabel('Custom…');
+    expect(
+      tester.getCenter(find.byType(CustomPaint).last).dx,
+      closeTo(tester.getCenter(custom).dx, 1),
+    );
   });
 
   testWidgets('semantics expose the selected swatch by name', (tester) async {

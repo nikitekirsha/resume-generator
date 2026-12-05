@@ -213,9 +213,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                       change(DesignPatchView(accent: accent)),
                   onCustom: _customAccent.toggle,
                   customLabel: 'Custom…',
-                  customColor: design.customAccent == null
-                      ? null
-                      : colorOfHex(design.customAccent!),
+                  customSelected: design.accent == AccentView.custom,
                 ),
                 builder: (context) => CustomAccentPopover(
                   current: design.customAccent,

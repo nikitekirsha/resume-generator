@@ -25,7 +25,7 @@ class RgSwatchPicker<T> extends StatelessWidget {
     required this.onChanged,
     this.onCustom,
     this.customLabel = 'Custom',
-    this.customColor,
+    this.customSelected = false,
     this.semanticLabel,
     super.key,
   });
@@ -61,9 +61,9 @@ class RgSwatchPicker<T> extends StatelessWidget {
   /// The name of the custom swatch.
   final String customLabel;
 
-  /// The color the user picked with the custom swatch: the swatch is then filled with it and
-  /// shown as the selected one. `null` draws the empty dashed swatch.
-  final Color? customColor;
+  /// Whether a color picked with the custom swatch is the choice: the swatch keeps its dashed
+  /// outline and gets the selection ring, since the color is shown where it is picked.
+  final bool customSelected;
 
   /// Names the choice for assistive technology.
   final String? semanticLabel;
@@ -105,8 +105,8 @@ class RgSwatchPicker<T> extends StatelessWidget {
                     semanticLabel: customLabel,
                     mouseCursor: SystemMouseCursors.click,
                     builder: (context, interaction) => _Swatch(
-                      fill: customColor,
-                      selected: customColor != null,
+                      fill: null,
+                      selected: customSelected,
                       focused: interaction.focusVisible,
                       hovered: interaction.hovered,
                     ),
