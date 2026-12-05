@@ -77,9 +77,9 @@ pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{
-    Applied, ChangeMark, ChangeReview, Decision, Mark, MarkRect, ProposalEvent, ProposalListener,
-    ProposalPage, ProposalRequest, ProposalReview, ProposalSummary, ReviewOutcome, Submission,
-    Subscription,
+    Applied, ChangeMark, ChangeReview, CreatedNode, Decision, Mark, MarkRect, ProposalEvent,
+    ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
+    ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
 pub use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,

@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use rg_model::{NodeId, SectionKind};
 use rg_session::{
     AgentMode, ChangeAction, ChangeKind, Decision, EntryFields, Mark, ProposalEvent,
-    ProposalRequest, ProposedChange, SessionError, Submission,
+    ProposalRequest, ProposalStatus, ProposedChange, SessionError, Submission,
 };
 
 const AGENT: &str = "Test Agent";
@@ -19,6 +19,7 @@ fn change(title: &str, action: ChangeAction) -> ProposedChange {
         title: title.to_owned(),
         reason: format!("{title}, because it reads better."),
         language: None,
+        reference: None,
         action,
     }
 }
@@ -60,6 +61,7 @@ fn request(sample: &Sample, changes: Vec<ProposedChange>) -> ProposalRequest {
         language: None,
         changes,
         note: None,
+        dry_run: false,
     }
 }
 
@@ -107,7 +109,7 @@ fn a_proposal_in_ask_first_mode_waits_and_changes_nothing() {
         submission,
         Submission::Pending {
             changes: 1,
-            replaced: false,
+            replaced: None,
             ..
         }
     ));
@@ -381,9 +383,13 @@ fn a_change_the_document_moved_away_from_is_stale_and_cannot_be_accepted() {
 fn a_newer_proposal_of_the_same_agent_replaces_the_pending_one() {
     let env = env();
     let sample = sample(&env);
-    env.workspace
+    let Submission::Pending { id: first, .. } = env
+        .workspace
         .submit_proposal(request(&sample, vec![set_bullet(&sample, "First")]))
-        .unwrap();
+        .unwrap()
+    else {
+        panic!("expected it to wait");
+    };
     let second = env
         .workspace
         .submit_proposal(request(
@@ -394,17 +400,23 @@ fn a_newer_proposal_of_the_same_agent_replaces_the_pending_one() {
             ],
         ))
         .unwrap();
-    assert!(matches!(
-        second,
-        Submission::Pending {
-            changes: 2,
-            replaced: true,
-            ..
-        }
-    ));
+    let Submission::Pending {
+        id: second,
+        changes: 2,
+        replaced: Some(replaced),
+        ..
+    } = second
+    else {
+        panic!("expected it to wait in place of the first");
+    };
+    assert_eq!(replaced, first);
     let pending = env.workspace.pending_proposals();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].changes, 2);
+    assert_eq!(
+        env.workspace.proposal_status(AGENT, first),
+        Some(ProposalStatus::Replaced { by: second })
+    );
 }
 
 #[test]
@@ -435,7 +447,7 @@ fn apply_automatically_accepts_at_once_as_one_undo_step_with_one_snapshot() {
             ],
         ))
         .unwrap();
-    let Submission::Applied(applied) = submission else {
+    let Submission::Applied { applied, .. } = submission else {
         panic!("expected it to be applied");
     };
     assert_eq!((applied.accepted, applied.proposed), (2, 2));
@@ -619,7 +631,7 @@ fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
         change(
             "Add Russian",
             ChangeAction::AddLanguage {
-                language: "ru".to_owned(),
+                tag: "ru".to_owned(),
             },
         ),
         russian_name,
@@ -635,7 +647,7 @@ fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
             "Add certifications",
             ChangeAction::AddSection {
                 section_type: "certifications".to_owned(),
-                title: Some("Licenses".to_owned()),
+                section_title: Some("Licenses".to_owned()),
                 position: None,
             },
         ),
@@ -664,7 +676,7 @@ fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
         change(
             "Russian first",
             ChangeAction::SetPrimaryLanguage {
-                language: "ru".to_owned(),
+                tag: "ru".to_owned(),
             },
         ),
     ];
@@ -776,4 +788,340 @@ fn a_version_can_be_checked_exported_and_read_without_opening_it() {
         env.workspace
             .check_copy(&resume, &NodeId::parse("aaaaaaaaaa").unwrap(), &lang("en"));
     assert!(matches!(missing, Err(SessionError::UnknownVersion(_))));
+}
+
+fn named(mut change: ProposedChange, reference: &str) -> ProposedChange {
+    change.reference = Some(reference.to_owned());
+    change
+}
+
+#[test]
+fn later_changes_address_nodes_earlier_ones_created_by_their_ref() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let changes = vec![
+        named(
+            change(
+                "Add volunteering",
+                ChangeAction::AddSection {
+                    section_type: "volunteering".to_owned(),
+                    section_title: None,
+                    position: None,
+                },
+            ),
+            "help",
+        ),
+        named(
+            change(
+                "Add the food bank",
+                ChangeAction::AddEntry {
+                    section: "ref:help".to_owned(),
+                    position: None,
+                    fields: EntryFields {
+                        organization: Some("Harbor Food Bank".to_owned()),
+                        ..EntryFields::default()
+                    },
+                    bullets: Vec::new(),
+                },
+            ),
+            "bank",
+        ),
+        change(
+            "Say what it was",
+            ChangeAction::AddBullet {
+                entry: "ref:bank".to_owned(),
+                position: None,
+                text: "Delivered groceries every Saturday".to_owned(),
+            },
+        ),
+        named(
+            change(
+                "A version for charities",
+                ChangeAction::CreateVersion {
+                    name: "Charities".to_owned(),
+                    from: "everything".to_owned(),
+                    job_post: None,
+                },
+            ),
+            "charities",
+        ),
+        change(
+            "Warmer theme",
+            ChangeAction::SetTheme {
+                version: "ref:charities".to_owned(),
+                theme: "classic".to_owned(),
+                accent: None,
+            },
+        ),
+    ];
+    let submission = env
+        .workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let Submission::Applied { created, .. } = submission else {
+        panic!("expected it to be applied");
+    };
+    let named: Vec<(usize, Option<&str>)> = created
+        .iter()
+        .map(|node| (node.change, node.reference.as_deref()))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (0, Some("help")),
+            (1, Some("bank")),
+            (2, None),
+            (3, Some("charities"))
+        ]
+    );
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let driver = job(&resume, "Harbor Food Bank");
+    assert_eq!(driver.id, created[1].id);
+    assert_eq!(driver.bullets[0].id, created[2].id);
+    let charities = resume.version(&created[3].id).unwrap();
+    assert_eq!(charities.name, "Charities");
+    assert_eq!(
+        charities.design.theme,
+        rg_model::ThemeRef::Builtin("classic".to_owned())
+    );
+}
+
+#[test]
+fn a_ref_no_earlier_change_gave_or_one_given_twice_is_refused() {
+    let env = env();
+    let sample = sample(&env);
+    let unknown = change(
+        "Add a bullet",
+        ChangeAction::AddBullet {
+            entry: "ref:nowhere".to_owned(),
+            position: None,
+            text: "Text".to_owned(),
+        },
+    );
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![unknown]))
+        .unwrap_err();
+    assert!(error.to_string().contains("\"nowhere\""), "{error}");
+    let twice = vec![
+        named(add_bullet_to(&sample, &env, "One"), "b"),
+        named(add_bullet_to(&sample, &env, "Two"), "b"),
+    ];
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, twice))
+        .unwrap_err();
+    assert!(
+        matches!(error, SessionError::InvalidChange { index: 1, .. }),
+        "{error}"
+    );
+    let nothing_created = vec![named(set_bullet(&sample, "Cut cost by 85%"), "edit")];
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, nothing_created))
+        .unwrap_err();
+    assert!(error.to_string().contains("creates nothing"), "{error}");
+}
+
+#[test]
+fn a_dry_run_checks_the_changes_keeps_nothing_and_works_in_read_only_mode() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ReadOnly);
+    let before = text_of(&env, &sample);
+    let mut checked = request(
+        &sample,
+        vec![
+            set_bullet(&sample, "Cut cost by 85%"),
+            add_bullet_to(&sample, &env, "Extra"),
+        ],
+    );
+    checked.dry_run = true;
+    let submission = env.workspace.submit_proposal(checked.clone()).unwrap();
+    let Submission::Checked { changes, created } = submission else {
+        panic!("expected a check");
+    };
+    assert_eq!((changes, created.len()), (2, 1));
+    assert_eq!(text_of(&env, &sample), before);
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+    checked.changes = vec![named(add_bullet_to(&sample, &env, "x"), "")];
+    assert!(env.workspace.submit_proposal(checked).is_err());
+}
+
+#[test]
+fn a_proposal_reads_as_waiting_then_decided_and_its_agent_can_withdraw_it() {
+    let env = env();
+    let sample = sample(&env);
+    let submit = |text: &str| {
+        let Submission::Pending { id, .. } = env
+            .workspace
+            .submit_proposal(request(
+                &sample,
+                vec![
+                    set_bullet(&sample, text),
+                    add_bullet_to(&sample, &env, "Extra"),
+                ],
+            ))
+            .unwrap()
+        else {
+            panic!("expected it to wait");
+        };
+        id
+    };
+    let first = submit("Cut cost by 85%");
+    env.workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    assert_eq!(
+        env.workspace.proposal_status(AGENT, first),
+        Some(ProposalStatus::Waiting {
+            changes: 2,
+            accepted: 0,
+            rejected: 1
+        })
+    );
+    assert_eq!(env.workspace.proposal_status("Another Agent", first), None);
+    env.workspace
+        .decide_change(&sample.resume, 1, Decision::Accepted)
+        .unwrap();
+    assert_eq!(
+        env.workspace.proposal_status(AGENT, first),
+        Some(ProposalStatus::Decided {
+            accepted: 1,
+            rejected: 1
+        })
+    );
+
+    let second = submit("Cut cost by 90%");
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&events);
+    env.workspace.subscribe_proposals(Arc::new(move |event| {
+        seen.lock().unwrap().push(event.clone());
+    }));
+    assert!(matches!(
+        env.workspace.withdraw_proposal("Another Agent", second),
+        Err(SessionError::NoProposal)
+    ));
+    env.workspace.withdraw_proposal(AGENT, second).unwrap();
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+    assert_eq!(
+        env.workspace.proposal_status(AGENT, second),
+        Some(ProposalStatus::Withdrawn)
+    );
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, ProposalEvent::Withdrawn { agent, .. } if agent == AGENT))
+    );
+    assert!(env.workspace.withdraw_proposal(AGENT, second).is_err());
+}
+
+#[test]
+fn an_entry_link_is_set_when_adding_the_entry_and_changed_like_a_field() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let add = named(
+        change(
+            "Add the project",
+            ChangeAction::AddEntry {
+                section: sample.experience.to_string(),
+                position: None,
+                fields: EntryFields {
+                    organization: Some("Route planner".to_owned()),
+                    link: Some("github.com/alex/routes".to_owned()),
+                    ..EntryFields::default()
+                },
+                bullets: Vec::new(),
+            },
+        ),
+        "planner",
+    );
+    let relink = change(
+        "Point to the demo",
+        ChangeAction::SetField {
+            node: "ref:planner".to_owned(),
+            field: "link".to_owned(),
+            text: "routes.example.com".to_owned(),
+            own_to_version: false,
+        },
+    );
+    env.workspace
+        .submit_proposal(request(&sample, vec![add, relink]))
+        .unwrap();
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let planner = job(&resume, "Route planner");
+    assert_eq!(planner.link.as_deref(), Some("routes.example.com"));
+
+    let unlink = change(
+        "Drop the link",
+        ChangeAction::SetField {
+            node: planner.id.to_string(),
+            field: "link".to_owned(),
+            text: String::new(),
+            own_to_version: false,
+        },
+    );
+    env.workspace
+        .submit_proposal(request(&sample, vec![unlink]))
+        .unwrap();
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    assert_eq!(job(&resume, "Route planner").link, None);
+
+    let not_an_address = change(
+        "Link it",
+        ChangeAction::SetField {
+            node: planner.id.to_string(),
+            field: "link".to_owned(),
+            text: "my project".to_owned(),
+            own_to_version: false,
+        },
+    );
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![not_an_address]))
+        .unwrap_err();
+    assert!(error.to_string().contains("not a web address"), "{error}");
+}
+
+#[test]
+fn a_field_set_to_the_text_it_has_and_a_hidden_skill_are_refused_with_what_to_do() {
+    let env = env();
+    let sample = sample(&env);
+    let current = text_of(&env, &sample);
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![set_bullet(&sample, &current)]))
+        .unwrap_err();
+    assert!(error.to_string().contains("already reads"), "{error}");
+
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let skill = resume
+        .sections
+        .iter()
+        .find_map(|section| match &section.body {
+            rg_model::SectionBody::SkillGroups(groups) => groups[0].skills.first(),
+            _ => None,
+        })
+        .unwrap()
+        .id
+        .clone();
+    let hide = change(
+        "Hide the skill",
+        ChangeAction::HideInVersion {
+            node: skill.to_string(),
+            version: sample.senior.to_string(),
+        },
+    );
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![hide]))
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("hide the skill's group"),
+        "{error}"
+    );
 }

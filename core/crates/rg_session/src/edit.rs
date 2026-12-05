@@ -757,8 +757,15 @@ fn move_before(cx: &Context<'_>, node: NodeId, before: Option<&NodeId>) -> Resul
 }
 
 pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {
-    let kind = includable_kind(cx.resume, &node)
-        .ok_or_else(|| SessionError::NotApplicable(format!("{node} cannot be hidden")))?;
+    let kind = includable_kind(cx.resume, &node).ok_or_else(|| {
+        let what = match place_of(cx.resume, &node).map(|place| place.kind) {
+            Some(NodeKind::Skill) => {
+                "a version hides whole skill groups: hide the skill's group, or remove the skill"
+            }
+            _ => "a version hides sections, entries, bullets, skill groups and contacts",
+        };
+        SessionError::NotApplicable(format!("{node} cannot be hidden on its own; {what}"))
+    })?;
     let version = cx
         .resume
         .version(cx.version)

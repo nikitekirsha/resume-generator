@@ -111,7 +111,9 @@ Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add
 `add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`, `hide_in_version`,
 `show_in_version`, `create_version`, `set_theme`, `add_language`, `set_primary_language`,
 `rename_resume`) to these ops through the editor's intents, so they are validated the same way. A
-change may name its own language, so one proposal can carry several translations.
+change may name its own language, so one proposal can carry several translations. Ids of new
+nodes are drawn while planning, so the ops a person accepts create exactly the ids the agent was
+told, and a later change can address an earlier change's node by its `ref`.
 
 ## Validation
 

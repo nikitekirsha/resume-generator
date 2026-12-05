@@ -48,6 +48,17 @@ pub struct ProposeChangesArgs {
     /// A note for the person about the whole proposal.
     #[serde(default)]
     pub note: Option<String>,
+    /// True to only check the changes: each is validated against the resume as if applied, and
+    /// nothing is kept or shown to the person. Allowed in read-only mode too.
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// Input of `get_proposal` and `withdraw_proposal`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ProposalArgs {
+    /// The `proposal_id` that `propose_changes` returned.
+    pub proposal_id: u64,
 }
 
 /// Input of `check_screening` and `export_pdf` (with a language).

@@ -14,7 +14,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router
 use crate::activity::Activity;
 use crate::args::{
     CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposeChangesArgs, SearchVocabularyArgs,
+    ProposalArgs, ProposeChangesArgs, SearchVocabularyArgs,
 };
 use crate::events::{AgentEvent, EventSink};
 use crate::tools::{ToolResult, Tools};
@@ -26,8 +26,9 @@ const INSTRUCTIONS: &str = "Resume Generator keeps resumes on the person's compu
 list_resumes, then get_resume to read one: it lists every node with its id and the field names \
 to address. You never write directly: propose_changes sends typed changes (each with a title and \
 a reason the person reads) which wait for the person's review in the app, unless they chose to \
-apply changes automatically or to allow reading only. To write a new resume, create_resume makes \
-a blank one with the person's name, which propose_changes then fills. Use check_screening to see what an \
+apply changes automatically or to allow reading only. get_proposal tells how the review went and \
+withdraw_proposal takes a proposal back. To write a new resume, create_resume makes a blank one \
+with the person's name, which propose_changes then fills. Use check_screening to see what an \
 applicant tracking system would flag and export_pdf to write a PDF.";
 
 /// One connection's tools. Cheap to clone; the state is shared.
@@ -118,7 +119,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Proposes changes to a resume. Nothing is written directly: the changes wait for the person's review in the app (or are applied at once when they chose automatic mode; refused in read-only mode). Each change has a short title and a reason. Kinds: set_field, set_dates, add_entry, add_bullet, add_item (skills, skill groups, spoken languages, list items, keywords), add_section, add_contact, remove, move, hide_in_version, show_in_version, create_version, set_theme, add_language, set_primary_language, rename_resume. A change may name its own `language`, so one proposal can write several translations; add a language with add_language before writing in it. If one change is invalid the whole proposal is refused and the error names the change's index."
+        description = "Proposes changes to a resume. Nothing is written directly: the changes wait for the person's review in the app (or are applied at once when they chose automatic mode; refused in read-only mode). Each change has a short title and a reason. Kinds: set_field, set_dates, add_entry, add_bullet, add_item (skills, skill groups, spoken languages, list items, keywords), add_section, add_contact, remove, move, hide_in_version, show_in_version, create_version, set_theme, add_language, set_primary_language, rename_resume. A change that creates a node can give it a `ref` name, and later changes of the same proposal address it as `ref:<name>`; the answer lists the ids of created nodes. New content shows in the proposal's version only: use show_in_version for the others. A change may name its own `language`, so one proposal can write several translations; add a language with add_language (its `tag`) before writing in it. One agent has one proposal waiting per resume: a new one replaces it, and the answer says so. If one change is invalid the whole proposal is refused and the error names the change's index; `dry_run` checks the changes without keeping them."
     )]
     async fn propose_changes(
         &self,
@@ -126,6 +127,32 @@ impl AgentHandler {
     ) -> Result<CallToolResult, ErrorData> {
         self.run("propose_changes", move |tools, agent| {
             tools.propose_changes(agent, args)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Tells where one of your proposals stands: waiting for review (with how many changes the person accepted or rejected so far), decided (how many were applied and left out), replaced by a newer proposal of yours, or withdrawn."
+    )]
+    async fn get_proposal(
+        &self,
+        Parameters(args): Parameters<ProposalArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run("get_proposal", move |tools, agent| {
+            tools.get_proposal(agent, &args)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Withdraws one of your proposals that waits for review: it leaves the app's review and nothing of it is applied."
+    )]
+    async fn withdraw_proposal(
+        &self,
+        Parameters(args): Parameters<ProposalArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run("withdraw_proposal", move |tools, agent| {
+            tools.withdraw_proposal(agent, &args)
         })
         .await
     }

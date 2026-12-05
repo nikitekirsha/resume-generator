@@ -194,6 +194,19 @@ fn proposal_listener(activity: Arc<Activity>, events: EventSink) -> rg_session::
                 rejected,
             });
         }
+        // The review only needs to know the proposal is gone; the withdrawal itself is logged
+        // as the agent's tool call.
+        ProposalEvent::Withdrawn {
+            resume,
+            agent,
+            version,
+        } => events(AgentEvent::ProposalResolved {
+            resume,
+            agent,
+            version,
+            accepted: 0,
+            rejected: 0,
+        }),
         ProposalEvent::ResumeChanged { resume, revision } => {
             events(AgentEvent::ResumeChanged { resume, revision });
         }

@@ -772,6 +772,7 @@ mod tests {
             title: "Lead with the result".to_owned(),
             reason: "Added the figure.".to_owned(),
             language: None,
+            reference: None,
             action: ChangeAction::SetField {
                 node: sample.bullet.to_string(),
                 field: "bullet".to_owned(),
@@ -789,6 +790,7 @@ mod tests {
                 language: None,
                 changes: vec![change],
                 note: Some("Tightened the first bullet.".to_owned()),
+                dry_run: false,
             })
             .expect("the proposal is valid");
     }

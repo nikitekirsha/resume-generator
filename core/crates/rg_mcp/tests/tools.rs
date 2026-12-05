@@ -18,7 +18,7 @@ fn by_name<'a>(items: &'a Value, name: &str) -> &'a Value {
 }
 
 #[test]
-fn the_server_lists_the_eight_tools_with_generated_schemas() {
+fn the_server_lists_the_ten_tools_with_generated_schemas() {
     let mut env = env();
     env.start();
     let mut agent = env.agent("Test Agent");
@@ -37,11 +37,13 @@ fn the_server_lists_the_eight_tools_with_generated_schemas() {
             "check_screening",
             "create_resume",
             "export_pdf",
+            "get_proposal",
             "get_resume",
             "import_text",
             "list_resumes",
             "propose_changes",
             "search_vocabulary",
+            "withdraw_proposal",
         ]
     );
     let schema = by_name(tools, "propose_changes")["inputSchema"].to_string();
@@ -52,6 +54,9 @@ fn the_server_lists_the_eight_tools_with_generated_schemas() {
         "set_field",
         "add_entry",
         "create_version",
+        "ref",
+        "dry_run",
+        "section_title",
     ] {
         assert!(schema.contains(word), "{word} is in the schema: {schema}");
     }
@@ -479,4 +484,141 @@ fn calls_and_decisions_are_logged_with_the_agent_name() {
             .iter()
             .any(|e| matches!(e, AgentEvent::AgentConnected { agent } if agent == "Claude Code"))
     );
+}
+
+#[test]
+fn languages_and_a_section_heading_sent_as_json_keep_apart_from_the_change_s_own_fields() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({
+            "resume_id": env.resume,
+            "changes": [
+                { "kind": "add_language", "title": "Add Russian", "reason": "For a Moscow office.",
+                  "tag": "ru" },
+                { "kind": "set_field", "title": "Name in Russian", "reason": "Same person.",
+                  "language": "ru", "node": "header", "field": "name", "text": "Алекс Морган" },
+                { "kind": "add_section", "title": "Add volunteering", "reason": "It shows care.",
+                  "section_type": "volunteering", "section_title": "Community work" },
+                { "kind": "set_primary_language", "title": "Russian first",
+                  "reason": "The posts are in Russian.", "tag": "ru" },
+            ],
+        }),
+    );
+    assert!(!failed, "{result}");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    assert_eq!(resume.languages.primary.as_str(), "ru");
+    let heading = resume
+        .sections
+        .iter()
+        .find(|s| s.kind == rg_model::SectionKind::Volunteering)
+        .and_then(|s| s.title.clone())
+        .unwrap();
+    assert_eq!(heading.get(&"en".parse().unwrap()), Some("Community work"));
+}
+
+#[test]
+fn created_nodes_come_back_with_their_ids_and_a_ref_names_them_within_the_proposal() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let arguments = json!({
+        "resume_id": env.resume,
+        "changes": [
+            { "kind": "add_section", "title": "Add projects", "reason": "Side work counts.",
+              "section_type": "projects", "ref": "projects" },
+            { "kind": "add_entry", "title": "Add the planner", "reason": "Real users.",
+              "section": "ref:projects", "fields": { "title": "Route planner",
+              "link": "github.com/alex/routes" }, "ref": "planner" },
+            { "kind": "add_bullet", "title": "Say what it did", "reason": "A number helps.",
+              "entry": "ref:planner", "text": "Used by 40 drivers a day" },
+        ],
+    });
+    let mut checked = arguments.clone();
+    checked["dry_run"] = json!(true);
+    let (failed, result) = agent.call("propose_changes", checked);
+    assert!(!failed, "{result}");
+    assert_eq!(result["status"], json!("checked"));
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+
+    let (failed, result) = agent.call("propose_changes", arguments);
+    assert!(!failed, "{result}");
+    let created = result["created"].as_array().unwrap();
+    let refs: Vec<&Value> = created.iter().map(|node| &node["ref"]).collect();
+    assert_eq!(refs, [&json!("projects"), &json!("planner"), &Value::Null]);
+    assert_eq!(created[1]["kind"], json!("add_entry"));
+    env.workspace.accept_all(&env.resume).unwrap();
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    let section = resume
+        .sections
+        .iter()
+        .find(|s| json!(s.id) == created[0]["id"])
+        .unwrap();
+    assert_eq!(section.kind, rg_model::SectionKind::Projects);
+    let rg_model::SectionBody::Entries(entries) = &section.body else {
+        panic!("projects hold entries");
+    };
+    assert_eq!(json!(entries[0].id), created[1]["id"]);
+    assert_eq!(entries[0].link.as_deref(), Some("github.com/alex/routes"));
+    assert_eq!(json!(entries[0].bullets[0].id), created[2]["id"]);
+}
+
+#[test]
+fn an_agent_reads_where_its_proposal_stands_and_can_withdraw_it() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (version, change) = bullet_change(&env, "Cut warehouse cost by 85%");
+    let propose = json!({ "resume_id": env.resume, "version_id": version, "changes": [change] });
+    let (_, first) = agent.call("propose_changes", propose.clone());
+    let (_, second) = agent.call("propose_changes", propose);
+    assert_eq!(second["replaced_proposal"], first["proposal_id"]);
+    assert!(
+        second["message"]
+            .as_str()
+            .unwrap()
+            .contains("replaced your proposal"),
+        "{second}"
+    );
+
+    let (failed, status) = agent.call(
+        "get_proposal",
+        json!({ "proposal_id": first["proposal_id"] }),
+    );
+    assert!(!failed, "{status}");
+    assert_eq!(status["status"], json!("replaced"));
+    let (_, status) = agent.call(
+        "get_proposal",
+        json!({ "proposal_id": second["proposal_id"] }),
+    );
+    assert_eq!(status["status"], json!("waiting_for_review"));
+
+    let mut other = env.agent("Other Agent");
+    let (failed, _) = other.call(
+        "withdraw_proposal",
+        json!({ "proposal_id": second["proposal_id"] }),
+    );
+    assert!(failed);
+    let (failed, result) = agent.call(
+        "withdraw_proposal",
+        json!({ "proposal_id": second["proposal_id"] }),
+    );
+    assert!(!failed, "{result}");
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+    assert!(env.events().iter().any(|e| matches!(
+        e,
+        AgentEvent::ProposalResolved {
+            accepted: 0,
+            rejected: 0,
+            ..
+        }
+    )));
+    let (_, status) = agent.call(
+        "get_proposal",
+        json!({ "proposal_id": second["proposal_id"] }),
+    );
+    assert_eq!(status["status"], json!("withdrawn"));
 }

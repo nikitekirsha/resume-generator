@@ -4,6 +4,8 @@
 //! validation) against a scratch copy of the document. A change that does not apply is rejected
 //! with the reason and its index, and nothing of the proposal is kept.
 
+use std::collections::HashMap;
+
 use rg_model::{
     Accent, AccentName, FieldKind, FieldRef, LangTag, LinkKind, NodeId, Op, PartialDate, Resume,
     SectionBody, SectionKind, ThemeRef, is_email_address, is_web_address, parse_phone_input,
@@ -34,6 +36,11 @@ pub struct ProposedChange {
     /// be one of the resume's, or be added by an earlier `add_language` change.
     #[serde(default)]
     pub language: Option<String>,
+    /// A name for the node this change creates (an entry, a bullet, an item, a contact, a
+    /// section or a version), so a later change of the same proposal can address it as
+    /// `ref:<name>` before it has an id: `"ref": "job"`, then `"entry": "ref:job"`.
+    #[serde(default, rename = "ref")]
+    pub reference: Option<String>,
     /// What the change does.
     #[serde(flatten)]
     pub action: ChangeAction,
@@ -61,18 +68,27 @@ pub struct EntryFields {
     /// The end date, or "present" for something still going.
     #[serde(default)]
     pub end: Option<String>,
+    /// A link to the work: the project's page, the paper, the certificate.
+    #[serde(default)]
+    pub link: Option<String>,
 }
 
-/// What a change does. Node ids and field names are the ones `get_resume` lists.
+/// What a change does. Node ids and field names are the ones `get_resume` lists; a node an
+/// earlier change of the proposal creates is addressed as `ref:<name>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChangeAction {
-    /// Replaces the text of one field.
+    /// Replaces the text of one field. Every text `get_resume` lists names its `node` and
+    /// `field`.
     SetField {
         /// The node that holds the field: a bullet, an entry, a section, `header`, a skill.
         node: String,
-        /// The field of the node: `title`, `organization`, `place`, `description`, `bullet`,
-        /// `headline`, `name`, `prose`, `skill`, `item` and so on.
+        /// The field of the node. `header`: `name`, `headline`. A section: `section_title`,
+        /// and `prose` for a summary or a text block. An entry: `title`, `organization`,
+        /// `place`, `description`, `link` (an address, or empty to remove it). A bullet:
+        /// `bullet`. A keyword: `keyword`. A skill group: `group_label`. A skill: `skill`. A
+        /// spoken language: `language`, `level`. A list item: `item`. A location contact:
+        /// `location`. Dates have their own change, `set_dates`.
         field: String,
         /// The new text.
         text: String,
@@ -158,12 +174,12 @@ pub enum ChangeAction {
     /// prints in its place.
     AddLanguage {
         /// The language tag, such as `ru` or `pt-BR`.
-        language: String,
+        tag: String,
     },
     /// Makes one of the resume's languages the main one.
     SetPrimaryLanguage {
         /// The language tag.
-        language: String,
+        tag: String,
     },
     /// Adds a contact to the header.
     AddContact {
@@ -183,10 +199,10 @@ pub enum ChangeAction {
         /// `certifications`, `publications`, `volunteering`, `awards`, `text_block` or
         /// `item_list`.
         section_type: String,
-        /// A title of its own; the default title of its type in the resume's language when
+        /// A heading of its own; the default heading of its type in the resume's language when
         /// absent.
         #[serde(default)]
-        title: Option<String>,
+        section_title: Option<String>,
         /// Where the section goes among the sections, counted from 0; the end when absent.
         #[serde(default)]
         position: Option<usize>,
@@ -220,6 +236,9 @@ pub enum ChangeAction {
         name: String,
     },
 }
+
+/// How a change addresses a node an earlier change of the proposal created.
+const REF_PREFIX: &str = "ref:";
 
 fn everything() -> String {
     "everything".to_owned()
@@ -328,6 +347,9 @@ pub struct PlannedChange {
     pub before: Option<String>,
     /// The text after the change, where there is one.
     pub after: Option<String>,
+    /// The node the change creates, when it creates one: the entry, bullet, item, contact,
+    /// section or version. It exists once the change is applied.
+    pub created: Option<NodeId>,
     /// The ops of the change, in order.
     pub ops: Vec<Op>,
 }
@@ -355,6 +377,7 @@ pub(crate) fn plan(
         lang: lang.clone(),
         today,
         ids,
+        refs: HashMap::new(),
     };
     changes
         .into_iter()
@@ -378,11 +401,12 @@ struct Planner {
     lang: LangTag,
     today: PartialDate,
     ids: SharedIds,
+    /// The nodes earlier changes created, by the name each gave them.
+    refs: HashMap<String, NodeId>,
 }
 
-fn node(text: &str) -> Result<NodeId> {
-    Ok(NodeId::parse(text.trim())?)
-}
+/// What a change that only restates the resume is refused with.
+const NOTHING_CHANGES: &str = "it would not change the resume: it already reads that way";
 
 impl Planner {
     /// Runs an intent as the editor would for `version` and keeps its ops on the scratch copy.
@@ -400,9 +424,9 @@ impl Planner {
         if let DraftChange::Set(draft) = prepared.draft {
             return Err(SessionError::NotApplicable(draft.reason));
         }
-        let edit = prepared.edit.ok_or_else(|| {
-            SessionError::NotApplicable("it would not change the resume".to_owned())
-        })?;
+        let edit = prepared
+            .edit
+            .ok_or_else(|| SessionError::NotApplicable(NOTHING_CHANGES.to_owned()))?;
         rg_model::apply_all(&mut self.scratch, edit.ops.clone())?;
         Ok(edit)
     }
@@ -424,21 +448,74 @@ impl Planner {
         describe_node(&self.scratch, id, &self.lang)
     }
 
-    /// Plans `change` in its own language when it names one, else in the proposal's.
+    /// The node `text` names: an id, or `ref:<name>` for a node an earlier change created.
+    fn node(&self, text: &str) -> Result<NodeId> {
+        let text = text.trim();
+        match text.strip_prefix(REF_PREFIX) {
+            Some(name) => self.refs.get(name.trim()).cloned().ok_or_else(|| {
+                SessionError::NotApplicable(format!(
+                    "no earlier change of this proposal has \"ref\": {:?}",
+                    name.trim()
+                ))
+            }),
+            None => Ok(NodeId::parse(text)?),
+        }
+    }
+
+    /// The version `text` names, by id or by ref.
+    fn version_of(&self, text: &str) -> Result<NodeId> {
+        let id = self.node(text)?;
+        self.scratch
+            .version(&id)
+            .map(|v| v.id.clone())
+            .ok_or(SessionError::UnknownVersion(id))
+    }
+
+    /// Plans `change` in its own language when it names one, else in the proposal's, and keeps
+    /// the node it creates under its ref.
     fn plan_one(&mut self, mut change: ProposedChange) -> Result<PlannedChange> {
-        let Some(tag) = change.language.take() else {
-            return self.plan_action(change);
+        let reference = change.reference.take();
+        let planned = match change.language.take() {
+            None => self.plan_action(change)?,
+            Some(tag) => {
+                let lang = language(&tag)?;
+                if !self.scratch.languages.contains(&lang) {
+                    return Err(SessionError::NotApplicable(format!(
+                        "the resume has no language {lang}; add it first with add_language"
+                    )));
+                }
+                let proposal_lang = std::mem::replace(&mut self.lang, lang);
+                let planned = self.plan_action(change);
+                self.lang = proposal_lang;
+                planned?
+            }
         };
-        let lang = language(&tag)?;
-        if !self.scratch.languages.contains(&lang) {
+        if let Some(name) = reference {
+            self.keep_ref(name.trim(), &planned)?;
+        }
+        Ok(planned)
+    }
+
+    fn keep_ref(&mut self, name: &str, planned: &PlannedChange) -> Result<()> {
+        if name.is_empty() || name.starts_with(REF_PREFIX) {
+            return Err(SessionError::NotApplicable(
+                "a ref is a short name such as \"job\"".to_owned(),
+            ));
+        }
+        if self.refs.contains_key(name) {
             return Err(SessionError::NotApplicable(format!(
-                "the resume has no language {lang}; add it first with add_language"
+                "an earlier change already has \"ref\": {name:?}"
             )));
         }
-        let proposal_lang = std::mem::replace(&mut self.lang, lang);
-        let planned = self.plan_action(change);
-        self.lang = proposal_lang;
-        planned
+        let created = planned.created.clone().ok_or_else(|| {
+            SessionError::NotApplicable(format!(
+                "{} creates nothing a ref could name; add_entry, add_bullet, add_item, \
+                 add_contact, add_section and create_version do",
+                planned.kind.name()
+            ))
+        })?;
+        self.refs.insert(name.to_owned(), created);
+        Ok(())
     }
 
     #[allow(clippy::too_many_lines)] // one arm per kind of change, clearer unsplit
@@ -463,6 +540,7 @@ impl Planner {
             target: None,
             before: None,
             after: None,
+            created: None,
             ops: Vec::new(),
         };
         match action {
@@ -472,18 +550,36 @@ impl Planner {
                 text,
                 own_to_version,
             } => {
-                let id = node(&id)?;
-                let field: FieldRef = format!("{id}.{}", field.trim()).parse()?;
-                planned.before = self.text_of(&field);
-                let target = if own_to_version {
-                    TextTarget::OwnToVersion
+                let id = self.node(&id)?;
+                let field = field.trim();
+                let edit = if field == "link" {
+                    planned.before = self.link_of(&id)?;
+                    let link = entry_link(&text)?;
+                    self.run_here(Intent::SetEntryLink {
+                        entry: id.clone(),
+                        link,
+                    })
                 } else {
-                    TextTarget::Shared
+                    let field: FieldRef = format!("{id}.{field}").parse()?;
+                    planned.before = self.text_of(&field);
+                    let target = if own_to_version {
+                        TextTarget::OwnToVersion
+                    } else {
+                        TextTarget::Shared
+                    };
+                    self.run_here(Intent::SetText {
+                        field,
+                        value: text.clone(),
+                        target,
+                    })
                 };
-                let edit = self.run_here(Intent::SetText {
-                    field,
-                    value: text.clone(),
-                    target,
+                let edit = edit.map_err(|error| match error {
+                    SessionError::NotApplicable(reason) if reason == NOTHING_CHANGES => {
+                        SessionError::NotApplicable(format!(
+                            "{field} of {id} already reads {text:?}; nothing to change"
+                        ))
+                    }
+                    other => other,
                 })?;
                 planned.target = Some(id);
                 planned.after = Some(text);
@@ -495,7 +591,7 @@ impl Planner {
                 fields,
                 bullets,
             } => {
-                let section = node(&section)?;
+                let section = self.node(&section)?;
                 let edit = self.run_here(Intent::Insert {
                     content: NewContent::Entry {
                         section: section.clone(),
@@ -536,6 +632,19 @@ impl Planner {
                         planned.ops.extend(edit.ops);
                     }
                 }
+                if let Some(link) = fields
+                    .link
+                    .as_deref()
+                    .map(entry_link)
+                    .transpose()?
+                    .flatten()
+                {
+                    let edit = self.run_here(Intent::SetEntryLink {
+                        entry: entry.clone(),
+                        link: Some(link),
+                    })?;
+                    planned.ops.extend(edit.ops);
+                }
                 let bullets: Vec<String> = bullets
                     .into_iter()
                     .filter(|b| !b.trim().is_empty())
@@ -550,7 +659,8 @@ impl Planner {
                     })?;
                     planned.ops.extend(edit.ops);
                 }
-                planned.target = Some(entry);
+                planned.target = Some(entry.clone());
+                planned.created = Some(entry);
             }
             ChangeAction::AddBullet {
                 entry,
@@ -562,7 +672,7 @@ impl Planner {
                         "the bullet has no text".to_owned(),
                     ));
                 }
-                let entry = node(&entry)?;
+                let entry = self.node(&entry)?;
                 let edit = self.run_here(Intent::Insert {
                     content: NewContent::Bullets {
                         entry,
@@ -571,19 +681,20 @@ impl Planner {
                     index: position,
                 })?;
                 planned.target = edit.created.first().cloned();
+                planned.created.clone_from(&planned.target);
                 planned.after = Some(text);
                 planned.ops = edit.ops;
             }
             ChangeAction::Remove { node: id } => {
-                let id = node(&id)?;
+                let id = self.node(&id)?;
                 planned.before = self.describe(&id);
                 let edit = self.run_here(Intent::Remove { node: id.clone() })?;
                 planned.target = Some(id);
                 planned.ops = edit.ops;
             }
             ChangeAction::Move { node: id, before } => {
-                let id = node(&id)?;
-                let before = before.as_deref().map(node).transpose()?;
+                let id = self.node(&id)?;
+                let before = before.as_deref().map(|b| self.node(b)).transpose()?;
                 let edit = self.run_here(Intent::MoveBefore {
                     node: id.clone(),
                     before,
@@ -595,8 +706,8 @@ impl Planner {
             ChangeAction::HideInVersion { node: id, version }
             | ChangeAction::ShowInVersion { node: id, version } => {
                 let included = kind == ChangeKind::ShowInVersion;
-                let id = node(&id)?;
-                let version = node_version(&self.scratch, &version)?;
+                let id = self.node(&id)?;
+                let version = self.version_of(&version)?;
                 planned.before = self.describe(&id);
                 planned.version = version.clone();
                 let edit = self.run(
@@ -617,13 +728,14 @@ impl Planner {
                 let start = match from.trim() {
                     "" | "everything" => VersionStart::Everything,
                     "blank" => VersionStart::Blank,
-                    other => VersionStart::Like(node_version(&self.scratch, other)?),
+                    other => VersionStart::Like(self.version_of(other)?),
                 };
                 let edit = self.run_here(Intent::CreateVersion {
                     name: name.clone(),
                     start,
                     job_text: job_post.filter(|post| !post.trim().is_empty()),
                 })?;
+                planned.created = edit.open_version.clone();
                 planned.after = Some(name);
                 planned.ops = edit.ops;
             }
@@ -632,7 +744,7 @@ impl Planner {
                 theme,
                 accent,
             } => {
-                let version = node_version(&self.scratch, &version)?;
+                let version = self.version_of(&version)?;
                 let theme = theme.trim().to_lowercase();
                 if builtin_by_id(&theme).is_none() {
                     let known: Vec<&str> = builtin().iter().map(|t| t.id.as_str()).collect();
@@ -662,12 +774,12 @@ impl Planner {
                 planned.after = Some(theme);
                 planned.ops = edit.ops;
             }
-            ChangeAction::AddLanguage { language: tag } => {
+            ChangeAction::AddLanguage { tag } => {
                 let lang = language(&tag)?;
                 planned.after = Some(lang.to_string());
                 planned.ops = self.run_here(Intent::AddLanguage { lang })?.ops;
             }
-            ChangeAction::SetPrimaryLanguage { language: tag } => {
+            ChangeAction::SetPrimaryLanguage { tag } => {
                 let lang = language(&tag)?;
                 planned.before = Some(self.scratch.languages.primary.to_string());
                 planned.after = Some(lang.to_string());
@@ -684,12 +796,13 @@ impl Planner {
                     index: None,
                 })?;
                 planned.target = edit.created.first().cloned();
+                planned.created.clone_from(&planned.target);
                 planned.after = Some(value);
                 planned.ops = edit.ops;
             }
             ChangeAction::AddSection {
                 section_type,
-                title: own_title,
+                section_title: own_title,
                 position,
             } => {
                 let kind: SectionKind =
@@ -721,10 +834,11 @@ impl Planner {
                 } else {
                     planned.after = Some(section_type);
                 }
-                planned.target = Some(section);
+                planned.target = Some(section.clone());
+                planned.created = Some(section);
             }
             ChangeAction::SetDates { entry, start, end } => {
-                let entry = node(&entry)?;
+                let entry = self.node(&entry)?;
                 let dates = [(DateField::Start, start), (DateField::End, end)];
                 let dates: Vec<_> = dates
                     .into_iter()
@@ -750,13 +864,14 @@ impl Planner {
                         "the item has no text".to_owned(),
                     ));
                 }
-                let parent = node(&parent)?;
+                let parent = self.node(&parent)?;
                 let content = item_content(&self.scratch, parent, text.clone(), level)?;
                 let edit = self.run_here(Intent::Insert {
                     content,
                     index: None,
                 })?;
                 planned.target = edit.created.first().cloned();
+                planned.created.clone_from(&planned.target);
                 planned.after = Some(text);
                 planned.ops = edit.ops;
             }
@@ -795,6 +910,19 @@ impl Planner {
         }
     }
 
+    /// The link of an entry, which must be one.
+    fn link_of(&self, entry: &NodeId) -> Result<Option<String>> {
+        self.scratch
+            .sections
+            .iter()
+            .find_map(|section| match &section.body {
+                SectionBody::Entries(entries) => entries.iter().find(|e| &e.id == entry),
+                _ => None,
+            })
+            .map(|e| e.link.clone())
+            .ok_or_else(|| SessionError::NotApplicable(format!("{entry} is not an entry")))
+    }
+
     fn describe_dates(&self, entry: &NodeId) -> Option<String> {
         self.scratch
             .sections
@@ -813,6 +941,20 @@ fn language(tag: &str) -> Result<LangTag> {
     tag.trim().parse().map_err(|_| {
         SessionError::NotApplicable(format!("{tag:?} is not a language tag such as en or pt-BR"))
     })
+}
+
+/// The link of an entry `text` gives: an address, or none when it is empty.
+fn entry_link(text: &str) -> Result<Option<String>> {
+    let text = text.trim();
+    if text.is_empty() {
+        Ok(None)
+    } else if is_web_address(text) {
+        Ok(Some(text.to_owned()))
+    } else {
+        Err(SessionError::NotApplicable(format!(
+            "{text:?} is not a web address"
+        )))
+    }
 }
 
 /// The contact `contact_type` names, once `value` is one of that type.
@@ -897,14 +1039,6 @@ fn item_content(
     Err(SessionError::NotApplicable(format!(
         "{parent} is not a skill group, a section of skills, languages or items, or an entry"
     )))
-}
-
-fn node_version(resume: &Resume, text: &str) -> Result<NodeId> {
-    let id = node(text)?;
-    resume
-        .version(&id)
-        .map(|v| v.id.clone())
-        .ok_or(SessionError::UnknownVersion(id))
 }
 
 fn parse_accent(text: &str) -> Result<Accent> {

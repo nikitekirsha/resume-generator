@@ -36,6 +36,8 @@ pub struct ProposalRequest {
     pub changes: Vec<ProposedChange>,
     /// A note for the person: what the proposal is about.
     pub note: Option<String>,
+    /// Only checks the changes: they are planned and validated, and nothing is kept or applied.
+    pub dry_run: bool,
 }
 
 /// What the person decided about a change.
@@ -139,6 +141,19 @@ pub struct Applied {
     pub undo_label: Option<String>,
 }
 
+/// A node a change of a proposal creates. It exists once the change is applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreatedNode {
+    /// The change's index in the proposal, from 0.
+    pub change: usize,
+    /// What the change does.
+    pub kind: ChangeKind,
+    /// The new node's id.
+    pub id: NodeId,
+    /// The name the change gave it with `ref`.
+    pub reference: Option<String>,
+}
+
 /// What an agent's proposal came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Submission {
@@ -148,11 +163,53 @@ pub enum Submission {
         id: u64,
         /// How many changes it has.
         changes: usize,
-        /// Whether it replaced an older pending proposal of the same agent for the resume.
-        replaced: bool,
+        /// The proposal of the same agent for the resume it replaced, which no longer waits.
+        replaced: Option<u64>,
+        /// The nodes its changes create.
+        created: Vec<CreatedNode>,
     },
     /// It was applied at once ("apply automatically").
-    Applied(Applied),
+    Applied {
+        /// What was applied.
+        applied: Applied,
+        /// The nodes its changes created.
+        created: Vec<CreatedNode>,
+    },
+    /// It was only checked: every change applies, and nothing was kept.
+    Checked {
+        /// How many changes it has.
+        changes: usize,
+        /// The nodes its changes would create; the ids are not kept.
+        created: Vec<CreatedNode>,
+    },
+}
+
+/// Where a proposal stands, as its agent can ask.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProposalStatus {
+    /// It waits for the person; some changes may be decided already.
+    Waiting {
+        /// How many changes it has.
+        changes: usize,
+        /// How many the person accepted so far.
+        accepted: usize,
+        /// How many the person rejected so far.
+        rejected: usize,
+    },
+    /// The person decided every change; the accepted ones were applied, if any.
+    Decided {
+        /// How many changes were applied.
+        accepted: usize,
+        /// How many were left out.
+        rejected: usize,
+    },
+    /// A newer proposal of the same agent for the resume took its place.
+    Replaced {
+        /// The newer proposal.
+        by: u64,
+    },
+    /// Its agent withdrew it.
+    Withdrawn,
 }
 
 /// What a decision of the review did.
@@ -202,6 +259,15 @@ pub enum ProposalEvent {
         /// How many were rejected.
         rejected: usize,
     },
+    /// An agent withdrew its pending proposal.
+    Withdrawn {
+        /// The resume.
+        resume: NodeId,
+        /// The agent.
+        agent: String,
+        /// The version.
+        version: NodeId,
+    },
     /// An agent's accepted changes changed a resume; an open editor reloads its views.
     ResumeChanged {
         /// The resume.
@@ -222,6 +288,8 @@ pub struct Subscription(u64);
 struct State {
     next_id: u64,
     by_resume: HashMap<NodeId, Stored>,
+    /// How the proposals that no longer wait ended, by id, with their agents.
+    ended: HashMap<u64, (String, ProposalStatus)>,
 }
 
 /// The pending proposals of a workspace and who listens to them.
@@ -358,6 +426,23 @@ fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
     }
 }
 
+/// The nodes `planned` changes create, with the refs the agent gave them.
+fn created_nodes(planned: &[PlannedChange], references: Vec<Option<String>>) -> Vec<CreatedNode> {
+    planned
+        .iter()
+        .zip(references)
+        .enumerate()
+        .filter_map(|(change, (planned, reference))| {
+            planned.created.clone().map(|id| CreatedNode {
+                change,
+                kind: planned.kind,
+                id,
+                reference: reference.map(|r| r.trim().to_owned()),
+            })
+        })
+        .collect()
+}
+
 /// Which changes of a proposal no longer apply to `current`: each undecided or accepted change
 /// is tried in order on a copy, after the ones before it; a rejected change is not tried.
 fn staleness(current: &Resume, changes: &[(PlannedChange, Decision)]) -> Vec<Option<String>> {
@@ -414,7 +499,7 @@ impl Workspace {
     /// applies it as one undo step, "read-only" refuses it.
     pub fn submit_proposal(&self, request: ProposalRequest) -> Result<Submission> {
         let mode = self.settings().agents.mode;
-        if mode == AgentMode::ReadOnly {
+        if mode == AgentMode::ReadOnly && !request.dry_run {
             return Err(SessionError::AgentsReadOnly);
         }
         if request.changes.is_empty() {
@@ -435,6 +520,11 @@ impl Workspace {
             .language
             .unwrap_or_else(|| resume.languages.primary.clone());
         let now = self.clock.now();
+        let references: Vec<Option<String>> = request
+            .changes
+            .iter()
+            .map(|change| change.reference.clone())
+            .collect();
         let planned = plan(
             &resume,
             &version,
@@ -443,7 +533,13 @@ impl Workspace {
             self.ids.clone(),
             request.changes,
         )?;
-        let proposals = &self.agents.proposals;
+        let created = created_nodes(&planned, references);
+        if request.dry_run {
+            return Ok(Submission::Checked {
+                changes: planned.len(),
+                created,
+            });
+        }
         let mut stored = Stored {
             id: 0,
             agent: request.agent,
@@ -462,24 +558,41 @@ impl Workspace {
                 *decision = Decision::Accepted;
             }
             let applied = self.apply_stored(&stored)?;
-            return Ok(Submission::Applied(applied.unwrap_or(Applied {
-                accepted: 0,
-                proposed: stored.changes.len(),
-                revision: 0,
-                undo_label: None,
-            })));
+            return Ok(Submission::Applied {
+                applied: applied.unwrap_or(Applied {
+                    accepted: 0,
+                    proposed: stored.changes.len(),
+                    revision: 0,
+                    undo_label: None,
+                }),
+                created,
+            });
         }
+        self.keep_for_review(stored, created)
+    }
+
+    /// Keeps `stored` for the person's review in place of its agent's pending proposal for the
+    /// resume, if there is one.
+    fn keep_for_review(&self, mut stored: Stored, created: Vec<CreatedNode>) -> Result<Submission> {
+        let proposals = &self.agents.proposals;
         let (event, submission) = {
             let mut state = proposals.state();
             let replaced = match state.by_resume.get(&stored.resume) {
                 Some(old) if old.agent != stored.agent => {
                     return Err(SessionError::ProposalWaiting(old.agent.clone()));
                 }
-                Some(_) => true,
-                None => false,
+                Some(old) => Some(old.id),
+                None => None,
             };
             state.next_id += 1;
             stored.id = state.next_id;
+            if let Some(old) = replaced {
+                let ended = (
+                    stored.agent.clone(),
+                    ProposalStatus::Replaced { by: stored.id },
+                );
+                state.ended.insert(old, ended);
+            }
             let (id, changes) = (stored.id, stored.changes.len());
             let (resume, agent, version) = (
                 stored.resume.clone(),
@@ -487,7 +600,7 @@ impl Workspace {
                 stored.version.clone(),
             );
             state.by_resume.insert(stored.resume.clone(), stored);
-            let event = if replaced {
+            let event = if replaced.is_some() {
                 ProposalEvent::Updated {
                     resume,
                     agent,
@@ -508,6 +621,7 @@ impl Workspace {
                     id,
                     changes,
                     replaced,
+                    created,
                 },
             )
         };
@@ -534,6 +648,64 @@ impl Workspace {
             .collect();
         list.sort_by_key(|summary| summary.id);
         list
+    }
+
+    /// Where proposal `id` of `agent` stands; `None` for a proposal this agent did not make
+    /// while the app ran.
+    pub fn proposal_status(&self, agent: &str, id: u64) -> Option<ProposalStatus> {
+        let state = self.agents.proposals.state();
+        if let Some(stored) = state
+            .by_resume
+            .values()
+            .find(|stored| stored.id == id && stored.agent == agent)
+        {
+            let count = |wanted| {
+                stored
+                    .changes
+                    .iter()
+                    .filter(|(_, decision)| *decision == wanted)
+                    .count()
+            };
+            return Some(ProposalStatus::Waiting {
+                changes: stored.changes.len(),
+                accepted: count(Decision::Accepted),
+                rejected: count(Decision::Rejected),
+            });
+        }
+        state
+            .ended
+            .get(&id)
+            .filter(|(owner, _)| owner == agent)
+            .map(|(_, status)| status.clone())
+    }
+
+    /// Withdraws a waiting proposal of `agent`: it leaves the review and nothing of it is
+    /// applied. Changes the person accepted so far are dropped with it.
+    pub fn withdraw_proposal(&self, agent: &str, id: u64) -> Result<()> {
+        let proposals = &self.agents.proposals;
+        let stored = {
+            let mut state = proposals.state();
+            let resume = state
+                .by_resume
+                .values()
+                .find(|stored| stored.id == id && stored.agent == agent)
+                .map(|stored| stored.resume.clone())
+                .ok_or(SessionError::NoProposal)?;
+            let stored = state
+                .by_resume
+                .remove(&resume)
+                .ok_or(SessionError::NoProposal)?;
+            state
+                .ended
+                .insert(id, (agent.to_owned(), ProposalStatus::Withdrawn));
+            stored
+        };
+        proposals.emit(&[ProposalEvent::Withdrawn {
+            resume: stored.resume,
+            agent: stored.agent,
+            version: stored.version,
+        }]);
+        Ok(())
     }
 
     fn stored_for(&self, resume: &NodeId) -> Option<Stored> {
@@ -682,7 +854,20 @@ impl Workspace {
         let applied = self.apply_stored(stored);
         match &applied {
             Ok(_) => {
-                proposals.state().by_resume.remove(&stored.resume);
+                let accepted = stored
+                    .changes
+                    .iter()
+                    .filter(|(_, decision)| *decision == Decision::Accepted)
+                    .count();
+                let decided = ProposalStatus::Decided {
+                    accepted,
+                    rejected: stored.changes.len() - accepted,
+                };
+                let mut state = proposals.state();
+                state.by_resume.remove(&stored.resume);
+                state
+                    .ended
+                    .insert(stored.id, (stored.agent.clone(), decided));
             }
             Err(_) => {
                 // Keep it for review: the person can decide again.

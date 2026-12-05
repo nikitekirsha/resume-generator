@@ -7,15 +7,15 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use rg_model::{LangTag, NodeId};
 use rg_session::{
-    AgentMode, ImportSource, LibraryItem, ProposalRequest, SessionError, Submission, Workspace,
-    review_summary,
+    AgentMode, CreatedNode, ImportSource, LibraryItem, ProposalRequest, ProposalStatus,
+    SessionError, Submission, Workspace, review_summary,
 };
 use serde_json::{Value, json};
 
 use crate::activity::Activity;
 use crate::args::{
     CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposeChangesArgs, SearchVocabularyArgs,
+    ProposalArgs, ProposeChangesArgs, SearchVocabularyArgs,
 };
 use crate::describe::describe;
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
@@ -42,6 +42,21 @@ impl From<SessionError> for ToolError {
 
 /// The result of a tool.
 pub type ToolResult = Result<ToolOutput, ToolError>;
+
+/// The nodes a proposal creates, as the agent reads them.
+fn created_json(created: &[CreatedNode]) -> Value {
+    created
+        .iter()
+        .map(|node| {
+            json!({
+                "change": node.change,
+                "kind": node.kind.name(),
+                "id": node.id,
+                "ref": node.reference,
+            })
+        })
+        .collect()
+}
 
 const DEFAULT_VOCABULARY_LIMIT: usize = 20;
 const MAX_VOCABULARY_LIMIT: usize = 100;
@@ -220,6 +235,7 @@ impl Tools {
             language,
             changes: args.changes,
             note: args.note,
+            dry_run: args.dry_run,
         })?;
         let plural = |n: usize| if n == 1 { "change" } else { "changes" };
         let (value, summary) = match submission {
@@ -227,23 +243,38 @@ impl Tools {
                 id,
                 changes,
                 replaced,
-            } => (
-                json!({
-                    "status": "waiting_for_review",
-                    "proposal_id": id,
-                    "changes": changes,
-                    "replaced_earlier_proposal": replaced,
-                    "message": format!(
-                        "{changes} {} waiting for review in the app. Nothing has changed in the resume yet.",
-                        plural(changes)
-                    ),
-                }),
-                format!("propose {changes} {}", plural(changes)),
-            ),
-            Submission::Applied(applied) => (
+                created,
+            } => {
+                let replaced_note = replaced
+                    .map(|old| {
+                        format!(
+                            " This proposal replaced your proposal {old}, which no longer waits."
+                        )
+                    })
+                    .unwrap_or_default();
+                let message = format!(
+                    "{changes} {} waiting for review in the app. Nothing has changed in the \
+                     resume yet; the ids in `created` exist once the person accepts. \
+                     get_proposal tells how the review went.{replaced_note}",
+                    plural(changes)
+                );
+                (
+                    json!({
+                        "status": "waiting_for_review",
+                        "proposal_id": id,
+                        "changes": changes,
+                        "replaced_proposal": replaced,
+                        "created": created_json(&created),
+                        "message": message,
+                    }),
+                    format!("propose {changes} {}", plural(changes)),
+                )
+            }
+            Submission::Applied { applied, created } => (
                 json!({
                     "status": "applied",
                     "changes": applied.accepted,
+                    "created": created_json(&created),
                     "message": format!(
                         "Applied {} {} as one undo step.",
                         applied.accepted,
@@ -252,8 +283,80 @@ impl Tools {
                 }),
                 format!("propose {count} {}", plural(count)),
             ),
+            Submission::Checked { changes, created } => (
+                json!({
+                    "status": "checked",
+                    "changes": changes,
+                    "created": created_json(&created),
+                    "message": format!(
+                        "All {changes} {} apply. Nothing was kept: send them again without \
+                         dry_run to propose them. The ids in `created` will differ then.",
+                        plural(changes)
+                    ),
+                }),
+                format!("check {changes} {}", plural(changes)),
+            ),
         };
         Ok(ToolOutput { value, summary })
+    }
+
+    /// `get_proposal`: where a proposal of this agent stands.
+    pub fn get_proposal(&self, agent: &str, args: &ProposalArgs) -> ToolResult {
+        let id = args.proposal_id;
+        let status = self.workspace.proposal_status(agent, id).ok_or_else(|| {
+            ToolError(format!(
+                "there is no proposal {id} of yours; proposals are kept only while the app runs"
+            ))
+        })?;
+        let value = match status {
+            ProposalStatus::Waiting {
+                changes,
+                accepted,
+                rejected,
+            } => json!({
+                "status": "waiting_for_review",
+                "changes": changes,
+                "accepted_so_far": accepted,
+                "rejected_so_far": rejected,
+            }),
+            ProposalStatus::Decided { accepted, rejected } => json!({
+                "status": "decided",
+                "accepted": accepted,
+                "rejected": rejected,
+                "message": format!(
+                    "The person applied {accepted} and left out {rejected}. Read the resume \
+                     again with get_resume before proposing more."
+                ),
+            }),
+            ProposalStatus::Replaced { by } => json!({
+                "status": "replaced",
+                "by": by,
+                "message": format!("Your proposal {by} took its place."),
+            }),
+            ProposalStatus::Withdrawn => json!({ "status": "withdrawn" }),
+        };
+        Ok(ToolOutput {
+            value,
+            summary: format!("get_proposal {id}"),
+        })
+    }
+
+    /// `withdraw_proposal`: takes a waiting proposal of this agent out of the review.
+    pub fn withdraw_proposal(&self, agent: &str, args: &ProposalArgs) -> ToolResult {
+        let id = args.proposal_id;
+        self.workspace.withdraw_proposal(agent, id).map_err(|_| {
+            ToolError(format!(
+                "proposal {id} is not one of yours waiting for review; get_proposal tells \
+                     where it stands"
+            ))
+        })?;
+        Ok(ToolOutput {
+            value: json!({
+                "status": "withdrawn",
+                "message": "The proposal left the review. Nothing of it was applied.",
+            }),
+            summary: format!("withdraw proposal {id}"),
+        })
     }
 
     /// `check_screening`.
