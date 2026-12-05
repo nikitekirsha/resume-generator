@@ -7,7 +7,7 @@ import '../tokens/text_styles.dart';
 
 /// A card of settings: an optional header, then rows ([RgSettingsRow]) separated by hairlines.
 ///
-/// Used by the settings panes (design: `Card / New resumes`, `Card / Backups`).
+/// Used by the settings panes.
 class RgSettingsCard extends StatelessWidget {
   /// A card titled [title] holding [children]; [trailing] sits at the far end of the header.
   const RgSettingsCard({
@@ -20,11 +20,10 @@ class RgSettingsCard extends StatelessWidget {
   /// Radius of the card's corners.
   static const double radius = RgRadii.popoverValue;
 
-  static const EdgeInsets _headerPadding = EdgeInsets.fromLTRB(
-    RgSpacing.x4,
-    RgSpacing.x3,
-    RgSpacing.x4,
-    RgSpacing.x1,
+  /// The header's title sits in the middle of its 32 px band, above the first row's hairline.
+  static const EdgeInsets _headerPadding = EdgeInsets.symmetric(
+    horizontal: RgSpacing.x4,
+    vertical: RgSpacing.x2,
   );
 
   /// The header's title; no header when `null`.
