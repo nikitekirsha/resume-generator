@@ -32,6 +32,11 @@ class OutlinePanel extends ConsumerWidget {
   static const Object _versionsGroup = 'outline versions';
 
   static const EdgeInsets _padding = EdgeInsets.fromLTRB(8, 14, 8, 12);
+
+  /// Extra space above "Add section" and "New version", and above the divider between the
+  /// outline and the versions (design: the `Gap` layers of the sidebar).
+  static const double _addButtonGap = RgSpacing.x1;
+  static const double _dividerGap = 6;
   static const EdgeInsets _versionsHeaderPadding = EdgeInsets.fromLTRB(
     RgSpacing.x2,
     10,
@@ -117,6 +122,7 @@ class OutlinePanel extends ConsumerWidget {
                 ui: ui,
                 controller: controller,
               ),
+            const SizedBox(height: _addButtonGap),
             Align(
               alignment: Alignment.centerLeft,
               child: AddSectionAnchor(
@@ -128,6 +134,7 @@ class OutlinePanel extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: _dividerGap),
             const RgDivider(),
             const RgGroupHeader(
               label: 'VERSIONS',
@@ -168,6 +175,7 @@ class OutlinePanel extends ConsumerWidget {
                         ),
                 ),
               ),
+            const SizedBox(height: _addButtonGap),
             Align(
               alignment: Alignment.centerLeft,
               child: RgButton(
