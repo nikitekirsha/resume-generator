@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/resume_core.dart';
+import 'package:resume_generator/core/system_language.dart';
 import 'package:resume_generator/features/library/model/library_item.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 
@@ -146,9 +147,11 @@ class LibraryController extends AsyncNotifier<LibraryState> {
 
   Future<CoreLibrary> get _library => ref.read(libraryProvider.future);
 
-  /// Makes a blank resume and returns its id.
+  /// Makes a blank resume in the system's language and returns its id.
   Future<String> createBlank() async {
-    final id = await (await _library).createBlank();
+    final id = await (await _library).createBlank(
+      language: ref.read(systemLanguageProvider),
+    );
     await reload();
     return id;
   }
