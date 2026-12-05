@@ -7,9 +7,9 @@
 use jiff::Timestamp;
 use rg_check::{CheckReport, KeywordMatch, match_job};
 use rg_layout::Layout;
-use rg_model::{FieldRef, LangTag, NodeId, Resume, untranslated_fields};
+use rg_model::{LangTag, NodeId, Resume, untranslated_fields};
 
-use crate::pipeline::{check_version, layout_version};
+use crate::pipeline::{EditorAids, check_version, layout_version};
 use crate::session::{Session, Shared};
 use crate::views::{self, ComputeCounts, IncludedTree, Outline, StatusBar, Untranslated};
 
@@ -30,8 +30,10 @@ struct Cached<T> {
 #[derive(Debug, Default)]
 pub(crate) struct Views {
     page: Option<Cached<Layout>>,
-    /// The field the page was laid out with a placeholder for.
-    page_editing: Option<FieldRef>,
+    /// What the editor added to the page when it was laid out.
+    page_aids: EditorAids,
+    /// The page as the exports see it, kept apart while the editor's page differs from it.
+    exported: Option<Cached<Layout>>,
     check: Option<Cached<CheckReport>>,
     keywords: Option<Cached<Option<KeywordMatch>>>,
     scores: Option<Cached<Vec<(NodeId, u8)>>>,
@@ -40,23 +42,23 @@ pub(crate) struct Views {
 /// The cached page, computed when missing or stale.
 fn page_slot<'a>(
     slot: &'a mut Option<Cached<Layout>>,
-    laid_out_for: &mut Option<FieldRef>,
-    editing: Option<&FieldRef>,
+    laid_out_for: &mut EditorAids,
+    aids: &EditorAids,
     counts: &mut ComputeCounts,
     shared: &Shared,
     resume: &Resume,
     key: &Key,
 ) -> &'a Layout {
     fresh(slot, key);
-    if laid_out_for.as_ref() != editing {
+    if laid_out_for != aids {
         *slot = None;
     }
     let cached = slot.get_or_insert_with(|| {
         counts.layouts += 1;
-        *laid_out_for = editing.cloned();
+        laid_out_for.clone_from(aids);
         Cached {
             key: key.clone(),
-            value: layout_version(&shared.layouter, resume, &key.version, &key.lang, editing),
+            value: layout_version(&shared.layouter, resume, &key.version, &key.lang, aids),
         }
     });
     &cached.value
@@ -77,15 +79,59 @@ impl Session {
         }
     }
 
+    fn aids(&self) -> EditorAids {
+        EditorAids {
+            editing: self.editing.clone(),
+            placeholders: self.placeholders,
+        }
+    }
+
     /// The laid-out page of the open version in the open language, with its design applied
     /// (theme, accent, density, font, fit to one page), and the facts about it: pages, words,
-    /// whether fit to one page succeeded.
+    /// whether fit to one page succeeded. This is the page the editor shows: an empty field
+    /// has a hint (when [`Session::set_placeholders`] asked for them) and the field being
+    /// edited keeps its line. What is exported is [`Session::exported_page`].
     pub fn page(&mut self) -> &Layout {
         let key = self.view_key();
+        let aids = self.aids();
         page_slot(
             &mut self.views.page,
-            &mut self.views.page_editing,
-            self.editing.as_ref(),
+            &mut self.views.page_aids,
+            &aids,
+            &mut self.counts,
+            &self.shared,
+            &self.resume,
+            &key,
+        )
+    }
+
+    /// Asks for a hint in every empty field of the editor's page. The exports, the checks and
+    /// the status bar are not affected.
+    pub fn set_placeholders(&mut self, placeholders: bool) {
+        self.placeholders = placeholders;
+    }
+
+    /// The page as the PDF, the plain text, the check and the status bar see it: no hints and
+    /// no line kept for the field being edited. It is the editor's page itself while the
+    /// editor adds nothing.
+    pub fn exported_page(&mut self) -> &Layout {
+        let key = self.view_key();
+        let aids = self.aids();
+        if aids == EditorAids::default() {
+            return page_slot(
+                &mut self.views.page,
+                &mut self.views.page_aids,
+                &aids,
+                &mut self.counts,
+                &self.shared,
+                &self.resume,
+                &key,
+            );
+        }
+        page_slot(
+            &mut self.views.exported,
+            &mut EditorAids::default(),
+            &EditorAids::default(),
             &mut self.counts,
             &self.shared,
             &self.resume,
@@ -98,26 +144,18 @@ impl Session {
     pub fn check(&mut self) -> &CheckReport {
         let key = self.view_key();
         fresh(&mut self.views.check, &key);
-        let now = self.shared.clock.now();
-        let cached = self.views.check.get_or_insert_with(|| {
-            let layout = page_slot(
-                &mut self.views.page,
-                &mut self.views.page_editing,
-                self.editing.as_ref(),
-                &mut self.counts,
-                &self.shared,
-                &self.resume,
-                &key,
-            )
-            .report
-            .clone();
+        let cached = if let Some(cached) = self.views.check.take() {
+            cached
+        } else {
+            let layout = self.exported_page().report.clone();
+            let now = self.shared.clock.now();
             self.counts.checks += 1;
             Cached {
                 value: check_version(&self.resume, &key.version, &key.lang, now, &layout),
                 key,
             }
-        });
-        &cached.value
+        };
+        &self.views.check.insert(cached).value
     }
 
     /// Which keywords of the version's job post the version has, only has hidden, or lacks.
@@ -164,8 +202,13 @@ impl Session {
                     }
                     self.counts.layouts += 1;
                     self.counts.checks += 1;
-                    let layout =
-                        layout_version(&self.shared.layouter, &self.resume, &v.id, &key.lang, None);
+                    let layout = layout_version(
+                        &self.shared.layouter,
+                        &self.resume,
+                        &v.id,
+                        &key.lang,
+                        &EditorAids::default(),
+                    );
                     let report = check_version(&self.resume, &v.id, &key.lang, now, &layout.report);
                     (v.id.clone(), report.score)
                 })
@@ -206,7 +249,7 @@ impl Session {
     /// The status bar: save status, pages, words, screening score.
     pub fn status_bar(&mut self, now: Timestamp) -> StatusBar {
         let (pages, words) = {
-            let report = &self.page().report;
+            let report = &self.exported_page().report;
             (report.pages, report.words)
         };
         let screening_score = self.check().score;

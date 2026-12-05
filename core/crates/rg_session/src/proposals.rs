@@ -15,7 +15,7 @@ use rg_scene::{Document, Rect};
 use crate::blocks::BlockMap;
 use crate::error::{Result, SessionError};
 use crate::intent::Intent;
-use crate::pipeline::layout_version;
+use crate::pipeline::{EditorAids, layout_version};
 use crate::proposal::{ChangeKind, PlannedChange, ProposedChange, plan};
 use crate::settings::AgentMode;
 use crate::time::today;
@@ -746,7 +746,7 @@ impl Workspace {
             &preview,
             &stored.version,
             &stored.lang,
-            None,
+            &EditorAids::default(),
         );
         let resolved = resolve(&preview, &stored.version, &stored.lang);
         let map = BlockMap::of(&layout.document, &resolved);

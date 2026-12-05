@@ -49,6 +49,12 @@ void main() {
     expect(name.source!.generated, isFalse);
   });
 
+  test('A run is a placeholder only when its source says so', () {
+    final document = loadScene('standard');
+    final runs = document.pages.first.items.whereType<SceneText>();
+    expect(runs.any((run) => run.source?.placeholder ?? false), isFalse);
+  });
+
   test('Colors read as #RRGGBB and #RRGGBBAA', () {
     SceneRectItem rect(String fill) =>
         SceneDocument.fromJson(

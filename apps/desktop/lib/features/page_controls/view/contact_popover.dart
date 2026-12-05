@@ -8,6 +8,7 @@ import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import '../controller/page_controls_controller.dart';
 import '../controller/phone_region.dart';
 import '../model/region_names.dart';
 
@@ -91,17 +92,29 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
       setState(() {});
     }
     final id = _contact;
-    if (id == null) return;
+    if (id == null) {
+      _draft(shown);
+      return;
+    }
     await _editor.edit(
       (session) => session.setContact(id, _input(shown)),
       viewsLater: true,
     );
   }
 
+  /// Tells the page what a new contact would be, so that closing the popover adds it.
+  void _draft(String text) => ref
+      .read(pageControlsProvider.notifier)
+      .draftContact(text.trim().isEmpty ? null : _input(text));
+
   Future<void> _changeKind(ContactKindView kind) async {
     setState(() => _kind = kind);
     final id = _contact;
-    if (id == null || _value.text.isEmpty) return;
+    if (id == null) {
+      _draft(_value.text);
+      return;
+    }
+    if (_value.text.isEmpty) return;
     ChangeView? change;
     await _editor.edit((session) async {
       change = await session.replaceContact(id, _input(_value.text));
@@ -113,6 +126,7 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
 
   Future<void> _done() async {
     if (_contact == null && _value.text.trim().isNotEmpty) {
+      ref.read(pageControlsProvider.notifier).draftContact(null);
       await _editor.edit((session) => session.addContact(_input(_value.text)));
     }
     widget.onDone();

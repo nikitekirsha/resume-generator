@@ -380,3 +380,31 @@ fn the_fields_the_open_version_rewrote_are_listed_as_own() {
         .unwrap();
     assert!(!session.own_fields().contains(&field));
 }
+
+#[test]
+fn the_editors_page_hints_at_empty_fields_but_the_exports_and_the_status_do_not() {
+    let env = env();
+    let mut session = env.open_sample();
+    session.set_placeholders(true);
+    let name = rg_model::FieldRef::new(NodeId::header(), rg_model::FieldKind::Name);
+    session
+        .apply(Intent::SetText {
+            field: name,
+            value: String::new(),
+            target: rg_session::TextTarget::Shared,
+        })
+        .unwrap();
+    let hinted = |document: &rg_scene::Document| {
+        document
+            .pages
+            .iter()
+            .flat_map(|page| &page.items)
+            .any(|item| {
+                matches!(item, rg_scene::Item::Text(run)
+                if run.source.as_ref().is_some_and(|source| source.placeholder))
+            })
+    };
+    assert!(hinted(&session.page().document));
+    assert!(!hinted(&session.exported_page().document));
+    assert!(!session.plain_text().contains("Your name"));
+}

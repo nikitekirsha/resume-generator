@@ -194,11 +194,84 @@ void main() {
       expect(find.byType(BlockToolbar), findsOneWidget);
 
       await mouse.moveTo(const Offset(20, 450));
+      await tester.pump(PageControlsController.hoverGrace);
       await tester.pump();
 
       expect(find.byType(BlockHandle), findsNothing);
       expect(find.byType(BlockToolbar), findsNothing);
     });
+
+    testWidgets(
+      'the handle stays while the pointer travels from the block to it',
+      (tester) async {
+        final (session, _) = await _open(tester);
+        final mouse = await _hover(
+          tester,
+          _screen(tester, _centerOf(session, _bullet)),
+        );
+        final handle = tester.getCenter(find.byType(BlockHandle));
+
+        // Along the line from the bullet to the handle, in steps, with time passing.
+        final from = _screen(tester, _centerOf(session, _bullet));
+        for (var step = 1; step <= 5; step++) {
+          await mouse.moveTo(Offset.lerp(from, handle, step / 5)!);
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(
+            find.byType(BlockHandle),
+            findsOneWidget,
+            reason: 'step $step',
+          );
+        }
+
+        await tester.pump(const Duration(seconds: 1));
+        expect(
+          find.byType(BlockHandle),
+          findsOneWidget,
+          reason: 'while the pointer rests on the handle',
+        );
+        expect(find.byType(BlockToolbar), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'the controls go a moment after the pointer left block and handle',
+      (tester) async {
+        final (session, _) = await _open(tester);
+        final mouse = await _hover(
+          tester,
+          _screen(tester, _centerOf(session, _bullet)),
+        );
+
+        await mouse.moveTo(const Offset(20, 450));
+        await tester.pump(
+          PageControlsController.hoverGrace - const Duration(milliseconds: 50),
+        );
+        expect(
+          find.byType(BlockHandle),
+          findsOneWidget,
+          reason: 'grace period',
+        );
+
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(BlockHandle), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'coming back to the block within the grace period keeps the controls',
+      (tester) async {
+        final (session, _) = await _open(tester);
+        final at = _screen(tester, _centerOf(session, _bullet));
+        final mouse = await _hover(tester, at);
+
+        await mouse.moveTo(const Offset(20, 450));
+        await tester.pump(const Duration(milliseconds: 50));
+        await mouse.moveTo(at);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(BlockHandle), findsOneWidget);
+      },
+    );
 
     testWidgets('a section has settings and a dimmed duplicate', (
       tester,
@@ -1056,10 +1129,12 @@ void main() {
   });
 
   group('contacts line', () {
-    testWidgets('has a plus that opens the popover for a new contact', (
-      tester,
-    ) async {
-      final (session, container) = await _open(tester);
+    Future<(FakeDocumentSession, ProviderContainer)> openWithLine(
+      WidgetTester tester, {
+      bool hint = false,
+    }) async {
+      final session = FakeDocumentSession()..showContactsHint(shown: hint);
+      final container = await pumpApp(tester, FakeResumeCore(session: session));
       final line = session.pageBlocks().blocks.first.rect;
       session.extraBlocks.add(
         PageBlockView(
@@ -1071,17 +1146,91 @@ void main() {
         ),
       );
       _controls(container).refreshBlocks();
-      await _hover(tester, _screen(tester, Offset(line.x + 20, 10)));
-      expect(_iconButton('Add a contact'), findsOneWidget);
-      expect(find.byType(BlockToolbar), findsNothing);
+      return (session, container);
+    }
 
-      await tester.tap(_iconButton('Add a contact'));
+    ContactPicker? picker(ProviderContainer container) =>
+        container.read(pageControlsProvider).picker as ContactPicker?;
+
+    testWidgets(
+      'has a handle with a plus that opens the popover for a new contact',
+      (tester) async {
+        final (_, container) = await openWithLine(tester);
+        await _hover(tester, _screen(tester, const Offset(70, 10)));
+        expect(find.byType(BlockHandle), findsOneWidget);
+        expect(_inHandle(RgIcons.plus), findsOneWidget);
+        expect(
+          _inHandle(RgIcons.grip),
+          findsNothing,
+          reason: 'it cannot be moved',
+        );
+        expect(find.byType(BlockToolbar), findsNothing);
+
+        await tester.tap(_inHandle(RgIcons.plus));
+        await settle(tester);
+
+        expect(picker(container), isNotNull);
+        expect(picker(container)!.contact, isNull);
+        expect(find.text('Remove'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a click on the hint of an empty line opens the popover for a new contact',
+      (tester) async {
+        final (_, container) = await openWithLine(tester, hint: true);
+
+        await tester.tapAt(_screen(tester, const Offset(80, 18)));
+        await settle(tester);
+
+        expect(find.byType(ContactPopover), findsOneWidget);
+        expect(picker(container)!.contact, isNull);
+        expect(find.text('Remove'), findsNothing);
+      },
+    );
+
+    testWidgets('Escape with an empty field adds nothing', (tester) async {
+      final (session, container) = await openWithLine(tester, hint: true);
+      await tester.tapAt(_screen(tester, const Offset(80, 18)));
       await settle(tester);
 
-      expect(container.read(pageControlsProvider).picker, isA<ContactPicker>());
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      expect(picker(container), isNull);
+      expect(session.calls.where((c) => c.startsWith('addContact')), isEmpty);
+    });
+
+    testWidgets('a click outside with an empty field adds nothing', (
+      tester,
+    ) async {
+      final (session, container) = await openWithLine(tester, hint: true);
+      await tester.tapAt(_screen(tester, const Offset(80, 18)));
+      await settle(tester);
+
+      await tester.tapAt(const Offset(20, 700));
+      await settle(tester);
+
+      expect(picker(container), isNull);
+      expect(session.calls.where((c) => c.startsWith('addContact')), isEmpty);
+    });
+
+    testWidgets('a click outside after typing adds the contact', (
+      tester,
+    ) async {
+      final (session, container) = await openWithLine(tester, hint: true);
+      await tester.tapAt(_screen(tester, const Offset(80, 18)));
+      await settle(tester);
+      await tester.enterText(find.byType(EditableText), '0151 23456789');
+      await settle(tester);
+
+      await tester.tapAt(const Offset(20, 700));
+      await settle(tester);
+
+      expect(picker(container), isNull);
       expect(
-        (container.read(pageControlsProvider).picker! as ContactPicker).contact,
-        isNull,
+        session.calls.where((c) => c.startsWith('addContact phone')),
+        hasLength(1),
       );
     });
   });

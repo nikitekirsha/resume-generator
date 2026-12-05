@@ -5,13 +5,14 @@
 
 mod entry;
 mod header;
+mod hint;
 mod section;
 
 use std::collections::HashMap;
 use std::ops::Range;
 
 use rg_fonts::{FontId, match_face, metrics};
-use rg_model::{DateStyle, FieldRef, ResolvedResume};
+use rg_model::{DateStyle, FieldRef, ResolvedResume, SectionKind};
 use rg_scene::{
     Color, EllipseItem, Glyph, Item, LinkItem, Point, Rect, RectItem, Role, SourceTarget, TextRun,
     TextSource,
@@ -115,6 +116,10 @@ pub(crate) struct Builder<'a> {
     pub overflowing: Vec<FieldRef>,
     /// The field being edited: it keeps a line and an empty run while it has no text.
     pub editing: Option<FieldRef>,
+    /// Empty fields show a hint (see `LayoutOptions::placeholders`).
+    pub placeholders: bool,
+    /// The kind of the section being built, which names the hints of its entries.
+    pub section_kind: Option<SectionKind>,
 }
 
 impl<'a> Builder<'a> {
@@ -137,12 +142,30 @@ impl<'a> Builder<'a> {
             width: page_width - 2.0 * theme.tokens.spacing.page_x,
             overflowing: Vec::new(),
             editing,
+            placeholders: false,
+            section_kind: None,
         }
     }
 
-    /// Whether `text` takes part in the layout: it has text, or it is the field being edited.
+    /// Whether `text` takes part in the layout: it has text, it is the field being edited, or
+    /// it shows a hint.
     pub fn shows(&self, text: &rg_model::resolve::ResolvedText) -> bool {
-        !text.text.is_empty() || self.editing.as_ref() == Some(&text.field)
+        !text.text.is_empty()
+            || self.editing.as_ref() == Some(&text.field)
+            || self.hint_of(&text.field).is_some()
+    }
+
+    /// The hint an empty `field` shows, when hints are on.
+    fn hint_of(&self, field: &FieldRef) -> Option<&'static str> {
+        if !self.placeholders {
+            return None;
+        }
+        hint::field(field.field, self.section_kind)
+    }
+
+    /// A hint in the style of `face`, standing for the empty `target`.
+    pub fn hint_seg(&self, face: Face, hint: &str, case: TextCase, target: SourceTarget) -> Seg {
+        self.seg(face, apply_case(hint, case), Origin::Placeholder { target })
     }
 
     /// Whether `rich` holds only the empty text of the field being edited.
@@ -163,6 +186,7 @@ impl<'a> Builder<'a> {
     /// Builds the whole flow for `resume`.
     pub fn build(mut self, resume: &ResolvedResume) -> (Flow, Vec<FieldRef>) {
         let root = self.flow.node(Role::Document, None);
+        self.section_kind = None;
         self.header(root, resume);
         for section in &resume.sections {
             self.section(root, section);
@@ -259,6 +283,14 @@ impl<'a> Builder<'a> {
         text: &rg_model::resolve::ResolvedText,
         case: TextCase,
     ) -> Seg {
+        if text.text.is_empty()
+            && let Some(hint) = self.hint_of(&text.field)
+        {
+            let target = SourceTarget::Field {
+                field: text.field.clone(),
+            };
+            return self.hint_seg(face, hint, case, target);
+        }
         self.seg(
             face,
             apply_case(&text.text, case),
@@ -740,13 +772,21 @@ fn vector_dot(seg: &Seg, glyph_x: f32, advance: f32, baseline: f32) -> Item {
 /// proportionally and snap it to character boundaries of the source; hit positions inside such a
 /// run are approximate. Generated text has no stored source, its range is in the shown text.
 fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
-    let Origin::Source {
-        target,
-        text,
-        generated,
-    } = &seg.origin
-    else {
-        return None;
+    let (target, text, generated) = match &seg.origin {
+        Origin::Source {
+            target,
+            text,
+            generated,
+        } => (target, text, generated),
+        Origin::Placeholder { target } => {
+            return Some(TextSource {
+                target: target.clone(),
+                range: 0..0,
+                generated: false,
+                placeholder: true,
+            });
+        }
+        Origin::Plain => return None,
     };
     let range = if *generated || text.len() == seg.text.len() || seg.text.is_empty() {
         to_u32(range.start)..to_u32(range.end)
@@ -765,6 +805,7 @@ fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
         target: target.clone(),
         range,
         generated: *generated,
+        placeholder: false,
     })
 }
 

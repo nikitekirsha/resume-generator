@@ -350,6 +350,19 @@ counter of the paste dialog.
   and the language and level of a language. When the field shares its line with other text (the
   title beside its organization, an empty skill in a row) the layout puts the empty run right
   after the run before it, since the shaper makes no run for a segment without text.
+- **Hints for empty fields** are laid out by the core, not painted by Flutter: with
+  `LayoutOptions::placeholders` every text field without text (and the dates of an entry, and the
+  contact line while there is no contact) gets a run with a short hint ("Your name", "Role",
+  "Company", "Bullet", "Dates", "Add email, phone or link"; entry fields are named by their
+  section) in the style of the field, so the field keeps a line, a width and a hit area at its
+  place. The run's `TextSource` is marked `placeholder` with an empty range: `rg_scene::hit` maps
+  every point of it to the start of the field, so the caret and Tab work as on any empty field;
+  the hint of the contact line names the contact block (`contacts`) and opens the popover of a new
+  contact. The painter draws such runs in `text/tertiary`. The option is set only for the page the
+  editor shows (`Session::set_placeholders`, switched on by the bridge when a resume is opened);
+  `Session::exported_page` is the same layout without it, and the PDF, the plain text, the
+  check, the status bar, thumbnails and agent previews use that one, so they never contain a
+  hint. The editor's page differs from the export only by the room the hints take.
 - **The editing loop** (`apps/desktop/lib/features/page_editing/`, owned by
   `PageEditingController`): the platform's text input (a `DeltaTextInputClient`) and the keys the
   editor handles itself change a local `TextEditingValue` at once. The latest text is sent to the

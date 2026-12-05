@@ -75,13 +75,15 @@ final class SceneTextSource {
     required this.target,
     required this.range,
     required this.generated,
+    this.placeholder = false,
   });
 
-  /// Reads `{target, range, generated}`.
+  /// Reads `{target, range, generated}` and the optional `placeholder`.
   factory SceneTextSource.read(SceneJson json) => SceneTextSource(
     target: SceneSourceTarget.read(json.field('target')),
     range: SceneByteRange.read(json.field('range')),
     generated: json.field('generated').boolean(),
+    placeholder: json.optionalField('placeholder')?.boolean() ?? false,
   );
 
   /// The field or value.
@@ -93,4 +95,7 @@ final class SceneTextSource {
   /// Whether the text was made by the core (a default title, a formatted date) and is not typed
   /// by the user.
   final bool generated;
+
+  /// Whether the run is the hint of an empty field, shown by the editor in place of text.
+  final bool placeholder;
 }

@@ -1064,7 +1064,7 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_field_that_is_being_edited_has_a_caret_rectangle() {
+    fn an_empty_field_has_a_caret_rectangle_at_its_hint_whether_or_not_it_is_edited() {
         let fixture = fixture();
         let (field, _) = first_bullet(&fixture);
         fixture
@@ -1075,32 +1075,20 @@ mod tests {
             reference: field.clone(),
             value: None,
         };
-        assert!(
+        let caret = |fixture: &Fixture| {
             fixture
                 .session
                 .caret_rect(target.clone(), 0)
                 .expect("caret")
-                .is_none()
-        );
+        };
+        assert!(caret(&fixture).is_some());
         fixture
             .session
             .set_editing_field(Some(field))
             .expect("marks the field");
-        assert!(
-            fixture
-                .session
-                .caret_rect(target.clone(), 0)
-                .expect("caret")
-                .is_some()
-        );
+        assert!(caret(&fixture).is_some());
         fixture.session.set_editing_field(None).expect("stops");
-        assert!(
-            fixture
-                .session
-                .caret_rect(target, 0)
-                .expect("caret")
-                .is_none()
-        );
+        assert!(caret(&fixture).is_some());
     }
 
     #[test]

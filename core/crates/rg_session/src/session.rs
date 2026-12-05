@@ -54,6 +54,8 @@ pub struct Session {
     pub(crate) views: crate::view_cache::Views,
     pub(crate) counts: ComputeCounts,
     pub(crate) editing: Option<FieldRef>,
+    /// The editor's page shows hints for empty fields; set by the interface that edits.
+    pub(crate) placeholders: bool,
 }
 
 impl Session {
@@ -86,6 +88,7 @@ impl Session {
             views: crate::view_cache::Views::default(),
             counts: ComputeCounts::default(),
             editing: None,
+            placeholders: false,
         }
     }
 

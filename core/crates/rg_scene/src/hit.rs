@@ -19,15 +19,21 @@ pub struct TextPosition {
 /// The source position under `point` on page `page`, if the point lies on a text run with a
 /// source. A point on the left half of a cluster maps before it, on the right half after it.
 /// An empty run, the line an empty field keeps while it is edited, takes the whole line to its
-/// right, since it has no width of its own to click.
+/// right, since it has no width of its own to click. A placeholder run, the hint of an empty
+/// field, is hit on its own text and maps to the start of the field everywhere.
 pub fn hit_test(document: &Document, page: usize, point: Point) -> Option<TextPosition> {
     let page = document.pages.get(page)?;
     page.items.iter().find_map(|item| match item {
         Item::Text(run) if hit_area(run).contains(point) => {
             let source = run.source.as_ref()?;
+            let inside = if source.placeholder {
+                0
+            } else {
+                run_offset_at(run, point.x)
+            };
             Some(TextPosition {
                 target: source.target.clone(),
-                offset: source.range.start + run_offset_at(run, point.x),
+                offset: source.range.start + inside,
             })
         }
         _ => None,
@@ -231,6 +237,7 @@ mod tests {
                 target: field(),
                 range,
                 generated: false,
+                placeholder: false,
             }),
         };
         let mut structure = StructNode::new(Role::Document);

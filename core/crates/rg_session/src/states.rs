@@ -6,7 +6,7 @@ use rg_store::SnapshotId;
 
 use crate::diff::{DiffSummary, summarize};
 use crate::error::{Result, SessionError};
-use crate::pipeline::layout_version;
+use crate::pipeline::{EditorAids, layout_version};
 use crate::session::Session;
 
 /// A saved state as the history dialog previews it.
@@ -39,7 +39,13 @@ impl Session {
             state.languages.primary.clone()
         };
         Ok(StatePreview {
-            layout: layout_version(&self.shared.layouter, &state, &version, &lang, None),
+            layout: layout_version(
+                &self.shared.layouter,
+                &state,
+                &version,
+                &lang,
+                &EditorAids::default(),
+            ),
             differs: summarize(&self.resume, &state),
         })
     }

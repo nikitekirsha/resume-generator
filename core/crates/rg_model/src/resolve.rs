@@ -175,6 +175,8 @@ pub struct ResolvedResume {
     pub header: ResolvedHeader,
     /// Contacts the version shows.
     pub contacts: Vec<ResolvedContact>,
+    /// The version hides the contact block, so none of the contacts is shown.
+    pub contacts_hidden: bool,
     /// Sections the version shows, in order.
     pub sections: Vec<ResolvedSection>,
     /// The version's design.
@@ -306,15 +308,16 @@ pub fn resolve(resume: &Resume, version: &NodeId, lang: &LangTag) -> ResolvedRes
             .clone()
             .filter(|_| version.design.photo_visible),
     };
-    let contacts = if cx.shown(&NodeId::contacts()) {
+    let contacts_hidden = !cx.shown(&NodeId::contacts());
+    let contacts = if contacts_hidden {
+        Vec::new()
+    } else {
         resume
             .contacts
             .iter()
             .filter(|c| cx.shown(c.id()))
             .map(|c| resolve_contact(&cx, c))
             .collect()
-    } else {
-        Vec::new()
     };
     let sections = resume
         .sections
@@ -339,6 +342,7 @@ pub fn resolve(resume: &Resume, version: &NodeId, lang: &LangTag) -> ResolvedRes
         primary: resume.languages.primary.clone(),
         header,
         contacts,
+        contacts_hidden,
         sections,
         design: version.design.clone(),
     }

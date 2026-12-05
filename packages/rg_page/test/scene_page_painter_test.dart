@@ -186,4 +186,41 @@ void main() {
     expect(painter.shouldRepaint(painter.withPage(_page(const []))), isTrue);
     painter.dispose();
   });
+
+  testWidgets(
+    'The hint of an empty field is painted in the tertiary text color',
+    (tester) async {
+      SceneText run({required bool placeholder}) => SceneText(
+        font: 0,
+        size: 10,
+        color: const Color(0xFF000000),
+        origin: const Offset(5, 30),
+        ascent: 8,
+        descent: 2,
+        text: 'a',
+        glyphs: const [
+          SceneGlyph(
+            id: 7,
+            x: 20,
+            dy: 0,
+            advance: 5,
+            cluster: SceneByteRange(0, 1),
+          ),
+        ],
+        source: SceneTextSource(
+          target: const SceneFieldTarget('header.name'),
+          range: const SceneByteRange(0, 0),
+          generated: false,
+          placeholder: placeholder,
+        ),
+      );
+      Future<Pixels> paint(SceneText run) =>
+          paintPage(tester, _page([run]), _NoGlyphs(), scale: 1);
+      final text = await paint(run(placeholder: false));
+      final hint = await paint(run(placeholder: true));
+      // A glyph is a 5 by 7 rectangle above the baseline at x 20.
+      expect(_red(text, 21, 25), 0);
+      expect(_red(hint, 21, 25), greaterThan(60));
+    },
+  );
 }

@@ -5,7 +5,7 @@ use rg_scene::{Role, SourceTarget, Stroke, ValueKind};
 use rg_theme::{EntryStyle, TextCase};
 
 use super::header::web_address;
-use super::{Align, Builder, Face, Rich, Stacking, scene_color};
+use super::{Align, Builder, Face, Rich, Stacking, hint, scene_color};
 use crate::flow::{Dot, Group, GroupKind, NodeIdx};
 use crate::shaper::Origin;
 
@@ -125,6 +125,15 @@ impl Builder<'_> {
                 ),
                 span,
             );
+        }
+        if dates.is_empty() && self.placeholders {
+            let span = self.flow.node(Role::Span, Some(h3));
+            let target = SourceTarget::Value {
+                node: entry.id.clone(),
+                value: ValueKind::Dates,
+            };
+            let seg = self.hint_seg(Face::Dates, hint::DATES, TextCase::AsWritten, target);
+            dates.push(seg, span);
         }
         let dates_width = if dates.is_empty() {
             0.0

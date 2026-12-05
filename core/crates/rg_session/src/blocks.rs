@@ -191,7 +191,10 @@ fn blocks_of(
                     right = right.max(bounds.right());
                     let Some(source) = &run.source else { continue };
                     let node = node_of(&source.target);
-                    if resolved.contacts.iter().any(|contact| &contact.id == node) {
+                    // The hint of an empty contact line names the contact block itself.
+                    if node == &contacts
+                        || resolved.contacts.iter().any(|contact| &contact.id == node)
+                    {
                         add(
                             page_index,
                             &contacts,

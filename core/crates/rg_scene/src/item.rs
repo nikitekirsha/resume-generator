@@ -104,6 +104,16 @@ pub struct TextSource {
     /// The text is not stored in the document but generated: a section's default title or a
     /// formatted date. Editing starts from the shown text.
     pub generated: bool,
+    /// The run is the hint of a field that has no text, laid out for the editor only: its text
+    /// is not the field's, `range` is empty and the exports never contain it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub placeholder: bool,
+}
+
+// The signature serde's `skip_serializing_if` asks for.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// The editable thing a run shows.

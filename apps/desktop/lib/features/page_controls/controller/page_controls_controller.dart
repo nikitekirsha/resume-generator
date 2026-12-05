@@ -16,6 +16,9 @@ import '../model/page_blocks.dart';
 import '../model/page_picker.dart';
 import 'page_controls_state.dart';
 
+/// The id of the contact block, which the hint of an empty contact line names.
+const String _contactBlock = 'contacts';
+
 /// The on-page controls.
 final pageControlsProvider =
     NotifierProvider<PageControlsController, PageControlsState>(
@@ -30,6 +33,7 @@ final pageControlsProvider =
 class PageControlsController extends Notifier<PageControlsState> {
   @override
   PageControlsState build() {
+    ref.onDispose(() => _graceTimer?.cancel());
     ref.listen(
       editorControllerProvider.select((editor) => editor.value?.scene),
       (_, _) => refreshBlocks(),
@@ -83,20 +87,53 @@ class PageControlsController extends Notifier<PageControlsState> {
     return claimed;
   }
 
+  /// How long the controls of a block stay after the pointer left both the block and its
+  /// controls, so that the pointer can cross the gap between them.
+  static const Duration hoverGrace = Duration(milliseconds: 150);
+
+  Timer? _graceTimer;
+  bool _overControls = false;
+
   /// The pointer is at [point] of page [page].
   void hover(int page, Offset point) {
-    if (state.picker != null || state.drag != null) return;
+    if (state.picker != null || state.drag != null || _overControls) return;
     final block = state.blocks.at(page, point);
+    if (block == null) {
+      _leaveAfterGrace();
+      return;
+    }
+    _graceTimer?.cancel();
+    _graceTimer = null;
     if (block == state.hovered) return;
-    state = state.copyWith(hovered: block, clearHovered: block == null);
+    state = state.copyWith(hovered: block);
   }
 
   /// The pointer left the page.
-  void leave() {
+  void leave() => _leaveAfterGrace();
+
+  /// The pointer is on the handle or the toolbar of the hovered block: they stay, and the
+  /// block under the pointer does not change while it is there.
+  void enterControls() {
+    _overControls = true;
+    _graceTimer?.cancel();
+    _graceTimer = null;
+  }
+
+  /// The pointer left the handle or the toolbar.
+  void exitControls() {
+    _overControls = false;
+    _leaveAfterGrace();
+  }
+
+  void _leaveAfterGrace() {
     if (state.picker != null || state.drag != null || state.hovered == null) {
       return;
     }
-    state = state.copyWith(clearHovered: true);
+    _graceTimer ??= Timer(hoverGrace, () {
+      _graceTimer = null;
+      if (_overControls || state.picker != null || state.drag != null) return;
+      state = state.copyWith(clearHovered: true);
+    });
   }
 
   /// The block of [node] on its first page.
@@ -218,7 +255,7 @@ class PageControlsController extends Notifier<PageControlsState> {
           ),
         );
       case PageBlockKind.contacts:
-        break;
+        openAddContact(block);
     }
   }
 
@@ -335,12 +372,30 @@ class PageControlsController extends Notifier<PageControlsState> {
   /// Opens [picker] and stops editing text.
   void open(PagePicker picker) {
     unawaited(ref.read(pageEditingProvider.notifier).stopEditing());
+    _commitContactDraft(state.picker);
     state = state.copyWith(picker: picker);
   }
 
-  /// Closes the open picker.
+  ContactInput? _contactDraft;
+
+  /// The contact popover of a new contact reports what is typed in it ([draft] is `null` while
+  /// the field is empty); closing the popover any way but Remove adds it.
+  void draftContact(ContactInput? draft) => _contactDraft = draft;
+
+  /// Closes the open picker. A new contact that was typed but not confirmed is added; with an
+  /// empty field nothing is.
   void closePicker() {
-    if (state.picker != null) state = state.copyWith(clearPicker: true);
+    final picker = state.picker;
+    _commitContactDraft(picker);
+    if (picker != null) state = state.copyWith(clearPicker: true);
+  }
+
+  void _commitContactDraft(PagePicker? closing) {
+    final draft = _contactDraft;
+    _contactDraft = null;
+    if (closing is ContactPicker && closing.contact == null && draft != null) {
+      unawaited(_editor.edit((session) => session.addContact(draft)));
+    }
   }
 
   /// A click at [point] on a value of the page (dates, email, phone, link): opens its picker
@@ -360,7 +415,10 @@ class PageControlsController extends Notifier<PageControlsState> {
         scene,
         page,
         node,
-        endOnly: dates != null && dates.start == null,
+        endOnly:
+            dates != null &&
+            dates.start == null &&
+            dates.endKind != DateEndView.none,
       );
       if (parts == null) return false;
       final end =
@@ -378,7 +436,14 @@ class PageControlsController extends Notifier<PageControlsState> {
     }
     final rect = SceneRuns.boundsOfValue(scene, page, node, kind);
     if (rect == null) return false;
-    open(ContactPicker(contact: node, page: page, anchor: rect));
+    // The hint of an empty contact line stands for the contact block: it adds the first one.
+    open(
+      ContactPicker(
+        contact: node == _contactBlock ? null : node,
+        page: page,
+        anchor: rect,
+      ),
+    );
     return true;
   }
 
@@ -411,6 +476,15 @@ class PageControlsController extends Notifier<PageControlsState> {
       anchor: Rect.fromLTWH(section.rect.right - 24, section.rect.top, 24, 24),
     ),
   );
+
+  /// A click on "Contacts" in the outline: while the resume has no contact, the popover that
+  /// adds the first one opens at the hint of the empty contact line.
+  void addFirstContactIfNone() {
+    final block = state.blocks.of(_contactBlock);
+    final outline = ref.read(editorControllerProvider).value?.views.outline;
+    if (block == null || outline == null || outline.contactsCount > 0) return;
+    openAddContact(block);
+  }
 
   /// Adds a contact: opens the contact popover for a new one below the contact line.
   void openAddContact(PageBlock contacts) => open(

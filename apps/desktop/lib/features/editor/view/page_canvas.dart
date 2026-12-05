@@ -13,7 +13,7 @@ import 'package:resume_generator/features/page_editing/view/page_editing_surface
 import 'package:rg_page/rg_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-import 'empty_version_page.dart';
+import 'empty_version_state.dart';
 import 'untranslated_banner.dart';
 
 /// The canvas: the pages of the open version one below the other on `bg/canvas`, at the zoom of
@@ -201,7 +201,6 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     final missing = review == null ? widget.editor.views.untranslated : null;
     final empty =
         review == null &&
-        included.nodes.isNotEmpty &&
         !included.nodes.any((node) => node.depth == 0 && node.ticked);
     final canvas = ColoredBox(
       color: RgColors.bgCanvas,
@@ -247,28 +246,40 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                               versionKey: widget.editor.openVersion?.id ?? '',
                               width: paperWidth,
                             ),
-                          if (empty)
-                            EmptyVersionPage(width: paperWidth, zoom: _zoom)
-                          else
-                            for (var i = 0; i < pages.length; i++) ...[
-                              if (i > 0)
-                                const SizedBox(height: PageCanvas.pageGap),
-                              RgPageView(
-                                page: pages[i],
-                                outlines:
-                                    review?.outlines ?? widget.editor.outlines,
-                                zoom: _zoom,
-                                overlay: review == null
-                                    ? PageEditingSurface(page: i, scale: _scale)
-                                    : ProposalOverlay(
-                                        review: review,
-                                        page: i,
-                                        scale: _scale,
-                                      ),
-                                semanticLabel:
-                                    'Page ${i + 1} of ${pages.length}: ${scene.title}',
-                              ),
-                            ],
+                          for (var i = 0; i < pages.length; i++) ...[
+                            if (i > 0)
+                              const SizedBox(height: PageCanvas.pageGap),
+                            RgPageView(
+                              page: pages[i],
+                              outlines:
+                                  review?.outlines ?? widget.editor.outlines,
+                              zoom: _zoom,
+                              overlay: review != null
+                                  ? ProposalOverlay(
+                                      review: review,
+                                      page: i,
+                                      scale: _scale,
+                                    )
+                                  : Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Positioned.fill(
+                                          child: PageEditingSurface(
+                                            page: i,
+                                            scale: _scale,
+                                          ),
+                                        ),
+                                        if (empty && i == 0)
+                                          EmptyVersionState(
+                                            page: pages[i],
+                                            scale: _scale,
+                                          ),
+                                      ],
+                                    ),
+                              semanticLabel:
+                                  'Page ${i + 1} of ${pages.length}: ${scene.title}',
+                            ),
+                          ],
                         ],
                       ),
                     ),

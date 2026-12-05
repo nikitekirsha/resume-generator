@@ -1,11 +1,11 @@
 //! The header: name, headline and contacts, on a block or with a rule.
 
 use rg_model::resolve::{ResolvedContact, ResolvedContactValue};
-use rg_model::{ResolvedResume, format_phone_international};
+use rg_model::{NodeId, ResolvedResume, format_phone_international};
 use rg_scene::{Item, LineItem, Point, Rect, Role, SourceTarget, Stroke, ValueKind};
-use rg_theme::{HeaderLayout, HeaderRule};
+use rg_theme::{HeaderLayout, HeaderRule, TextCase};
 
-use super::{Align, Builder, Face, Rich, scene_color};
+use super::{Align, Builder, Face, Rich, hint, scene_color};
 use crate::flow::{Layer, NodeIdx, Piece};
 use crate::shaper::Origin;
 
@@ -56,6 +56,19 @@ impl Builder<'_> {
         if !resume.contacts.is_empty() {
             let p = self.flow.node(Role::P, Some(node));
             let lines = self.contact_lines(&resume.contacts, p, inner_x, inner_width, align);
+            y += gap_before(&mut first);
+            y = self.put_lines(&mut piece, &lines, y);
+        } else if self.placeholders && !resume.contacts_hidden {
+            let p = self.flow.node(Role::P, Some(node));
+            let mut rich = Rich::default();
+            // The hint stands for the contact block: a click on it adds the first contact.
+            let target = SourceTarget::Value {
+                node: NodeId::contacts(),
+                value: ValueKind::Email,
+            };
+            let seg = self.hint_seg(Face::Contacts, hint::CONTACTS, TextCase::AsWritten, target);
+            rich.push(seg, p);
+            let lines = self.lines(&rich, inner_x, Some(inner_width), align);
             y += gap_before(&mut first);
             y = self.put_lines(&mut piece, &lines, y);
         }

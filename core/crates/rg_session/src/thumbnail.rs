@@ -7,7 +7,7 @@ use rg_model::NodeId;
 use rg_store::Revision;
 
 use crate::error::{Result, SessionError};
-use crate::pipeline::layout_version;
+use crate::pipeline::{EditorAids, layout_version};
 use crate::workspace::Workspace;
 
 /// The narrowest and the widest thumbnail made, in pixels.
@@ -47,7 +47,7 @@ impl Workspace {
             resume,
             &version,
             &resume.languages.primary,
-            None,
+            &EditorAids::default(),
         );
         let page = layout
             .document

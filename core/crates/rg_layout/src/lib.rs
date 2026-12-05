@@ -50,6 +50,10 @@ pub struct LayoutOptions {
     /// The field the user is editing. While it has no text it still gets a line and an empty
     /// text run, so the caret has a place; the exports leave it `None`.
     pub editing: Option<FieldRef>,
+    /// Give every text field that has no text a run with a hint ("Your name", "Role") in its
+    /// own style, so the editor has something to click and the line keeps its place. The hint
+    /// runs are marked `placeholder`; the exports and the thumbnails leave this `false`.
+    pub placeholders: bool,
 }
 
 impl LayoutOptions {
@@ -61,6 +65,7 @@ impl LayoutOptions {
             fit_to_one_page: resume.design.fit_to_one_page,
             show_photo: resume.design.photo_visible,
             editing: None,
+            placeholders: false,
         }
     }
 }
@@ -211,7 +216,7 @@ impl Layouter {
         font: f32,
     ) -> (Document, Vec<FieldRef>) {
         let scaled = fit::scaled(theme, spacing, font);
-        let builder = Builder::new(
+        let mut builder = Builder::new(
             &scaled,
             options.language,
             options.date_style,
@@ -220,6 +225,7 @@ impl Layouter {
             &mut self.phones,
             options.editing.clone(),
         );
+        builder.placeholders = options.placeholders;
         let (flow, overflowing) = builder.build(resume);
         let t = &scaled.tokens;
         let frame = Frame {
@@ -264,6 +270,9 @@ fn count_words(document: &Document) -> usize {
         else {
             return;
         };
+        if run.source.as_ref().is_some_and(|source| source.placeholder) {
+            return;
+        }
         let continues = match (&run.source, previous) {
             (Some(source), Some((target, end))) => {
                 &source.target == target && source.range.start == end

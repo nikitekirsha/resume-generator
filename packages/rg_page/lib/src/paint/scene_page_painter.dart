@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 import '../scene/scene_document.dart';
 import '../scene/scene_item.dart';
@@ -87,7 +88,10 @@ final class ScenePagePainter extends CustomPainter {
     final unitsPerEm = outlines.unitsPerEm(run.font);
     if (unitsPerEm <= 0) return;
     final factor = run.size / unitsPerEm;
-    final paint = _fillPaint(run.color);
+    // The hint of an empty field is the field's own text style in the interface's hint colour.
+    final paint = _fillPaint(
+      run.source?.placeholder ?? false ? RgColors.textTertiary : run.color,
+    );
     for (final glyph in run.glyphs) {
       final path = _paths.get(run.font, glyph.id);
       if (path == null) continue;

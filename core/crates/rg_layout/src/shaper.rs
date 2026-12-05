@@ -38,6 +38,11 @@ pub(crate) enum Origin {
         /// The shown text is generated, not stored.
         generated: bool,
     },
+    /// The hint of an empty field, shown instead of its text for the editor.
+    Placeholder {
+        /// The empty field or value.
+        target: SourceTarget,
+    },
     /// No source: separators, bullets, ": " and ", " between fields.
     Plain,
 }

@@ -15,6 +15,7 @@ import 'anchored_picker.dart';
 import 'block_handle.dart';
 import 'block_toolbar.dart';
 import 'contact_popover.dart';
+import 'controls_hover.dart';
 import 'dates_editor.dart';
 import 'own_text_chip.dart';
 import 'own_text_mark.dart';
@@ -81,10 +82,7 @@ class PageControlsLayer extends ConsumerWidget {
         ),
       if (onPage && target != null && target.page == page && drag == null)
         _toolbar(context, controller, target, versionName),
-      if (onPage && hovered.kind != PageBlockKind.contacts)
-        _handle(controller, hovered),
-      if (onPage && hovered.kind == PageBlockKind.contacts && drag == null)
-        _addContact(controller, hovered),
+      if (onPage) _handle(controller, hovered),
       if (drag != null && drag.indicator != null && drag.indicatorPage == page)
         Positioned(
           key: const ValueKey('drop line'),
@@ -119,20 +117,24 @@ class PageControlsLayer extends ConsumerWidget {
       child: Align(
         alignment: Alignment.centerRight,
         child: PointerClaim(
-          child: BlockToolbar(
-            block: target,
-            versionName: versionName,
-            onMoveUp: () => controller.move(target, down: false),
-            onMoveDown: () => controller.move(target, down: true),
-            onHide: () => controller.hide(target),
-            onDuplicate: () => controller.duplicate(target),
-            onSettings: () => controller.openSectionSettings(
-              controller.blockOf(target.section) ?? target,
-            ),
-            onDelete: () => controller.confirmDelete(context, target),
-            onAdd: () => controller.addTo(
-              target.kind == PageBlockKind.entry ? target.section : target.node,
-              after: target.kind == PageBlockKind.entry ? target.node : null,
+          child: ControlsHover(
+            child: BlockToolbar(
+              block: target,
+              versionName: versionName,
+              onMoveUp: () => controller.move(target, down: false),
+              onMoveDown: () => controller.move(target, down: true),
+              onHide: () => controller.hide(target),
+              onDuplicate: () => controller.duplicate(target),
+              onSettings: () => controller.openSectionSettings(
+                controller.blockOf(target.section) ?? target,
+              ),
+              onDelete: () => controller.confirmDelete(context, target),
+              onAdd: () => controller.addTo(
+                target.kind == PageBlockKind.entry
+                    ? target.section
+                    : target.node,
+                after: target.kind == PageBlockKind.entry ? target.node : null,
+              ),
             ),
           ),
         ),
@@ -142,40 +144,33 @@ class PageControlsLayer extends ConsumerWidget {
 
   Widget _handle(PageControlsController controller, PageBlock block) {
     final rect = _px(block.rect);
+    // The contact line stays where it is: its handle only adds.
+    final movable = block.kind != PageBlockKind.contacts;
+    final width = movable ? BlockHandle.width : BlockHandle.addOnlyWidth;
     return Positioned(
       key: const ValueKey('handle'),
-      left: rect.left - BlockHandle.width - 4,
+      left: rect.left - width - 4,
       top: rect.top,
       child: PointerClaim(
-        child: Builder(
-          builder: (context) => BlockHandle(
-            onAdd: () => controller.addBelow(block),
-            onDragStart: () => controller.startDrag(block),
-            onDragUpdate: (global) {
-              final box = context.findAncestorRenderObjectOfType<RenderStack>();
-              if (box == null) return;
-              controller.dragTo(page, box.globalToLocal(global) / scale);
-            },
-            onDragEnd: controller.drop,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _addContact(PageControlsController controller, PageBlock contacts) {
-    final rect = _px(contacts.rect);
-    return Positioned(
-      key: const ValueKey('add contact'),
-      left: rect.right + 4,
-      top: rect.top,
-      child: PointerClaim(
-        child: RgTooltip(
-          message: 'Add a contact',
-          child: RgIconButton(
-            icon: RgIcons.plus,
-            label: 'Add a contact',
-            onPressed: () => controller.openAddContact(contacts),
+        child: ControlsHover(
+          child: Builder(
+            builder: (context) => BlockHandle(
+              message: movable ? null : 'Add a contact',
+              onAdd: () => controller.addBelow(block),
+              onDragStart: movable ? () => controller.startDrag(block) : null,
+              onDragUpdate: movable
+                  ? (global) {
+                      final box = context
+                          .findAncestorRenderObjectOfType<RenderStack>();
+                      if (box == null) return;
+                      controller.dragTo(
+                        page,
+                        box.globalToLocal(global) / scale,
+                      );
+                    }
+                  : null,
+              onDragEnd: movable ? controller.drop : null,
+            ),
           ),
         ),
       ),

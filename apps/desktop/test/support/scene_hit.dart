@@ -20,7 +20,9 @@ abstract final class SceneHit {
       return TextHitView(
         page: page,
         target: _target(run.source!.target),
-        offset: run.source!.range.start + _runOffsetAt(run, point.dx),
+        offset:
+            run.source!.range.start +
+            (run.source!.placeholder ? 0 : _runOffsetAt(run, point.dx)),
       );
     }
     final onLine = runs.where((run) {

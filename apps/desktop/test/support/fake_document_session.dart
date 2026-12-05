@@ -124,10 +124,19 @@ final class FakeDocumentSession extends FakeCoreSession {
   /// The fields whose text is the open version's own.
   final Set<String> ownTexts = {};
 
+  /// The scene shows the hint of an empty contact line above the name.
+  bool contactsHint = false;
+
   /// The calls to `setEditingField` in order.
   final List<String?> editingCalls = [];
 
   SceneDocument get scene => _parsed ??= SceneDocument.parse(sceneJson);
+
+  /// Shows or hides the hint of the empty contact line.
+  void showContactsHint({required bool shown}) {
+    contactsHint = shown;
+    _changed();
+  }
 
   // ---- layout
 
@@ -157,6 +166,20 @@ final class FakeDocumentSession extends FakeCoreSession {
       top += fieldGap;
     }
 
+    if (contactsHint) {
+      items.add(
+        _run(
+          'contacts',
+          'Add email, phone or link',
+          50,
+          10,
+          0,
+          0,
+          target: {'kind': 'value', 'node': 'contacts', 'value': 'email'},
+          placeholder: true,
+        ),
+      );
+    }
     field('header.name', _model.name, 50, wrap: false);
     items.add(
       _run(
@@ -198,6 +221,7 @@ final class FakeDocumentSession extends FakeCoreSession {
     int startByte,
     int endByte, {
     Map<String, Object?>? target,
+    bool placeholder = false,
   }) {
     final glyphs = <Map<String, Object?>>[];
     var byte = 0;
@@ -230,6 +254,7 @@ final class FakeDocumentSession extends FakeCoreSession {
         'target': target ?? {'kind': 'field', 'field': field},
         'range': {'start': startByte, 'end': endByte},
         'generated': false,
+        if (placeholder) 'placeholder': true,
       },
     };
   }

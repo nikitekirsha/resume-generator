@@ -25,6 +25,7 @@ fn valued(run: TextRun, value: ValueKind) -> TextRun {
             },
             range: 0..end,
             generated: false,
+            placeholder: false,
         }),
         ..run
     }

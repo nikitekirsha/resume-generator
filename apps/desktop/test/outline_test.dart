@@ -6,10 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/view/page_canvas.dart';
 import 'package:resume_generator/features/outline/view/outline_panel.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
+import 'package:resume_generator/features/page_controls/view/contact_popover.dart';
+import 'package:resume_generator/src/bridge/api/editing.dart';
+import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'support/fake_document_session.dart';
 import 'support/fake_resume_core.dart';
 import 'support/fixture_core.dart';
 import 'support/pump_app.dart';
@@ -87,6 +92,47 @@ void main() {
       await closeApp(tester);
     },
   );
+
+  testWidgets(
+    'Contacts opens the popover that adds the first contact while there is none',
+    (tester) async {
+      final session = FakeDocumentSession()..showContactsHint(shown: true);
+      session.extraBlocks.add(
+        const PageBlockView(
+          node: 'contacts',
+          kind: BlockKindView.contacts,
+          section: 'contacts',
+          page: 0,
+          rect: RectView(x: 50, y: 5, width: 530, height: 10),
+        ),
+      );
+      final core = FakeResumeCore(session: session);
+      session.contactsCount = 0;
+      final container = await pumpApp(tester, core);
+      container.read(pageControlsProvider.notifier).refreshBlocks();
+
+      await tester.tap(_inOutline(find.text('Contacts')));
+      await settle(tester);
+
+      expect(find.byType(ContactPopover), findsOneWidget);
+      expect(find.text('Remove'), findsNothing);
+
+      await closeApp(tester);
+    },
+  );
+
+  testWidgets('Contacts only scrolls while the resume has contacts', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeResumeCore());
+
+    await tester.tap(_inOutline(find.text('Contacts')));
+    await settle(tester);
+
+    expect(find.byType(ContactPopover), findsNothing);
+
+    await closeApp(tester);
+  });
 
   testWidgets('a hidden section shows the crossed eye and no count', (
     tester,

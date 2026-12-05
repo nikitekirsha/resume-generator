@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resume_generator/features/editor/view/empty_version_page.dart';
+import 'package:resume_generator/features/page_controls/view/add_section_menu.dart';
+import 'package:resume_generator/features/page_editing/view/page_editing_surface.dart';
+import 'package:resume_generator/features/editor/view/empty_version_state.dart';
 import 'package:resume_generator/features/editor/view/untranslated_banner.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
@@ -41,13 +43,13 @@ void main() {
   );
 
   testWidgets(
-    'a version without sections shows the empty page with its two actions',
+    'a version without sections shows its empty state with its two actions',
     (tester) async {
       final core = FakeResumeCore();
       core.session.hiddenNodes.addAll(['section0001', 'section0002']);
       final container = await pumpApp(tester, core);
 
-      expect(find.byType(EmptyVersionPage), findsOneWidget);
+      expect(find.byType(EmptyVersionState), findsOneWidget);
       expect(find.text('This version has no sections yet'), findsOneWidget);
       expect(find.text('Add a section'), findsOneWidget);
 
@@ -59,6 +61,50 @@ void main() {
       await closeApp(tester);
     },
   );
+
+  testWidgets(
+    'a resume without any section shows the empty state under the header',
+    (tester) async {
+      final core = FakeResumeCore();
+      core.session
+        ..sections = const []
+        ..hiddenNodes.clear();
+      await pumpApp(tester, core);
+
+      final page = find.bySemanticsLabel(RegExp('^Page 1')).first;
+      final message = find.text('This version has no sections yet');
+      expect(message, findsOneWidget);
+      expect(find.text('Include sections…'), findsOneWidget);
+      // The header, drawn by the core, ends at 50 points; the message is below it.
+      const headerBottom = 50 * 4 / 3;
+      expect(
+        tester.getTopLeft(message).dy - tester.getTopLeft(page).dy,
+        greaterThan(headerBottom),
+      );
+      expect(
+        find.byType(PageEditingSurface),
+        findsOneWidget,
+        reason: 'the header stays editable',
+      );
+
+      await closeApp(tester);
+    },
+  );
+
+  testWidgets('Add a section in the empty state opens the menu of sections', (
+    tester,
+  ) async {
+    final core = FakeResumeCore();
+    core.session.hiddenNodes.addAll(['section0001', 'section0002']);
+    await pumpApp(tester, core);
+
+    await tester.tap(find.text('Add a section'));
+    await settle(tester);
+
+    expect(find.byType(AddSectionMenu), findsOneWidget);
+
+    await closeApp(tester);
+  });
 
   testWidgets(
     'a language that lacks texts gets a warning banner above the page',

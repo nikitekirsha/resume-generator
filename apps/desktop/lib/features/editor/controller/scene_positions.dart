@@ -19,7 +19,7 @@ final class ScenePosition {
 ///
 /// The core names the node of every run it lays out, so a node is where its first run is. A
 /// section is found by its title run (the core writes one for default titles too); the contacts
-/// block shares the position of the header.
+/// block by its first contact, or by the hint of an empty contact line.
 abstract final class ScenePositions {
   /// The id of the header node.
   static const String headerId = 'header';
@@ -29,7 +29,6 @@ abstract final class ScenePositions {
 
   /// The position of [nodeId] in [scene], or `null` when nothing of it is on the pages.
   static ScenePosition? find(SceneDocument scene, String nodeId) {
-    final wanted = nodeId == contactsId ? headerId : nodeId;
     for (var page = 0; page < scene.pages.length; page++) {
       for (final item in scene.pages[page].items) {
         if (item is! SceneText) continue;
@@ -39,11 +38,22 @@ abstract final class ScenePositions {
           SceneValueTarget(:final node) => node,
           null => null,
         };
-        if (node == wanted) {
+        final found = nodeId == contactsId
+            ? _isContact(target)
+            : node == nodeId;
+        if (found) {
           return ScenePosition(page: page, y: item.origin.dy - item.ascent);
         }
       }
     }
     return null;
   }
+
+  /// Whether [target] is a contact or the hint of the empty contact line: an email, phone or
+  /// link value (the entry link comes after the header), or a location.
+  static bool _isContact(SceneSourceTarget? target) => switch (target) {
+    SceneValueTarget(:final value) => value != SceneValueKind.dates,
+    SceneFieldTarget(:final field) => field.endsWith('.location'),
+    null => false,
+  };
 }

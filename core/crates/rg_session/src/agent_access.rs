@@ -12,7 +12,7 @@ use rg_store::SnapshotReason;
 
 use crate::error::{Result, SessionError};
 use crate::export::{file_name, write_file};
-use crate::pipeline::{check_version, layout_version};
+use crate::pipeline::{EditorAids, check_version, layout_version};
 use crate::proposals::Proposals;
 use crate::save::Flush;
 use crate::session::Session;
@@ -109,7 +109,13 @@ impl Workspace {
         lang: &LangTag,
     ) -> Result<CheckReport> {
         Self::checked_target(resume, version, lang)?;
-        let layout = layout_version(&self.layouter, resume, version, lang, None);
+        let layout = layout_version(
+            &self.layouter,
+            resume,
+            version,
+            lang,
+            &EditorAids::default(),
+        );
         Ok(check_version(
             resume,
             version,
@@ -127,7 +133,13 @@ impl Workspace {
         lang: &LangTag,
     ) -> Result<String> {
         Self::checked_target(resume, version, lang)?;
-        let layout = layout_version(&self.layouter, resume, version, lang, None);
+        let layout = layout_version(
+            &self.layouter,
+            resume,
+            version,
+            lang,
+            &EditorAids::default(),
+        );
         Ok(plain_text(&layout.document))
     }
 
@@ -143,7 +155,13 @@ impl Workspace {
     ) -> Result<PathBuf> {
         Self::checked_target(resume, version, lang)?;
         let now = self.clock.now();
-        let layout = layout_version(&self.layouter, resume, version, lang, None);
+        let layout = layout_version(
+            &self.layouter,
+            resume,
+            version,
+            lang,
+            &EditorAids::default(),
+        );
         let report = check_version(resume, version, lang, now, &layout.report);
         if !report.errors.is_empty() {
             return Err(SessionError::NotReady(

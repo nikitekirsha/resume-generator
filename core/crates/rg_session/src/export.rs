@@ -17,7 +17,7 @@ use crate::error::{Result, SessionError};
 use crate::names::{
     DEFAULT_FILE_NAME_TEMPLATE, NameValues, UniqueNames, expand, sanitize, with_extension,
 };
-use crate::pipeline::{check_version, layout_version};
+use crate::pipeline::{EditorAids, check_version, layout_version};
 use crate::session::Session;
 use crate::time::iso_date;
 
@@ -135,7 +135,7 @@ impl Session {
         }
         self.snapshot_before_export(format!("PDF, {}", self.open_version_name()))?;
         let file_name = self.pdf_file_name(options);
-        let bytes = pdf(&self.page().document, &options.pdf_options())?;
+        let bytes = pdf(&self.exported_page().document, &options.pdf_options())?;
         Ok(ExportedFile { file_name, bytes })
     }
 
@@ -171,7 +171,7 @@ impl Session {
                 &self.resume,
                 &target.version,
                 &target.lang,
-                None,
+                &EditorAids::default(),
             );
             self.counts.layouts += 1;
             let report = check_version(
@@ -215,7 +215,7 @@ impl Session {
 
     /// The plain text of the open version in reading order: what a parser receives from the PDF.
     pub fn plain_text(&mut self) -> String {
-        plain_text(&self.page().document)
+        plain_text(&self.exported_page().document)
     }
 
     /// The plain text as a file; kept in the history like any export.

@@ -8,26 +8,33 @@ class BlockHandle extends StatelessWidget {
   /// A handle with the given actions.
   const BlockHandle({
     required this.onAdd,
-    required this.onDragStart,
-    required this.onDragUpdate,
-    required this.onDragEnd,
+    this.onDragStart,
+    this.onDragUpdate,
+    this.onDragEnd,
+    this.message,
     super.key,
   });
 
   /// The plus was pressed.
   final VoidCallback onAdd;
 
-  /// The grip was pressed.
-  final VoidCallback onDragStart;
+  /// The grip was pressed; a handle without it has no grip (a block that cannot be moved).
+  final VoidCallback? onDragStart;
 
   /// The grip moved; the offset is in the page widget's coordinates.
-  final ValueChanged<Offset> onDragUpdate;
+  final ValueChanged<Offset>? onDragUpdate;
 
   /// The grip was released.
-  final VoidCallback onDragEnd;
+  final VoidCallback? onDragEnd;
 
-  /// Width of the handle.
+  /// The tooltip; the default describes both the plus and the grip.
+  final String? message;
+
+  /// Width of the handle with a grip.
   static const double width = 42;
+
+  /// Width of the handle without one.
+  static const double addOnlyWidth = 24;
 
   /// Height of the handle.
   static const double height = 22;
@@ -37,12 +44,14 @@ class BlockHandle extends StatelessWidget {
 
   static const double _buttonWidth = 18;
 
+  bool get _draggable => onDragStart != null;
+
   @override
   Widget build(BuildContext context) {
     return RgTooltip(
-      message: tooltip,
+      message: message ?? tooltip,
       child: Container(
-        width: width,
+        width: _draggable ? width : addOnlyWidth,
         height: height,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
@@ -66,21 +75,22 @@ class BlockHandle extends StatelessWidget {
                 ),
               ),
             ),
-            Listener(
-              onPointerDown: (event) {
-                if (event.buttons == kPrimaryButton) onDragStart();
-              },
-              onPointerMove: (event) => onDragUpdate(event.position),
-              onPointerUp: (_) => onDragEnd(),
-              onPointerCancel: (_) => onDragEnd(),
-              child: const MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: SizedBox(
-                  width: _buttonWidth,
-                  child: RgIcon(RgIcons.grip, tone: RgIconTone.secondary),
+            if (_draggable)
+              Listener(
+                onPointerDown: (event) {
+                  if (event.buttons == kPrimaryButton) onDragStart?.call();
+                },
+                onPointerMove: (event) => onDragUpdate?.call(event.position),
+                onPointerUp: (_) => onDragEnd?.call(),
+                onPointerCancel: (_) => onDragEnd?.call(),
+                child: const MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: SizedBox(
+                    width: _buttonWidth,
+                    child: RgIcon(RgIcons.grip, tone: RgIconTone.secondary),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

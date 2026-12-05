@@ -4,6 +4,7 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
+import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_anchor.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -100,7 +101,7 @@ class OutlinePanel extends ConsumerWidget {
               meta: '${outline.contactsCount}',
               selected: selected == ScenePositions.contactsId,
               hidden: outline.contactsHidden,
-              onPressed: () => ui.scrollTo(ScenePositions.contactsId),
+              onPressed: () => _showContacts(ref),
               onToggleVisibility: () => controller.setIncluded(
                 ScenePositions.contactsId,
                 included: outline.contactsHidden,
@@ -183,6 +184,12 @@ class OutlinePanel extends ConsumerWidget {
   }
 }
 
+/// Brings the contact line into view; with no contact yet it opens the popover that adds one.
+void _showContacts(WidgetRef ref) {
+  ref.read(editorUiProvider.notifier).scrollTo(ScenePositions.contactsId);
+  ref.read(pageControlsProvider.notifier).addFirstContactIfNone();
+}
+
 /// The closed outline: one icon per row, the section in view and the open version marked.
 class OutlineRail extends ConsumerWidget {
   /// Creates the rail for [editor].
@@ -237,7 +244,7 @@ class OutlineRail extends ConsumerWidget {
               RgIcons.mail,
               'Contacts',
               selected == ScenePositions.contactsId,
-              () => ui.scrollTo(ScenePositions.contactsId),
+              () => _showContacts(ref),
             ),
             for (final row in outline.sections)
               button(

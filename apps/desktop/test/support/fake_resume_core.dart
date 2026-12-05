@@ -396,6 +396,7 @@ base class FakeCoreSession implements CoreSession {
     ),
   ];
   bool contactsHidden = false;
+  int contactsCount = 5;
   List<VersionRowView> versions = const [
     VersionRowView(id: 'version00001', name: 'Senior', score: 92, open: true),
     VersionRowView(id: 'version00002', name: 'Startup', score: 81, open: false),
@@ -450,7 +451,7 @@ base class FakeCoreSession implements CoreSession {
 
   @override
   Future<OutlineView> outline() async => OutlineView(
-    contactsCount: 5,
+    contactsCount: contactsCount,
     contactsHidden: contactsHidden,
     sections: [
       for (final row in sections)

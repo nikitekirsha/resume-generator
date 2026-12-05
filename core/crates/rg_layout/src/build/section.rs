@@ -16,6 +16,7 @@ const ITEM_LIST_SEPARATOR: char = '\u{00B7}';
 
 impl Builder<'_> {
     pub(super) fn section(&mut self, root: NodeIdx, section: &ResolvedSection) {
+        self.section_kind = Some(section.kind);
         let node = self.flow.node(Role::Section, Some(root));
         self.heading(node, section);
         match &section.body {
@@ -192,7 +193,7 @@ impl Builder<'_> {
                     self.field_seg(face, &group.label, TextCase::AsWritten),
                     body_node,
                 );
-                if !group.label.text.is_empty() && !group.skills.is_empty() {
+                if !rich.is_empty() && !group.skills.is_empty() {
                     let separator = self.theme.layout.skills_label_separator.clone();
                     rich.push(self.glue(face, &separator), body_node);
                 }

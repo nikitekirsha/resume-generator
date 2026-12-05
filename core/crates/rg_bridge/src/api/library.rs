@@ -333,7 +333,13 @@ impl Library {
     /// Opens a resume for editing.
     pub fn open_session(&self, resume_id: String) -> Result<ResumeSession, BridgeError> {
         let id = parse_id(&resume_id)?;
-        Ok(ResumeSession::new(self.workspace.open_shared_session(&id)?))
+        let session = self.workspace.open_shared_session(&id)?;
+        // The page of the editor hints at every empty field; exports are laid out without.
+        session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .set_placeholders(true);
+        Ok(ResumeSession::new(session))
     }
 }
 

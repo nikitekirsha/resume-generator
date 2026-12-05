@@ -79,18 +79,29 @@ fn accent_of(accent: &Accent) -> Option<rg_theme::Accent> {
     }
 }
 
+/// What the editor adds to the page it shows and the exports leave out: a line for the field
+/// being edited and a hint for every empty field.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct EditorAids {
+    /// The field being edited.
+    pub editing: Option<FieldRef>,
+    /// Empty fields show a hint.
+    pub placeholders: bool,
+}
+
 /// Lays out `version` of `resume` in `lang` with its own design.
 pub(crate) fn layout_version(
     layouter: &SharedLayouter,
     resume: &Resume,
     version: &NodeId,
     lang: &LangTag,
-    editing: Option<&FieldRef>,
+    aids: &EditorAids,
 ) -> Layout {
     let resolved = resolve(resume, version, lang);
     let theme = theme_for(&resolved.design);
     let options = LayoutOptions {
-        editing: editing.cloned(),
+        editing: aids.editing.clone(),
+        placeholders: aids.placeholders,
         ..LayoutOptions::for_resume(&resolved)
     };
     layouter

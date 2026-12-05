@@ -14,7 +14,7 @@ use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::library_state::ResumeState;
 use crate::pending::PendingItem;
-use crate::pipeline::{SharedLayouter, check_version, layout_version, new_layouter};
+use crate::pipeline::{EditorAids, SharedLayouter, check_version, layout_version, new_layouter};
 use crate::session::{Session, Shared};
 use crate::settings::Settings;
 use crate::thumbnail::SharedThumbnails;
@@ -171,7 +171,13 @@ impl Workspace {
                 .versions
                 .iter()
                 .map(|version| {
-                    let layout = layout_version(&self.layouter, resume, &version.id, lang, None);
+                    let layout = layout_version(
+                        &self.layouter,
+                        resume,
+                        &version.id,
+                        lang,
+                        &EditorAids::default(),
+                    );
                     let report = check_version(resume, &version.id, lang, now, &layout.report);
                     VersionListing {
                         id: version.id.clone(),
