@@ -131,7 +131,11 @@ final class FakeResumeCore implements ResumeCore {
     this.outlineSource,
   }) : session = session ?? FakeCoreSession() {
     library = FakeLibrary(entries ?? [defaultResume]);
-    library.sessionFor = (_) => this.session;
+    library.sessionFor = (id) {
+      final entry = library.entries.where((e) => e.id == id).firstOrNull;
+      if (entry != null) this.session.resumeName = entry.name;
+      return this.session;
+    };
     library.onProposalApplied = (accepted, proposed) {
       this.session
         ..revision += 1
@@ -454,6 +458,7 @@ base class FakeCoreSession implements CoreSession {
 
   @override
   Future<OutlineView> outline() async => OutlineView(
+    resumeName: resumeName,
     contactsCount: contactsCount,
     contactsHidden: contactsHidden,
     sections: [
@@ -1061,6 +1066,16 @@ base class FakeCoreSession implements CoreSession {
     if (wasOpen) versions = _withOpen(rest[index == 0 ? 0 : index - 1].id);
     undoLabel = 'Delete version';
     return _intent('removeVersion $versionId', selection: wasOpen);
+  }
+
+  /// The name of the open resume; opening a resume of the library takes its name.
+  String resumeName = 'Data engineer';
+
+  @override
+  Future<ChangeView> renameResume(String name) {
+    resumeName = name;
+    undoLabel = 'Rename resume';
+    return _intent('renameResume $name');
   }
 
   @override

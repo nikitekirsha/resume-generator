@@ -19,6 +19,7 @@ import 'package:resume_generator/features/settings/controller/settings_panel_con
 import 'package:resume_generator/features/tour/controller/interface_tour_controller.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
 import 'package:resume_generator/shell/app_route.dart';
+import 'package:resume_generator/shell/name_dialog.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -300,6 +301,25 @@ List<AppCommand> _editorCommands(
       shortcut: shortcuts.of('new-version'),
       enabled: state != null,
       run: (host) => VersionFlows.create(host.context, host.ref),
+    ),
+    AppCommand(
+      id: 'rename-resume',
+      title: 'Rename resume…',
+      group: commandsGroup,
+      icon: RgIcons.type,
+      enabled: state != null,
+      run: (host) async {
+        final current = state;
+        if (current == null) return;
+        final name = await showNameDialog(
+          host.context,
+          title: 'Rename resume',
+          label: 'Resume name',
+          name: current.resumeName,
+        );
+        if (name == null) return;
+        await editor.edit((session) => session.renameResume(name));
+      },
     ),
     AppCommand(
       id: 'previous-version',

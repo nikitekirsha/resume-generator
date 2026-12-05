@@ -7,6 +7,7 @@ import 'package:resume_generator/features/settings/controller/export_folder.dart
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/shell/file_revealer.dart';
+import 'package:resume_generator/shell/name_dialog.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -80,6 +81,27 @@ abstract final class LibraryFlows {
     await _guard(
       context,
       () => ref.read(libraryControllerProvider.notifier).duplicate(id),
+    );
+  }
+
+  /// Asks for a new name for a resume and renames it.
+  static Future<void> rename(
+    BuildContext context,
+    WidgetRef ref,
+    LibraryEntry entry,
+  ) async {
+    final id = entry.id;
+    if (kindOf(entry) != LibraryItemKind.resume || id == null) return;
+    final name = await showNameDialog(
+      context,
+      title: 'Rename resume',
+      label: 'Resume name',
+      name: entry.name,
+    );
+    if (name == null || !context.mounted) return;
+    await _guard(
+      context,
+      () => ref.read(libraryControllerProvider.notifier).rename(id, name),
     );
   }
 

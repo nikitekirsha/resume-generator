@@ -50,6 +50,8 @@ pub struct VersionRow {
 /// in order, then the versions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outline {
+    /// The name of the resume, as the library and the title bar show it.
+    pub resume_name: String,
     /// The contacts row.
     pub contacts: ContactsRow,
     /// The sections.
@@ -177,6 +179,7 @@ pub(crate) fn outline(
     let fallback = Version::new(version.clone(), "");
     let open = resume.version(version).unwrap_or(&fallback);
     Outline {
+        resume_name: resume.name.clone(),
         contacts: ContactsRow {
             count: resume.contacts.len(),
             hidden: open.excluded.contains(&NodeId::contacts()),

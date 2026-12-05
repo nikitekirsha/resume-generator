@@ -356,6 +356,26 @@ final class FakeLibrary extends Object
   }
 
   @override
+  Future<void> rename(String resumeId, String name) async {
+    calls.add('rename $resumeId $name');
+    _replace(
+      resumeId,
+      (e) => LibraryEntry(
+        id: e.id,
+        name: name,
+        file: e.file,
+        damaged: e.damaged,
+        modifiedUnixMs: e.modifiedUnixMs,
+        versions: e.versions,
+        archived: e.archived,
+        lastOpenedUnixMs: e.lastOpenedUnixMs,
+        source: e.source,
+        pendingImport: e.pendingImport,
+      ),
+    );
+  }
+
+  @override
   Future<void> setArchived(String resumeId, {required bool archived}) async {
     calls.add('setArchived $resumeId $archived');
     _replace(

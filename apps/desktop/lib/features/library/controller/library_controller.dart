@@ -160,6 +160,12 @@ class LibraryController extends AsyncNotifier<LibraryState> {
     select(copy);
   }
 
+  /// Renames the resume [id].
+  Future<void> rename(String id, String name) async {
+    await (await _library).rename(id, name);
+    await reload();
+  }
+
   /// Archives the resume [id] or brings it back.
   Future<void> setArchived(String id, {required bool archived}) async {
     await (await _library).setArchived(id, archived: archived);

@@ -237,6 +237,7 @@ void main() {
     await settle(tester);
     for (final label in [
       'Open',
+      'Rename…',
       'Duplicate',
       'Export PDF…',
       'Download JSON copy',
@@ -271,6 +272,32 @@ void main() {
     final second = await rightClick('Product designer');
     expect(find.byType(RgMenu), findsOneWidget);
     expect(tester.getTopLeft(find.byType(RgMenu)), second);
+    await closeApp(tester);
+  });
+
+  testWidgets('Rename asks for a name and renames the resume', (tester) async {
+    final (_, core) = await _pumpLibrary(tester);
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryButton,
+    );
+    await mouse.down(tester.getCenter(_card('Data engineer')));
+    await mouse.up();
+    await settle(tester);
+
+    await tester.tap(find.text('Rename…'));
+    await settle(tester);
+    expect(find.text('Rename resume'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(RgTextField, 'Resume name'),
+      'Platform roles',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+
+    expect(core.library.calls, contains('rename r1 Platform roles'));
+    expect(_card('Platform roles'), findsOneWidget);
     await closeApp(tester);
   });
 

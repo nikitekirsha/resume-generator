@@ -65,7 +65,6 @@ class EditorController extends AsyncNotifier<EditorState> {
     final snapshot = await _readPage(session, outlines);
     final loaded = EditorState(
       session: session,
-      resumeName: entry.name,
       scene: snapshot.scene,
       outlines: outlines,
       revision: snapshot.revision,

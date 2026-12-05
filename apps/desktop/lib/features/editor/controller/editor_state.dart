@@ -88,7 +88,6 @@ final class EditorState {
   /// A state of the open [session].
   const EditorState({
     required this.session,
-    required this.resumeName,
     required this.scene,
     required this.outlines,
     required this.revision,
@@ -102,8 +101,8 @@ final class EditorState {
   /// The open resume in the core.
   final CoreSession session;
 
-  /// Title of the resume in the library.
-  final String resumeName;
+  /// The name of the resume, as the library and the title bar show it.
+  String get resumeName => views.outline.resumeName;
 
   /// The laid-out pages of the open version.
   final SceneDocument scene;
@@ -146,7 +145,6 @@ final class EditorState {
     EditorViews? views,
   }) => EditorState(
     session: session,
-    resumeName: resumeName,
     scene: scene ?? this.scene,
     outlines: outlines,
     revision: revision ?? this.revision,
@@ -161,7 +159,6 @@ final class EditorState {
   EditorState withHistory({String? undoLabel, String? redoLabel}) =>
       EditorState(
         session: session,
-        resumeName: resumeName,
         scene: scene,
         outlines: outlines,
         revision: revision,

@@ -112,6 +112,9 @@ abstract interface class CoreLibrary {
   /// Copies a resume as "<title> copy"; returns the copy's id.
   Future<String> duplicate(String resumeId);
 
+  /// Renames a resume that is not open; an open one is renamed through its session.
+  Future<void> rename(String resumeId, String name);
+
   /// Archives a resume or brings it back to "All resumes".
   Future<void> setArchived(String resumeId, {required bool archived});
 
@@ -487,6 +490,9 @@ abstract interface class CoreSession {
 
   /// Renames a version.
   Future<ChangeView> renameVersion(String versionId, String name);
+
+  /// Renames the open resume.
+  Future<ChangeView> renameResume(String name);
 
   /// The languages of the resume with their status in the open version.
   Future<List<LanguageRowView>> languageRows();

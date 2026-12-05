@@ -200,6 +200,11 @@ impl ResumeSession {
         })
     }
 
+    /// Renames the open resume; the name shows in the library and the title bar.
+    pub fn rename_resume(&self, name: String) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::RenameResume { name })
+    }
+
     /// The languages of the resume with their status in the open version.
     pub fn language_rows(&self) -> Result<Vec<LanguageRowView>, BridgeError> {
         Ok(self

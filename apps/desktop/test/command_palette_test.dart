@@ -316,6 +316,31 @@ void main() {
       await closeApp(tester);
     });
 
+    testWidgets('Rename resume renames the open resume in the title bar', (
+      tester,
+    ) async {
+      final core = FakeResumeCore();
+      await pumpApp(tester, core);
+      await _openPalette(tester);
+      await _type(tester, 'rename resume');
+      await _submit(tester);
+      await settle(tester);
+
+      expect(find.text('Rename resume'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(RgTextField, 'Resume name'),
+        'Platform roles',
+      );
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await _afterTransition(tester);
+
+      expect(core.session.calls, contains('renameResume Platform roles'));
+      expect(find.text('Platform roles'), findsOneWidget);
+      await closeApp(tester);
+    });
+
     testWidgets('the inspector tabs and versions open from the palette', (
       tester,
     ) async {

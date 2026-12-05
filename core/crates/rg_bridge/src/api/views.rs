@@ -130,6 +130,8 @@ pub struct VersionRowView {
 /// The outline on the left of the editor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutlineView {
+    /// The name of the resume, as the library and the title bar show it.
+    pub resume_name: String,
     /// How many contacts the resume has.
     pub contacts_count: u32,
     /// Whether the open version hides the contact block.
@@ -143,6 +145,7 @@ pub struct OutlineView {
 impl From<Outline> for OutlineView {
     fn from(outline: Outline) -> Self {
         Self {
+            resume_name: outline.resume_name,
             contacts_count: count(outline.contacts.count),
             contacts_hidden: outline.contacts.hidden,
             sections: outline

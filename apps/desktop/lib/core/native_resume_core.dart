@@ -165,6 +165,10 @@ final class _NativeLibrary implements CoreLibrary {
       _library.duplicate(resumeId: resumeId);
 
   @override
+  Future<void> rename(String resumeId, String name) =>
+      _library.rename(resumeId: resumeId, name: name);
+
+  @override
   Future<void> setArchived(String resumeId, {required bool archived}) =>
       _library.setArchived(resumeId: resumeId, archived: archived);
 
@@ -592,6 +596,10 @@ final class _NativeSession implements CoreSession {
   @override
   Future<ChangeView> renameVersion(String versionId, String name) =>
       _session.renameVersion(versionId: versionId, name: name);
+
+  @override
+  Future<ChangeView> renameResume(String name) =>
+      _session.renameResume(name: name);
 
   @override
   Future<List<LanguageRowView>> languageRows() => _session.languageRows();

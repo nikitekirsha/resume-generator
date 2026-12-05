@@ -5,7 +5,7 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/versions/view/last_version_dialog.dart';
 import 'package:resume_generator/features/versions/view/new_version_dialog.dart';
-import 'package:resume_generator/features/versions/view/version_settings_dialog.dart';
+import 'package:resume_generator/shell/name_dialog.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -42,7 +42,12 @@ abstract final class VersionFlows {
     required String name,
   }) async {
     final toaster = RgToaster.maybeOf(context);
-    final renamed = await showVersionSettingsDialog(context, name: name);
+    final renamed = await showNameDialog(
+      context,
+      title: 'Version settings',
+      label: 'Version name',
+      name: name,
+    );
     if (renamed == null || !context.mounted) return;
     await _run(
       toaster,

@@ -151,6 +151,9 @@ class HistoryLabelsView {
 
 /// The outline on the left of the editor.
 class OutlineView {
+  /// The name of the resume, as the library and the title bar show it.
+  final String resumeName;
+
   /// How many contacts the resume has.
   final int contactsCount;
 
@@ -164,6 +167,7 @@ class OutlineView {
   final List<VersionRowView> versions;
 
   const OutlineView({
+    required this.resumeName,
     required this.contactsCount,
     required this.contactsHidden,
     required this.sections,
@@ -172,6 +176,7 @@ class OutlineView {
 
   @override
   int get hashCode =>
+      resumeName.hashCode ^
       contactsCount.hashCode ^
       contactsHidden.hashCode ^
       sections.hashCode ^
@@ -182,6 +187,7 @@ class OutlineView {
       identical(this, other) ||
       other is OutlineView &&
           runtimeType == other.runtimeType &&
+          resumeName == other.resumeName &&
           contactsCount == other.contactsCount &&
           contactsHidden == other.contactsHidden &&
           sections == other.sections &&

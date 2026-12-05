@@ -217,6 +217,9 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Deletes a version; fails for the last one.
   Future<ChangeView> removeVersion({required String versionId});
 
+  /// Renames the open resume; the name shows in the library and the title bar.
+  Future<ChangeView> renameResume({required String name});
+
   /// Renames a version.
   Future<ChangeView> renameVersion({
     required String versionId,

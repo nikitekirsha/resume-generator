@@ -188,6 +188,21 @@ fn the_keyword_match_exists_only_for_a_version_with_a_job_post_and_is_cached() {
 }
 
 #[test]
+fn the_outline_names_the_resume_also_after_a_rename_and_its_undo() {
+    let env = env();
+    let mut session = env.open_sample();
+    let before = session.outline().resume_name;
+    session
+        .apply(Intent::RenameResume {
+            name: "Platform roles".into(),
+        })
+        .unwrap();
+    assert_eq!(session.outline().resume_name, "Platform roles");
+    session.undo().unwrap();
+    assert_eq!(session.outline().resume_name, before);
+}
+
+#[test]
 fn the_outline_lists_sections_with_counts_hidden_marks_and_version_scores() {
     let env = env();
     let mut session = env.open_sample();

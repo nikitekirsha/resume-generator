@@ -115,6 +115,11 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         ),
       if (kindOf(entry) == LibraryItemKind.resume) ...[
         RgMenuItem(
+          label: 'Rename…',
+          icon: RgIcons.type,
+          onPressed: () => run(() => LibraryFlows.rename(owner, ref, entry)),
+        ),
+        RgMenuItem(
           label: 'Duplicate',
           icon: RgIcons.copy,
           shortcut: const RgKeyCombo('D', command: true),
