@@ -12,6 +12,10 @@ pub enum Language {
     De,
     /// Russian.
     Ru,
+    /// Spanish.
+    Es,
+    /// French.
+    Fr,
 }
 
 impl Language {
@@ -26,32 +30,82 @@ impl Language {
         match primary.to_ascii_lowercase().as_str() {
             "de" => Self::De,
             "ru" => Self::Ru,
+            "es" => Self::Es,
+            "fr" => Self::Fr,
             _ => Self::En,
         }
     }
 
     /// The title of a section that has no title of its own.
     pub fn default_title(self, kind: SectionKind) -> &'static str {
-        let (en, de, ru) = match kind {
-            SectionKind::Summary => ("Summary", "Profil", "О себе"),
-            SectionKind::Experience => ("Experience", "Berufserfahrung", "Опыт работы"),
-            SectionKind::Education => ("Education", "Ausbildung", "Образование"),
-            SectionKind::Skills => ("Skills", "Kenntnisse", "Навыки"),
-            SectionKind::Languages => ("Languages", "Sprachen", "Языки"),
-            SectionKind::Projects => ("Projects", "Projekte", "Проекты"),
-            SectionKind::Certifications => ("Certifications", "Zertifikate", "Сертификаты"),
-            SectionKind::Publications => ("Publications", "Veröffentlichungen", "Публикации"),
-            SectionKind::Volunteering => ("Volunteering", "Ehrenamt", "Волонтёрство"),
-            SectionKind::Awards => ("Awards", "Auszeichnungen", "Награды"),
-            SectionKind::TextBlock => {
-                ("Additional information", "Weitere Angaben", "Дополнительно")
-            }
-            SectionKind::ItemList => ("Other", "Sonstiges", "Прочее"),
+        let (en, de, ru, es, fr) = match kind {
+            SectionKind::Summary => ("Summary", "Profil", "О себе", "Perfil", "Profil"),
+            SectionKind::Experience => (
+                "Experience",
+                "Berufserfahrung",
+                "Опыт работы",
+                "Experiencia",
+                "Expérience professionnelle",
+            ),
+            SectionKind::Education => (
+                "Education",
+                "Ausbildung",
+                "Образование",
+                "Formación",
+                "Formation",
+            ),
+            SectionKind::Skills => (
+                "Skills",
+                "Kenntnisse",
+                "Навыки",
+                "Habilidades",
+                "Compétences",
+            ),
+            SectionKind::Languages => ("Languages", "Sprachen", "Языки", "Idiomas", "Langues"),
+            SectionKind::Projects => ("Projects", "Projekte", "Проекты", "Proyectos", "Projets"),
+            SectionKind::Certifications => (
+                "Certifications",
+                "Zertifikate",
+                "Сертификаты",
+                "Certificaciones",
+                "Certifications",
+            ),
+            SectionKind::Publications => (
+                "Publications",
+                "Veröffentlichungen",
+                "Публикации",
+                "Publicaciones",
+                "Publications",
+            ),
+            SectionKind::Volunteering => (
+                "Volunteering",
+                "Ehrenamt",
+                "Волонтёрство",
+                "Voluntariado",
+                "Bénévolat",
+            ),
+            SectionKind::Awards => (
+                "Awards",
+                "Auszeichnungen",
+                "Награды",
+                "Premios",
+                "Distinctions",
+            ),
+            SectionKind::TextBlock => (
+                "Additional information",
+                "Weitere Angaben",
+                "Дополнительно",
+                "Información adicional",
+                "Informations complémentaires",
+            ),
+            SectionKind::ItemList => ("Other", "Sonstiges", "Прочее", "Otros", "Autres"),
         };
         match self {
             Self::En => en,
             Self::De => de,
             Self::Ru => ru,
+            Self::Es => es,
+            Self::Fr => fr,
         }
     }
 
@@ -61,6 +115,8 @@ impl Language {
             Self::En => "Present",
             Self::De => "heute",
             Self::Ru => "н. в.",
+            Self::Es => "actualidad",
+            Self::Fr => "aujourd’hui",
         }
     }
 
@@ -74,10 +130,19 @@ impl Language {
         const RU: [&str; 12] = [
             "янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",
         ];
+        const ES: [&str; 12] = [
+            "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic",
+        ];
+        const FR: [&str; 12] = [
+            "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.",
+            "nov.", "déc.",
+        ];
         let names = match self {
             Self::En => &EN,
             Self::De => &DE,
             Self::Ru => &RU,
+            Self::Es => &ES,
+            Self::Fr => &FR,
         };
         names
             .get(usize::from(month.saturating_sub(1)))
@@ -128,10 +193,40 @@ impl Language {
             "ноябрь",
             "декабрь",
         ];
+        const ES: [&str; 12] = [
+            "enero",
+            "febrero",
+            "marzo",
+            "abril",
+            "mayo",
+            "junio",
+            "julio",
+            "agosto",
+            "septiembre",
+            "octubre",
+            "noviembre",
+            "diciembre",
+        ];
+        const FR: [&str; 12] = [
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre",
+        ];
         let names = match self {
             Self::En => &EN,
             Self::De => &DE,
             Self::Ru => &RU,
+            Self::Es => &ES,
+            Self::Fr => &FR,
         };
         names
             .get(usize::from(month.saturating_sub(1)))
@@ -182,6 +277,8 @@ mod tests {
     fn unknown_languages_are_english_and_regions_are_ignored() {
         assert_eq!(Language::from_code("de-AT"), Language::De);
         assert_eq!(Language::from_code("RU"), Language::Ru);
+        assert_eq!(Language::from_code("es-MX"), Language::Es);
+        assert_eq!(Language::from_code("fr"), Language::Fr);
         assert_eq!(Language::from_code("pt-BR"), Language::En);
         assert_eq!(Language::from_code(""), Language::En);
     }
@@ -203,6 +300,14 @@ mod tests {
         assert_eq!(
             Language::Ru.format_range(&range, DateStyle::ShortMonth),
             "мар 2021 \u{2013} н. в."
+        );
+        assert_eq!(
+            Language::Es.format_range(&range, DateStyle::ShortMonth),
+            "mar 2021 \u{2013} actualidad"
+        );
+        assert_eq!(
+            Language::Fr.format_range(&range, DateStyle::LongMonth),
+            "mars 2021 \u{2013} aujourd\u{2019}hui"
         );
         let years = DateRange {
             start: Some(date(2012, None)),
@@ -302,7 +407,13 @@ mod tests {
             TextBlock,
             ItemList,
         ] {
-            for language in [Language::En, Language::De, Language::Ru] {
+            for language in [
+                Language::En,
+                Language::De,
+                Language::Ru,
+                Language::Es,
+                Language::Fr,
+            ] {
                 assert_ne!(language.default_title(kind), "");
             }
         }
