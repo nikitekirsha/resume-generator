@@ -88,7 +88,7 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   by the theme.
 
 ### Desktop conventions
-Command palette, native title bar, status bar, shortcuts shown inline, no Save button (everything is
+Command palette, own title bar, status bar, shortcuts shown inline, no Save button (everything is
 saved continuously and has history).
 
 ### Example resumes
@@ -104,6 +104,6 @@ settings remember that it was shown), after an agent's proposal on that page is 
 demand from the palette command "Take the interface
 tour". Esc skips, → and Return go on, ← goes back.
 
-## Out of scope for v1
+## Out of scope
 OCR, a free-form template designer, job search, cloud sync or accounts, a light theme, mobile and
 tablet layouts, interface languages other than English, a browser autofill extension.

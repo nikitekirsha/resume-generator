@@ -130,7 +130,7 @@ pub struct StorageSettingsView {
     pub last_backup_unix_ms: Option<i64>,
 }
 
-/// The agent server (stored only for now).
+/// The settings of the agent server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentSettingsView {
     /// Whether the server runs.

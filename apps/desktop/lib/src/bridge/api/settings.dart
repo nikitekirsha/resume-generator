@@ -60,7 +60,7 @@ enum AgentModeView {
   readOnly,
 }
 
-/// The agent server (stored only for now).
+/// The settings of the agent server.
 class AgentSettingsView {
   /// Whether the server runs.
   final bool serverOn;
