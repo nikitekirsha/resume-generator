@@ -56,9 +56,8 @@ impl Session {
             return Vec::new();
         }
         resolve(&self.resume, &self.version, &self.lang)
-            .texts()
+            .untranslated()
             .into_iter()
-            .filter(|text| text.is_untranslated())
             .map(|text| UntranslatedText {
                 field: text.field.clone(),
                 text: text.text.clone(),

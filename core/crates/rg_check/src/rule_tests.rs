@@ -141,7 +141,7 @@ fn other_versions_and_german_are_checked_for_their_own_content() {
     let german = check_at_today(&resume, &version_id(&resume, "Senior"), &de());
     assert_eq!(
         hint(&german, Rule::UntranslatedTexts).unwrap().title,
-        "3 texts are not translated to German"
+        "2 texts are not translated to German"
     );
 }
 
@@ -635,7 +635,7 @@ fn untranslated_texts_are_counted_in_the_language_being_checked_only() {
     let german = check_at_today(&resume, &version, &de());
     let finding = hint(&german, Rule::UntranslatedTexts).unwrap();
     assert_eq!(finding.detail, "They print in English for now.");
-    assert_eq!(finding.targets.len(), 3);
+    assert_eq!(finding.targets.len(), 2);
     assert!(
         hint(
             &check_at_today(&resume, &version, &en()),

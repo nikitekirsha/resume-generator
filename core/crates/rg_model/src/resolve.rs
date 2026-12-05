@@ -1,5 +1,7 @@
 //! Resolving a document for one version and language: the input of layout.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 
 use crate::date::DateRange;
@@ -436,36 +438,71 @@ fn resolve_body(cx: &Context<'_>, section: &NodeId, body: &SectionBody) -> Resol
 
 /// The texts of `version` that `lang` lacks and that therefore print in the primary language, in
 /// reading order. Only texts the version shows count, and only those that read differently from
-/// one language to another (see [`ResolvedText::is_untranslated`]).
+/// one language to another (see [`ResolvedResume::untranslated`]).
 pub fn untranslated_fields(resume: &Resume, version: &NodeId, lang: &LangTag) -> Vec<FieldRef> {
     resolve(resume, version, lang)
-        .texts()
+        .untranslated()
         .into_iter()
-        .filter(|t| t.is_untranslated())
         .map(|t| t.field.clone())
         .collect()
 }
 
-impl ResolvedText {
-    /// Whether the text prints in the primary language although it reads differently in the
-    /// requested one: a fallback that [`needs_translation`].
-    pub fn is_untranslated(&self) -> bool {
-        self.is_fallback && needs_translation(self)
+impl ResolvedResume {
+    /// The texts that print in the primary language although they read differently in the
+    /// requested one, in reading order. Names and codes are left out: organizations, skills,
+    /// keywords, the titles of projects, certifications and publications, language levels such
+    /// as "C1", links, email addresses and texts without letters read the same everywhere.
+    pub fn untranslated(&self) -> Vec<&ResolvedText> {
+        let named: HashSet<&NodeId> = self
+            .sections
+            .iter()
+            .filter(|s| {
+                matches!(
+                    s.kind,
+                    SectionKind::Projects | SectionKind::Certifications | SectionKind::Publications
+                )
+            })
+            .flat_map(|s| match &s.body {
+                ResolvedBody::Entries(entries) => entries.iter().map(|e| &e.id).collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        self.texts()
+            .into_iter()
+            .filter(|t| t.is_fallback && needs_translation(t))
+            .filter(|t| !(t.field.field == FieldKind::Title && named.contains(&t.field.node)))
+            .collect()
     }
 }
 
-/// Whether a text is usually written differently in another language. Skills and keywords are
-/// names of tools ("TypeScript"), and links, email addresses and texts without letters read the
-/// same everywhere, so a resume is not asked to translate them.
+/// Whether a text of this kind and content is usually written differently in another language.
 fn needs_translation(text: &ResolvedText) -> bool {
-    if matches!(text.field.field, FieldKind::Skill | FieldKind::Keyword) {
+    if matches!(
+        text.field.field,
+        FieldKind::Organization | FieldKind::Skill | FieldKind::Keyword
+    ) {
         return false;
     }
     let value = text.text.trim();
     let looks_like_link = value.contains("://")
         || value.starts_with("www.")
         || (value.contains('@') && !value.contains(char::is_whitespace));
-    !looks_like_link && value.chars().any(char::is_alphabetic)
+    let language_level = text.field.field == FieldKind::Level && is_cefr_level(value);
+    !looks_like_link && !language_level && value.chars().any(char::is_alphabetic)
+}
+
+/// A level of the Common European Framework, "B2" or "C1-C2", the same in every language.
+fn is_cefr_level(value: &str) -> bool {
+    value
+        .split(['-', '/', ' '])
+        .filter(|p| !p.is_empty())
+        .all(|part| {
+            let mut chars = part.chars();
+            matches!(chars.next(), Some('A' | 'B' | 'C'))
+                && matches!(chars.next(), Some('1' | '2'))
+                && chars.next().is_none()
+        })
+        && !value.trim().is_empty()
 }
 
 #[cfg(test)]
@@ -475,7 +512,7 @@ mod tests {
     use super::*;
     use crate::op::{Op, TextScope, apply};
     use crate::section::SectionKind;
-    use crate::testing::{fixture, job, lang, new_id, version_id};
+    use crate::testing::{fixture, lang, new_id, version_id};
 
     fn entries_of(resolved: &ResolvedResume, kind: SectionKind) -> Vec<&ResolvedEntry> {
         match &resolved
@@ -634,26 +671,22 @@ mod tests {
             nodes,
             [
                 (resume.sections[0].id.clone(), FieldKind::Prose),
-                (
-                    job(&resume, "Northwind Logistics").id.clone(),
-                    FieldKind::Organization
-                ),
                 (resume.sections[2].id.clone(), FieldKind::SectionTitle),
             ]
         );
         assert_eq!(untranslated_fields(&resume, &senior, &lang("en")), vec![]);
-        // Hiding the Northwind entry removes its fields from the list.
-        let northwind = job(&resume, "Northwind Logistics").id.clone();
+        // Hiding the section removes its title from the list.
+        let titled = resume.sections[2].id.clone();
         apply(
             &mut resume,
             Op::SetIncluded {
                 version: senior.clone(),
-                node: northwind,
+                node: titled,
                 included: false,
             },
         )
         .unwrap();
-        assert_eq!(untranslated_fields(&resume, &senior, &de).len(), 2);
+        assert_eq!(untranslated_fields(&resume, &senior, &de).len(), 1);
         // A text empty in the primary language is not untranslated.
         let summary = resume.sections[0].id.clone();
         let clear = Op::SetText {
@@ -663,7 +696,7 @@ mod tests {
             value: None,
         };
         apply(&mut resume, clear).unwrap();
-        assert_eq!(untranslated_fields(&resume, &senior, &de).len(), 1);
+        assert_eq!(untranslated_fields(&resume, &senior, &de), vec![]);
     }
 
     #[test]
@@ -674,6 +707,10 @@ mod tests {
             is_override: false,
             is_fallback: true,
         };
+        assert!(!needs_translation(&text(
+            FieldKind::Organization,
+            "Acme Studio"
+        )));
         assert!(!needs_translation(&text(FieldKind::Skill, "TypeScript")));
         assert!(!needs_translation(&text(FieldKind::Keyword, "Kafka")));
         assert!(!needs_translation(&text(
@@ -697,6 +734,36 @@ mod tests {
             FieldKind::Bullet,
             "Cut costs by 30%"
         )));
+    }
+
+    #[test]
+    fn titles_of_projects_are_names_and_need_no_translation() {
+        let mut resume = fixture();
+        let platform = version_id(&resume, "Platform · Stripe");
+        let projects = resume
+            .sections
+            .iter()
+            .find(|s| s.kind == SectionKind::Projects)
+            .unwrap();
+        let SectionBody::Entries(entries) = &projects.body else {
+            panic!("not entries");
+        };
+        let title = FieldRef::new(entries[0].id.clone(), FieldKind::Title);
+        let remove_german = Op::SetText {
+            field: title.clone(),
+            lang: lang("de"),
+            scope: TextScope::Shared,
+            value: None,
+        };
+        apply(&mut resume, remove_german).unwrap();
+        let resolved = resolve(&resume, &platform, &lang("de"));
+        assert!(
+            resolved
+                .texts()
+                .iter()
+                .any(|t| t.field == title && t.is_fallback)
+        );
+        assert!(!untranslated_fields(&resume, &platform, &lang("de")).contains(&title));
     }
 
     #[test]

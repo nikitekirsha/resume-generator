@@ -381,8 +381,8 @@ fn the_banner_lists_the_texts_the_open_language_lacks() {
     assert_eq!(banner.language, lang("de"));
     assert_eq!(
         banner.fields.len(),
-        3,
-        "the summary, an organization and the skills title"
+        2,
+        "the summary and the skills title; the organization is a name"
     );
     let summary = common::section_id(session.resume(), SectionKind::Summary);
     session
@@ -392,7 +392,7 @@ fn the_banner_lists_the_texts_the_open_language_lacks() {
             target: TextTarget::Shared,
         })
         .unwrap();
-    assert_eq!(session.untranslated().unwrap().fields.len(), 2);
+    assert_eq!(session.untranslated().unwrap().fields.len(), 1);
 }
 
 #[test]

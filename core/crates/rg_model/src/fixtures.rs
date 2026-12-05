@@ -124,8 +124,9 @@ fn excluding(ids: &[&NodeId]) -> BTreeSet<NodeId> {
 
 /// The sample resume: Alex Morgan, a senior data engineer.
 ///
-/// Languages: English (primary) and German. In German three texts are missing: the summary, the
-/// organization of the Northwind entry and the title of the Skills section.
+/// Languages: English (primary) and German. In German the summary, the organization of the
+/// Northwind entry and the title of the Skills section are missing; the organization is a name
+/// and needs no translation, so two texts are reported.
 /// Versions: "Senior" (hides Brightpath and the Projects section), "Platform · Stripe" and
 /// "Startup".
 #[allow(clippy::too_many_lines)] // one literal document, clearer unsplit
@@ -479,22 +480,15 @@ mod tests {
     }
 
     #[test]
-    fn german_lacks_exactly_the_three_texts_of_the_design_banner() {
+    fn german_lacks_the_summary_and_the_skills_title() {
         let resume = alex_morgan();
         let senior = &resume.versions[0].id;
         let platform = &resume.versions[1].id;
         let de = de();
         let missing = untranslated_fields(&resume, senior, &de);
         let kinds: Vec<_> = missing.iter().map(|f| f.field).collect();
-        assert_eq!(
-            kinds,
-            [
-                FieldKind::Prose,
-                FieldKind::Organization,
-                FieldKind::SectionTitle
-            ]
-        );
+        assert_eq!(kinds, [FieldKind::Prose, FieldKind::SectionTitle]);
         // The Stripe version overrides the summary in English only.
-        assert_eq!(untranslated_fields(&resume, platform, &de).len(), 3);
+        assert_eq!(untranslated_fields(&resume, platform, &de).len(), 2);
     }
 }
