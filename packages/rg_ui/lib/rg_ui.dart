@@ -22,6 +22,7 @@ export 'src/components/rg_banner.dart';
 export 'src/components/rg_button.dart';
 export 'src/components/rg_checkbox.dart';
 export 'src/components/rg_code_block.dart';
+export 'src/components/rg_color_picker.dart';
 export 'src/components/rg_choice_card.dart';
 export 'src/components/rg_date_picker.dart';
 export 'src/components/rg_date_value.dart';

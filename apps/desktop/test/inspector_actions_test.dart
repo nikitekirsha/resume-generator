@@ -379,29 +379,52 @@ void main() {
   });
 
   group('custom accent', () {
-    testWidgets('the Custom… swatch opens a hex field that checks the color', (
-      tester,
-    ) async {
-      final core = FakeResumeCore();
-      await pumpApp(tester, core);
+    testWidgets(
+      'the Custom… swatch opens a picker whose hex field checks the color',
+      (tester) async {
+        final core = FakeResumeCore();
+        await pumpApp(tester, core);
 
-      await tester.tap(find.bySemanticsLabel('Custom…'));
-      await settle(tester);
-      expect(find.text('Hex color'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Custom…'));
+        await settle(tester);
+        expect(find.byType(RgColorPicker), findsOneWidget);
+        expect(find.bySemanticsLabel('Hex color'), findsOneWidget);
 
-      await tester.enterText(find.byType(EditableText).last, '#33');
-      await settle(tester);
-      expect(find.text('Use a color like #2F6BDB'), findsOneWidget);
-      expect(core.session.designValue.accent, AccentView.themeDefault);
+        await tester.enterText(find.byType(EditableText).last, '#33');
+        await settle(tester);
+        expect(find.text('Use a color like #2F6BDB'), findsOneWidget);
+        expect(core.session.designValue.accent, AccentView.themeDefault);
 
-      await tester.enterText(find.byType(EditableText).last, '336699');
-      await settle(tester);
-      expect(find.text('Use a color like #2F6BDB'), findsNothing);
-      expect(core.session.designValue.accent, AccentView.custom);
-      expect(core.session.designValue.customAccent, '#336699');
+        await tester.enterText(find.byType(EditableText).last, '336699');
+        await settle(tester);
+        expect(find.text('Use a color like #2F6BDB'), findsNothing);
+        expect(core.session.designValue.accent, AccentView.custom);
+        expect(core.session.designValue.customAccent, '#336699');
 
-      await closeApp(tester);
-    });
+        await closeApp(tester);
+      },
+    );
+
+    testWidgets(
+      'a click in the color area sets the custom accent and its hex',
+      (tester) async {
+        final core = FakeResumeCore();
+        await pumpApp(tester, core);
+        await tester.tap(find.bySemanticsLabel('Custom…'));
+        await settle(tester);
+
+        final area = find.bySemanticsLabel('Saturation and brightness');
+        await tester.tapAt(tester.getTopRight(area) - const Offset(1, -1));
+        await settle(tester);
+
+        final hex = core.session.designValue.customAccent!;
+        expect(core.session.designValue.accent, AccentView.custom);
+        expect(find.text(hex), findsOneWidget);
+        expect(HSVColor.fromColor(colorOfHex(hex)).value, closeTo(1, 0.01));
+
+        await closeApp(tester);
+      },
+    );
 
     testWidgets('a hue preset sets the custom accent', (tester) async {
       final core = FakeResumeCore();
@@ -444,6 +467,8 @@ void main() {
       expect(normalizeHexColor('#2F6BD'), isNull);
       expect(normalizeHexColor('#GGGGGG'), isNull);
       expect(normalizeHexColor('red'), isNull);
+      expect(hexOfColor(const Color(0x802F6BDB)), '#2F6BDB');
+      expect(hexOfColor(const Color(0xFF00000A)), '#00000A');
     });
   });
 }

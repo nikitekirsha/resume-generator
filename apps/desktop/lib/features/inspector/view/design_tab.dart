@@ -219,6 +219,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                 ),
                 builder: (context) => CustomAccentPopover(
                   current: design.customAccent,
+                  start: _accentColor(design),
                   onChanged: (hex) =>
                       change(DesignPatchView(customAccent: hex)),
                 ),
@@ -228,5 +229,17 @@ class _DesignTabState extends ConsumerState<DesignTab> {
         ),
       ],
     );
+  }
+
+  /// Where the custom picker starts: the accent in use, or the first hue after the theme's own
+  /// near-black, which is a poor place to start picking from.
+  static Color _accentColor(DesignView design) {
+    final chosen = DesignTab.accents
+        .where((option) => option.value == design.accent)
+        .firstOrNull;
+    if (chosen == null || chosen.value == AccentView.themeDefault) {
+      return DesignTab.accents[1].color;
+    }
+    return chosen.color;
   }
 }

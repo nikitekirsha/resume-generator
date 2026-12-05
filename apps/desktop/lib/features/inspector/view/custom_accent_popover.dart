@@ -14,19 +14,28 @@ String? normalizeHexColor(String text) {
 Color colorOfHex(String hex) =>
     Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
 
-/// The popover behind the dashed "Custom…" swatch: a hex field that checks what is typed and a
-/// few hues to start from. Every valid color is reported at once, so the page follows.
+/// The normalized `#RRGGBB` text of [color]; its opacity is dropped.
+String hexOfColor(Color color) =>
+    '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+/// The popover behind the dashed "Custom…" swatch: a color area with a hue strip, the hex of
+/// the color (which can also be typed or pasted) and a few hues to start from. Every color is
+/// reported at once, so the page follows.
 class CustomAccentPopover extends StatefulWidget {
-  /// Creates the popover showing [current] (`#RRGGBB`, or `null` for none) and reporting colors
-  /// to [onChanged].
+  /// Creates the popover showing [current] (`#RRGGBB`, or `null` for none, when the picker
+  /// starts from [start]) and reporting colors to [onChanged].
   const CustomAccentPopover({
     required this.current,
+    required this.start,
     required this.onChanged,
     super.key,
   });
 
   /// Width of the popover content.
   static const double width = 232;
+
+  /// Side of the square that shows the picked color next to its hex.
+  static const double previewSize = 28;
 
   /// The hues offered, with names for assistive technology and tooltips.
   static const List<RgSwatchOption<String>> hues = [
@@ -47,6 +56,9 @@ class CustomAccentPopover extends StatefulWidget {
   /// The accent now, if it is custom.
   final String? current;
 
+  /// The color the picker shows while there is no custom accent: the accent in use.
+  final Color start;
+
   /// Called with a normalized `#RRGGBB` color.
   final ValueChanged<String> onChanged;
 
@@ -55,8 +67,11 @@ class CustomAccentPopover extends StatefulWidget {
 }
 
 class _CustomAccentPopoverState extends State<CustomAccentPopover> {
+  late Color _color = widget.current == null
+      ? widget.start
+      : colorOfHex(widget.current!);
   late final TextEditingController _hex = TextEditingController(
-    text: widget.current ?? '',
+    text: hexOfColor(_color),
   );
   String? _error;
 
@@ -67,18 +82,21 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
   }
 
   void _typed(String text) {
-    if (text.trim().isEmpty) {
-      setState(() => _error = null);
-      return;
-    }
     final hex = normalizeHexColor(text);
-    setState(() => _error = hex == null ? 'Use a color like #2F6BDB' : null);
+    setState(() {
+      _error = hex == null ? 'Use a color like #2F6BDB' : null;
+      if (hex != null) _color = colorOfHex(hex);
+    });
     if (hex != null) widget.onChanged(hex);
   }
 
-  void _pick(String hex) {
+  void _picked(Color color) {
+    final hex = hexOfColor(color);
     _hex.text = hex;
-    setState(() => _error = null);
+    setState(() {
+      _color = color;
+      _error = null;
+    });
     widget.onChanged(hex);
   }
 
@@ -92,13 +110,33 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: RgSpacing.x3,
         children: [
-          RgTextField(
-            controller: _hex,
-            label: 'Hex color',
-            placeholder: '#2F6BDB',
-            errorText: _error,
-            autofocus: true,
-            onChanged: _typed,
+          RgColorPicker(color: _color, onChanged: _picked, autofocus: true),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: RgSpacing.x2,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: _color,
+                  borderRadius: RgRadii.control,
+                ),
+                child: const SizedBox.square(
+                  dimension: CustomAccentPopover.previewSize,
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  label: 'Hex color',
+                  child: RgTextField(
+                    controller: _hex,
+                    placeholder: '#2F6BDB',
+                    errorText: _error,
+                    code: true,
+                    onChanged: _typed,
+                  ),
+                ),
+              ),
+            ],
           ),
           RgSwatchPicker<String>(
             semanticLabel: 'Hues',
@@ -106,7 +144,7 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
             value: CustomAccentPopover.hues.any((hue) => hue.value == current)
                 ? current
                 : null,
-            onChanged: _pick,
+            onChanged: (hex) => _picked(colorOfHex(hex)),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../tokens/spacing.dart';
+import '../tokens/text_styles.dart';
 import 'rg_text_input.dart';
 
 /// A single-line text input with a label above and a hint or error below.
@@ -22,6 +23,7 @@ class RgTextField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.focusNode,
+    this.code = false,
     this.autofocus = false,
     super.key,
   });
@@ -65,6 +67,9 @@ class RgTextField extends StatelessWidget {
   /// Whether the field takes focus when first shown.
   final bool autofocus;
 
+  /// Whether the value is code-like, such as a hex color, and is set in the monospaced style.
+  final bool code;
+
   @override
   Widget build(BuildContext context) {
     return RgTextInput(
@@ -78,6 +83,7 @@ class RgTextField extends StatelessWidget {
       onSubmitted: onSubmitted,
       focusNode: focusNode,
       autofocus: autofocus,
+      textStyle: code ? RgTextStyles.code : RgTextStyles.body,
     );
   }
 }
