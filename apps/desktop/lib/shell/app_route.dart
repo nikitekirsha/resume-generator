@@ -8,6 +8,7 @@ import 'package:resume_generator/features/languages/controller/untranslated_revi
 import 'package:resume_generator/features/page_controls/controller/page_controls_controller.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 
 /// What the main window shows.
 @immutable
@@ -102,6 +103,7 @@ class AppRouteController extends Notifier<AppRoute> {
 
 /// Moves between the library, the editor and the import screens.
 ///
+/// The settings panel closes on the way, so the screen that was asked for is the one in front.
 /// Leaving the editor first lets the page editor finish what was typed and saves the resume,
 /// then forgets the state that belongs to it, so the next resume starts clean. It lives apart
 /// from the route so that it can read the editor's providers, which depend on the route.
@@ -142,7 +144,9 @@ class AppNavigation {
   Future<void> _go(AppRoute next) async {
     if (next == _route) return;
     await _leaveEditor();
-    if (_ref.mounted) _ref.read(appRouteProvider.notifier).show(next);
+    if (!_ref.mounted) return;
+    _ref.read(settingsPanelProvider.notifier).close();
+    _ref.read(appRouteProvider.notifier).show(next);
   }
 
   Future<void> _leaveEditor() async {

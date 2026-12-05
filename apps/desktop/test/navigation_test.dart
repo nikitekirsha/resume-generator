@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/library/view/resume_card.dart';
 import 'package:resume_generator/features/page_editing/controller/page_editing_controller.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/shell/commands/command_palette.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -107,6 +108,22 @@ void main() {
     await settle(tester);
     await settle(tester);
     expect(container.read(appRouteProvider), const LibraryRoute());
+    await closeApp(tester);
+  });
+
+  testWidgets('opening a resume closes the settings so the editor is in '
+      'front', (tester) async {
+    final container = await _pumpLibrary(tester, _core());
+    container.read(settingsPanelProvider.notifier).show(SettingsPane.agents);
+    await settle(tester);
+    expect(find.text('Connect an agent'), findsOneWidget);
+
+    await container.read(navigationProvider).openResume('r1');
+    await settle(tester);
+    await settle(tester);
+    expect(container.read(appRouteProvider), const EditorRoute('r1'));
+    expect(container.read(settingsPanelProvider).open, isFalse);
+    expect(find.text('Connect an agent'), findsNothing);
     await closeApp(tester);
   });
 
