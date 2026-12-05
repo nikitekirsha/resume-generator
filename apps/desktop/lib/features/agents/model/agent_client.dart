@@ -7,11 +7,14 @@ enum AgentClient {
   /// Anthropic's coding agent in the terminal.
   claudeCode('Claude Code'),
 
-  /// The Cursor editor.
-  cursor('Cursor'),
-
   /// The Claude desktop app.
   claudeDesktop('Claude Desktop'),
+
+  /// OpenAI's Codex: the terminal agent, the IDE extension and the app share its setup.
+  codex('Codex'),
+
+  /// The Cursor editor.
+  cursor('Cursor'),
 
   /// The OpenCode agent in the terminal.
   opencode('OpenCode'),
@@ -30,6 +33,7 @@ enum AgentClient {
   /// What to run or paste into this client to reach the app through [command].
   String setup(BridgeCommandView command) => switch (this) {
     claudeCode => 'claude mcp add $serverName -- ${command.line}',
+    codex => 'codex mcp add $serverName -- ${command.line}',
     cursor || claudeDesktop => _json({
       'mcpServers': {serverName: _entry(command)},
     }),
@@ -50,6 +54,9 @@ enum AgentClient {
     claudeCode =>
       'The command starts a small bridge that talks to this app. The app must be '
           'open for agents to edit.',
+    codex =>
+      'The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE '
+          'extension and app share. The app must be open for agents to edit.',
     cursor =>
       'Add it to ~/.cursor/mcp.json, or to .cursor/mcp.json in a project. The app '
           'must be open for agents to edit.',

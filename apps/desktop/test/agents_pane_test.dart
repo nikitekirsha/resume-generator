@@ -42,8 +42,9 @@ void main() {
           'internet.',
       'Connect an agent',
       'Claude Code',
-      'Cursor',
       'Claude Desktop',
+      'Codex',
+      'Cursor',
       'OpenCode',
       'Other (JSON)',
       'Copy',
@@ -156,6 +157,20 @@ void main() {
       await settle(tester);
       expect(find.text(entry), findsOneWidget);
       expect(find.textContaining('claude_desktop_config.json'), findsOneWidget);
+      await closeApp(tester);
+    });
+
+    testWidgets('Codex gets the command that adds the bridge to its config', (
+      tester,
+    ) async {
+      await _open(tester);
+      await tester.tap(find.text('Codex'));
+      await settle(tester);
+      expect(
+        find.text('codex mcp add resume-generator -- "$_program" mcp'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('~/.codex/config.toml'), findsOneWidget);
       await closeApp(tester);
     });
 
