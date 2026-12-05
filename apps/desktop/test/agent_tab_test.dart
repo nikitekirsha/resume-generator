@@ -222,9 +222,9 @@ void main() {
     });
   });
 
-  testWidgets('Connect an agent… opens Settings → Agents', (tester) async {
+  testWidgets('Connect an agent... opens Settings → Agents', (tester) async {
     final (container, _) = await _open(tester);
-    await tester.tap(find.text('Connect an agent…'));
+    await tester.tap(find.text('Connect an agent...'));
     await settle(tester);
     final panel = container.read(settingsPanelProvider);
     expect(panel.open, isTrue);

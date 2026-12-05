@@ -74,7 +74,7 @@ class DoubtView {
   /// What kind it is.
   final DoubtKindView kind;
 
-  /// The question: "Clinic Labs: end date reads “02/21”".
+  /// The question: "Clinic Labs: end date reads "02/21"".
   final String message;
 
   /// What the importer did or proposes.

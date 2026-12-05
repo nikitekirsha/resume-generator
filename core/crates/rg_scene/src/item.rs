@@ -192,7 +192,7 @@ pub struct EllipseItem {
 pub struct LinkItem {
     /// The area.
     pub rect: Rect,
-    /// The target (`https://…`, `mailto:…`, `tel:…`).
+    /// The target (`https://...`, `mailto:...`, `tel:...`).
     pub url: String,
 }
 

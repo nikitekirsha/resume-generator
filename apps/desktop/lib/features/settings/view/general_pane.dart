@@ -156,7 +156,7 @@ class PhoneRegionSelect extends ConsumerWidget {
       label: 'Phone region',
       width: width,
       value: value,
-      // A select that fills its row has room for the whole "…, from your system".
+      // A select that fills its row has room for the whole "..., from your system".
       options: width != null
           ? options
           : [

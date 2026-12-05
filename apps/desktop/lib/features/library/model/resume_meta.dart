@@ -44,7 +44,7 @@ String editedWhen(DateTime modified, DateTime now) {
 /// The line under a card's title: "3 versions · Edited today", "2 versions · 12 Nov", "Imported from PDF · needs
 /// review" for a pending import, "Can't be opened" for a damaged file.
 String resumeMeta(LibraryEntry entry, DateTime now) {
-  if (entry.damaged) return 'Can’t be opened';
+  if (entry.damaged) return "Can't be opened";
   if (entry.pendingImport) {
     final source = entry.source;
     return source == null

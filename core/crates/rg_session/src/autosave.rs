@@ -13,7 +13,7 @@ use crate::time::millis_between;
 pub const IDLE_DELAY_MS: i64 = 300;
 /// A save starts when the oldest unsaved change is this old, whatever the user is doing.
 pub const MAX_DELAY_MS: i64 = 1000;
-/// "Saving…" is shown only when a save has been running for this long.
+/// "Saving..." is shown only when a save has been running for this long.
 pub const SAVING_SHOWN_AFTER_MS: i64 = 400;
 
 /// A summary of the copy that someone else wrote to the file.
@@ -35,7 +35,7 @@ pub enum SaveStatus {
     /// "Saved on this Mac". Also the state while a change waits for its save: the write follows
     /// within a second.
     Saved,
-    /// "Saving…": a save has been running for 400 ms.
+    /// "Saving...": a save has been running for 400 ms.
     Saving,
     /// "Unsaved changes": a field holds a value that cannot be stored yet.
     Unsaved,

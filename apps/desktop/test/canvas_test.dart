@@ -55,7 +55,7 @@ void main() {
       expect(find.text('This version has no sections yet'), findsOneWidget);
       expect(find.text('Add a section'), findsOneWidget);
 
-      await tester.tap(find.text('Include sections…'));
+      await tester.tap(find.text('Include sections...'));
       await settle(tester);
 
       expect(container.read(editorUiProvider).tab, InspectorTab.content);
@@ -76,7 +76,7 @@ void main() {
       final page = find.bySemanticsLabel(RegExp('^Page 1')).first;
       final message = find.text('This version has no sections yet');
       expect(message, findsOneWidget);
-      expect(find.text('Include sections…'), findsOneWidget);
+      expect(find.text('Include sections...'), findsOneWidget);
       // The header, drawn by the core, ends at 50 points; the message is below it.
       const headerBottom = 50 * 4 / 3;
       expect(

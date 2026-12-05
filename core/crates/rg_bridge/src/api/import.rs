@@ -231,7 +231,7 @@ pub struct DoubtView {
     pub id: u32,
     /// What kind it is.
     pub kind: DoubtKindView,
-    /// The question: "Clinic Labs: end date reads “02/21”".
+    /// The question: "Clinic Labs: end date reads "02/21"".
     pub message: String,
     /// What the importer did or proposes.
     pub detail: String,
@@ -537,7 +537,7 @@ impl Library {
                 DateInput::Date(date) => Some(date),
                 DateInput::Present => {
                     return Err(BridgeError::invalid_argument(
-                        "a job cannot start “now”; type the month and year".to_owned(),
+                        "a job cannot start \"now\"; type the month and year".to_owned(),
                     ));
                 }
             },

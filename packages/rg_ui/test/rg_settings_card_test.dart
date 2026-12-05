@@ -84,7 +84,7 @@ void main() {
         child: RgSettingsActionRow(
           children: [
             RgButton(label: 'Back up now', onPressed: () {}),
-            RgButton(label: 'Restore from backup…', onPressed: () {}),
+            RgButton(label: 'Restore from backup...', onPressed: () {}),
           ],
         ),
       ),

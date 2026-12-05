@@ -148,7 +148,7 @@ class _SectionSettingsPopoverState
             ),
           const RgDivider(),
           RgMenuItem(
-            label: 'Hide in “${controls.versionName}”',
+            label: 'Hide in "${controls.versionName}"',
             icon: RgIcons.eyeOff,
             onPressed: () {
               final block = controls.blockOf(widget.section);
@@ -158,7 +158,7 @@ class _SectionSettingsPopoverState
           ),
           Builder(
             builder: (context) => RgMenuItem(
-              label: 'Delete this section…',
+              label: 'Delete this section...',
               icon: RgIcons.trash,
               kind: RgMenuItemKind.danger,
               onPressed: () {

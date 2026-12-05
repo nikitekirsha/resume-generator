@@ -116,7 +116,7 @@ void main() {
       await tester.enterText(find.byType(EditableText), 'py');
       await settle(tester);
       expect(find.text('Python'), findsOneWidget);
-      expect(find.text('Add “py” as new'), findsOneWidget);
+      expect(find.text('Add "py" as new'), findsOneWidget);
       await closeApp(tester);
     });
 
@@ -130,7 +130,7 @@ void main() {
       await settle(tester);
       expect(find.text('Python'), findsNothing);
       expect(find.text('PyTorch'), findsNothing);
-      expect(find.text('Add “py” as new'), findsOneWidget);
+      expect(find.text('Add "py" as new'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settle(tester);
       expect(session.calls, contains('addTag group01 py null'));

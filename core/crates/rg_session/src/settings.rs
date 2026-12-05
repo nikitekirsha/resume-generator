@@ -488,10 +488,7 @@ mod tests {
         assert!(settings.editing.suggest_values);
         assert!(settings.editing.format_phone_numbers);
         assert!(settings.editing.show_bullet_hints);
-        assert_eq!(
-            settings.export.file_name_template,
-            "{name} \u{2013} {version}.pdf"
-        );
+        assert_eq!(settings.export.file_name_template, "{name} - {version}.pdf");
         assert!(settings.export.embed_structured_data && settings.export.clickable_links);
         assert_eq!(settings.export.pdf_folder, None);
         assert!(!settings.import.keep_original);
@@ -645,7 +642,7 @@ mod tests {
         );
         assert_eq!(
             expand(&Settings::default().export.file_name_template, &values),
-            "Alex Morgan \u{2013} Senior.pdf"
+            "Alex Morgan - Senior.pdf"
         );
     }
 

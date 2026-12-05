@@ -59,22 +59,20 @@ Future<void> _review(WidgetTester tester, ProviderContainer container) async {
 }
 
 void main() {
-  testWidgets('Import… opens the drop screen with its two ways in', (
+  testWidgets('Import... opens the drop screen with its two ways in', (
     tester,
   ) async {
     final (container, _) = await _pumpLibrary(tester);
-    await tester.tap(find.text('Import…'));
+    await tester.tap(find.text('Import...'));
     await settle(tester);
     expect(container.read(appRouteProvider), const ImportRoute());
     expect(find.text('Import'), findsOneWidget);
     expect(find.text('Drop your resume here'), findsOneWidget);
     expect(
-      find.text(
-        'PDF, DOCX, plain text, or the ZIP from LinkedIn’s “Get a copy of your data”',
-      ),
+      find.text('PDF, DOCX, plain text or a LinkedIn data export (ZIP)'),
       findsOneWidget,
     );
-    expect(find.text('Choose file…'), findsOneWidget);
+    expect(find.text('Choose file...'), findsOneWidget);
     expect(find.text('Paste text'), findsOneWidget);
     expect(
       find.text('Files are read on this Mac. Nothing is uploaded.'),
@@ -83,7 +81,7 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('Choose file… reads the chosen file and shows the review', (
+  testWidgets('Choose file... reads the chosen file and shows the review', (
     tester,
   ) async {
     final (container, core) = await _pumpLibrary(
@@ -92,7 +90,7 @@ void main() {
     );
     await tester.tap(find.text('Import a file'));
     await settle(tester);
-    await tester.tap(find.text('Choose file…'));
+    await tester.tap(find.text('Choose file...'));
     await settle(tester);
     expect(container.read(importFlowProvider), isA<ImportReviewStage>());
     expect(find.text('Import · alex-morgan-cv.pdf'), findsOneWidget);
@@ -106,7 +104,7 @@ void main() {
     await _pumpLibrary(tester);
     await tester.tap(find.text('Import a file'));
     await settle(tester);
-    await tester.tap(find.text('Choose file…'));
+    await tester.tap(find.text('Choose file...'));
     await settle(tester);
     expect(find.text('Drop your resume here'), findsOneWidget);
     await closeApp(tester);
@@ -125,7 +123,7 @@ void main() {
     expect(find.text('Import from LinkedIn'), findsOneWidget);
     expect(find.text('Drop the ZIP here'), findsOneWidget);
     expect(find.textContaining('LinkedIn emails a link'), findsOneWidget);
-    await tester.tap(find.text('Choose a file…'));
+    await tester.tap(find.text('Choose a file...'));
     await settle(tester);
     expect(
       core.library.pending.values.single.name,
@@ -236,7 +234,7 @@ void main() {
     expect(find.text('OK'), findsNWidgets(4));
     expect(find.text('Check'), findsNWidgets(2));
     expect(
-      find.text('3 jobs · Clinic Labs: end date reads “02/21”'),
+      find.text('3 jobs · Clinic Labs: end date reads "02/21"'),
       findsOneWidget,
     );
     expect(find.text('14 skills in one line. Group them?'), findsOneWidget);
@@ -267,7 +265,7 @@ void main() {
     );
     await tester.tap(find.text('Confirm'));
     await settle(tester);
-    expect(find.text('“soon” is not a date'), findsOneWidget);
+    expect(find.text('"soon" is not a date'), findsOneWidget);
     expect(find.text('Check'), findsNWidgets(2));
 
     await tester.enterText(
@@ -297,7 +295,7 @@ void main() {
     await _review(tester, container);
     final cloud = find.widgetWithText(
       RgTag,
-      'Cloud: AWS, GCP, Terraform, Docker, …',
+      'Cloud: AWS, GCP, Terraform, Docker, ...',
     );
     expect(cloud, findsOneWidget);
     await tester.tap(
@@ -385,14 +383,14 @@ void main() {
     expect(find.text('Import · scan.pdf'), findsOneWidget);
     expect(find.text('This PDF has no text to read'), findsOneWidget);
     expect(find.textContaining('every page is a picture.'), findsOneWidget);
-    expect(find.text('Choose another file…'), findsOneWidget);
+    expect(find.text('Choose another file...'), findsOneWidget);
     await tester.tap(find.text('Paste the text instead'));
     await settle(tester);
     expect(find.text('Paste the text of your resume'), findsOneWidget);
     await closeApp(tester);
   });
 
-  testWidgets('another kind of failure shows the core\'s reason', (
+  testWidgets("another kind of failure shows the core's reason", (
     tester,
   ) async {
     final core = FakeResumeCore();
@@ -405,7 +403,7 @@ void main() {
         .read(importFlowProvider.notifier)
         .readFile('/home/resume.png');
     await settle(tester);
-    expect(find.text('This file can’t be read'), findsOneWidget);
+    expect(find.text("This file can't be read"), findsOneWidget);
     expect(
       find.text('Resume.png: this kind of file cannot be imported.'),
       findsOneWidget,
@@ -430,7 +428,7 @@ void main() {
     tester,
   ) async {
     final (container, _) = await _pumpLibrary(tester);
-    await tester.tap(find.text('Import…'));
+    await tester.tap(find.text('Import...'));
     await settle(tester);
     await tester.tap(find.bySemanticsLabel('Back to the library'));
     await settle(tester);

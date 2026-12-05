@@ -66,9 +66,9 @@ String reviewOutcomeText({required int accepted, required int rejected}) {
   return text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
 }
 
-/// "Claude Code proposed 6 changes to “Senior”".
+/// "Claude Code proposed 6 changes to "Senior"".
 String proposalBannerText(ProposalView proposal) {
   final count = proposal.changes.length;
   final noun = count == 1 ? 'change' : 'changes';
-  return '${proposal.agent} proposed $count $noun to “${proposal.versionName}”';
+  return '${proposal.agent} proposed $count $noun to "${proposal.versionName}"';
 }

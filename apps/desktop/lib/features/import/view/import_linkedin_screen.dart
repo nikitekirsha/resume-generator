@@ -15,8 +15,8 @@ class ImportLinkedInScreen extends ConsumerWidget {
   static const double _numberSize = 24;
 
   static const List<String> _steps = [
-    'On linkedin.com open Settings & Privacy, then Data privacy, then “Get a copy of your data”.',
-    'Choose “Want something in particular?” and tick Profile, Positions, Education and Skills. Request the archive.',
+    'On linkedin.com open Settings & Privacy, then Data privacy, then "Get a copy of your data".',
+    'Choose "Want something in particular?" and tick Profile, Positions, Education and Skills. Request the archive.',
     'LinkedIn emails a link within minutes. Download the ZIP and drop it on the right.',
   ];
 
@@ -86,13 +86,13 @@ class ImportLinkedInScreen extends ConsumerWidget {
               radius: RgRadii.dialogValue + 2,
               child: DropZoneContent(
                 title: 'Drop the ZIP here',
-                hint: 'Basic_LinkedInDataExport_….zip',
+                hint: 'Basic_LinkedInDataExport_....zip',
                 hintStyle: RgTextStyles.code,
                 iconSize: 16,
                 titleStyle: RgTextStyles.dialogTitle,
                 actions: [
                   RgButton(
-                    label: 'Choose a file…',
+                    label: 'Choose a file...',
                     icon: RgIcons.folder,
                     onPressed: flow.chooseFile,
                   ),

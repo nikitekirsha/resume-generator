@@ -108,7 +108,7 @@ fn report(
             Finding::new(
                 Rule::InconsistentDateFormats,
                 "Dates mix months and years only",
-                "Pick one format for a section, for example “Mar 2021”.",
+                "Pick one format for a section, for example \"Mar 2021\".",
             )
             .with_targets(mixed),
         );
@@ -132,7 +132,7 @@ fn report(
 fn report_overlaps_and_future(overlaps: &[Overlap], future: Vec<Target>, out: &mut Findings) {
     if !overlaps.is_empty() {
         let title = match overlaps {
-            [(a, b)] => format!("“{}” and “{}” overlap", a.1, b.1),
+            [(a, b)] => format!("\"{}\" and \"{}\" overlap", a.1, b.1),
             pairs => format!("{} pairs of jobs overlap", pairs.len()),
         };
         let targets = overlaps
@@ -160,7 +160,7 @@ fn report_overlaps_and_future(overlaps: &[Overlap], future: Vec<Target>, out: &m
                         "entries have dates that"
                     )
                 ),
-                "Use “Present” for a job that has not ended.",
+                "Use \"Present\" for a job that has not ended.",
             )
             .with_targets(future),
         );

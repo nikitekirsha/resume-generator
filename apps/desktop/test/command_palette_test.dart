@@ -231,7 +231,7 @@ void main() {
 
       await _type(tester, 'qzqz');
 
-      expect(find.text('Nothing matches “qzqz”'), findsOneWidget);
+      expect(find.text('Nothing matches "qzqz"'), findsOneWidget);
 
       await closeApp(tester);
     });

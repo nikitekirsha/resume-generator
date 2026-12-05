@@ -43,7 +43,7 @@ void main() {
       'The address is always printed as text too.',
       'Save PDFs to',
       '/data/exports',
-      'Change…',
+      'Change...',
       'Import',
       'Keep the original file',
       'Stores a copy of the imported PDF or ZIP with the resume.',
@@ -67,7 +67,7 @@ void main() {
     );
     expect(
       tester.widget<EditableText>(field).controller.text,
-      '{name} – {version}.pdf',
+      '{name} - {version}.pdf',
     );
     await tester.enterText(field, '{name} {language}.pdf');
     await settle(tester);
@@ -108,7 +108,7 @@ void main() {
       'the default', (tester) async {
     final picker = FakeSettingsPicker()..folder = '/Users/ada/Resumes';
     final container = await _pump(tester, FakeResumeCore(), picker);
-    await tester.tap(find.text('Change…'));
+    await tester.tap(find.text('Change...'));
     await settle(tester);
     expect(picker.openedAt, ['/data/exports']);
     expect(settingsOf(container).export_.pdfFolder, '/Users/ada/Resumes');

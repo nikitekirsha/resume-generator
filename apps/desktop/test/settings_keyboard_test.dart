@@ -66,8 +66,8 @@ void main() {
       expect(find.text('Reset all'), findsOneWidget);
       expect(find.text('Command palette'), findsOneWidget);
       expect(find.text('Export PDF'), findsOneWidget);
-      expect(find.text('New version…'), findsOneWidget);
-      expect(find.text('Settings…'), findsOneWidget);
+      expect(find.text('New version...'), findsOneWidget);
+      expect(find.text('Settings...'), findsOneWidget);
       expect(find.text('Go to section 1'), findsOneWidget);
       await closeApp(tester);
     });
@@ -81,7 +81,7 @@ void main() {
       expect(find.text('Export PDF'), findsNothing);
       await tester.enterText(_searchField, 'qqq');
       await settle(tester);
-      expect(find.text('No command matches “qqq”.'), findsOneWidget);
+      expect(find.text('No command matches "qqq".'), findsOneWidget);
       await closeApp(tester);
     });
 
@@ -101,13 +101,13 @@ void main() {
     testWidgets('Change waits for the keys, then stores them', (tester) async {
       final core = FakeResumeCore();
       final container = await _pump(tester, core);
-      await tester.tap(_change('New version…'));
+      await tester.tap(_change('New version...'));
       await settle(tester);
-      expect(find.text('Press the new shortcut…'), findsOneWidget);
+      expect(find.text('Press the new shortcut...'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
 
       await _type(tester, LogicalKeyboardKey.keyJ, shift: true);
-      expect(find.text('Press the new shortcut…'), findsNothing);
+      expect(find.text('Press the new shortcut...'), findsNothing);
       expect(settingsOf(container).keyboardOverrides, {
         'new-version': 'cmd+shift+j',
       });
@@ -123,13 +123,13 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Cancel'));
       await settle(tester);
-      expect(find.text('Press the new shortcut…'), findsNothing);
+      expect(find.text('Press the new shortcut...'), findsNothing);
 
       await tester.tap(_change('Export PDF'));
       await settle(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await settle(tester);
-      expect(find.text('Press the new shortcut…'), findsNothing);
+      expect(find.text('Press the new shortcut...'), findsNothing);
       expect(
         find.byType(SettingsPanel),
         findsOneWidget,
@@ -144,7 +144,7 @@ void main() {
       await tester.tap(_change('Export PDF'));
       await settle(tester);
       await _type(tester, LogicalKeyboardKey.keyJ, meta: false);
-      expect(find.text('Press the new shortcut…'), findsOneWidget);
+      expect(find.text('Press the new shortcut...'), findsOneWidget);
       expect(settingsOf(container).keyboardOverrides, isEmpty);
       await closeApp(tester);
     });

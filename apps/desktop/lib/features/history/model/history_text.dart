@@ -84,12 +84,12 @@ abstract final class HistoryText {
   static String clock(DateTime time) =>
       '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
-  /// How the restore question names a state: “Saved · today 12:10”.
+  /// How the restore question names a state: "Saved · today 12:10".
   static String quoted(SnapshotView state, DateTime now) {
     final time = timeOf(state);
     final day = dayLabel(time, now);
     final when = day == 'Today' || day == 'Yesterday' ? day.toLowerCase() : day;
-    return '“${title(state)} · $when ${clock(time)}”';
+    return '"${title(state)} · $when ${clock(time)}"';
   }
 
   /// "Differs from now: 2 bullets, 1 skill"; "Same as now" when nothing differs.

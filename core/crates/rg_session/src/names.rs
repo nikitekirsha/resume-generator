@@ -2,8 +2,8 @@
 
 use std::collections::HashSet;
 
-/// The default template: "{name} – {version}.pdf".
-pub const DEFAULT_FILE_NAME_TEMPLATE: &str = "{name} \u{2013} {version}.pdf";
+/// The default template: "{name} - {version}.pdf".
+pub const DEFAULT_FILE_NAME_TEMPLATE: &str = "{name} - {version}.pdf";
 
 /// The longest file name produced, in characters, extension included.
 const MAX_NAME_CHARS: usize = 150;
@@ -124,7 +124,7 @@ mod tests {
     fn the_default_template_names_the_person_and_the_version() {
         assert_eq!(
             expand(DEFAULT_FILE_NAME_TEMPLATE, &values()),
-            "Alex Morgan \u{2013} Platform \u{b7} Stripe.pdf"
+            "Alex Morgan - Platform \u{b7} Stripe.pdf"
         );
     }
 

@@ -172,7 +172,7 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
             ),
           ),
           Text(
-            'Earlier states of “$name”. Kept for 90 days.',
+            'Earlier states of "$name". Kept for 90 days.',
             style: RgTextStyles.hint.copyWith(color: RgColors.textTertiary),
           ),
           const SizedBox(height: RgSpacing.x2),

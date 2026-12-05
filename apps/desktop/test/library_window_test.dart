@@ -122,7 +122,7 @@ void main() {
 
     await tester.enterText(find.byType(EditableText), 'zzz');
     await settle(tester);
-    expect(find.text('Nothing matches “zzz”'), findsOneWidget);
+    expect(find.text('Nothing matches "zzz"'), findsOneWidget);
     expect(
       find.text(
         'Search looks at resume names, version names, job titles and employers.',
@@ -200,7 +200,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await settle(tester);
-    expect(find.text('Delete “Data engineer”?'), findsOneWidget);
+    expect(find.text('Delete "Data engineer"?'), findsOneWidget);
     expect(
       find.text(
         'The resume and its 3 versions are moved to the Trash and can be put '
@@ -237,9 +237,9 @@ void main() {
     await settle(tester);
     for (final label in [
       'Open',
-      'Rename…',
+      'Rename...',
       'Duplicate',
-      'Export PDF…',
+      'Export PDF...',
       'Download JSON copy',
       revealLabel,
       'Archive',
@@ -285,7 +285,7 @@ void main() {
     await mouse.up();
     await settle(tester);
 
-    await tester.tap(find.text('Rename…'));
+    await tester.tap(find.text('Rename...'));
     await settle(tester);
     expect(find.text('Rename resume'), findsOneWidget);
     await tester.enterText(
@@ -315,7 +315,7 @@ void main() {
     }
 
     await openMenu('Data engineer');
-    await tester.tap(find.text('Export PDF…'));
+    await tester.tap(find.text('Export PDF...'));
     await settle(tester);
     expect(core.library.calls, contains('exportPdf r1'));
     expect(find.text('Downloaded: Alex Morgan.pdf'), findsOneWidget);
@@ -406,7 +406,7 @@ void main() {
       ],
     );
     expect(find.text('broken.json'), findsOneWidget);
-    final meta = find.text('Can’t be opened');
+    final meta = find.text("Can't be opened");
     expect(meta, findsOneWidget);
     expect(tester.widget<Text>(meta).style?.color, RgColors.statusDanger);
     await tester.tap(find.text('broken.json'));
@@ -494,7 +494,7 @@ void main() {
       (widget) => widget is RgTooltip && widget.message == message,
     );
     expect(
-      tooltip('Open “Data engineer”. Double-click or press Return'),
+      tooltip('Open "Data engineer". Double-click or press Return'),
       findsOneWidget,
     );
     expect(tooltip('Main, Version 1, Version 2'), findsOneWidget);

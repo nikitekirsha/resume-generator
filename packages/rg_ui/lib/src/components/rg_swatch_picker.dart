@@ -10,7 +10,7 @@ import 'rg_swatch_option.dart';
 import 'rg_tooltip.dart';
 
 /// A row of round color swatches with one selected, and an optional dashed
-/// "Custom…" swatch at the end.
+/// "Custom..." swatch at the end.
 ///
 /// The selected swatch has a 1.5 px `text/primary` ring around it. Every
 /// swatch is named by a tooltip and by assistive technology. Left and Right

@@ -147,11 +147,11 @@ void main() {
       );
       expect(
         proposalBannerText(proposal(1)),
-        'Cursor proposed 1 change to “Senior”',
+        'Cursor proposed 1 change to "Senior"',
       );
       expect(
         proposalBannerText(proposal(6)),
-        'Cursor proposed 6 changes to “Senior”',
+        'Cursor proposed 6 changes to "Senior"',
       );
     });
   });

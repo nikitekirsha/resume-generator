@@ -68,7 +68,7 @@ void main() {
         archived: false,
         pendingImport: false,
       );
-      expect(resumeMeta(damaged, now), 'Can’t be opened');
+      expect(resumeMeta(damaged, now), "Can't be opened");
     });
 
     test('lists the version names for the tooltip', () {
@@ -107,7 +107,7 @@ void main() {
         label: 'Data',
         skills: ['Spark', 'Flink', 'Kafka', 'dbt', 'Airflow'],
       );
-      expect(groupTag(group), 'Data: Spark, Flink, Kafka, dbt, …');
+      expect(groupTag(group), 'Data: Spark, Flink, Kafka, dbt, ...');
     });
 
     test('says how many unmatched lines are kept', () {

@@ -786,7 +786,7 @@ fn jobs_that_overlap_by_more_than_three_months_are_a_hint() {
     let finding = hint(&report, Rule::OverlappingDates).unwrap();
     assert_eq!(
         finding.title,
-        "“Northwind Logistics” and “Clinic Labs” overlap"
+        "\"Northwind Logistics\" and \"Clinic Labs\" overlap"
     );
     assert_eq!(finding.targets.len(), 2);
 }

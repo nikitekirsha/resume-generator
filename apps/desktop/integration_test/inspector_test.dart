@@ -105,7 +105,7 @@ void main() {
       // Section headings as chips lay the page out again.
       await tester.tap(inInspector(find.text('Design')));
       await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.text('Customize…'));
+      await tester.tap(find.text('Customize...'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Standard · customizing'), findsOneWidget);
       final revision = editor().revision;

@@ -117,7 +117,7 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
               ),
               if (command != null && !command.exists)
                 Text(
-                  'The bridge program is not built yet: run “cargo build -p rg_mcp” '
+                  'The bridge program is not built yet: run "cargo build -p rg_mcp" '
                   'in the repository.',
                   style: RgTextStyles.small.copyWith(
                     color: RgColors.statusWarning,

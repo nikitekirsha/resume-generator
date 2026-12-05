@@ -54,7 +54,7 @@ class _Failure extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(RgSpacing.x4),
       child: Text(
-        'This resume can’t be read: ${cause is BridgeError ? cause.message : cause}',
+        "This resume can't be read: ${cause is BridgeError ? cause.message : cause}",
         style: RgTextStyles.smallParagraph.copyWith(
           color: RgColors.statusDanger,
         ),

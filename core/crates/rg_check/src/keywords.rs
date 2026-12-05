@@ -30,7 +30,7 @@ pub struct KeywordHit {
     /// How many times the job post mentions it; the more, the more it weighs.
     pub mentions: usize,
     /// Where the resume has it: for a keyword in the version, the places the version shows; for
-    /// one elsewhere, the places that are hidden in the version ("Spark · in “Brightpath”");
+    /// one elsewhere, the places that are hidden in the version ("Spark · in "Brightpath"");
     /// empty for a keyword the resume lacks.
     pub places: Vec<Place>,
     /// For a keyword elsewhere: the nodes whose texts carry it and are hidden (a bullet, an

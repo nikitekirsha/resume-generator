@@ -300,7 +300,7 @@ class _CommandPaletteState extends State<CommandPalette> {
                       ? Padding(
                           padding: const EdgeInsets.all(RgSpacing.x4),
                           child: Text(
-                            'Nothing matches “${_query.text.trim()}”',
+                            'Nothing matches "${_query.text.trim()}"',
                             style: RgTextStyles.body.copyWith(
                               color: RgColors.textTertiary,
                             ),

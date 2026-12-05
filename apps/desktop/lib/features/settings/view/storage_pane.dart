@@ -126,7 +126,7 @@ class StoragePane extends ConsumerWidget {
                   onPressed: () => _backUp(context, ref),
                 ),
                 RgButton(
-                  label: 'Restore from backup…',
+                  label: 'Restore from backup...',
                   icon: RgIcons.history,
                   onPressed: () => _restore(context, ref),
                 ),
@@ -163,7 +163,7 @@ class StoragePane extends ConsumerWidget {
                 ),
               ),
               RgButton(
-                label: 'Clear history…',
+                label: 'Clear history...',
                 kind: RgButtonKind.danger,
                 onPressed: () => _clearHistory(context, ref),
               ),
@@ -183,7 +183,7 @@ class StoragePane extends ConsumerWidget {
     if (target == null || target == current || !context.mounted) return;
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Move your resumes to “${displayPath(target)}”?',
+      title: 'Move your resumes to "${displayPath(target)}"?',
       message:
           'Your resumes, photos and version history are copied to the new folder and '
           'checked. Then the old copies are removed and Resume Generator opens from the '
@@ -210,7 +210,7 @@ class StoragePane extends ConsumerWidget {
         context,
         title: 'Open the library in that folder?',
         message:
-            '“${displayPath(target)}” already holds a library with '
+            '"${displayPath(target)}" already holds a library with '
             '${outcome.resumesInTarget} ${outcome.resumesInTarget == 1 ? 'resume' : 'resumes'}. '
             'Nothing was copied. Open that library instead? Your current resumes stay where '
             'they are.',
@@ -323,7 +323,7 @@ class _PathBox extends StatelessWidget {
               ),
             ),
             RgButton(label: 'Reveal', onPressed: onReveal),
-            RgButton(label: 'Change…', onPressed: onChange),
+            RgButton(label: 'Change...', onPressed: onChange),
           ],
         ),
       ),

@@ -141,10 +141,7 @@ fn an_end_date_written_02_21_gives_an_ambiguous_date_doubt_that_suggests_februar
         .doubts()
         .find(|d| d.kind == DoubtKind::AmbiguousDate)
         .expect("an ambiguous date");
-    assert_eq!(
-        doubt.message,
-        "Clinic Labs: end date reads \u{201c}02/21\u{201d}"
-    );
+    assert_eq!(doubt.message, "Clinic Labs: end date reads \"02/21\"");
     assert_eq!(
         doubt.detail,
         "Looks like June 2018 \u{2013} February 2021. Confirm or edit."

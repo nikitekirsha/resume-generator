@@ -91,7 +91,7 @@ List<InterfaceTourStep> interfaceTourSteps({
   ),
   const InterfaceTourStep(
     target: TourTarget.export,
-    title: 'Export when you’re ready',
+    title: "Export when you're ready",
     message:
         'The PDF matches the page exactly. Only real errors, like a missing '
         'name, stop the export.',

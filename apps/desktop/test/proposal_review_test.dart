@@ -96,7 +96,7 @@ void main() {
         'offers Reject all, Next change and Accept all', (tester) async {
       await _open(tester);
       expect(
-        find.text('Claude Code proposed 6 changes to “Senior”'),
+        find.text('Claude Code proposed 6 changes to "Senior"'),
         findsOneWidget,
       );
       for (final label in ['Reject all', 'Next change', 'Accept all']) {
@@ -306,7 +306,7 @@ void main() {
       expect(find.text('Drop the long first bullet'), findsOneWidget);
       expect(_tints(tester), hasLength(1));
       expect(_tints(tester).single.$1, _removed);
-      expect(find.text('Claude Code proposed 6 changes to “Senior”'), findsOne);
+      expect(find.text('Claude Code proposed 6 changes to "Senior"'), findsOne);
       await closeApp(tester);
     });
 
@@ -440,7 +440,7 @@ void main() {
       );
       await settle(tester);
 
-      expect(find.text('Claude Code proposed 6 changes to “Senior”'), findsOne);
+      expect(find.text('Claude Code proposed 6 changes to "Senior"'), findsOne);
       expect(find.byType(PageEditingSurface), findsNothing);
       await closeApp(tester);
     });
@@ -461,7 +461,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Claude Code proposed 2 changes to “Senior”'), findsOne);
+      expect(find.text('Claude Code proposed 2 changes to "Senior"'), findsOne);
       await closeApp(tester);
     });
 
@@ -510,7 +510,7 @@ void main() {
       await settle(tester);
 
       expect(
-        find.text('Claude Code proposed changes to “Data engineer”'),
+        find.text('Claude Code proposed changes to "Data engineer"'),
         findsOneWidget,
       );
       expect(container.read(appRouteProvider), const LibraryRoute());
@@ -523,7 +523,7 @@ void main() {
         const EditorRoute('resume000001'),
       );
       expect(
-        find.text('Claude Code proposed 6 changes to “Senior”'),
+        find.text('Claude Code proposed 6 changes to "Senior"'),
         findsOneWidget,
       );
       await closeApp(tester);
@@ -620,7 +620,7 @@ void main() {
 
       expect(
         find.text(
-          'Claude Code added “Pasted resume” to the library for review',
+          'Claude Code added "Pasted resume" to the library for review',
         ),
         findsOneWidget,
       );

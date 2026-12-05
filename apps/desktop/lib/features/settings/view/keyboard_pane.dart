@@ -10,7 +10,7 @@ import 'package:rg_ui/rg_ui.dart';
 import 'settings_pane_scaffold.dart';
 
 /// The Keyboard pane: every command that has a shortcut, searchable. "Change" waits for the new
-/// keys; a shortcut another command already has is refused with "Also used by …" until that
+/// keys; a shortcut another command already has is refused with "Also used by ..." until that
 /// command is changed; "Reset all" goes back to the shipped shortcuts.
 class KeyboardPane extends ConsumerStatefulWidget {
   /// Creates the pane.
@@ -107,7 +107,7 @@ class _KeyboardPaneState extends ConsumerState<KeyboardPane> {
                   Padding(
                     padding: const EdgeInsets.all(RgSpacing.x4),
                     child: Text(
-                      'No command matches “${_search.text.trim()}”.',
+                      'No command matches "${_search.text.trim()}".',
                       style: RgTextStyles.body.copyWith(
                         color: RgColors.textSecondary,
                       ),
@@ -199,7 +199,7 @@ class _ShortcutRow extends StatelessWidget {
               children: [
                 title,
                 Text(
-                  'Press the new shortcut…',
+                  'Press the new shortcut...',
                   style: RgTextStyles.hint.copyWith(color: RgColors.textAccent),
                 ),
                 RgButton(

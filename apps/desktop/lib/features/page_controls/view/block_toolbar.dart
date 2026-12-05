@@ -26,7 +26,7 @@ class BlockToolbar extends StatelessWidget {
   /// The entry or the section.
   final PageBlock block;
 
-  /// The open version, for "Hide in “Senior” only".
+  /// The open version, for "Hide in "Senior" only".
   final String versionName;
 
   /// Moves the block up.
@@ -97,7 +97,7 @@ class BlockToolbar extends StatelessWidget {
             option: true,
           ),
         ),
-        button(RgIcons.eyeOff, 'Hide in “$versionName” only', onHide),
+        button(RgIcons.eyeOff, 'Hide in "$versionName" only', onHide),
         button(
           RgIcons.sliders,
           'Section settings',

@@ -240,7 +240,7 @@ class _Loading extends StatelessWidget {
       color: RgColors.bgWindow,
       child: Center(
         child: Text(
-          error ?? 'Opening the library…',
+          error ?? 'Opening the library...',
           style: RgTextStyles.body.copyWith(color: RgColors.textSecondary),
         ),
       ),

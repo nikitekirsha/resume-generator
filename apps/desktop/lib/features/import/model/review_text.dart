@@ -32,7 +32,7 @@ String rowLabel(ReviewRowView row) => switch (row.kind) {
 /// after [shown] skills with an ellipsis.
 String groupTag(SkillGroupingView group, {int shown = 4}) {
   final skills = group.skills.take(shown).join(', ');
-  final more = group.skills.length > shown ? ', …' : '';
+  final more = group.skills.length > shown ? ', ...' : '';
   return group.label.isEmpty ? '$skills$more' : '${group.label}: $skills$more';
 }
 

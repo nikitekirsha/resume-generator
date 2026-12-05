@@ -36,7 +36,7 @@ RgBadgeKind _badgeKind(WidgetTester tester) =>
 void main() {
   const states = {
     SaveState.saved: ('Saved on this Mac', RgColors.statusSuccess),
-    SaveState.saving: ('Saving…', RgColors.accentDefault),
+    SaveState.saving: ('Saving...', RgColors.accentDefault),
     SaveState.unsaved: ('Unsaved changes', RgColors.statusWarning),
     SaveState.couldNotSave: ('Could not save', RgColors.statusDanger),
     SaveState.changedElsewhere: (

@@ -28,7 +28,7 @@ void main() {
     children: [
       const RgBadge(label: 'Own text', kind: RgBadgeKind.accent),
       Text(
-        'Rewritten for “Senior” only',
+        'Rewritten for "Senior" only',
         style: RgTextStyles.small.copyWith(color: RgColors.textSecondary),
       ),
       RgButton(

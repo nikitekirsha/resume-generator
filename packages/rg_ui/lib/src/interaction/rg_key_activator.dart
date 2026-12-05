@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 ///
 /// A letter, digit or punctuation key matches by the character printed on it (the logical key), so
 /// Latin layouts such as German, French or Dvorak keep their own letters. When the layout is not
-/// Latin (Russian, Greek, Hebrew, Arabic…) the logical key is a letter of another script that no
+/// Latin (Russian, Greek, Hebrew, Arabic...) the logical key is a letter of another script that no
 /// shortcut names, and the key matches by its position instead: the physical key that carries
 /// the same character on a US keyboard. ⌘K is therefore the key right of J on a Russian layout
 /// too.

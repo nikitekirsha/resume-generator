@@ -101,7 +101,7 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
           child: RgSelect<String>(
             options: _addable,
             value: null,
-            placeholder: 'Add a language…',
+            placeholder: 'Add a language...',
             onChanged: (tag) => _change(
               () =>
                   ref.read(editorControllerProvider.notifier).addLanguage(tag),
@@ -134,7 +134,7 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
             ),
           ),
           Text(
-            'The checkbox includes a language in “Export all versions”.',
+            'The checkbox includes a language in "Export all versions".',
             style: RgTextStyles.small.copyWith(color: RgColors.textTertiary),
           ),
           if (_failure != null)

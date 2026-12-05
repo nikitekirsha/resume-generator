@@ -10,7 +10,7 @@ import 'package:rg_ui/rg_ui.dart';
 import 'resume_languages_dialog.dart';
 
 /// The language chip of the title bar and its menu: the languages of the resume (one that lacks
-/// texts says how many), then "Edit languages…".
+/// texts says how many), then "Edit languages...".
 class LanguageChip extends ConsumerStatefulWidget {
   /// Shows the language of [editor].
   const LanguageChip({required this.editor, super.key});
@@ -55,7 +55,7 @@ class _LanguageChipState extends ConsumerState<LanguageChip> {
             _languageItem(tag, current, _rows?.where((row) => row.tag == tag)),
           const RgMenuSeparator(),
           RgMenuItem(
-            label: 'Edit languages…',
+            label: 'Edit languages...',
             icon: RgIcons.globe,
             onPressed: () {
               _menu.hide();

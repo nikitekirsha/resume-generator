@@ -208,7 +208,7 @@ impl Session {
         self.snapshot_before_export(format!("ZIP, {} PDFs", pdfs.len()))?;
         let bytes = zip_files(pdfs)?;
         Ok(ExportedFile {
-            file_name: sanitize(&format!("{} \u{2013} all versions.zip", self.resume.name)),
+            file_name: sanitize(&format!("{} - all versions.zip", self.resume.name)),
             bytes,
         })
     }

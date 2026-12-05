@@ -52,7 +52,7 @@ LibraryEntry fakeResume(
 );
 
 /// The text of the sample import: two jobs, one date to confirm and 14 skills in one line.
-const String sampleImportText = 'Alex Morgan\nSenior Data Engineer\n…';
+const String sampleImportText = 'Alex Morgan\nSenior Data Engineer\n...';
 
 /// The draft the fake core reads from [sampleImportText].
 PendingImportView fakePending({
@@ -64,7 +64,7 @@ PendingImportView fakePending({
   const dates = DoubtView(
     id: 1,
     kind: DoubtKindView.ambiguousDate,
-    message: 'Clinic Labs: end date reads “02/21”',
+    message: 'Clinic Labs: end date reads "02/21"',
     detail: 'Looks like February 2021. Confirm or edit.',
     node: 'entry00001',
     suggestedDates: DateRangeView(
@@ -564,7 +564,7 @@ final class FakeLibrary extends Object
     if (end == 'soon') {
       throw const BridgeError(
         kind: BridgeErrorKind.invalidArgument,
-        message: '“soon” is not a date',
+        message: '"soon" is not a date',
       );
     }
     return _without(id, doubt);

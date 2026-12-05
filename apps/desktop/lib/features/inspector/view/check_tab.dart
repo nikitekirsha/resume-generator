@@ -106,7 +106,7 @@ class CheckTab extends ConsumerWidget {
           onPressed: () => _viewAsParser(context, ref),
         ),
         RgButton(
-          label: 'Fill a form…',
+          label: 'Fill a form...',
           icon: RgIcons.clipboard,
           expand: true,
           onPressed: () => FillFormFlows.open(context, ref),

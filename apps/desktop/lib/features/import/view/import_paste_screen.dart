@@ -53,7 +53,7 @@ class _ImportPasteScreenState extends ConsumerState<ImportPasteScreen> {
               kind: RgTextAreaKind.document,
               height: null,
               autofocus: true,
-              placeholder: 'Alex Morgan\nSenior Data Engineer\n…',
+              placeholder: 'Alex Morgan\nSenior Data Engineer\n...',
               onChanged: (_) => setState(() {}),
             ),
           ),

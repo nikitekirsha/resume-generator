@@ -11,7 +11,7 @@ use crate::testing::{add_bullet, de, edit, en, entry, senior, skill_id, version_
 use crate::{KeywordMatch, fit_to_job, match_job, search_vocabulary};
 
 const DESIGN_JOB: &str = "Staff Data Engineer — Logistics Platform. You will own batch and streaming \
-    pipelines, Airflow, Terraform, dbt and Spark…";
+    pipelines, Airflow, Terraform, dbt and Spark...";
 
 fn match_in_senior(job: &str) -> KeywordMatch {
     let (resume, version) = senior();

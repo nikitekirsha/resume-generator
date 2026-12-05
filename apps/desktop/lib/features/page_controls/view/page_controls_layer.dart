@@ -40,7 +40,7 @@ class PageControlsLayer extends ConsumerWidget {
 
   /// Message of the hint over the dates.
   static const String datesHint =
-      'Click to choose dates. Typing “3/21” or “Mar 2021” works too';
+      'Click to choose dates. Typing "3/21" or "Mar 2021" works too';
 
   /// Message of the hint over a contact.
   static const String contactHint =

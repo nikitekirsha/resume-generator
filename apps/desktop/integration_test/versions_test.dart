@@ -74,7 +74,7 @@ void main() {
       expect(_inOutline(find.text('${created.score}')), findsWidgets);
       expect(container.read(editorUiProvider).tab, InspectorTab.content);
 
-      // Renaming goes through "Version settings…" in the row's menu.
+      // Renaming goes through "Version settings..." in the row's menu.
       Future<void> openMenu(String name) async {
         await mouse.moveTo(tester.getCenter(_inOutline(find.text(name))));
         await tester.pump();
@@ -83,7 +83,7 @@ void main() {
       }
 
       await openMenu('Startup 2');
-      await tester.tap(find.text('Version settings…'));
+      await tester.tap(find.text('Version settings...'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.enterText(
         find.widgetWithText(RgTextField, 'Version name'),
@@ -100,9 +100,9 @@ void main() {
 
       // Deleting asks first.
       await openMenu('Startup 3');
-      await tester.tap(find.text('Delete version…'));
+      await tester.tap(find.text('Delete version...'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Delete “Startup 3”?'), findsOneWidget);
+      expect(find.text('Delete "Startup 3"?'), findsOneWidget);
       await tester.tap(find.text('Delete'));
       await pumpUntil(
         tester,
@@ -115,7 +115,7 @@ void main() {
       // German goes and comes back as a language that lacks every text.
       await tester.tap(find.text('EN'));
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Edit languages…'));
+      await tester.tap(find.text('Edit languages...'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Resume languages'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Remove German'));
@@ -127,7 +127,7 @@ void main() {
         reason: 'German to be removed',
       );
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Add a language…'));
+      await tester.tap(find.text('Add a language...'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('German · de'));
       await pumpUntil(
@@ -203,7 +203,7 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel('More actions'));
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Version history…'));
+      await tester.tap(find.text('Version history...'));
       await pumpUntil(
         tester,
         () => find.text('Differs from now: 1 version').evaluate().isNotEmpty,

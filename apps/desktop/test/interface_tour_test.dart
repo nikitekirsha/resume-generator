@@ -21,7 +21,7 @@ const _titles = [
   'One resume, several languages',
   'Design, content, check',
   'Everything from the keyboard',
-  'Export when you’re ready',
+  "Export when you're ready",
 ];
 
 FakeResumeCore _coreWithTourDue() =>

@@ -75,7 +75,7 @@ class AgentTab extends ConsumerWidget {
           ],
         ),
         RgButton(
-          label: 'Connect an agent…',
+          label: 'Connect an agent...',
           icon: RgIcons.plug,
           expand: true,
           onPressed: () => ref
@@ -124,7 +124,7 @@ class _StatusCard extends ConsumerWidget {
     final title = on
         ? 'Agent server is on'
         : server.starting
-        ? 'Starting the agent server…'
+        ? 'Starting the agent server...'
         : 'Agent server is off';
     final detail = on ? 'Local only · 127.0.0.1' : 'Nothing is listening';
     final enabled = ref.watch(

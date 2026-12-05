@@ -214,7 +214,7 @@ class PageControlsController extends Notifier<PageControlsState> {
           ?.name ??
       '';
 
-  /// The name of the open version, for "Hide in “Senior” only".
+  /// The name of the open version, for "Hide in "Senior" only".
   String get versionName => _versionName;
 
   // ---------------------------------------------------------------------------------------
@@ -269,7 +269,7 @@ class PageControlsController extends Notifier<PageControlsState> {
       title: 'Delete this $noun?',
       message: name.isEmpty
           ? 'It disappears from every version. You can undo this with ⌘Z.'
-          : '“$name” disappears from every version. You can undo this with ⌘Z.',
+          : '"$name" disappears from every version. You can undo this with ⌘Z.',
       confirmLabel: 'Delete',
       kind: RgConfirmKind.danger,
     );

@@ -92,7 +92,7 @@ Command palette, native title bar, status bar, shortcuts shown inline, no Save b
 saved continuously and has history).
 
 ### Example resumes
-A new library starts with three filled-in resumes named "Example: …": an English one with two
+A new library starts with three filled-in resumes named "Example: ...": an English one with two
 versions for different jobs, a German one translated to English, and a Spanish one. They are added
 once, when the onboarding ends with an empty library; they can be edited, renamed or deleted like
 any resume and do not come back.

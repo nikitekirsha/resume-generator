@@ -54,7 +54,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('More actions'));
       await settle(tester);
       expect(find.text('⌥⌘F'), findsOneWidget);
-      await tester.tap(find.text('Fill a form…'));
+      await tester.tap(find.text('Fill a form...'));
       await settle(tester);
 
       expect(started.arguments, [_opened]);
@@ -72,7 +72,7 @@ void main() {
     );
     await settle(tester);
 
-    await tester.tap(find.text('Fill a form…'));
+    await tester.tap(find.text('Fill a form...'));
     await settle(tester);
 
     expect(started.arguments, [_opened]);
@@ -108,7 +108,7 @@ void main() {
       'fill a',
     );
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('Fill a form…'), findsOneWidget);
+    expect(find.text('Fill a form...'), findsOneWidget);
 
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(const Duration(milliseconds: 400));
@@ -128,7 +128,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('More actions'));
     await settle(tester);
-    await tester.tap(find.text('Fill a form…'));
+    await tester.tap(find.text('Fill a form...'));
     await settle(tester);
 
     expect(started.arguments, isEmpty);
@@ -144,7 +144,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('More actions'));
     await settle(tester);
-    await tester.tap(find.text('Fill a form…'));
+    await tester.tap(find.text('Fill a form...'));
     await settle(tester);
 
     expect(find.textContaining('could not be opened'), findsOneWidget);

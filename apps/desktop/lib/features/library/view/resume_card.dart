@@ -19,7 +19,7 @@ final libraryClockProvider = Provider<DateTime Function()>(
 /// of meta text and the menu of a right click.
 ///
 /// A click selects the card, a double click opens it. The menu offers what the keyboard does:
-/// Open (↵), Duplicate (⌘D), Export PDF… (⌘E), Download JSON copy, Show in Finder, Archive and
+/// Open (↵), Duplicate (⌘D), Export PDF... (⌘E), Download JSON copy, Show in Finder, Archive and
 /// Move to Trash (⌘⌫). A pending import offers Review and Discard; a damaged file Show in Finder
 /// and, when its id is known, Move to Trash.
 class ResumeCard extends ConsumerStatefulWidget {
@@ -67,9 +67,9 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
     Widget picture = ResumeThumbnail(entry: _entry);
     final hint = switch (kind) {
       LibraryItemKind.resume =>
-        'Open “${_entry.name}”. Double-click or press Return',
+        'Open "${_entry.name}". Double-click or press Return',
       LibraryItemKind.pendingImport =>
-        'Review “${_entry.name}”. Double-click or press Return',
+        'Review "${_entry.name}". Double-click or press Return',
       _ => null,
     };
     if (hint != null) {
@@ -115,7 +115,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         ),
       if (kindOf(entry) == LibraryItemKind.resume) ...[
         RgMenuItem(
-          label: 'Rename…',
+          label: 'Rename...',
           icon: RgIcons.type,
           onPressed: () => run(() => LibraryFlows.rename(owner, ref, entry)),
         ),
@@ -126,7 +126,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
           onPressed: () => run(() => LibraryFlows.duplicate(owner, ref, entry)),
         ),
         RgMenuItem(
-          label: 'Export PDF…',
+          label: 'Export PDF...',
           icon: RgIcons.download,
           shortcut: const RgKeyCombo('E', command: true),
           onPressed: () => run(() => LibraryFlows.exportPdf(owner, ref, entry)),
@@ -158,7 +158,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         ),
       if (entry.pendingImport)
         RgMenuItem(
-          label: 'Discard import…',
+          label: 'Discard import...',
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           onPressed: () =>

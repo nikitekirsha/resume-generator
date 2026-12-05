@@ -140,7 +140,7 @@ void main() {
         'Click to add below. Drag to move',
         'Move up',
         'Move down',
-        'Hide in “Senior” only',
+        'Hide in "Senior" only',
         'Duplicate this entry',
         'Section settings: how the items show, the label before keywords',
         'Delete this entry',
@@ -164,7 +164,7 @@ void main() {
         for (final label in const [
           'Move up',
           'Move down',
-          'Hide in “Senior” only',
+          'Hide in "Senior" only',
           'Section settings',
           'Duplicate this entry',
           'Delete this entry',
@@ -357,7 +357,7 @@ void main() {
         await settle(tester);
         await tester.tap(find.text('Add an entry'));
         await settle(tester);
-        await tester.tap(_iconButton('Hide in “Senior” only'));
+        await tester.tap(_iconButton('Hide in "Senior" only'));
         await settle(tester);
 
         expect(
@@ -688,7 +688,7 @@ void main() {
 
       expect(
         find.text(
-          'Click to choose dates. Typing “3/21” or “Mar 2021” works too',
+          'Click to choose dates. Typing "3/21" or "Mar 2021" works too',
         ),
         findsOneWidget,
       );
@@ -731,7 +731,7 @@ void main() {
     });
 
     testWidgets(
-      'typing shows suggestions and "Add “py” as new"; Return adds the first',
+      'typing shows suggestions and "Add "py" as new"; Return adds the first',
       (tester) async {
         final (session, _) = await openTags(tester);
 
@@ -741,7 +741,7 @@ void main() {
           'Python',
           'PyTorch',
           'pytest',
-          'Add “py” as new',
+          'Add "py" as new',
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
@@ -773,7 +773,7 @@ void main() {
 
         await tester.enterText(find.byType(EditableText), 'zig');
         await settle(tester);
-        await tester.tap(find.text('Add “zig” as new'));
+        await tester.tap(find.text('Add "zig" as new'));
         await settle(tester);
         expect(session.calls, contains('addTag group01 zig null'));
       },
@@ -875,7 +875,7 @@ void main() {
         expect(_field('+49 151 23456789'), findsOneWidget);
         expect(
           find.text(
-            'Germany · formatted as international. Typing 0151… also works.',
+            'Germany · formatted as international. Typing 0151... also works.',
           ),
           findsOneWidget,
         );
@@ -1026,8 +1026,8 @@ void main() {
 
       expect(find.text('Skills settings'), findsOneWidget);
       expect(find.text('Show the items'), findsOneWidget);
-      expect(find.text('Hide in “Senior”'), findsOneWidget);
-      expect(find.text('Delete this section…'), findsOneWidget);
+      expect(find.text('Hide in "Senior"'), findsOneWidget);
+      expect(find.text('Delete this section...'), findsOneWidget);
 
       await tester.tap(find.text('As bullets'));
       await settle(tester);
@@ -1119,7 +1119,7 @@ void main() {
         isA<SectionSettingsPicker>(),
       );
 
-      await tester.tap(find.text('Delete this section…'));
+      await tester.tap(find.text('Delete this section...'));
       await settle(tester);
 
       expect(find.text('Delete this section?'), findsOneWidget);
@@ -1140,10 +1140,10 @@ void main() {
 
       expect(find.byType(OwnTextChip), findsOneWidget);
       expect(find.text('Own text'), findsOneWidget);
-      expect(find.text('Rewritten for “Senior” only'), findsOneWidget);
+      expect(find.text('Rewritten for "Senior" only'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
-          (w) => w is RgTooltip && w.message == 'Rewritten for “Senior” only. Click to go back to the shared text',
+          (w) => w is RgTooltip && w.message == 'Rewritten for "Senior" only. Click to go back to the shared text',
         ),
         findsOneWidget,
       );
@@ -1157,7 +1157,7 @@ void main() {
     });
 
     testWidgets(
-      'a shared text has no chip, and ⇧⌘O makes it the version\'s own',
+      "a shared text has no chip, and ⇧⌘O makes it the version's own",
       (tester) async {
         final (session, container) = await _open(tester);
 
@@ -1191,7 +1191,7 @@ void main() {
         expect(find.byType(OwnTextMark), findsNWidgets(2));
         expect(
           find.byWidgetPredicate(
-            (w) => w is RgTooltip && w.message == 'Rewritten for “Senior” only. Click to go back to the shared text',
+            (w) => w is RgTooltip && w.message == 'Rewritten for "Senior" only. Click to go back to the shared text',
           ),
           findsNWidgets(2),
         );

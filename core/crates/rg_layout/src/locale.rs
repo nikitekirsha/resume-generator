@@ -116,7 +116,7 @@ impl Language {
             Self::De => "heute",
             Self::Ru => "н. в.",
             Self::Es => "actualidad",
-            Self::Fr => "aujourd’hui",
+            Self::Fr => "aujourd'hui",
         }
     }
 
@@ -307,7 +307,7 @@ mod tests {
         );
         assert_eq!(
             Language::Fr.format_range(&range, DateStyle::LongMonth),
-            "mars 2021 \u{2013} aujourd\u{2019}hui"
+            "mars 2021 \u{2013} aujourd'hui"
         );
         let years = DateRange {
             start: Some(date(2012, None)),

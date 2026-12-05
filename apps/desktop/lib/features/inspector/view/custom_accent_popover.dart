@@ -18,7 +18,7 @@ Color colorOfHex(String hex) =>
 String hexOfColor(Color color) =>
     '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
-/// The popover behind the dashed "Custom…" swatch: a color area with a hue strip, the hex of
+/// The popover behind the dashed "Custom..." swatch: a color area with a hue strip, the hex of
 /// the color (which can also be typed or pasted) and a few hues to start from. Every color is
 /// reported at once, so the page follows.
 class CustomAccentPopover extends StatefulWidget {

@@ -75,7 +75,7 @@ class CustomizePanel extends ConsumerWidget {
               ),
             ),
             RgButton(
-              label: 'Save as…',
+              label: 'Save as...',
               onPressed: () => saveThemeAs(ref, context),
             ),
           ],
@@ -141,7 +141,7 @@ class CustomizePanel extends ConsumerWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: RgButton(
-            label: 'Import theme…',
+            label: 'Import theme...',
             icon: RgIcons.upload,
             kind: RgButtonKind.ghost,
             onPressed: () => importTheme(ref, context),

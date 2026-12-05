@@ -141,7 +141,7 @@ pub struct Doubt {
     pub target: DoubtTarget,
     /// What kind it is.
     pub kind: DoubtKind,
-    /// The question: "Clinic Labs: end date reads “02/21”".
+    /// The question: "Clinic Labs: end date reads "02/21"".
     pub message: String,
     /// What the importer did or proposes: "Looks like February 2021. Confirm or edit."
     pub detail: String,

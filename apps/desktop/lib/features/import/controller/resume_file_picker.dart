@@ -34,7 +34,7 @@ final class NativeResumeFilePicker implements ResumeFilePicker {
   }
 }
 
-/// The panel "Choose file…" goes through; tests replace it.
+/// The panel "Choose file..." goes through; tests replace it.
 final resumeFilePickerProvider = Provider<ResumeFilePicker>(
   (ref) => const NativeResumeFilePicker(),
 );

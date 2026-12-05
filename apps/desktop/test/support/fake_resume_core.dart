@@ -88,7 +88,7 @@ SettingsView freshSettings() => const SettingsView(
     showBulletHints: true,
   ),
   export_: ExportSettingsView(
-    fileNameTemplate: '{name} \u2013 {version}.pdf',
+    fileNameTemplate: '{name} - {version}.pdf',
     embedStructuredData: true,
     clickableLinks: true,
   ),

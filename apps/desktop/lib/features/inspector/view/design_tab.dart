@@ -109,7 +109,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                 message:
                     'Change colors, fonts, spacing and headings of this theme',
                 child: RgButton(
-                  label: 'Customize…',
+                  label: 'Customize...',
                   icon: RgIcons.sliders,
                   kind: RgButtonKind.ghost,
                   onPressed: ref.read(editorUiProvider.notifier).customizeTheme,
@@ -212,7 +212,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                   onChanged: (accent) =>
                       change(DesignPatchView(accent: accent)),
                   onCustom: _customAccent.toggle,
-                  customLabel: 'Custom…',
+                  customLabel: 'Custom...',
                   customSelected: design.accent == AccentView.custom,
                 ),
                 builder: (context) => CustomAccentPopover(

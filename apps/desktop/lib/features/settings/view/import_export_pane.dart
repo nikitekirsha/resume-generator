@@ -88,7 +88,7 @@ class ImportExportPane extends ConsumerWidget {
                       onPressed: () =>
                           changeExport((e) => e.copyWith(clearPdfFolder: true)),
                     ),
-                  RgButton(label: 'Change…', onPressed: choosePdfFolder),
+                  RgButton(label: 'Change...', onPressed: choosePdfFolder),
                 ],
               ),
             ),

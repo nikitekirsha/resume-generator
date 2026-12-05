@@ -25,13 +25,13 @@ void main() {
       const SizedBox(
         width: 255,
         child: RgGroupHeader(
-          label: 'Included in “Senior”',
+          label: 'Included in "Senior"',
           trailing: '26 of 29',
           padding: RgGroupHeader.inspectorPadding,
         ),
       ),
     );
-    expect(find.text('INCLUDED IN “SENIOR”'), findsOneWidget);
+    expect(find.text('INCLUDED IN "SENIOR"'), findsOneWidget);
     final right = tester.getTopRight(find.text('26 of 29')).dx;
     expect(right, tester.getTopRight(find.byType(RgGroupHeader)).dx);
   });

@@ -28,7 +28,7 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
                         Finding::new(
                             Rule::InvalidEmail,
                             "Fix the email address",
-                            format!("“{address}” is not an email address."),
+                            format!("\"{address}\" is not an email address."),
                         )
                         .with_targets(vec![node]),
                     );
@@ -45,7 +45,7 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
                         Finding::new(
                             Rule::InvalidPhone,
                             "Fix the phone number",
-                            format!("“{number}” is not a phone number."),
+                            format!("\"{number}\" is not a phone number."),
                         )
                         .with_targets(vec![node]),
                     ),
@@ -145,7 +145,7 @@ fn invalid_link(url: &str, target: Target) -> Finding {
         if url.trim().is_empty() {
             "A link has no address.".to_owned()
         } else {
-            format!("“{url}” is not a web address.")
+            format!("\"{url}\" is not a web address.")
         },
     )
     .with_targets(vec![target])

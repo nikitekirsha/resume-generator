@@ -39,7 +39,7 @@ fn a_pdf_of_the_open_version_is_a_valid_file_named_after_the_template() {
     let env = env();
     let mut session = env.open_sample();
     let file = session.export_pdf(&ExportOptions::default()).unwrap();
-    assert_eq!(file.file_name, "Alex Morgan \u{2013} Senior.pdf");
+    assert_eq!(file.file_name, "Alex Morgan - Senior.pdf");
     assert_eq!(pdf_pages(&file.bytes), session.page().report.pages);
     let document = lopdf::Document::load_mem(&file.bytes).unwrap();
     assert!(document.catalog().unwrap().has(b"StructTreeRoot"), "tagged");
@@ -112,7 +112,7 @@ fn the_template_fills_in_language_and_date_and_is_made_safe() {
             .export_pdf(&ExportOptions::default())
             .unwrap()
             .file_name,
-        "Alex Morgan \u{2013} Con- -Lead-.pdf"
+        "Alex Morgan - Con- -Lead-.pdf"
     );
 }
 
@@ -180,20 +180,20 @@ fn the_zip_holds_every_version_in_every_exported_language_with_template_names() 
     let env = env();
     let mut session = env.open_sample();
     let options = ExportOptions {
-        file_name_template: "{name} \u{2013} {version} ({language}).pdf".into(),
+        file_name_template: "{name} - {version} ({language}).pdf".into(),
         ..ExportOptions::default()
     };
     let zip = session.export_all_zip(&options).unwrap();
-    assert_eq!(zip.file_name, "Data engineer \u{2013} all versions.zip");
+    assert_eq!(zip.file_name, "Data engineer - all versions.zip");
     assert_eq!(
         zip_names(&zip.bytes),
         [
-            "Alex Morgan \u{2013} Platform \u{b7} Stripe (de).pdf",
-            "Alex Morgan \u{2013} Platform \u{b7} Stripe (en).pdf",
-            "Alex Morgan \u{2013} Senior (de).pdf",
-            "Alex Morgan \u{2013} Senior (en).pdf",
-            "Alex Morgan \u{2013} Startup (de).pdf",
-            "Alex Morgan \u{2013} Startup (en).pdf",
+            "Alex Morgan - Platform \u{b7} Stripe (de).pdf",
+            "Alex Morgan - Platform \u{b7} Stripe (en).pdf",
+            "Alex Morgan - Senior (de).pdf",
+            "Alex Morgan - Senior (en).pdf",
+            "Alex Morgan - Startup (de).pdf",
+            "Alex Morgan - Startup (en).pdf",
         ]
     );
     assert_eq!(
@@ -209,8 +209,8 @@ fn names_that_repeat_in_the_zip_get_a_counter() {
     let zip = session.export_all_zip(&ExportOptions::default()).unwrap();
     let names = zip_names(&zip.bytes);
     assert_eq!(names.len(), 6);
-    assert!(names.contains(&"Alex Morgan \u{2013} Senior.pdf".to_owned()));
-    assert!(names.contains(&"Alex Morgan \u{2013} Senior (2).pdf".to_owned()));
+    assert!(names.contains(&"Alex Morgan - Senior.pdf".to_owned()));
+    assert!(names.contains(&"Alex Morgan - Senior (2).pdf".to_owned()));
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn the_text_export_is_a_file_with_a_snapshot() {
     let env = env();
     let mut session = env.open_sample();
     let file = session.export_text(&ExportOptions::default()).unwrap();
-    assert_eq!(file.file_name, "Alex Morgan \u{2013} Senior.txt");
+    assert_eq!(file.file_name, "Alex Morgan - Senior.txt");
     assert_eq!(String::from_utf8(file.bytes).unwrap(), session.plain_text());
     assert_eq!(
         snapshots(&session),

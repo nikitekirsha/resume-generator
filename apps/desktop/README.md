@@ -42,8 +42,8 @@ Agents shows a working command. Set `UPDATE_FEED=<owner>/<repository>` to build 
 | Platform | Command | Result | Needs |
 |---|---|---|---|
 | macOS | `tools/package/macos.sh` | `Resume-Generator-<version>-macos.dmg`, universal | Xcode, Rust (the script adds the two Apple targets) |
-| Windows | `tools/package/windows.ps1` | `…-windows-setup.exe` (per user) and `…-windows-portable.zip` | Visual Studio C++ tools, Inno Setup 6 |
-| Linux | `tools/package/linux.sh` | `…-linux-x86_64.AppImage` | Flutter's Linux packages, `appimagetool` |
+| Windows | `tools/package/windows.ps1` | `...-windows-setup.exe` (per user) and `...-windows-portable.zip` | Visual Studio C++ tools, Inno Setup 6 |
+| Linux | `tools/package/linux.sh` | `...-linux-x86_64.AppImage` | Flutter's Linux packages, `appimagetool` |
 
 Without certificates the packages are unsigned (macOS: signed ad hoc). Signing switches on by
 itself when its settings exist; CI reads them from repository secrets:

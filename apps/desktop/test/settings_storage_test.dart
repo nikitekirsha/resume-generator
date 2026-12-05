@@ -50,17 +50,17 @@ void main() {
     for (final text in [
       'Where your resumes are saved',
       'Reveal',
-      'Change…',
+      'Change...',
       'Backups',
       'Back up automatically',
       'A copy of everything, as a ZIP, in the folder below.',
       'How often',
       'Keep',
       'Back up now',
-      'Restore from backup…',
+      'Restore from backup...',
       'Version history',
       'Snapshots before exports, agent edits and restores. Kept for 90 days.',
-      'Clear history…',
+      'Clear history...',
       '3 resumes · 7 versions · 41 MB · 126 history snapshots. '
           'Plain JSON files plus photos, readable without this app.',
     ]) {
@@ -170,7 +170,7 @@ void main() {
     );
     final picker = FakeSettingsPicker()..backup = '/backups/one.zip';
     await _pump(tester, core, picker);
-    await _press(tester, 'Restore from backup…');
+    await _press(tester, 'Restore from backup...');
     expect(core.library.calls, contains('restoreFromBackup /backups/one.zip'));
     expect(
       find.text(
@@ -185,7 +185,7 @@ void main() {
   testWidgets('a cancelled backup panel restores nothing', (tester) async {
     final core = FakeResumeCore();
     await _pump(tester, core, FakeSettingsPicker());
-    await _press(tester, 'Restore from backup…');
+    await _press(tester, 'Restore from backup...');
     expect(
       core.library.calls.where((call) => call.startsWith('restore')),
       isEmpty,
@@ -193,13 +193,13 @@ void main() {
     await closeApp(tester);
   });
 
-  group('Clear history…', () {
+  group('Clear history...', () {
     testWidgets('asks first and deletes the snapshots when confirmed', (
       tester,
     ) async {
       final core = FakeResumeCore();
       await _pump(tester, core, FakeSettingsPicker());
-      await _press(tester, 'Clear history…');
+      await _press(tester, 'Clear history...');
       expect(find.text('Clear the version history?'), findsOneWidget);
       expect(core.library.calls, isNot(contains('clearHistory')));
       await tester.tap(find.text('Clear history').last);
@@ -212,7 +212,7 @@ void main() {
     testWidgets('does nothing when cancelled', (tester) async {
       final core = FakeResumeCore();
       await _pump(tester, core, FakeSettingsPicker());
-      await _press(tester, 'Clear history…');
+      await _press(tester, 'Clear history...');
       await tester.tap(find.text('Cancel'));
       await afterTransition(tester);
       expect(core.library.calls, isNot(contains('clearHistory')));
@@ -220,13 +220,13 @@ void main() {
     });
   });
 
-  group('Change… moves the data folder', () {
+  group('Change... moves the data folder', () {
     testWidgets('after a confirmation that says what happens, and the library '
         'reopens from the new folder', (tester) async {
       final core = FakeResumeCore();
       final picker = FakeSettingsPicker()..folder = '/elsewhere/Resumes';
       final container = await _pump(tester, core, picker);
-      await _press(tester, 'Change…');
+      await _press(tester, 'Change...');
       expect(
         find.textContaining('are copied to the new folder'),
         findsOneWidget,
@@ -250,7 +250,7 @@ void main() {
       final core = FakeResumeCore();
       final picker = FakeSettingsPicker()..folder = '/elsewhere';
       final container = await _pump(tester, core, picker);
-      await _press(tester, 'Change…');
+      await _press(tester, 'Change...');
       await tester.tap(find.text('Cancel'));
       await afterTransition(tester);
       expect(
@@ -272,7 +272,7 @@ void main() {
         );
         final picker = FakeSettingsPicker()..folder = '/old-library';
         final container = await _pump(tester, core, picker);
-        await _press(tester, 'Change…');
+        await _press(tester, 'Change...');
         await tester.tap(find.text('Move'));
         await afterTransition(tester);
         expect(find.text('Open the library in that folder?'), findsOneWidget);
@@ -297,7 +297,7 @@ void main() {
       );
       final picker = FakeSettingsPicker()..folder = '/old-library';
       final container = await _pump(tester, core, picker);
-      await _press(tester, 'Change…');
+      await _press(tester, 'Change...');
       await tester.tap(find.text('Move'));
       await afterTransition(tester);
       await tester.tap(find.text('Cancel'));
@@ -317,7 +317,7 @@ void main() {
       );
       final picker = FakeSettingsPicker()..folder = '/locked';
       final container = await _pump(tester, core, picker);
-      await _press(tester, 'Change…');
+      await _press(tester, 'Change...');
       await tester.tap(find.text('Move'));
       await afterTransition(tester);
       expect(find.text('The folder is read-only'), findsOneWidget);

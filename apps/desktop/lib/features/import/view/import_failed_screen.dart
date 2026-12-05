@@ -24,7 +24,7 @@ class ImportFailedScreen extends ConsumerWidget {
       'There is no text to read',
       'Nothing in it looks like a resume. Choose another file, or paste the text.',
     ),
-    _ => ('This file can’t be read', _sentence(error.message)),
+    _ => ("This file can't be read", _sentence(error.message)),
   };
 
   static String _sentence(String text) =>
@@ -43,7 +43,7 @@ class ImportFailedScreen extends ConsumerWidget {
         message: message,
         actions: [
           RgButton(
-            label: 'Choose another file…',
+            label: 'Choose another file...',
             icon: RgIcons.folder,
             onPressed: flow.chooseFile,
           ),

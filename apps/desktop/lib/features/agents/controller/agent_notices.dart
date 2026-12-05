@@ -45,7 +45,7 @@ class AgentNotices {
           .post(
             RgToastData(
               message:
-                  '${proposal.agent} proposed changes to “${proposal.resumeName}”',
+                  '${proposal.agent} proposed changes to "${proposal.resumeName}"',
               kind: RgToastKind.info,
               actionLabel: 'Open',
               onAction: () =>
@@ -69,7 +69,7 @@ class AgentNotices {
           .post(
             RgToastData(
               message:
-                  '${event.agent ?? 'An agent'} added “${pending.name}” '
+                  '${event.agent ?? 'An agent'} added "${pending.name}" '
                   'to the library for review',
               kind: RgToastKind.info,
               actionLabel: 'Review',

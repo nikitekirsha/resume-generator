@@ -69,7 +69,7 @@ FakeResumeCore _coreWithHistory() {
 Future<void> _openHistory(WidgetTester tester) async {
   await tester.tap(find.bySemanticsLabel('More actions'));
   await settle(tester);
-  await tester.tap(find.text('Version history…'));
+  await tester.tap(find.text('Version history...'));
   await settle(tester);
 }
 
@@ -114,10 +114,10 @@ void main() {
       expect(HistoryText.meta(marked), '12:10 · Marked with ⌘S');
       expect(HistoryText.title(automatic), 'Before restoring a state');
       expect(HistoryText.meta(automatic), '18:02 · automatic');
-      expect(HistoryText.quoted(marked, now), '“Saved · today 12:10”');
+      expect(HistoryText.quoted(marked, now), '"Saved · today 12:10"');
       expect(
         HistoryText.quoted(automatic, now),
-        '“Before restoring a state · yesterday 18:02”',
+        '"Before restoring a state · yesterday 18:02"',
       );
     });
 
@@ -147,7 +147,7 @@ void main() {
     expect(find.byType(VersionHistoryDialog), findsOneWidget);
     expect(find.text('Version history'), findsOneWidget);
     expect(
-      find.text('Earlier states of “Data engineer”. Kept for 90 days.'),
+      find.text('Earlier states of "Data engineer". Kept for 90 days.'),
       findsOneWidget,
     );
 
@@ -252,7 +252,7 @@ void main() {
 
     expect(_calls(core), contains('restoreState marked1'));
     expect(find.byType(VersionHistoryDialog), findsNothing);
-    expect(find.textContaining('Restored “Saved · today'), findsOneWidget);
+    expect(find.textContaining('Restored "Saved · today'), findsOneWidget);
     await tester.tap(find.text('Undo').last);
     await settle(tester);
     expect(_calls(core).last, 'undo');

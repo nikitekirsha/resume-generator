@@ -109,7 +109,7 @@ impl Session {
     }
 
     /// Starts a save and returns the job to run, for callers that write on another thread.
-    /// `force` ignores the timing. The status reads "Saving…" once the job has been out for
+    /// `force` ignores the timing. The status reads "Saving..." once the job has been out for
     /// 400 ms.
     pub fn begin_save(&mut self, now: Timestamp, force: bool) -> Option<SaveJob> {
         let generation = self.autosave.begin(now, force)?;

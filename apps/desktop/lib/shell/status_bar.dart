@@ -78,7 +78,7 @@ class _SaveStatus extends StatelessWidget {
         RgColors.textTertiary,
       ),
       SaveState.saving => (
-        'Saving…',
+        'Saving...',
         RgColors.accentDefault,
         RgColors.textTertiary,
       ),

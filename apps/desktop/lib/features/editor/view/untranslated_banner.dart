@@ -59,7 +59,7 @@ class _UntranslatedBannerState extends ConsumerState<UntranslatedBanner> {
     final line = text.replaceAll(RegExp(r'\s+'), ' ').trim();
     return line.length <= UntranslatedBanner.nameLength
         ? line
-        : '${line.substring(0, UntranslatedBanner.nameLength - 1).trimRight()}…';
+        : '${line.substring(0, UntranslatedBanner.nameLength - 1).trimRight()}...';
   }
 
   @override
@@ -79,9 +79,9 @@ class _UntranslatedBannerState extends ConsumerState<UntranslatedBanner> {
       for (final text in (texts ?? const []).take(
         UntranslatedBanner.namedTexts,
       ))
-        if (text.text.trim().isNotEmpty) '“${_short(text.text)}”',
+        if (text.text.trim().isNotEmpty) '"${_short(text.text)}"',
     ];
-    final more = count > named.length && named.isNotEmpty ? ', …' : '';
+    final more = count > named.length && named.isNotEmpty ? ', ...' : '';
     final list = named.isEmpty ? '' : ': ${named.join(', ')}$more';
     final noun = count == 1 ? 'text is' : 'texts are';
     final reviewing = ref.watch(untranslatedReviewProvider) != null;

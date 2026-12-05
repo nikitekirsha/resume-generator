@@ -56,7 +56,7 @@ String? entryNoun(SectionKindView kind) => switch (kind) {
   SectionKindView.summary || SectionKindView.textBlock => null,
 };
 
-/// The palette group of "New resume", "Import…" and "Go to library".
+/// The palette group of "New resume", "Import..." and "Go to library".
 const String libraryGroup = 'Library';
 
 /// The palette group that opens a resume by its name.
@@ -103,7 +103,7 @@ List<AppCommand> _libraryCommands(
   return [
     AppCommand(
       id: 'settings',
-      title: 'Settings…',
+      title: 'Settings...',
       group: commandsGroup,
       icon: RgIcons.gear,
       shortcut: shortcuts.of('settings'),
@@ -118,7 +118,7 @@ List<AppCommand> _libraryCommands(
     ),
     AppCommand(
       id: 'import',
-      title: 'Import…',
+      title: 'Import...',
       group: libraryGroup,
       icon: RgIcons.upload,
       run: (host) => host.ref.read(importFlowProvider.notifier).showDrop(),
@@ -270,7 +270,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'fill-form',
-      title: 'Fill a form…',
+      title: 'Fill a form...',
       group: commandsGroup,
       icon: RgIcons.clipboard,
       shortcut: shortcuts.of('fill-form'),
@@ -295,7 +295,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'new-version',
-      title: 'New version…',
+      title: 'New version...',
       group: commandsGroup,
       icon: RgIcons.plusCircle,
       shortcut: shortcuts.of('new-version'),
@@ -304,7 +304,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'rename-resume',
-      title: 'Rename resume…',
+      title: 'Rename resume...',
       group: commandsGroup,
       icon: RgIcons.type,
       enabled: state != null,
@@ -351,7 +351,7 @@ List<AppCommand> _editorCommands(
     tab(InspectorTab.agent, RgIcons.plug),
     AppCommand(
       id: 'customize-theme',
-      title: 'Customize the theme…',
+      title: 'Customize the theme...',
       group: commandsGroup,
       icon: RgIcons.sliders,
       enabled: state != null,
@@ -359,7 +359,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'import-theme',
-      title: 'Import a theme…',
+      title: 'Import a theme...',
       group: commandsGroup,
       icon: RgIcons.upload,
       enabled: state != null,

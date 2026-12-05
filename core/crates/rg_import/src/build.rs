@@ -123,7 +123,7 @@ impl<I: IdSource> Builder<'_, I> {
                         DatePart::Start => "start",
                         DatePart::End => "end",
                     };
-                    format!("{part} date reads \u{201c}{}\u{201d}", a.text)
+                    format!("{part} date reads \"{}\"", a.text)
                 })
                 .collect();
             self.doubt(
@@ -371,7 +371,7 @@ pub(crate) fn build(parsed: &Parsed, input: BuildInput, ids: &mut impl IdSource)
         builder.doubt(
             DoubtTarget::Resume,
             DoubtKind::UnmatchedLine,
-            format!("Unmatched line: \u{201c}{}\u{201d}", note.text),
+            format!("Unmatched line: \"{}\"", note.text),
             "It will be kept as a note.".to_owned(),
             None,
         );

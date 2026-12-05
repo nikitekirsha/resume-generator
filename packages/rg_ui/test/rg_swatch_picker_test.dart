@@ -26,7 +26,7 @@ void main() {
       value: value,
       onChanged: onChanged,
       onCustom: onCustom,
-      customLabel: 'Custom…',
+      customLabel: 'Custom...',
     ),
   );
 
@@ -77,11 +77,11 @@ void main() {
     await tester.pumpWidget(
       overlayApp(picker('ink', (_) {}, onCustom: () => custom++)),
     );
-    await tester.tap(swatch('Custom…'));
+    await tester.tap(swatch('Custom...'));
     expect(custom, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(overlayApp(picker('ink', (_) {})));
-    expect(swatch('Custom…'), findsNothing);
+    expect(swatch('Custom...'), findsNothing);
     handle.dispose();
   });
 
@@ -97,7 +97,7 @@ void main() {
             value: null,
             onChanged: (_) {},
             onCustom: () {},
-            customLabel: 'Custom…',
+            customLabel: 'Custom...',
             customSelected: true,
           ),
         ),
@@ -109,7 +109,7 @@ void main() {
         .whereType<BoxDecoration>();
     final rings = boxes.where((box) => box.border != null);
     expect(rings, hasLength(1));
-    final custom = find.bySemanticsLabel('Custom…');
+    final custom = find.bySemanticsLabel('Custom...');
     expect(
       tester.getCenter(find.byType(CustomPaint).last).dx,
       closeTo(tester.getCenter(custom).dx, 1),

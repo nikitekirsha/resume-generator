@@ -637,7 +637,7 @@ void pageControlTests() {
       () => find.text('PyTorch').evaluate().isNotEmpty,
       reason: 'the suggestion',
     );
-    expect(find.text('Add “pytor” as new'), findsOneWidget);
+    expect(find.text('Add "pytor" as new'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await pumpUntil(
       tester,

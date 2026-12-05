@@ -47,10 +47,10 @@ void main() {
       const SizedBox(
         width: 528,
         height: 402,
-        child: RgSkeleton.page(message: 'Opening “Data engineer”…'),
+        child: RgSkeleton.page(message: 'Opening "Data engineer"...'),
       ),
     );
-    expect(find.text('Opening “Data engineer”…'), findsOneWidget);
+    expect(find.text('Opening "Data engineer"...'), findsOneWidget);
     expect(find.byType(RgIcon), findsOneWidget);
     expect(tester.getSize(find.byType(RgSkeleton)), const Size(528, 402));
   });

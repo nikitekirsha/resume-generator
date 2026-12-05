@@ -114,7 +114,7 @@ void main() {
       await settle(tester);
 
       expect(core.session.calls, contains('includeKeyword Spark'));
-      expect(find.text('Spark · in “Brightpath”'), findsNothing);
+      expect(find.text('Spark · in "Brightpath"'), findsNothing);
       expect(find.text('19 of 26 keywords are in this version'), findsOne);
 
       await closeApp(tester);
@@ -251,19 +251,19 @@ void main() {
         core,
         overrides: [themeFilesProvider.overrideWithValue(files)],
       );
-      await tester.tap(find.text('Customize…'));
+      await tester.tap(find.text('Customize...'));
       await settle(tester);
       return files;
     }
 
-    testWidgets('Customize… opens the panel with the values of the theme', (
+    testWidgets('Customize... opens the panel with the values of the theme', (
       tester,
     ) async {
       await openPanel(tester, FakeResumeCore());
 
       for (final text in [
         'Standard · customizing',
-        'Save as…',
+        'Save as...',
         'SECTION HEADINGS',
         'Rule',
         'Caps',
@@ -285,7 +285,7 @@ void main() {
 
     testWidgets('the back arrow returns to the Design tab', (tester) async {
       final container = await pumpApp(tester, FakeResumeCore());
-      await tester.tap(find.text('Customize…'));
+      await tester.tap(find.text('Customize...'));
       await settle(tester);
       expect(container.read(editorUiProvider).customizing, isTrue);
 
@@ -327,13 +327,13 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('Save as… writes the theme where the save panel says', (
+    testWidgets('Save as... writes the theme where the save panel says', (
       tester,
     ) async {
       final core = FakeResumeCore();
       final files = await openPanel(tester, core);
 
-      await tester.tap(find.text('Save as…'));
+      await tester.tap(find.text('Save as...'));
       await settle(tester);
 
       expect(files.suggested, ['Standard']);
@@ -351,7 +351,7 @@ void main() {
       final files = await openPanel(tester, core);
       files.savePath = null;
 
-      await tester.tap(find.text('Save as…'));
+      await tester.tap(find.text('Save as...'));
       await settle(tester);
 
       expect(core.session.savedThemes, isEmpty);
@@ -366,7 +366,7 @@ void main() {
       final core = FakeResumeCore();
       await openPanel(tester, core);
 
-      await tester.tap(find.text('Import theme…'));
+      await tester.tap(find.text('Import theme...'));
       await settle(tester);
       expect(core.session.calls, contains('importTheme /tmp/mine.json'));
 
@@ -380,12 +380,12 @@ void main() {
 
   group('custom accent', () {
     testWidgets(
-      'the Custom… swatch opens a picker whose hex field checks the color',
+      'the Custom... swatch opens a picker whose hex field checks the color',
       (tester) async {
         final core = FakeResumeCore();
         await pumpApp(tester, core);
 
-        await tester.tap(find.bySemanticsLabel('Custom…'));
+        await tester.tap(find.bySemanticsLabel('Custom...'));
         await settle(tester);
         expect(find.byType(RgColorPicker), findsOneWidget);
         expect(find.bySemanticsLabel('Hex color'), findsOneWidget);
@@ -410,7 +410,7 @@ void main() {
       (tester) async {
         final core = FakeResumeCore();
         await pumpApp(tester, core);
-        await tester.tap(find.bySemanticsLabel('Custom…'));
+        await tester.tap(find.bySemanticsLabel('Custom...'));
         await settle(tester);
 
         final area = find.bySemanticsLabel('Saturation and brightness');
@@ -429,7 +429,7 @@ void main() {
     testWidgets('a hue preset sets the custom accent', (tester) async {
       final core = FakeResumeCore();
       await pumpApp(tester, core);
-      await tester.tap(find.bySemanticsLabel('Custom…'));
+      await tester.tap(find.bySemanticsLabel('Custom...'));
       await settle(tester);
 
       await tester.tap(find.bySemanticsLabel('Cyan'));
@@ -440,7 +440,7 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('a custom accent selects the Custom… swatch', (tester) async {
+    testWidgets('a custom accent selects the Custom... swatch', (tester) async {
       final core = FakeResumeCore();
       core.session.designValue = const DesignView(
         themeId: 'standard',

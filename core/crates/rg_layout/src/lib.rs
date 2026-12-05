@@ -10,7 +10,7 @@
 //! [`Layouter`] keeps the font context between calls (the registration of the fonts is the
 //! expensive part); [`layout`] is the one-shot form.
 //!
-//! The structure tree (`Document` → `Section` per block → `H1`/`H2`/`H3`/`P`/`List`/…) interleaves
+//! The structure tree (`Document` → `Section` per block → `H1`/`H2`/`H3`/`P`/`List`/...) interleaves
 //! items and child nodes in reading order; every decoration is an `Artifact`, including the
 //! separators, which sit between the items they separate. Contacts are one `P` with a `Span` and
 //! a separator artifact alternating; an entry's `H3` reads title, separator, organization, dates

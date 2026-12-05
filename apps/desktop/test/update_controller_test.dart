@@ -136,7 +136,7 @@ void main() {
   });
 
   test(
-    'a release the core refuses is a failure with the core\'s reason',
+    "a release the core refuses is a failure with the core's reason",
     () async {
       final container = await start();
       core.updateCheck = const BridgeError(

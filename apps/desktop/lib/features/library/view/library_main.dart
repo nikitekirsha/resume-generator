@@ -11,7 +11,7 @@ import 'package:rg_ui/rg_ui.dart';
 import 'resume_card.dart';
 import 'resume_thumbnail.dart';
 
-/// The right side of the library: the title of the list with "Import…" and "New resume", the
+/// The right side of the library: the title of the list with "Import..." and "New resume", the
 /// START FROM tiles and the grid of cards, or the notice that there is nothing to show.
 class LibraryMain extends ConsumerWidget {
   /// The main area for [state]; the grid reports how many cards fit in a row to [columns], for
@@ -100,7 +100,7 @@ class _Header extends ConsumerWidget {
           spacing: RgSpacing.x2,
           children: [
             RgButton(
-              label: 'Import…',
+              label: 'Import...',
               icon: RgIcons.upload,
               onPressed: () => ref.read(importFlowProvider.notifier).showDrop(),
             ),
@@ -300,7 +300,7 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.only(top: _top),
       child: RgEmptyState(
         icon: RgIcons.search,
-        title: 'Nothing matches “${query.trim()}”',
+        title: 'Nothing matches "${query.trim()}"',
         message: 'Search looks at resume names, version names, job titles and employers.',
         actions: [RgButton(label: 'Clear search', onPressed: onClear)],
       ),

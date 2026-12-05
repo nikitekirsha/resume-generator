@@ -158,7 +158,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
             onClose: _moreMenu.hide,
             children: [
               RgMenuItem(
-                label: 'Version history…',
+                label: 'Version history...',
                 icon: RgIcons.history,
                 onPressed: () {
                   _moreMenu.hide();
@@ -166,7 +166,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
                 },
               ),
               RgMenuItem(
-                label: 'Fill a form…',
+                label: 'Fill a form...',
                 icon: RgIcons.clipboard,
                 shortcut: shortcuts.combo('fill-form'),
                 onPressed: () {

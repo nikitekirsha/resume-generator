@@ -73,7 +73,7 @@ class _Opening extends StatelessWidget {
         spacing: RgSpacing.x6,
         children: [
           SizedBox(width: _outlineWidth, child: RgSkeleton.outline()),
-          Expanded(child: RgSkeleton.page(message: 'Opening…')),
+          Expanded(child: RgSkeleton.page(message: 'Opening...')),
         ],
       ),
     );

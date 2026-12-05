@@ -40,7 +40,7 @@ impl fmt::Display for Platform {
 }
 
 /// The file name of the package of `version` for `platform`, as the packaging scripts name it:
-/// `Resume-Generator-1.2.0-macos.dmg`, `…-windows-setup.exe`, `…-linux-x86_64.AppImage`.
+/// `Resume-Generator-1.2.0-macos.dmg`, `...-windows-setup.exe`, `...-linux-x86_64.AppImage`.
 pub fn package_name(platform: Platform, version: &str) -> String {
     let suffix = match platform {
         Platform::Macos => "macos.dmg",

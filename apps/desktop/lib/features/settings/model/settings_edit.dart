@@ -2,7 +2,7 @@ import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
 
 /// Changed copies of the settings the bridge mirrors. A nullable setting is cleared with its
-/// `clear…` flag, because passing `null` means "keep".
+/// `clear...` flag, because passing `null` means "keep".
 extension SettingsEdit on SettingsView {
   /// This settings with the given parts replaced.
   SettingsView copyWith({

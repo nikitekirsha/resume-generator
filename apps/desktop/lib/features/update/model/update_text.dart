@@ -17,7 +17,7 @@ String updateHint(UpdateState state, DateTime now) => switch (state) {
     checkedAt == null
         ? 'Not checked yet.'
         : 'Last checked ${checkedAtText(now, checkedAt)}.',
-  UpdateChecking() => 'Checking for updates…',
+  UpdateChecking() => 'Checking for updates...',
   UpdateUpToDate(:final checkedAt) =>
     'You are up to date. Checked ${checkedAtText(now, checkedAt)}.',
   UpdateNoReleases(:final checkedAt) =>
@@ -25,10 +25,10 @@ String updateHint(UpdateState state, DateTime now) => switch (state) {
   UpdateAvailable(:final offer) => 'Version ${offer.version} is available',
   UpdateDownloading(:final offer, :final fraction) =>
     fraction == null
-        ? 'Downloading version ${offer.version}…'
-        : 'Downloading version ${offer.version}… ${(fraction * 100).floor()}%',
+        ? 'Downloading version ${offer.version}...'
+        : 'Downloading version ${offer.version}... ${(fraction * 100).floor()}%',
   UpdateReady(:final offer) => 'Version ${offer.version} is ready to install.',
-  UpdateInstalling(:final offer) => 'Installing version ${offer.version}…',
+  UpdateInstalling(:final offer) => 'Installing version ${offer.version}...',
   UpdateInstallByHand(:final instructions) => instructions,
   UpdateFailed(:final summary, :final reason) => "$summary. $reason",
 };

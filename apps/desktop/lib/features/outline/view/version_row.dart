@@ -7,9 +7,9 @@ import 'package:resume_generator/features/versions/controller/version_flows.dart
 import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// A version in the outline: the row with its screening score, a "…" button while the pointer is
-/// over it and a context menu (right click or the button) with "Version settings…", "Fit to the
-/// job…", "Duplicate version" and "Delete version…". ⌘D on the focused row duplicates it, ⌥⌘↑
+/// A version in the outline: the row with its screening score, a "..." button while the pointer is
+/// over it and a context menu (right click or the button) with "Version settings...", "Fit to the
+/// job...", "Duplicate version" and "Delete version...". ⌘D on the focused row duplicates it, ⌥⌘↑
 /// and ⌥⌘↓ move it up and down (the keyboard's way of dragging it).
 class VersionRow extends ConsumerStatefulWidget {
   /// Shows [version]; [onMoveUp] and [onMoveDown] move it, and are null at the ends of the list.
@@ -134,7 +134,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
       onClose: close,
       children: [
         RgMenuItem(
-          label: 'Version settings…',
+          label: 'Version settings...',
           icon: RgIcons.sliders,
           onPressed: () => run(
             () => VersionFlows.rename(
@@ -146,7 +146,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
           ),
         ),
         RgMenuItem(
-          label: 'Fit to the job…',
+          label: 'Fit to the job...',
           icon: RgIcons.target,
           onPressed: () =>
               run(() => VersionFlows.fitToJob(ref, versionId: _version.id)),
@@ -165,7 +165,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
         ),
         const RgMenuSeparator(),
         RgMenuItem(
-          label: 'Delete version…',
+          label: 'Delete version...',
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           onPressed: () => run(

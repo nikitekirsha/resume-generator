@@ -194,7 +194,7 @@ void main() {
       await pumpUntil(
         tester,
         () => find
-            .text('Claude Code proposed 2 changes to “Senior”')
+            .text('Claude Code proposed 2 changes to "Senior"')
             .evaluate()
             .isNotEmpty,
         reason: 'the review banner',

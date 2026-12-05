@@ -69,13 +69,13 @@ void main() {
       },
     );
 
-    testWidgets('the palette has Settings… and runs it', (tester) async {
+    testWidgets('the palette has Settings... and runs it', (tester) async {
       await pumpApp(tester, FakeResumeCore(), start: const LibraryRoute());
       await pressCommand(tester, LogicalKeyboardKey.keyK);
       await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(find.byType(EditableText).last, 'Settings');
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Settings…'), findsWidgets);
+      expect(find.text('Settings...'), findsWidgets);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await afterTransition(tester);
       expect(find.byType(SettingsPanel), findsOneWidget);

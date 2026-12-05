@@ -123,13 +123,13 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
                     children: [
                       RgRadioCard(
                         value: VersionStartView.like,
-                        title: 'Like “${widget.openVersionName}”',
+                        title: 'Like "${widget.openVersionName}"',
                         hint: 'The same entries and look',
                       ),
                       const RgRadioCard(
                         value: VersionStartView.everything,
                         title: 'Everything',
-                        hint: 'All entries ticked, untick what you don’t need',
+                        hint: "All entries ticked, untick what you don't need",
                       ),
                       const RgRadioCard(
                         value: VersionStartView.blank,

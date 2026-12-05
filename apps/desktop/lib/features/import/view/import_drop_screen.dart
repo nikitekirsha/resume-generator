@@ -64,10 +64,9 @@ class DropZoneContent extends StatelessWidget {
 }
 
 /// The text of the two drop screens that names what can be dropped.
-const String dropHint =
-    'PDF, DOCX, plain text, or the ZIP from LinkedIn’s “Get a copy of your data”';
+const String dropHint = 'PDF, DOCX, plain text or a LinkedIn data export (ZIP)';
 
-/// "Drop your resume here" with "Choose file…" and "Paste text".
+/// "Drop your resume here" with "Choose file..." and "Paste text".
 class ImportDropScreen extends ConsumerWidget {
   /// The drop screen.
   const ImportDropScreen({super.key});
@@ -81,7 +80,7 @@ class ImportDropScreen extends ConsumerWidget {
         hint: dropHint,
         actions: [
           RgButton(
-            label: 'Choose file…',
+            label: 'Choose file...',
             icon: RgIcons.folder,
             kind: RgButtonKind.primary,
             onPressed: flow.chooseFile,

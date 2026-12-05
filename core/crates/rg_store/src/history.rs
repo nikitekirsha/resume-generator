@@ -285,7 +285,7 @@ impl Store {
         Ok(removed)
     }
 
-    /// Deletes every snapshot of every resume ("Clear history…"). Returns how many.
+    /// Deletes every snapshot of every resume ("Clear history..."). Returns how many.
     pub fn clear_history(&self) -> Result<usize> {
         let count = self.count_snapshots()?;
         for dir in self.history_dirs()? {

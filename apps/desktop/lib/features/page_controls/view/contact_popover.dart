@@ -163,7 +163,7 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     if (_kind != ContactKindView.phone) return null;
     final region = _region;
     return '${region == null ? 'International' : RegionNames.of(region)} · '
-        'formatted as international. Typing 0151… also works.';
+        'formatted as international. Typing 0151... also works.';
   }
 
   @override

@@ -20,7 +20,7 @@ class OwnTextChip extends StatelessWidget {
 
   /// The tooltip of the badge.
   String get tooltip =>
-      'Rewritten for “$versionName” only. Click to go back to the shared text';
+      'Rewritten for "$versionName" only. Click to go back to the shared text';
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +31,7 @@ class OwnTextChip extends StatelessWidget {
           child: const RgBadge(label: 'Own text', kind: RgBadgeKind.accent),
         ),
         Text(
-          'Rewritten for “$versionName” only',
+          'Rewritten for "$versionName" only',
           style: RgTextStyles.small.copyWith(color: RgColors.textSecondary),
         ),
         RgButton(

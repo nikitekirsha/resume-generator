@@ -47,7 +47,7 @@ void main() {
       );
       expect(
         updateHint(UpdateDownloading(offer110, received: 3, total: 8), _now),
-        'Downloading version 1.1.0… 37%',
+        'Downloading version 1.1.0... 37%',
       );
       expect(updateHint(const UpdateIdle(), _now), 'Not checked yet.');
       expect(

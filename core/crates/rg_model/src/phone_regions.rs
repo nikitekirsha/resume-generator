@@ -85,7 +85,7 @@ const REGION_NAMES: &[(&str, &str)] = &[
     ("CF", "Central African Republic"),
     ("CG", "Congo (Republic)"),
     ("CH", "Switzerland"),
-    ("CI", "Côte d’Ivoire"),
+    ("CI", "Côte d'Ivoire"),
     ("CK", "Cook Islands"),
     ("CL", "Chile"),
     ("CM", "Cameroon"),

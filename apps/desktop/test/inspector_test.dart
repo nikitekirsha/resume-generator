@@ -41,7 +41,7 @@ void main() {
     for (final text in [
       'THEME',
       'Standard',
-      'Customize…',
+      'Customize...',
       'PAGE',
       'A4',
       'US Letter',
@@ -179,10 +179,10 @@ void main() {
         find.text('18 of 26 keywords are in this version'),
         findsOneWidget,
       );
-      expect(find.textContaining('Your title lacks “Staff”'), findsOneWidget);
+      expect(find.textContaining('Your title lacks "Staff"'), findsOneWidget);
       expect(find.text('NOT IN THE RESUME · 2'), findsOneWidget);
       expect(find.text('Terraform'), findsOneWidget);
-      expect(find.text('Spark · in “Brightpath”'), findsOneWidget);
+      expect(find.text('Spark · in "Brightpath"'), findsOneWidget);
 
       await closeApp(tester);
     },
@@ -207,7 +207,7 @@ void main() {
       await pumpApp(tester, core);
       await _openTab(tester, 'Content');
 
-      expect(find.text('INCLUDED IN “SENIOR”'), findsOneWidget);
+      expect(find.text('INCLUDED IN "SENIOR"'), findsOneWidget);
       expect(find.text('2 of 3'), findsOneWidget);
       final boxes = find.byType(RgCheckbox);
       expect(boxes, findsNWidgets(3));
@@ -261,7 +261,7 @@ void main() {
           ),
           FindingView(
             title: 'No sections in this version',
-            detail: 'Tick some in What’s included.',
+            detail: "Tick some in What's included.",
           ),
         ],
         hints: [FindingView(title: 'No email in the contacts', detail: 'x')],

@@ -103,7 +103,7 @@ pub struct Untranslated {
 /// The status bar.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatusBar {
-    /// "Saved on this Mac", "Saving…" and the rest.
+    /// "Saved on this Mac", "Saving..." and the rest.
     pub save: SaveStatus,
     /// Pages of the open version.
     pub pages: usize,

@@ -44,7 +44,7 @@ final List<ShortcutEntry> shortcutCatalog = [
   ),
   const ShortcutEntry(
     'settings',
-    'Settings…',
+    'Settings...',
     CommandShortcut(LogicalKeyboardKey.comma, ','),
   ),
   const ShortcutEntry(
@@ -101,7 +101,7 @@ final List<ShortcutEntry> shortcutCatalog = [
   ),
   const ShortcutEntry(
     'new-version',
-    'New version…',
+    'New version...',
     CommandShortcut(LogicalKeyboardKey.keyN, 'N', shift: true),
   ),
   const ShortcutEntry(
@@ -126,7 +126,7 @@ final List<ShortcutEntry> shortcutCatalog = [
   ),
   const ShortcutEntry(
     'fill-form',
-    'Fill a form…',
+    'Fill a form...',
     CommandShortcut(LogicalKeyboardKey.keyF, 'F', option: true),
   ),
   const ShortcutEntry(

@@ -140,7 +140,7 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('the palette in the library offers New resume, Import…, and '
+  testWidgets('the palette in the library offers New resume, Import..., and '
       'opening a resume by name', (tester) async {
     final core = _core();
     final container = await _pumpLibrary(tester, core);
@@ -151,7 +151,7 @@ void main() {
       matching: find.text(text),
     );
     expect(inPalette('New resume'), findsOneWidget);
-    expect(inPalette('Import…'), findsOneWidget);
+    expect(inPalette('Import...'), findsOneWidget);
     expect(inPalette('RESUMES'), findsOneWidget);
     expect(find.text('Open Product designer'), findsOneWidget);
     expect(find.text('Go to library'), findsNothing);

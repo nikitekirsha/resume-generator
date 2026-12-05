@@ -16,7 +16,7 @@ struct ThemeFile {
 }
 
 impl Theme {
-    /// The theme as the text of a theme file: `{"format_version": 1, "theme": {…}}`, pretty
+    /// The theme as the text of a theme file: `{"format_version": 1, "theme": {...}}`, pretty
     /// printed.
     pub fn to_file_json(&self) -> String {
         let file = ThemeFile {

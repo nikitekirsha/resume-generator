@@ -46,7 +46,7 @@ void main() {
 
       expect(find.text('English'), findsOneWidget);
       expect(find.text('German · 3 not translated'), findsOneWidget);
-      expect(find.text('Edit languages…'), findsOneWidget);
+      expect(find.text('Edit languages...'), findsOneWidget);
       expect(
         find.descendant(
           of: find.ancestor(
@@ -118,7 +118,7 @@ void main() {
       await pumpApp(tester, core);
       await tester.tap(find.text('EN'));
       await settle(tester);
-      await tester.tap(find.text('Edit languages…'));
+      await tester.tap(find.text('Edit languages...'));
       await settle(tester);
       return core;
     }
@@ -136,8 +136,8 @@ void main() {
         'Translate the texts yourself',
         'Complete',
         '3 not translated',
-        'The checkbox includes a language in “Export all versions”.',
-        'Add a language…',
+        'The checkbox includes a language in "Export all versions".',
+        'Add a language...',
         'Done',
       ]) {
         expect(find.text(text), findsOneWidget, reason: text);
@@ -186,7 +186,7 @@ void main() {
     ) async {
       final core = await open(tester);
 
-      await tester.tap(find.text('Add a language…'));
+      await tester.tap(find.text('Add a language...'));
       await settle(tester);
       expect(find.text('French · fr'), findsOneWidget);
       expect(find.text('German · de'), findsNothing, reason: 'already added');
@@ -256,7 +256,7 @@ void main() {
 
       expect(
         find.text(
-          '3 texts are not translated to German: “Summary”, “Northwind Logistics”, “Skills”',
+          '3 texts are not translated to German: "Summary", "Northwind Logistics", "Skills"',
         ),
         findsOneWidget,
       );
@@ -302,7 +302,7 @@ void main() {
       await pumpApp(tester, core);
 
       expect(
-        find.text('1 text is not translated to German: “Summary”'),
+        find.text('1 text is not translated to German: "Summary"'),
         findsOneWidget,
       );
 

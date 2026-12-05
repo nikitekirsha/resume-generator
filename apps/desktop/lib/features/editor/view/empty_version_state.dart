@@ -62,7 +62,7 @@ class EmptyVersionState extends ConsumerWidget {
               ),
             ),
             const Text(
-              'Add a section from the outline, or tick some in “What’s included”.',
+              "Add a section from the outline, or tick some in What's included.",
               style: TextStyle(
                 package: 'rg_ui',
                 fontFamily: 'Inter',
@@ -85,7 +85,7 @@ class EmptyVersionState extends ConsumerWidget {
                     ),
                   ),
                   RgButton(
-                    label: 'Include sections…',
+                    label: 'Include sections...',
                     onPressed: () => ref
                         .read(editorUiProvider.notifier)
                         .showTab(InspectorTab.content),

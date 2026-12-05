@@ -53,7 +53,7 @@ abstract final class LibraryFlows {
         RgToaster.maybeOf(context)?.show(
           const RgToastData(
             message:
-                'This resume can’t be opened. Its file is damaged, so the editor can’t '
+                "This resume can't be opened. Its file is damaged, so the editor can't "
                 'show it.',
             kind: RgToastKind.error,
           ),
@@ -62,7 +62,7 @@ abstract final class LibraryFlows {
         RgToaster.maybeOf(context)?.show(
           RgToastData(
             message:
-                'This import can’t be reviewed: ${entry.problem ?? 'its files are damaged'}. '
+                "This import can't be reviewed: ${entry.problem ?? 'its files are damaged'}. "
                 'Discard it from its menu.',
             kind: RgToastKind.error,
           ),
@@ -136,7 +136,7 @@ abstract final class LibraryFlows {
               '${versions == 1 ? 'is' : 'are'}';
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Delete “${entry.name}”?',
+      title: 'Delete "${entry.name}"?',
       message:
           '$what moved to the Trash and can be put back from the Trash for 30 days.',
       confirmLabel: 'Move to Trash',
@@ -159,7 +159,7 @@ abstract final class LibraryFlows {
     if (id == null || !entry.pendingImport) return;
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Discard “${entry.name}”?',
+      title: 'Discard "${entry.name}"?',
       message: 'The import is thrown away. The original file is not touched.',
       confirmLabel: 'Discard',
       kind: RgConfirmKind.danger,

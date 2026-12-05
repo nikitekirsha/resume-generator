@@ -157,7 +157,7 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
                 const RgIcon(RgIcons.alert, tone: RgIconTone.warning),
                 Expanded(
                   child: Text(
-                    'Your title lacks ${match.titleMissing.map((word) => '“$word”').join(', ')}. '
+                    'Your title lacks ${match.titleMissing.map((word) => '"$word"').join(', ')}. '
                     'It weighs most; each version can have its own title.',
                     style: RgTextStyles.smallParagraph.copyWith(
                       color: RgColors.textPrimary,
@@ -207,7 +207,7 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
                   child: Text(
                     hidden.place.isEmpty
                         ? hidden.keyword
-                        : '${hidden.keyword} · in “${hidden.place}”',
+                        : '${hidden.keyword} · in "${hidden.place}"',
                     style: RgTextStyles.body.copyWith(
                       color: RgColors.textPrimary,
                     ),
@@ -318,7 +318,7 @@ class _IncludedTree extends ConsumerWidget {
       spacing: 2,
       children: [
         RgGroupHeader(
-          label: 'INCLUDED IN “${tree.versionName.toUpperCase()}”',
+          label: 'INCLUDED IN "${tree.versionName.toUpperCase()}"',
           trailing: '${tree.shown} of ${tree.total}',
           padding: RgGroupHeader.inspectorPadding,
         ),

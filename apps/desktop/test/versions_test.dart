@@ -17,7 +17,7 @@ Finder _inOutline(Finder finder) =>
 
 Finder _versionRow(String name) => _inOutline(find.text(name));
 
-/// Moves the pointer over the row of [name] so its "…" button shows.
+/// Moves the pointer over the row of [name] so its "..." button shows.
 Future<void> _hover(WidgetTester tester, String name) async {
   final pointer = TestPointer(1, PointerDeviceKind.mouse);
   await tester.sendEventToBinding(
@@ -55,7 +55,7 @@ void main() {
         'The same texts with a different set of entries and look. Nothing to retype.',
         'Version name',
         'Start from',
-        'Like “Senior”',
+        'Like "Senior"',
         'The same entries and look',
         'Everything',
         'A blank page',
@@ -151,7 +151,7 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets('hovering a version shows a "…" button that opens its menu', (
+  testWidgets('hovering a version shows a "..." button that opens its menu', (
     tester,
   ) async {
     await pumpApp(tester, FakeResumeCore());
@@ -160,10 +160,10 @@ void main() {
     await _openMenuOf(tester, 'Startup');
 
     for (final label in [
-      'Version settings…',
-      'Fit to the job…',
+      'Version settings...',
+      'Fit to the job...',
       'Duplicate version',
-      'Delete version…',
+      'Delete version...',
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -178,8 +178,8 @@ void main() {
     await tester.tap(_versionRow('Startup'), buttons: kSecondaryMouseButton);
     await settle(tester);
 
-    expect(find.text('Version settings…'), findsOneWidget);
-    expect(find.text('Delete version…'), findsOneWidget);
+    expect(find.text('Version settings...'), findsOneWidget);
+    expect(find.text('Delete version...'), findsOneWidget);
 
     await closeApp(tester);
   });
@@ -200,7 +200,7 @@ void main() {
     await pumpApp(tester, core);
 
     await _openMenuOf(tester, 'Startup');
-    await tester.tap(find.text('Version settings…'));
+    await tester.tap(find.text('Version settings...'));
     await settle(tester);
     expect(find.text('Version settings'), findsOneWidget);
     RgButton save() =>
@@ -229,7 +229,7 @@ void main() {
     final container = await pumpApp(tester, core);
 
     await _openMenuOf(tester, 'Startup');
-    await tester.tap(find.text('Fit to the job…'));
+    await tester.tap(find.text('Fit to the job...'));
     await settle(tester);
 
     expect(_calls(core), ['selectVersion version00002']);
@@ -328,9 +328,9 @@ void main() {
     await pumpApp(tester, core);
 
     await _openMenuOf(tester, 'Startup');
-    await tester.tap(find.text('Delete version…'));
+    await tester.tap(find.text('Delete version...'));
     await settle(tester);
-    expect(find.text('Delete “Startup”?'), findsOneWidget);
+    expect(find.text('Delete "Startup"?'), findsOneWidget);
     expect(_calls(core), isEmpty);
 
     await tester.tap(find.text('Delete'));
@@ -352,7 +352,7 @@ void main() {
     await pumpApp(tester, core);
 
     await _openMenuOf(tester, 'Senior');
-    await tester.tap(find.text('Delete version…'));
+    await tester.tap(find.text('Delete version...'));
     await settle(tester);
 
     expect(find.text('This is the only version'), findsOneWidget);
