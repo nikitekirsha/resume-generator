@@ -35,7 +35,7 @@ String agentModeTitle(AgentModeView mode) => switch (mode) {
 String agentModeShortTitle(AgentModeView mode) => switch (mode) {
   AgentModeView.askFirst => tr('Ask first'),
   AgentModeView.applyAutomatically => tr('Auto-apply'),
-  AgentModeView.readOnly => tr('Read-only'),
+  AgentModeView.readOnly => tr('View only'),
 };
 
 /// What a mode means, under its radio in Settings.

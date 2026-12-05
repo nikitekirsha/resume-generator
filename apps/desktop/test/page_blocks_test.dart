@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/page_controls/model/date_text.dart';
 import 'package:resume_generator/features/page_controls/model/page_blocks.dart';
-import 'package:resume_generator/features/page_controls/model/region_names.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -187,11 +186,5 @@ void main() {
       expect(DateText.typed(const RgDateValue.ongoing()), 'now');
       expect(DateText.typed(null), '');
     });
-  });
-
-  test('a region is named when known and shown by its code otherwise', () {
-    expect(RegionNames.of('DE'), 'Germany');
-    expect(RegionNames.of('de'), 'Germany');
-    expect(RegionNames.of('ZZ'), 'ZZ');
   });
 }

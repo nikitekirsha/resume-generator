@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/settings/controller/setting_choices.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/src/bridge/api/on_page.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
@@ -10,7 +11,6 @@ import 'package:rg_ui/rg_ui.dart';
 
 import '../controller/page_controls_controller.dart';
 import '../controller/phone_region.dart';
-import '../model/region_names.dart';
 
 /// A contact: email, phone or link, with a value input. A phone number is formatted as you
 /// type (unless the setting is off) and read in the region of the settings when it has no
@@ -191,9 +191,18 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     final region = _region;
     return tr(
       '{region} · formatted as international. Typing 0151... also works.',
-      {'region': region == null ? tr('International') : RegionNames.of(region)},
+      {'region': region == null ? tr('International') : _regionName(region)},
     );
   }
+
+  /// The name of the region [code] in the interface language, or the code when it is unknown.
+  String _regionName(String code) =>
+      ref
+          .read(phoneRegionListProvider)
+          .where((region) => region.code == code.toUpperCase())
+          .firstOrNull
+          ?.name ??
+      code;
 
   @override
   Widget build(BuildContext context) {

@@ -66,7 +66,7 @@ impl Builder<'_> {
                 node: NodeId::contacts(),
                 value: ValueKind::Email,
             };
-            let seg = self.hint_seg(Face::Contacts, hint::CONTACTS, TextCase::AsWritten, target);
+            let seg = self.hint_seg(Face::Contacts, hint::contacts, TextCase::AsWritten, target);
             rich.push(seg, p);
             let lines = self.lines(&rich, inner_x, Some(inner_width), align);
             y += gap_before(&mut first);

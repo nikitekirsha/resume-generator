@@ -352,17 +352,21 @@ pub fn set_interface_language(tag: String) -> String {
     rg_i18n::language().to_owned()
 }
 
-/// Every region phone numbers can be read in, sorted by name.
+/// Every region phone numbers can be read in, named and sorted in the interface language.
 #[flutter_rust_bridge::frb(sync)]
 pub fn phone_regions() -> Vec<PhoneRegionView> {
-    rg_model::phone_regions()
+    let mut regions: Vec<PhoneRegionView> = rg_model::phone_regions()
         .into_iter()
         .map(|region| PhoneRegionView {
             code: region.code.to_owned(),
-            name: region.name.to_owned(),
+            name: rg_i18n::region_name(region.code)
+                .unwrap_or(region.name)
+                .to_owned(),
             calling_code: region.calling_code,
         })
-        .collect()
+        .collect();
+    regions.sort_by_cached_key(|region| region.name.to_lowercase());
+    regions
 }
 
 /// The paper size to start with for a person in `region` (an ISO 3166 code; `None` when the

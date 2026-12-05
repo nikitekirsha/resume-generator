@@ -21,7 +21,7 @@ class RgTab extends StatelessWidget {
   static const double height = 32;
 
   /// Horizontal padding around the label.
-  static const double horizontalPadding = 10;
+  static const double horizontalPadding = 8;
 
   /// Thickness of the underline of the selected tab.
   static const double underlineWidth = 2;

@@ -26,9 +26,31 @@ pub fn built_in_themes() -> Vec<ThemeOption> {
         .iter()
         .map(|theme| ThemeOption {
             id: theme.id.clone(),
-            name: theme.name.clone(),
+            name: builtin_theme_name(&theme.id, &theme.name),
         })
         .collect()
+}
+
+/// The name of the built-in theme `id` in the interface language; `english` for one this list
+/// does not know.
+fn builtin_theme_name(id: &str, english: &str) -> String {
+    match id {
+        "standard" => rg_i18n::tr("Standard"),
+        "classic" => rg_i18n::tr("Classic"),
+        "minimal" => rg_i18n::tr("Minimal"),
+        "compact" => rg_i18n::tr("Compact"),
+        "graphite" => rg_i18n::tr("Graphite"),
+        "accent" => rg_i18n::tr("Accent"),
+        "timeline" => rg_i18n::tr("Timeline"),
+        "mono" => rg_i18n::tr("Mono"),
+        "editorial" => rg_i18n::tr("Editorial"),
+        "portfolio" => rg_i18n::tr("Portfolio"),
+        "chips" => rg_i18n::tr("Chips"),
+        "ruled" => rg_i18n::tr("Ruled"),
+        "cards" => rg_i18n::tr("Cards"),
+        _ => return english.to_owned(),
+    }
+    .into_owned()
 }
 
 /// The bundled font families a version can use instead of its theme's font.
@@ -152,7 +174,7 @@ impl From<&VersionDesign> for DesignView {
                 builtin()
                     .iter()
                     .find(|theme| &theme.id == id)
-                    .map_or_else(|| id.clone(), |theme| theme.name.clone()),
+                    .map_or_else(|| id.clone(), |theme| builtin_theme_name(id, &theme.name)),
             ),
             ThemeRef::Custom(_) => (None, rg_session::base_theme(design).name),
         };

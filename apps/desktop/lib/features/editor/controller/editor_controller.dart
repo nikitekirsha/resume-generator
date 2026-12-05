@@ -141,6 +141,24 @@ class EditorController extends AsyncNotifier<EditorState> {
     );
   });
 
+  /// Reads the page, the views and the theme names again after the interface language changed:
+  /// the page's hints, the check's findings and the built-in themes are named in it.
+  Future<void> reloadForLanguage() => _exclusive(() async {
+    final current = _current;
+    if (current == null) return;
+    final page = await _readPage(current.session, current.outlines);
+    final views = await EditorViews.read(current.session);
+    final themes = await ref.read(resumeCoreProvider).builtInThemes();
+    _publish(
+      current.copyWith(
+        scene: page.scene,
+        revision: page.revision,
+        views: views,
+        themes: themes,
+      ),
+    );
+  });
+
   /// Opens another version of the resume.
   Future<void> selectVersion(String versionId) =>
       _edit((session) => session.selectVersion(versionId));

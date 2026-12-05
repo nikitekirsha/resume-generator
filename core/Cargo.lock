@@ -2085,6 +2085,7 @@ name = "rg_i18n"
 version = "0.1.0"
 dependencies = [
  "pretty_assertions",
+ "rg_model",
  "serde_json",
 ]
 
@@ -2119,6 +2120,7 @@ dependencies = [
  "phonenumber",
  "pretty_assertions",
  "rg_fonts",
+ "rg_i18n",
  "rg_model",
  "rg_scene",
  "rg_theme",

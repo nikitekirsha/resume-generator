@@ -95,11 +95,13 @@ class RgButton extends StatelessWidget {
                 spacing: _iconGap,
                 children: [
                   if (icon != null) RgIcon(icon!),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style.text,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: style.text,
+                    ),
                   ),
                 ],
               ),

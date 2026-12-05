@@ -194,6 +194,11 @@ impl Shaper {
         glyph_id(font, ch).is_some()
     }
 
+    /// Whether text requested in `font` shows `ch` as a glyph, from the font or its fallback.
+    pub fn can_show(font: FontId, ch: char) -> bool {
+        Self::has_glyph(font, ch) || fallback_for(rg_fonts::font(font).family, ch).is_some()
+    }
+
     /// Shapes `segments` as one paragraph. With a `width` the paragraph breaks into lines that
     /// fit it where there are break opportunities; without, it is one line.
     pub fn shape(&mut self, segments: &[Seg], width: Option<f32>) -> Shaped {

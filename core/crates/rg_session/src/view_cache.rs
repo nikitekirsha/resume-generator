@@ -1,8 +1,8 @@
 //! Derived views of a session, computed lazily and cached.
 //!
-//! Every view is keyed by the document revision, the open version and the open language, so a
-//! change or a switch makes it stale and the next read computes it again; reading twice computes
-//! once.
+//! Every view is keyed by the document revision, the open version, the open language and the
+//! interface language (the page's hints and the check's findings are written in it), so a change
+//! or a switch makes it stale and the next read computes it again; reading twice computes once.
 
 use jiff::Timestamp;
 use rg_check::{CheckReport, KeywordMatch, match_job};
@@ -18,6 +18,7 @@ struct Key {
     revision: u64,
     version: NodeId,
     lang: LangTag,
+    interface: &'static str,
 }
 
 #[derive(Debug)]
@@ -76,6 +77,7 @@ impl Session {
             revision: self.document_revision,
             version: self.version.clone(),
             lang: self.lang.clone(),
+            interface: rg_i18n::language(),
         }
     }
 

@@ -180,7 +180,7 @@ void main() {
     ) async {
       final (container, core) = await _open(tester);
       expect(find.text('WHEN AN AGENT EDITS'), findsOneWidget);
-      for (final label in ['Ask first', 'Auto-apply', 'Read-only']) {
+      for (final label in ['Ask first', 'Auto-apply', 'View only']) {
         expect(find.text(label), findsOneWidget);
       }
       expect(
@@ -209,7 +209,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text('Read-only'));
+      await tester.tap(find.text('View only'));
       await settle(tester);
       expect(settingsOf(container).agents.mode, AgentModeView.readOnly);
       expect(

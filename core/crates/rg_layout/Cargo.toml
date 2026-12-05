@@ -10,6 +10,7 @@ publish.workspace = true
 parley.workspace = true
 phonenumber.workspace = true
 rg_fonts = { path = "../rg_fonts" }
+rg_i18n = { path = "../rg_i18n" }
 rg_model = { path = "../rg_model" }
 rg_scene = { path = "../rg_scene" }
 rg_theme = { path = "../rg_theme" }

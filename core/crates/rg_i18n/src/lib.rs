@@ -9,6 +9,7 @@
 //! changes it.
 
 use std::borrow::Cow;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{OnceLock, PoisonError, RwLock};
 
@@ -33,9 +34,29 @@ const CATALOGS: [(&str, &str); 11] = [
     ("ja", include_str!("../catalogs/ja.json")),
 ];
 
+/// The names of the phone regions per language, keyed by ISO 3166 code.
+const REGIONS: [(&str, &str); 11] = [
+    ("es", include_str!("../catalogs/regions/es.json")),
+    ("pt-BR", include_str!("../catalogs/regions/pt-BR.json")),
+    ("fr", include_str!("../catalogs/regions/fr.json")),
+    ("de", include_str!("../catalogs/regions/de.json")),
+    ("it", include_str!("../catalogs/regions/it.json")),
+    ("ru", include_str!("../catalogs/regions/ru.json")),
+    ("uk", include_str!("../catalogs/regions/uk.json")),
+    ("pl", include_str!("../catalogs/regions/pl.json")),
+    ("tr", include_str!("../catalogs/regions/tr.json")),
+    ("zh-Hans", include_str!("../catalogs/regions/zh-Hans.json")),
+    ("ja", include_str!("../catalogs/regions/ja.json")),
+];
+
 type Catalog = HashMap<String, Value>;
 
 static CURRENT: RwLock<&str> = RwLock::new("en");
+
+thread_local! {
+    /// Set while [`in_english`] runs on this thread.
+    static FORCED_ENGLISH: Cell<bool> = const { Cell::new(false) };
+}
 
 fn catalogs() -> &'static HashMap<&'static str, Catalog> {
     static PARSED: OnceLock<HashMap<&'static str, Catalog>> = OnceLock::new();
@@ -69,7 +90,44 @@ pub fn set_language(tag: &str) {
 
 /// The interface language now.
 pub fn language() -> &'static str {
+    if FORCED_ENGLISH.get() {
+        return "en";
+    }
     *CURRENT.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Runs `make` with the texts in English whatever the interface language, for a text shown
+/// where the language's script cannot be drawn (a font without its glyphs).
+pub fn in_english<T>(make: impl FnOnce() -> T) -> T {
+    /// Puts the flag back as it was, also when `make` panics.
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FORCED_ENGLISH.set(self.0);
+        }
+    }
+    let _restore = Restore(FORCED_ENGLISH.replace(true));
+    make()
+}
+
+fn regions() -> &'static HashMap<&'static str, Catalog> {
+    static PARSED: OnceLock<HashMap<&'static str, Catalog>> = OnceLock::new();
+    PARSED.get_or_init(|| {
+        REGIONS
+            .iter()
+            .map(|(code, text)| (*code, serde_json::from_str(text).unwrap_or_default()))
+            .collect()
+    })
+}
+
+/// The name of the region with ISO 3166 code `code` in the interface language; `None` in
+/// English and when the catalog lacks it, so the caller keeps the English name.
+pub fn region_name(code: &str) -> Option<&'static str> {
+    regions()
+        .get(language())?
+        .get(code)?
+        .as_str()
+        .filter(|name| !name.is_empty())
 }
 
 fn entry(english: &str) -> Option<&'static Value> {

@@ -10,6 +10,7 @@ publish.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+rg_model = { path = "../rg_model" }
 pretty_assertions.workspace = true
 
 [lints]

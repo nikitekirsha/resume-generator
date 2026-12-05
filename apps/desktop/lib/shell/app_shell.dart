@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/agents/view/agent_host.dart';
+import 'package:resume_generator/features/editor/controller/editor_controller.dart';
 import 'package:resume_generator/features/import/view/import_drop_target.dart';
 import 'package:resume_generator/features/import/view/import_window.dart';
 import 'package:resume_generator/features/library/view/library_window.dart';
@@ -47,6 +50,11 @@ class AppShell extends ConsumerWidget {
       final before = previous?.value;
       if (before != null && next.value != null && before != next.value) {
         rebuildForLanguage();
+        if (ref.read(appRouteProvider) is EditorRoute) {
+          unawaited(
+            ref.read(editorControllerProvider.notifier).reloadForLanguage(),
+          );
+        }
       }
     });
     final loading =

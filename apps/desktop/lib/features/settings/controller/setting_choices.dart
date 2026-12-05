@@ -1,19 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/page_controls/controller/phone_region.dart';
+import 'package:resume_generator/features/settings/controller/interface_language.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:rg_ui/rg_ui.dart';
 
-/// The built-in themes a new resume can start with.
-final builtInThemeChoicesProvider = FutureProvider<List<ThemeOption>>(
-  (ref) => ref.read(resumeCoreProvider).builtInThemes(),
-);
+/// The built-in themes a new resume can start with, named in the interface language.
+final builtInThemeChoicesProvider = FutureProvider<List<ThemeOption>>((ref) {
+  ref.watch(interfaceLanguageProvider);
+  return ref.read(resumeCoreProvider).builtInThemes();
+});
 
-/// The regions phone numbers can be read in, sorted by name.
-final phoneRegionListProvider = Provider<List<PhoneRegionView>>(
-  (ref) => ref.read(resumeCoreProvider).phoneRegions(),
-);
+/// The regions phone numbers can be read in, named and sorted in the interface language.
+final phoneRegionListProvider = Provider<List<PhoneRegionView>>((ref) {
+  ref.watch(interfaceLanguageProvider);
+  return ref.read(resumeCoreProvider).phoneRegions();
+});
 
 /// The options of a phone region select: "from your system" first (naming the region the
 /// system reports when it is a known one), then every region with its calling code.

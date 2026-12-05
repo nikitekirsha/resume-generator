@@ -139,18 +139,19 @@ final class EditorState {
   VersionRowView? get openVersion =>
       outline.versions.where((version) => version.open).firstOrNull;
 
-  /// This state with the page and views replaced.
+  /// This state with the page, views and theme names replaced.
   EditorState copyWith({
     SceneDocument? scene,
     int? revision,
     EditorViews? views,
+    List<ThemeOption>? themes,
   }) => EditorState(
     session: session,
     scene: scene ?? this.scene,
     outlines: outlines,
     revision: revision ?? this.revision,
     views: views ?? this.views,
-    themes: themes,
+    themes: themes ?? this.themes,
     fonts: fonts,
     undoLabel: undoLabel,
     redoLabel: redoLabel,

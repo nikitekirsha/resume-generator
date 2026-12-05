@@ -182,12 +182,14 @@ class _Welcome extends StatelessWidget {
                 spacing: RgSpacing.x2,
                 children: [
                   const RgIcon(RgIcons.lock, tone: RgIconTone.tertiary),
-                  Text(
-                    tr('Everything stays on {computer}. No account.', {
-                      'computer': computer,
-                    }),
-                    style: RgTextStyles.hint.copyWith(
-                      color: RgColors.textTertiary,
+                  Flexible(
+                    child: Text(
+                      tr('Everything stays on {computer}. No account.', {
+                        'computer': computer,
+                      }),
+                      style: RgTextStyles.hint.copyWith(
+                        color: RgColors.textTertiary,
+                      ),
                     ),
                   ),
                 ],

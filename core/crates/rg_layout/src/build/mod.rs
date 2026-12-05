@@ -8,6 +8,7 @@ mod header;
 mod hint;
 mod section;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -156,16 +157,38 @@ impl<'a> Builder<'a> {
     }
 
     /// The hint an empty `field` shows, when hints are on.
-    fn hint_of(&self, field: &FieldRef) -> Option<&'static str> {
+    fn hint_of(&self, field: &FieldRef) -> Option<Cow<'static, str>> {
         if !self.placeholders {
             return None;
         }
         hint::field(field.field, self.section_kind)
     }
 
-    /// A hint in the style of `face`, standing for the empty `target`.
-    pub fn hint_seg(&self, face: Face, hint: &str, case: TextCase, target: SourceTarget) -> Seg {
-        self.seg(face, apply_case(hint, case), Origin::Placeholder { target })
+    /// A hint in the style of `face`, standing for the empty `target`; `hint` makes its text.
+    /// A translation the style's font cannot draw (the bundled fonts have no Chinese or Japanese)
+    /// is shown in English.
+    pub fn hint_seg(
+        &self,
+        face: Face,
+        hint: impl Fn() -> Cow<'static, str>,
+        case: TextCase,
+        target: SourceTarget,
+    ) -> Seg {
+        let font = self.style(face).font;
+        let translated = hint();
+        let text = if translated
+            .chars()
+            .all(|ch| ch.is_whitespace() || Shaper::can_show(font, ch))
+        {
+            translated
+        } else {
+            rg_i18n::in_english(hint)
+        };
+        self.seg(
+            face,
+            apply_case(&text, case),
+            Origin::Placeholder { target },
+        )
     }
 
     /// Whether `rich` holds only the empty text of the field being edited.
@@ -283,12 +306,11 @@ impl<'a> Builder<'a> {
         text: &rg_model::resolve::ResolvedText,
         case: TextCase,
     ) -> Seg {
-        if text.text.is_empty()
-            && let Some(hint) = self.hint_of(&text.field)
-        {
+        if text.text.is_empty() && self.hint_of(&text.field).is_some() {
             let target = SourceTarget::Field {
                 field: text.field.clone(),
             };
+            let hint = || self.hint_of(&text.field).unwrap_or_default();
             return self.hint_seg(face, hint, case, target);
         }
         self.seg(

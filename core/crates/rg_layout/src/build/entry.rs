@@ -132,7 +132,7 @@ impl Builder<'_> {
                 node: entry.id.clone(),
                 value: ValueKind::Dates,
             };
-            let seg = self.hint_seg(Face::Dates, hint::DATES, TextCase::AsWritten, target);
+            let seg = self.hint_seg(Face::Dates, hint::dates, TextCase::AsWritten, target);
             dates.push(seg, span);
         }
         let dates_width = if dates.is_empty() {

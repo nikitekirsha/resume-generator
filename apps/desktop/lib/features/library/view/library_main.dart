@@ -161,7 +161,7 @@ class StartStrip extends ConsumerWidget {
             tile(
               icon: RgIcons.upload,
               title: tr('Import a file'),
-              hint: tr('PDF, DOCX, plain text or pasted text'),
+              hint: tr('PDF, DOCX or text'),
               tooltip: tr('Import a file: or drop one anywhere in this window'),
               key: '1',
               onPressed: flow.showDrop,

@@ -54,6 +54,52 @@ fn every_catalog_translates_every_interface_text() {
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
 
+#[test]
+fn every_phone_region_has_a_name_in_every_language() {
+    let codes: Vec<&str> = rg_model::phone_regions().iter().map(|r| r.code).collect();
+    let update = std::env::var("UPDATE_CATALOGS").is_ok_and(|v| v == "1");
+    let mut errors = Vec::new();
+    for language in LANGUAGES {
+        let path = crate_dir()
+            .join("catalogs")
+            .join("regions")
+            .join(format!("{language}.json"));
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let catalog: Map<String, Value> = serde_json::from_str(&text).unwrap_or_default();
+        if update {
+            let updated: BTreeMap<&str, Value> = codes
+                .iter()
+                .map(|code| {
+                    let name = catalog
+                        .get(*code)
+                        .filter(|v| v.is_string())
+                        .cloned()
+                        .unwrap_or_else(|| Value::String(String::new()));
+                    (*code, name)
+                })
+                .collect();
+            let json = serde_json::to_string_pretty(&updated).expect("a catalog serializes");
+            fs::write(&path, format!("{json}\n")).expect("the catalog is writable");
+            continue;
+        }
+        for code in &codes {
+            if catalog
+                .get(*code)
+                .and_then(Value::as_str)
+                .is_none_or(str::is_empty)
+            {
+                errors.push(format!("{language}: no name for {code}"));
+            }
+        }
+        for code in catalog.keys() {
+            if !codes.contains(&code.as_str()) {
+                errors.push(format!("{language}: unknown region {code}"));
+            }
+        }
+    }
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }

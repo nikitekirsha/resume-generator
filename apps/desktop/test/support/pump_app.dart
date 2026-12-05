@@ -12,7 +12,7 @@ import 'package:resume_generator/shell/window_chrome.dart';
 
 import 'fake_resume_core.dart';
 
-/// Shows the whole window at 1440 by 900 on the fake [core] and waits for it to load. The window
+/// Shows the whole window at [size], 1440 by 900 unless told otherwise, on the fake [core] and waits for it to load. The window
 /// starts on the editor of the fake core's first resume; pass [start] for another screen, or
 /// `null` to let the settings decide (the onboarding on a fresh installation).
 ///
@@ -26,11 +26,12 @@ Future<ProviderContainer> pumpApp(
   List<Override> overrides = const [],
   AppConfig config = const AppConfig(dataFolder: '/data', manageWindow: false),
   AppRoute? start = const EditorRoute('resume000001'),
+  Size size = const Size(1440, 900),
 }) async {
   debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
   tester.view
-    ..physicalSize = const Size(1440, 900)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
