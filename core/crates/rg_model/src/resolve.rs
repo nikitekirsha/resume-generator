@@ -435,14 +435,37 @@ fn resolve_body(cx: &Context<'_>, section: &NodeId, body: &SectionBody) -> Resol
 }
 
 /// The texts of `version` that `lang` lacks and that therefore print in the primary language, in
-/// reading order. Only texts the version shows count.
+/// reading order. Only texts the version shows count, and only those that read differently from
+/// one language to another (see [`ResolvedText::is_untranslated`]).
 pub fn untranslated_fields(resume: &Resume, version: &NodeId, lang: &LangTag) -> Vec<FieldRef> {
     resolve(resume, version, lang)
         .texts()
         .into_iter()
-        .filter(|t| t.is_fallback)
+        .filter(|t| t.is_untranslated())
         .map(|t| t.field.clone())
         .collect()
+}
+
+impl ResolvedText {
+    /// Whether the text prints in the primary language although it reads differently in the
+    /// requested one: a fallback that [`needs_translation`].
+    pub fn is_untranslated(&self) -> bool {
+        self.is_fallback && needs_translation(self)
+    }
+}
+
+/// Whether a text is usually written differently in another language. Skills and keywords are
+/// names of tools ("TypeScript"), and links, email addresses and texts without letters read the
+/// same everywhere, so a resume is not asked to translate them.
+fn needs_translation(text: &ResolvedText) -> bool {
+    if matches!(text.field.field, FieldKind::Skill | FieldKind::Keyword) {
+        return false;
+    }
+    let value = text.text.trim();
+    let looks_like_link = value.contains("://")
+        || value.starts_with("www.")
+        || (value.contains('@') && !value.contains(char::is_whitespace));
+    !looks_like_link && value.chars().any(char::is_alphabetic)
 }
 
 #[cfg(test)]
@@ -641,6 +664,39 @@ mod tests {
         };
         apply(&mut resume, clear).unwrap();
         assert_eq!(untranslated_fields(&resume, &senior, &de).len(), 1);
+    }
+
+    #[test]
+    fn skills_links_and_texts_without_letters_are_not_asked_to_be_translated() {
+        let text = |field: FieldKind, value: &str| ResolvedText {
+            field: FieldRef::new(new_id(), field),
+            text: value.to_owned(),
+            is_override: false,
+            is_fallback: true,
+        };
+        assert!(!needs_translation(&text(FieldKind::Skill, "TypeScript")));
+        assert!(!needs_translation(&text(FieldKind::Keyword, "Kafka")));
+        assert!(!needs_translation(&text(
+            FieldKind::Location,
+            "https://t.me/someone"
+        )));
+        assert!(!needs_translation(&text(
+            FieldKind::Location,
+            "www.example.com"
+        )));
+        assert!(!needs_translation(&text(
+            FieldKind::Location,
+            "me@example.com"
+        )));
+        assert!(!needs_translation(&text(FieldKind::Item, "2019 - 2021")));
+        assert!(needs_translation(&text(
+            FieldKind::Location,
+            "Berlin, Germany"
+        )));
+        assert!(needs_translation(&text(
+            FieldKind::Bullet,
+            "Cut costs by 30%"
+        )));
     }
 
     #[test]

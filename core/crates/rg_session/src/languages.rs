@@ -58,7 +58,7 @@ impl Session {
         resolve(&self.resume, &self.version, &self.lang)
             .texts()
             .into_iter()
-            .filter(|text| text.is_fallback)
+            .filter(|text| text.is_untranslated())
             .map(|text| UntranslatedText {
                 field: text.field.clone(),
                 text: text.text.clone(),
