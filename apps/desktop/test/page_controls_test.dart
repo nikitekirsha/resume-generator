@@ -234,6 +234,52 @@ void main() {
     );
 
     testWidgets(
+      'the toolbar stays on its block while the pointer travels up to it',
+      (tester) async {
+        final (session, container) = await _open(tester);
+        final from = _screen(tester, _centerOf(session, _bullet));
+        final mouse = await _hover(tester, from);
+        final controller = container.read(pageControlsProvider.notifier);
+        final entry = controller.target!.node;
+        final toolbar = tester.getCenter(find.byType(BlockToolbar));
+
+        for (var step = 1; step <= 6; step++) {
+          await mouse.moveTo(Offset.lerp(from, toolbar, step / 6)!);
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(controller.target?.node, entry, reason: 'step $step');
+        }
+        await tester.pump(const Duration(seconds: 1));
+        expect(controller.target?.node, entry);
+      },
+    );
+
+    testWidgets(
+      'resting on the block around the hovered one moves the hover to it',
+      (tester) async {
+        final (session, container) = await _open(tester);
+        final mouse = await _hover(
+          tester,
+          _screen(tester, _centerOf(session, _bullet)),
+        );
+        final controls = container.read(pageControlsProvider);
+        final entry = container.read(pageControlsProvider.notifier).target!;
+        // A point of the entry outside its bullets: its title line.
+        final title = [
+          for (var y = entry.rect.top; y < entry.rect.bottom; y += 0.5)
+            Offset(entry.rect.left + 4, y),
+        ].firstWhere((point) => controls.blocks.at(0, point) == entry);
+
+        await mouse.moveTo(_screen(tester, title));
+        await tester.pump();
+        expect(container.read(pageControlsProvider).hovered?.node, _bullet);
+
+        await tester.pump(PageControlsController.hoverGrace);
+        await tester.pump();
+        expect(container.read(pageControlsProvider).hovered, entry);
+      },
+    );
+
+    testWidgets(
       'the controls go a moment after the pointer left block and handle',
       (tester) async {
         final (session, _) = await _open(tester);

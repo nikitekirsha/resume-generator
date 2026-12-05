@@ -33,7 +33,10 @@ final pageControlsProvider =
 class PageControlsController extends Notifier<PageControlsState> {
   @override
   PageControlsState build() {
-    ref.onDispose(() => _graceTimer?.cancel());
+    ref.onDispose(() {
+      _graceTimer?.cancel();
+      _outwardTimer?.cancel();
+    });
     ref.listen(
       editorControllerProvider.select((editor) => editor.value?.scene),
       (_, _) => refreshBlocks(),
@@ -88,10 +91,14 @@ class PageControlsController extends Notifier<PageControlsState> {
   }
 
   /// How long the controls of a block stay after the pointer left both the block and its
-  /// controls, so that the pointer can cross the gap between them.
+  /// controls, so that the pointer can cross the gap between them. Moving out to the block
+  /// around the hovered one (its entry, its section) waits as long: the toolbar sits above the
+  /// hovered block, over the block around it.
   static const Duration hoverGrace = Duration(milliseconds: 150);
 
   Timer? _graceTimer;
+  Timer? _outwardTimer;
+  PageBlock? _outward;
   bool _overControls = false;
 
   /// The pointer is at [point] of page [page].
@@ -104,8 +111,44 @@ class PageControlsController extends Notifier<PageControlsState> {
     }
     _graceTimer?.cancel();
     _graceTimer = null;
-    if (block == state.hovered) return;
+    final hovered = state.hovered;
+    if (block == hovered) {
+      _cancelOutward();
+      return;
+    }
+    if (hovered != null && _surrounds(block, hovered)) {
+      if (block == _outward) return;
+      _cancelOutward();
+      _outward = block;
+      _outwardTimer = Timer(hoverGrace, () {
+        final to = _outward;
+        _cancelOutward();
+        if (to == null || _overControls) return;
+        if (state.picker != null || state.drag != null) return;
+        state = state.copyWith(hovered: to);
+      });
+      return;
+    }
+    _cancelOutward();
     state = state.copyWith(hovered: block);
+  }
+
+  /// Whether [outer] is the entry or the section that [inner] belongs to.
+  bool _surrounds(PageBlock outer, PageBlock inner) {
+    if (outer.page != inner.page || outer.node == inner.node) return false;
+    return switch (outer.kind) {
+      PageBlockKind.section => inner.section == outer.node,
+      PageBlockKind.entry =>
+        inner.kind == PageBlockKind.bullet &&
+            state.blocks.entryOf(inner)?.node == outer.node,
+      _ => false,
+    };
+  }
+
+  void _cancelOutward() {
+    _outwardTimer?.cancel();
+    _outwardTimer = null;
+    _outward = null;
   }
 
   /// The pointer left the page.
@@ -117,6 +160,7 @@ class PageControlsController extends Notifier<PageControlsState> {
     _overControls = true;
     _graceTimer?.cancel();
     _graceTimer = null;
+    _cancelOutward();
   }
 
   /// The pointer left the handle or the toolbar.
@@ -126,6 +170,7 @@ class PageControlsController extends Notifier<PageControlsState> {
   }
 
   void _leaveAfterGrace() {
+    _cancelOutward();
     if (state.picker != null || state.drag != null || state.hovered == null) {
       return;
     }
