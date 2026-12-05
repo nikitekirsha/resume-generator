@@ -35,7 +35,7 @@ class PageCanvas extends ConsumerStatefulWidget {
   /// The open resume.
   final EditorState editor;
 
-  /// Space above the first page (design: canvas padding).
+  /// Space above the first page.
   static const double topPadding = 28;
 
   /// Space below the last page.
@@ -227,12 +227,17 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
   }
 
   /// Space held outside a text field turns dragging into moving the canvas, as in design
-  /// tools. The key is left to others.
+  /// tools. The canvas then claims the key and its repeats, so that the system does not beep
+  /// for a key nobody handled; in a text field Space is left alone.
   bool _space(KeyEvent event) {
     if (event.logicalKey != LogicalKeyboardKey.space) return false;
-    final held = event is! KeyUpEvent && !_editingText();
+    if (_editingText()) {
+      if (_spaceHeld && mounted) setState(() => _spaceHeld = false);
+      return false;
+    }
+    final held = event is! KeyUpEvent;
     if (held != _spaceHeld && mounted) setState(() => _spaceHeld = held);
-    return false;
+    return true;
   }
 
   static bool _editingText() =>
