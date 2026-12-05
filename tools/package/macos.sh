@@ -78,6 +78,8 @@ ditto "$app" "$staging/$product.app"
 ln -s /Applications "$staging/Applications"
 rm -f "$image"
 hdiutil create -volname "$product" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$image" >/dev/null
+# A copy of the app left in the build folder would show up in Launchpad and Spotlight.
+rm -rf "$staging"
 if [ "$identity" != "-" ]; then
   codesign --force --timestamp --sign "$identity" "$image"
 fi
