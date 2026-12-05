@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
+import 'package:resume_generator/features/fill_form/view/fill_form_title_bar.dart';
 import 'package:resume_generator/shell/window_chrome.dart';
+import 'package:resume_generator/shell/window_title_bar.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Window geometry and chrome of the main window.
@@ -25,6 +28,17 @@ abstract final class WindowSetup {
       ? WindowChrome.frameless
       : WindowChrome.system;
 
+  /// The left edge of the first traffic light, a light's diameter and the distance between
+  /// the centres of two lights (design: `Traffic lights` in the title bars).
+  static const double trafficLightsLeft = 14;
+  static const double trafficLightDiameter = 12;
+  static const double trafficLightsSpacing = 20;
+
+  /// Places the macOS traffic lights; the runner answers it (`MainFlutterWindow.swift`).
+  static const MethodChannel _windowChannel = MethodChannel(
+    'resume_generator/window',
+  );
+
   /// How long [configure] waits for the window to take its initial size. A screen smaller than
   /// the design frame clamps the window, which then never reaches it.
   static const Duration sizeTimeout = Duration(seconds: 1);
@@ -38,6 +52,7 @@ abstract final class WindowSetup {
   /// jumping, which also moves what a first click lands on.
   static Future<void> configure() => _configure(
     title: 'Resume Generator',
+    titleBarHeight: WindowTitleBar.height,
     size: initialSize,
     minimum: minimumSize,
   );
@@ -45,6 +60,7 @@ abstract final class WindowSetup {
   /// Sizes and shows the Fill a form window, always on top, like [configure].
   static Future<void> configureFillForm() => _configure(
     title: 'Fill a form',
+    titleBarHeight: FillFormTitleBar.height,
     size: fillFormSize,
     minimum: fillFormSize,
     alwaysOnTop: true,
@@ -52,6 +68,7 @@ abstract final class WindowSetup {
 
   static Future<void> _configure({
     required String title,
+    required double titleBarHeight,
     required Size size,
     required Size minimum,
     bool alwaysOnTop = false,
@@ -64,6 +81,12 @@ abstract final class WindowSetup {
           ..titleBarStyle = TitleBarStyle.hidden
           ..isWindowControlButtonsVisible = true
           ..backgroundColor = const Color(0x00000000).toNative();
+        await _windowChannel.invokeMethod<void>('placeWindowButtons', {
+          'barHeight': titleBarHeight,
+          'left': trafficLightsLeft,
+          'diameter': trafficLightDiameter,
+          'spacing': trafficLightsSpacing,
+        });
       case WindowChrome.frameless:
         window
           ..titleBarStyle = TitleBarStyle.hidden
