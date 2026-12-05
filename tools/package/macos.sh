@@ -35,8 +35,9 @@ sign() {
   fi
 }
 
+# In core/, so the targets go to the toolchain that core/rust-toolchain.toml pins.
 for target in "${targets[@]}"; do
-  rustup target add "$target" >/dev/null
+  (cd "$repository_root/core" && rustup target add "$target" >/dev/null)
 done
 
 echo "==> Bridge"

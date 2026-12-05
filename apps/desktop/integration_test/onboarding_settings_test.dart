@@ -58,11 +58,12 @@ void main() {
     expect(written['onboarding_completed'], true);
     expect((written['general']! as Map)['paper_size'], 'us_letter');
 
-    // The settings show the numbers of the library the core opened.
+    // The settings show the numbers of the library the core opened, which starts with the
+    // example resumes.
     container.read(settingsPanelProvider.notifier).show(SettingsPane.storage);
     await pumpUntil(
       tester,
-      () => find.textContaining('0 resumes').evaluate().isNotEmpty,
+      () => find.textContaining('3 resumes').evaluate().isNotEmpty,
       reason: 'the numbers of the library',
     );
     await tester.pumpWidget(const SizedBox());

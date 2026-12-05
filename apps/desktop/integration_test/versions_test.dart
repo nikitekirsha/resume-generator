@@ -118,6 +118,11 @@ void main() {
       await tester.tap(find.text('Edit languages...'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Resume languages'), findsOneWidget);
+      await pumpUntil(
+        tester,
+        () => find.bySemanticsLabel('Remove German').evaluate().isNotEmpty,
+        reason: 'the rows of the languages',
+      );
       await tester.tap(find.bySemanticsLabel('Remove German'));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Remove'));

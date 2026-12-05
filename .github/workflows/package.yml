@@ -93,6 +93,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: appimagetool
         run: |
+          sudo apt-get install -y --no-install-recommends desktop-file-utils
           curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
             https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
