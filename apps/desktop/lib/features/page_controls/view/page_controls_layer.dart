@@ -8,6 +8,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import '../controller/page_controls_controller.dart';
 import '../controller/page_controls_state.dart';
+import '../controller/page_highlight.dart';
 import '../model/page_blocks.dart';
 import '../model/page_picker.dart';
 import 'add_section_menu.dart';
@@ -68,6 +69,7 @@ class PageControlsLayer extends ConsumerWidget {
     final picker = controls.picker;
     final onPage = hovered != null && hovered.page == page;
     final versionName = controller.versionName;
+    final highlight = ref.watch(pageHighlightProvider);
 
     final children = <Widget>[
       if (scene != null) ..._valueHints(scene),
@@ -76,6 +78,14 @@ class PageControlsLayer extends ConsumerWidget {
         Positioned.fromRect(
           key: const ValueKey('outline'),
           rect: _px(target.rect).inflate(3),
+          child: const IgnorePointer(
+            child: CustomPaint(painter: _DashedOutline(RgColors.accentDefault)),
+          ),
+        ),
+      if (highlight != null && highlight.page == page)
+        Positioned.fromRect(
+          key: const ValueKey('highlight'),
+          rect: _px(highlight.rect).inflate(3),
           child: const IgnorePointer(
             child: CustomPaint(painter: _DashedOutline(RgColors.accentDefault)),
           ),

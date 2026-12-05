@@ -4,6 +4,7 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/features/editor/controller/editor_state.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/fill_form/controller/fill_form_flows.dart';
+import 'package:resume_generator/features/page_controls/controller/page_highlight.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
@@ -73,7 +74,7 @@ class CheckTab extends ConsumerWidget {
               _Finding(
                 finding: finding,
                 kind: _FindingKind.error,
-                onOpen: _opener(ui, finding),
+                onOpen: _opener(ref, ui, finding),
               ),
             for (final finding in check.passes)
               Row(
@@ -94,7 +95,7 @@ class CheckTab extends ConsumerWidget {
               _Finding(
                 finding: finding,
                 kind: _FindingKind.hint,
-                onOpen: _opener(ui, finding),
+                onOpen: _opener(ref, ui, finding),
               ),
           ],
         ),
@@ -126,9 +127,18 @@ class CheckTab extends ConsumerWidget {
     );
   }
 
-  VoidCallback? _opener(EditorUiController ui, FindingView finding) {
+  /// Scrolls to the place a finding is about and outlines it for a moment.
+  VoidCallback? _opener(
+    WidgetRef ref,
+    EditorUiController ui,
+    FindingView finding,
+  ) {
     final target = finding.target;
-    return target == null ? null : () => ui.scrollTo(target);
+    if (target == null) return null;
+    return () {
+      ui.scrollTo(target);
+      ref.read(pageHighlightProvider.notifier).show(target);
+    };
   }
 }
 

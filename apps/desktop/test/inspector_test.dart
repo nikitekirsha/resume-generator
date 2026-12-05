@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
+import 'package:resume_generator/features/page_controls/controller/page_highlight.dart';
 import 'package:resume_generator/features/inspector/view/inspector_panel.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
+import 'support/fixture_core.dart';
 import 'support/pump_app.dart';
 
 Finder _inInspector(Finder finder) =>
@@ -292,6 +294,39 @@ void main() {
       container.read(editorUiProvider).scrollRequest?.nodeId,
       'section0002',
     );
+
+    await closeApp(tester);
+  });
+
+  testWidgets('Open on a finding outlines its place on the page for a moment', (
+    tester,
+  ) async {
+    final core = fixtureCore();
+    core.session.report = CheckReportView(
+      score: 80,
+      ready: true,
+      errors: const [],
+      hints: [
+        FindingView(
+          title: 'A bullet without a number',
+          detail: 'x',
+          target: PageFixture.nodeOfRun('Experience'),
+        ),
+      ],
+      passes: const [],
+    );
+    await pumpApp(tester, core);
+    await _openTab(tester, 'Check');
+
+    await tester.tap(find.text('Open'));
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('highlight')), findsOneWidget);
+
+    await tester.pump(PageHighlight.duration);
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('highlight')), findsNothing);
 
     await closeApp(tester);
   });
