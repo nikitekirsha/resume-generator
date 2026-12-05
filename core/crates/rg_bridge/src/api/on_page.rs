@@ -3,7 +3,8 @@
 
 use rg_check::search_vocabulary;
 use rg_model::{
-    BodyKind, Contact, DateEnd, DateRange, ItemsDisplay, LinkKind, PartialDate, parse_phone_input,
+    BodyKind, Contact, DateEnd, DateRange, ItemsDisplay, LinkKind, PartialDate, is_email_address,
+    is_web_address, parse_phone_input,
 };
 use rg_session::{
     BlockKind, ContactValue, DateField, EntryDates, NewContact, PageBlocks, SectionInfo, TagKind,
@@ -327,11 +328,15 @@ pub struct ContactInput {
 }
 
 impl ContactInput {
-    /// The new contact, or `None` for a phone number that is not a number yet.
+    /// The new contact, or `None` while the value is not one of its kind: a phone number that
+    /// is not a valid number, an email address or a web address that is not one yet.
     pub(crate) fn new_contact(self) -> Option<NewContact> {
+        if !is_contact_value(self.clone()) {
+            return None;
+        }
         Some(match self.kind {
             ContactKindView::Location => NewContact::Location(self.value),
-            ContactKindView::Email => NewContact::Email(self.value),
+            ContactKindView::Email => NewContact::Email(self.value.trim().to_owned()),
             ContactKindView::Phone => {
                 let phone = parse_phone_input(&self.value, self.region.as_deref());
                 NewContact::Phone {
@@ -356,6 +361,21 @@ impl ContactInput {
             NewContact::Link { kind, url } => ContactValue::Link { kind, url },
             NewContact::Location(_) => return None,
         })
+    }
+}
+
+/// Whether `input` holds a value of its kind: an email address, a valid phone number, a web
+/// address or, for a place, any text.
+#[flutter_rust_bridge::frb(sync)]
+pub fn is_contact_value(input: ContactInput) -> bool {
+    let value = input.value.trim();
+    match input.kind {
+        ContactKindView::Location => !value.is_empty(),
+        ContactKindView::Email => is_email_address(value),
+        ContactKindView::Phone => parse_phone_input(value, input.region.as_deref())
+            .number
+            .is_some(),
+        ContactKindView::Link => is_web_address(value),
     }
 }
 

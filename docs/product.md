@@ -66,9 +66,11 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 - A local MCP server lets tools on the same computer read and edit resumes. Off by default,
   listens on 127.0.0.1 only. Modes: ask first (default), apply automatically, read-only.
 - Tools: `list_resumes`, `get_resume`, `search_vocabulary`, `propose_changes` (typed changes:
-  `set_field`, `add_entry`, `add_bullet`, `remove`, `move`, `hide_in_version`,
-  `show_in_version`, `create_version`, `set_theme`; each with a title and a reason),
-  `check_screening`, `export_pdf` (returns a path), `import_text`.
+  `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`, `add_contact`,
+  `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_theme`,
+  `add_language`, `set_primary_language`, `rename_resume`; each with a title and a reason, and
+  optionally its own language), `check_screening`, `export_pdf` (returns a path), `import_text`
+  (returns what it read and its doubts).
 - Agents never write to the document directly. A proposal appears as an inline diff on the page;
   each change is accepted or rejected, or all at once. Accepting is one undo step and one history
   snapshot. Proposals are validated against the same schema as the editor and rejected with a

@@ -1001,6 +1001,33 @@ void main() {
       );
       expect(container.read(pageControlsProvider).picker, isNull);
     });
+
+    testWidgets(
+      'Done with a value that does not fit the kind says so and adds nothing',
+      (tester) async {
+        final (session, container) = await openContact(tester, contact: null);
+        await tester.tap(find.text('Email'));
+        await settle(tester);
+        await tester.enterText(find.byType(EditableText), '+1 555 010-99999');
+        await settle(tester);
+        await tester.tap(find.text('Done'));
+        await settle(tester);
+
+        expect(
+          find.text('Not an email address, like name@example.com'),
+          findsOneWidget,
+        );
+        expect(container.read(pageControlsProvider).picker, isNotNull);
+        expect(session.calls.where((c) => c.startsWith('addContact')), isEmpty);
+
+        await tester.enterText(find.byType(EditableText), 'alex@example.com');
+        await settle(tester);
+        expect(
+          find.text('Not an email address, like name@example.com'),
+          findsNothing,
+        );
+      },
+    );
   });
 
   group('section settings', () {

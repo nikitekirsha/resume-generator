@@ -305,8 +305,12 @@ pub struct ProposalPage {
 
 fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
     match kind {
-        ChangeKind::SetField => Mark::Changed,
-        ChangeKind::AddEntry | ChangeKind::AddBullet => Mark::Added,
+        ChangeKind::SetField | ChangeKind::SetDates => Mark::Changed,
+        ChangeKind::AddEntry
+        | ChangeKind::AddBullet
+        | ChangeKind::AddContact
+        | ChangeKind::AddSection
+        | ChangeKind::AddItem => Mark::Added,
         ChangeKind::Remove => Mark::Removed,
         ChangeKind::Move => Mark::Moved,
         ChangeKind::HideInVersion if in_open_version => Mark::Removed,
@@ -314,7 +318,10 @@ fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
         ChangeKind::HideInVersion
         | ChangeKind::ShowInVersion
         | ChangeKind::CreateVersion
-        | ChangeKind::SetTheme => Mark::Other,
+        | ChangeKind::SetTheme
+        | ChangeKind::AddLanguage
+        | ChangeKind::SetPrimaryLanguage
+        | ChangeKind::RenameResume => Mark::Other,
     }
 }
 
@@ -332,14 +339,22 @@ fn edited_field(ops: &[Op]) -> Option<&FieldRef> {
 /// version would not show on it.
 fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
     match kind {
-        ChangeKind::SetField | ChangeKind::AddEntry | ChangeKind::AddBullet | ChangeKind::Move => {
-            true
-        }
+        ChangeKind::SetField
+        | ChangeKind::AddEntry
+        | ChangeKind::AddBullet
+        | ChangeKind::Move
+        | ChangeKind::SetDates
+        | ChangeKind::AddContact
+        | ChangeKind::AddSection
+        | ChangeKind::AddItem => true,
         ChangeKind::ShowInVersion => in_open_version,
         ChangeKind::Remove
         | ChangeKind::HideInVersion
         | ChangeKind::CreateVersion
-        | ChangeKind::SetTheme => false,
+        | ChangeKind::SetTheme
+        | ChangeKind::AddLanguage
+        | ChangeKind::SetPrimaryLanguage
+        | ChangeKind::RenameResume => false,
     }
 }
 

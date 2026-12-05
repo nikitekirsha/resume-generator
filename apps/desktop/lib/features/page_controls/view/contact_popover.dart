@@ -14,8 +14,8 @@ import '../model/region_names.dart';
 
 /// A contact: email, phone or link, with a value input. A phone number is formatted as you
 /// type (unless the setting is off) and read in the region of the settings when it has no
-/// country code. With no [contact] a
-/// new one is added by Done (design: `Phone and contacts`).
+/// country code. With no [contact] a new one is added by Done; Done with a value that does not
+/// fit the kind keeps the popover open and says why (design: `Phone and contacts`).
 class ContactPopover extends ConsumerStatefulWidget {
   /// The popover of [contact], or of a contact to add.
   const ContactPopover({required this.onDone, this.contact, super.key});
@@ -42,6 +42,10 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
   /// waits for a value the new kind accepts (a phone number that is not valid yet).
   ContactKindView? _storedKind;
   String? _region;
+
+  /// Whether Done was pressed with a value that is not one of [_kind]; the field then says so
+  /// until the value fits.
+  bool _refused = false;
 
   CoreSession get _session =>
       ref.read(editorControllerProvider).requireValue.session;
@@ -75,6 +79,7 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
       ContactInput(kind: _kind, value: text, region: _region);
 
   Future<void> _typed(String text) async {
+    if (_refused) setState(() => _refused = !_fits);
     var shown = text;
     if (_kind == ContactKindView.phone) {
       final phone = _core.readPhone(text, region: _region);
@@ -113,7 +118,10 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
       .draftContact(text.trim().isEmpty ? null : _input(text));
 
   Future<void> _changeKind(ContactKindView kind) async {
-    setState(() => _kind = kind);
+    setState(() {
+      _kind = kind;
+      _refused = false;
+    });
     final id = _contact;
     if (id == null) {
       _draft(_value.text);
@@ -136,7 +144,14 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     _storedKind = _kind;
   }
 
+  bool get _fits =>
+      _value.text.trim().isEmpty || _core.isContactValue(_input(_value.text));
+
   Future<void> _done() async {
+    if (!_fits) {
+      setState(() => _refused = true);
+      return;
+    }
     if (_contact == null && _value.text.trim().isNotEmpty) {
       ref.read(pageControlsProvider.notifier).draftContact(null);
       await _editor.edit((session) => session.addContact(_input(_value.text)));
@@ -158,6 +173,16 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     ContactKindView.link => 'URL',
     ContactKindView.location => 'Place',
   };
+
+  String? get _error {
+    if (!_refused || _fits) return null;
+    return switch (_kind) {
+      ContactKindView.email => 'Not an email address, like name@example.com',
+      ContactKindView.phone => 'Not a valid phone number',
+      ContactKindView.link => 'Not a web address, like github.com/name',
+      ContactKindView.location => null,
+    };
+  }
 
   String? get _hint {
     if (_kind != ContactKindView.phone) return null;
@@ -189,6 +214,7 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
             controller: _value,
             label: _label,
             hint: _hint,
+            errorText: _error,
             autofocus: true,
             onChanged: _typed,
             onSubmitted: (_) => _done(),

@@ -323,11 +323,29 @@ impl Tools {
             id: pending.id.clone(),
             agent: agent.to_owned(),
         });
+        let draft = &pending.draft.resume;
+        let parsed = draft.versions.first().map(|version| {
+            let lang = &draft.languages.primary;
+            let plain = self
+                .workspace
+                .plain_text_copy(draft, &version.id, lang)
+                .unwrap_or_default();
+            describe(draft, version, lang, &plain)
+        });
+        let doubts: Vec<Value> = pending
+            .draft
+            .review
+            .iter()
+            .flat_map(|item| &item.doubts)
+            .map(|doubt| json!({ "message": doubt.message, "detail": doubt.detail }))
+            .collect();
         Ok(ToolOutput {
             value: json!({
                 "import_id": pending.id,
                 "review": summary,
-                "message": "The text waits as a pending import in the app's library for the person to review. No resume was created.",
+                "parsed": parsed,
+                "doubts": doubts,
+                "message": "The text waits as a pending import in the app's library for the person to review. No resume was created. `parsed` is what the import read, `doubts` what the person is asked to check.",
             }),
             summary: format!("import_text ({summary})"),
         })

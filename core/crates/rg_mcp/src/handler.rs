@@ -117,7 +117,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Proposes changes to a resume. Nothing is written directly: the changes wait for the person's review in the app (or are applied at once when they chose automatic mode; refused in read-only mode). Each change has a short title and a reason. Kinds: set_field, add_entry, add_bullet, remove, move, hide_in_version, show_in_version, create_version, set_theme. If one change is invalid the whole proposal is refused and the error names the change's index."
+        description = "Proposes changes to a resume. Nothing is written directly: the changes wait for the person's review in the app (or are applied at once when they chose automatic mode; refused in read-only mode). Each change has a short title and a reason. Kinds: set_field, set_dates, add_entry, add_bullet, add_item (skills, skill groups, spoken languages, list items, keywords), add_section, add_contact, remove, move, hide_in_version, show_in_version, create_version, set_theme, add_language, set_primary_language, rename_resume. A change may name its own `language`, so one proposal can write several translations; add a language with add_language before writing in it. If one change is invalid the whole proposal is refused and the error names the change's index."
     )]
     async fn propose_changes(
         &self,
@@ -154,7 +154,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Reads a text (a pasted CV or notes) as an import and leaves it as a pending import in the app's library, which the person reviews. It never creates a resume directly."
+        description = "Reads a text (a pasted CV or notes) as an import and leaves it as a pending import in the app's library, which the person reviews. It never creates a resume directly. Returns what was read (sections, entries, dates) and the doubts the person will be asked about, so a bad read can be fixed in the text and sent again."
     )]
     async fn import_text(
         &self,

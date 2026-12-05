@@ -18,6 +18,7 @@ fn change(title: &str, action: ChangeAction) -> ProposedChange {
     ProposedChange {
         title: title.to_owned(),
         reason: format!("{title}, because it reads better."),
+        language: None,
         action,
     }
 }
@@ -595,6 +596,120 @@ fn changes_cover_entries_moves_versions_and_themes() {
     assert_eq!(rg_model::validate(&resume).len(), 0);
     let theme = &resume.version(&sample.senior).unwrap().design.theme;
     assert_eq!(*theme, rg_model::ThemeRef::Builtin("graphite".to_owned()));
+}
+
+#[test]
+fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let before = env.workspace.resume_copy(&sample.resume).unwrap();
+    let skills = section_id(&before, SectionKind::Skills);
+    let mut russian_name = change(
+        "Name in Russian",
+        ChangeAction::SetField {
+            node: "header".to_owned(),
+            field: "name".to_owned(),
+            text: "Алекс Морган".to_owned(),
+            own_to_version: false,
+        },
+    );
+    russian_name.language = Some("ru".to_owned());
+    let changes = vec![
+        change(
+            "Add Russian",
+            ChangeAction::AddLanguage {
+                language: "ru".to_owned(),
+            },
+        ),
+        russian_name,
+        change(
+            "Add LinkedIn",
+            ChangeAction::AddContact {
+                contact_type: "link".to_owned(),
+                value: "linkedin.com/in/alex".to_owned(),
+                region: None,
+            },
+        ),
+        change(
+            "Add certifications",
+            ChangeAction::AddSection {
+                section_type: "certifications".to_owned(),
+                title: Some("Licenses".to_owned()),
+                position: None,
+            },
+        ),
+        change(
+            "Fix the dates",
+            ChangeAction::SetDates {
+                entry: sample.brightpath.to_string(),
+                start: Some("2010".to_owned()),
+                end: Some("2011".to_owned()),
+            },
+        ),
+        change(
+            "Add a skill group",
+            ChangeAction::AddItem {
+                parent: skills.to_string(),
+                text: "Cloud".to_owned(),
+                level: None,
+            },
+        ),
+        change(
+            "Rename",
+            ChangeAction::RenameResume {
+                name: "Alex, Russian".to_owned(),
+            },
+        ),
+        change(
+            "Russian first",
+            ChangeAction::SetPrimaryLanguage {
+                language: "ru".to_owned(),
+            },
+        ),
+    ];
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    assert_eq!(resume.languages.primary, lang("ru"));
+    assert_eq!(resume.header.name.get(&lang("ru")), Some("Алекс Морган"));
+    assert_eq!(resume.contacts.len(), before.contacts.len() + 1);
+    assert_eq!(resume.sections.len(), before.sections.len() + 1);
+    let dates = job(&resume, "Brightpath").dates;
+    assert_eq!(dates.start.map(|d| d.year), Some(2010));
+    assert_eq!(resume.name, "Alex, Russian");
+    assert_eq!(rg_model::validate(&resume).len(), 0);
+}
+
+#[test]
+fn a_contact_that_is_not_of_its_type_and_a_text_in_a_missing_language_are_refused() {
+    let env = env();
+    let sample = sample(&env);
+    let email = change(
+        "Add email",
+        ChangeAction::AddContact {
+            contact_type: "email".to_owned(),
+            value: "+1 555 010-99999".to_owned(),
+            region: None,
+        },
+    );
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![email]))
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("not an email address"),
+        "{error}"
+    );
+
+    let mut russian = set_bullet(&sample, "Сократил время на 85%");
+    russian.language = Some("ru".to_owned());
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![russian]))
+        .unwrap_err();
+    assert!(error.to_string().contains("add_language"), "{error}");
 }
 
 #[test]

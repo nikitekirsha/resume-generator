@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1396726755;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1389554313;
 
 // Section: executor
 
@@ -6902,6 +6902,36 @@ fn wire__crate__api__settings__is_backup_due_impl(
         },
     )
 }
+fn wire__crate__api__on_page__is_contact_value_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "is_contact_value",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_input = <crate::api::on_page::ContactInput>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::on_page::is_contact_value(api_input))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__settings__load_settings_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -9607,6 +9637,13 @@ impl SseDecode for crate::api::agents::ProposalChangeKindView {
             6 => crate::api::agents::ProposalChangeKindView::ShowInVersion,
             7 => crate::api::agents::ProposalChangeKindView::CreateVersion,
             8 => crate::api::agents::ProposalChangeKindView::SetTheme,
+            9 => crate::api::agents::ProposalChangeKindView::AddLanguage,
+            10 => crate::api::agents::ProposalChangeKindView::SetPrimaryLanguage,
+            11 => crate::api::agents::ProposalChangeKindView::AddContact,
+            12 => crate::api::agents::ProposalChangeKindView::AddSection,
+            13 => crate::api::agents::ProposalChangeKindView::SetDates,
+            14 => crate::api::agents::ProposalChangeKindView::AddItem,
+            15 => crate::api::agents::ProposalChangeKindView::RenameResume,
             _ => unreachable!("Invalid variant for ProposalChangeKindView: {}", inner),
         };
     }
@@ -10937,9 +10974,9 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         133 => wire__crate__api__glyphs__glyph_outlines_impl(port, ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        142 => {
+        136 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        143 => {
             wire__crate__api__update__verify_update_package_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -10989,11 +11026,12 @@ fn pde_ffi_dispatcher_sync_impl(
         129 => wire__crate__api__update__check_for_update_impl(ptr, rust_vec_len, data_len),
         131 => wire__crate__api__settings__default_settings_impl(ptr, rust_vec_len, data_len),
         134 => wire__crate__api__settings__is_backup_due_impl(ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__settings__paper_size_for_impl(ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__on_page__is_contact_value_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__settings__paper_size_for_impl(ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -12967,6 +13005,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::agents::ProposalChangeKindVie
             Self::ShowInVersion => 6.into_dart(),
             Self::CreateVersion => 7.into_dart(),
             Self::SetTheme => 8.into_dart(),
+            Self::AddLanguage => 9.into_dart(),
+            Self::SetPrimaryLanguage => 10.into_dart(),
+            Self::AddContact => 11.into_dart(),
+            Self::AddSection => 12.into_dart(),
+            Self::SetDates => 13.into_dart(),
+            Self::AddItem => 14.into_dart(),
+            Self::RenameResume => 15.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -15885,6 +15930,13 @@ impl SseEncode for crate::api::agents::ProposalChangeKindView {
                 crate::api::agents::ProposalChangeKindView::ShowInVersion => 6,
                 crate::api::agents::ProposalChangeKindView::CreateVersion => 7,
                 crate::api::agents::ProposalChangeKindView::SetTheme => 8,
+                crate::api::agents::ProposalChangeKindView::AddLanguage => 9,
+                crate::api::agents::ProposalChangeKindView::SetPrimaryLanguage => 10,
+                crate::api::agents::ProposalChangeKindView::AddContact => 11,
+                crate::api::agents::ProposalChangeKindView::AddSection => 12,
+                crate::api::agents::ProposalChangeKindView::SetDates => 13,
+                crate::api::agents::ProposalChangeKindView::AddItem => 14,
+                crate::api::agents::ProposalChangeKindView::RenameResume => 15,
                 _ => {
                     unimplemented!("");
                 }

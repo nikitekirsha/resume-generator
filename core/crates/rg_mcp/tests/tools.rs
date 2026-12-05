@@ -350,7 +350,7 @@ fn export_pdf_is_refused_while_the_check_has_errors() {
 }
 
 #[test]
-fn import_text_leaves_a_pending_import_and_creates_no_resume() {
+fn import_text_leaves_a_pending_import_shows_what_it_read_and_creates_no_resume() {
     let mut env = env();
     env.start();
     let mut agent = env.agent("Test Agent");
@@ -362,6 +362,12 @@ fn import_text_leaves_a_pending_import_and_creates_no_resume() {
     assert!(!failed, "{result}");
     let id = result["import_id"].as_str().unwrap();
     assert!(result["review"].as_str().unwrap().contains("section"));
+    let parsed = result["parsed"].to_string();
+    assert!(
+        parsed.contains("Jane Doe") && parsed.contains("Acme"),
+        "{parsed}"
+    );
+    assert!(result["doubts"].is_array());
     let pending = env.workspace.pending_imports().unwrap();
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].id().as_str(), id);

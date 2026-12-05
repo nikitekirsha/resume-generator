@@ -222,6 +222,19 @@ final class FakeResumeCore implements ResumeCore {
   ];
 
   @override
+  bool isContactValue(ContactInput input) => switch (input.kind) {
+    ContactKindView.email => RegExp(
+      r'^[^@\s]+@[^@\s]+\.[a-z]{2,}$',
+    ).hasMatch(input.value.trim()),
+    ContactKindView.phone =>
+      readPhone(input.value, region: input.region).number != null,
+    ContactKindView.link => RegExp(
+      r'^\S+\.[a-z]{2,}(/\S*)?$',
+    ).hasMatch(input.value.trim()),
+    ContactKindView.location => input.value.trim().isNotEmpty,
+  };
+
+  @override
   PhoneInputView readPhone(String text, {String? region}) {
     phoneReads.add((text, region));
     final digits = text.replaceAll(RegExp(r'\D'), '');

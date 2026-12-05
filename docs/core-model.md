@@ -107,9 +107,11 @@ Ops do not change `modified`; the store stamps it when writing.
 `History` groups ops into undo steps: a group applies all or nothing, consecutive groups with the
 same coalesce key (typing in one field) form one step, a new group clears redo.
 
-Agents' `propose_changes` maps its typed changes (`set_field`, `add_entry`, `add_bullet`,
-`remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_theme`) to these ops
-through the editor's intents, so they are validated the same way.
+Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add_entry`,
+`add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`, `hide_in_version`,
+`show_in_version`, `create_version`, `set_theme`, `add_language`, `set_primary_language`,
+`rename_resume`) to these ops through the editor's intents, so they are validated the same way. A
+change may name its own language, so one proposal can carry several translations.
 
 ## Validation
 

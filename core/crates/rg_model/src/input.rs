@@ -124,6 +124,54 @@ pub fn parse_phone_input(text: &str, region: Option<&str>) -> PhoneInput {
     }
 }
 
+/// Whether `text` is an email address: `name@host.tld` with no spaces.
+pub fn is_email_address(text: &str) -> bool {
+    let Some((local, domain)) = text.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.contains('@')
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !text.contains(char::is_whitespace)
+        && local
+            .chars()
+            .all(|c| c.is_alphanumeric() || "._%+-".contains(c))
+        && domain
+            .chars()
+            .all(|c| c.is_alphanumeric() || ".-".contains(c))
+}
+
+/// Whether `text` is a web address: a host with a dot and a top-level domain of letters,
+/// with or without a scheme and a path (`github.com/alex`, `https://alex.dev`).
+pub fn is_web_address(text: &str) -> bool {
+    let text = text.trim();
+    if text.contains(char::is_whitespace) {
+        return false;
+    }
+    let lower = text.to_lowercase();
+    let rest = ["https://", "http://"]
+        .iter()
+        .find_map(|scheme| lower.strip_prefix(scheme))
+        .unwrap_or(&lower);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = host.split_once(':').map_or(host, |(host, _)| host);
+    if host.contains('@') {
+        return false;
+    }
+    let labels: Vec<&str> = host.split('.').collect();
+    let Some(tld) = labels.last() else {
+        return false;
+    };
+    labels.len() >= 2
+        && tld.chars().count() >= 2
+        && tld.chars().all(char::is_alphabetic)
+        && labels
+            .iter()
+            .all(|l| !l.is_empty() && l.chars().all(|c| c.is_alphanumeric() || c == '-'))
+}
+
 fn is_digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -290,5 +338,25 @@ mod tests {
         for text in ["", "call me", "12345"] {
             assert_eq!(format_phone_international(text), text);
         }
+    }
+
+    #[test]
+    fn email_addresses_need_a_name_a_host_and_no_spaces() {
+        assert!(is_email_address("alex@example.com"));
+        assert!(is_email_address("a.b+cv@mail.example.de"));
+        assert!(!is_email_address("+1 555 010-99999"));
+        assert!(!is_email_address("alex@example"));
+        assert!(!is_email_address("alex @example.com"));
+    }
+
+    #[test]
+    fn web_addresses_need_a_host_with_a_top_level_domain() {
+        assert!(is_web_address("github.com/alex"));
+        assert!(is_web_address("https://t.me/someone"));
+        assert!(is_web_address("http://localhost.dev:8080/a"));
+        assert!(!is_web_address("+1 555 010-99999"));
+        assert!(!is_web_address("alex@example.com"));
+        assert!(!is_web_address("github"));
+        assert!(!is_web_address("https://"));
     }
 }

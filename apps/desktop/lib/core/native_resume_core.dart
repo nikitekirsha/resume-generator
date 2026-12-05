@@ -59,6 +59,10 @@ final class NativeResumeCore implements ResumeCore {
       on_page.readPhone(text: text, region: region);
 
   @override
+  bool isContactValue(ContactInput input) =>
+      on_page.isContactValue(input: input);
+
+  @override
   RecognitionView recognizeImportText(String text) =>
       import_api.recognizeImportText(text: text);
 

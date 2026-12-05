@@ -301,6 +301,20 @@ pub enum ProposalChangeKindView {
     CreateVersion,
     /// A theme changes.
     SetTheme,
+    /// A language is added.
+    AddLanguage,
+    /// The main language changes.
+    SetPrimaryLanguage,
+    /// A contact is added.
+    AddContact,
+    /// A section is added.
+    AddSection,
+    /// The dates of an entry change.
+    SetDates,
+    /// A skill, group, language, list item or keyword is added.
+    AddItem,
+    /// The resume is renamed.
+    RenameResume,
 }
 
 impl From<ChangeKind> for ProposalChangeKindView {
@@ -315,6 +329,13 @@ impl From<ChangeKind> for ProposalChangeKindView {
             ChangeKind::ShowInVersion => Self::ShowInVersion,
             ChangeKind::CreateVersion => Self::CreateVersion,
             ChangeKind::SetTheme => Self::SetTheme,
+            ChangeKind::AddLanguage => Self::AddLanguage,
+            ChangeKind::SetPrimaryLanguage => Self::SetPrimaryLanguage,
+            ChangeKind::AddContact => Self::AddContact,
+            ChangeKind::AddSection => Self::AddSection,
+            ChangeKind::SetDates => Self::SetDates,
+            ChangeKind::AddItem => Self::AddItem,
+            ChangeKind::RenameResume => Self::RenameResume,
         }
     }
 }
@@ -743,6 +764,7 @@ mod tests {
         let change = ProposedChange {
             title: "Lead with the result".to_owned(),
             reason: "Added the figure.".to_owned(),
+            language: None,
             action: ChangeAction::SetField {
                 node: sample.bullet.to_string(),
                 field: "bullet".to_owned(),

@@ -346,6 +346,27 @@ enum ProposalChangeKindView {
 
   /// A theme changes.
   setTheme,
+
+  /// A language is added.
+  addLanguage,
+
+  /// The main language changes.
+  setPrimaryLanguage,
+
+  /// A contact is added.
+  addContact,
+
+  /// A section is added.
+  addSection,
+
+  /// The dates of an entry change.
+  setDates,
+
+  /// A skill, group, language, list item or keyword is added.
+  addItem,
+
+  /// The resume is renamed.
+  renameResume,
 }
 
 /// One change of a pending proposal, as the review popover shows it.

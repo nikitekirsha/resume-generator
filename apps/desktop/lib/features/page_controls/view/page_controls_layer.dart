@@ -282,57 +282,65 @@ class PageControlsLayer extends ConsumerWidget {
     PageControlsController controller,
   ) {
     final anchor = _px(picker.anchor);
+    // The children above the picker come and go (hints, the toolbar, the draft contact), so
+    // the key keeps the open picker and what was typed into it in place.
     return [
-      switch (picker) {
-        DatesPicker(:final entry, :final end) => Positioned(
-          left: anchor.left - 2,
-          top: anchor.top - 1,
-          child: PointerClaim(
-            child: DatesEditor(
-              entry: entry,
-              end: end,
-              fontSize: anchor.height / 1.3,
+      KeyedSubtree(
+        key: ObjectKey(picker),
+        child: switch (picker) {
+          DatesPicker(:final entry, :final end) => Positioned(
+            left: anchor.left - 2,
+            top: anchor.top - 1,
+            child: PointerClaim(
+              child: DatesEditor(
+                entry: entry,
+                end: end,
+                fontSize: anchor.height / 1.3,
+                onClose: controller.closePicker,
+              ),
+            ),
+          ),
+          ContactPicker(:final contact) => AnchoredPicker(
+            anchor: anchor,
+            onClose: controller.closePicker,
+            builder: (_) => ContactPopover(
+              contact: contact,
+              onDone: controller.closePicker,
+            ),
+          ),
+          SectionSettingsPicker(:final section) => AnchoredPicker(
+            anchor: anchor,
+            onClose: controller.closePicker,
+            builder: (_) => SectionSettingsPopover(
+              section: section,
               onClose: controller.closePicker,
             ),
           ),
-        ),
-        ContactPicker(:final contact) => AnchoredPicker(
-          anchor: anchor,
-          onClose: controller.closePicker,
-          builder: (_) =>
-              ContactPopover(contact: contact, onDone: controller.closePicker),
-        ),
-        SectionSettingsPicker(:final section) => AnchoredPicker(
-          anchor: anchor,
-          onClose: controller.closePicker,
-          builder: (_) => SectionSettingsPopover(
-            section: section,
+          AddSectionPicker(:final after) => AnchoredPicker(
+            anchor: anchor,
+            framed: false,
             onClose: controller.closePicker,
-          ),
-        ),
-        AddSectionPicker(:final after) => AnchoredPicker(
-          anchor: anchor,
-          framed: false,
-          onClose: controller.closePicker,
-          builder: (_) => AddSectionMenu(
-            onPick: (kind) => controller.insertSection(kind, after: after),
-            onClose: controller.closePicker,
-          ),
-        ),
-        TagsPicker(:final node) => Positioned(
-          left: _column(ref).$1 * scale - _tagEditorInset,
-          top: anchor.top - _tagEditorInset,
-          width:
-              (_column(ref).$2 - _column(ref).$1) * scale + 2 * _tagEditorInset,
-          child: PointerClaim(
-            child: TagEditor(
-              node: node,
-              scale: scale,
+            builder: (_) => AddSectionMenu(
+              onPick: (kind) => controller.insertSection(kind, after: after),
               onClose: controller.closePicker,
             ),
           ),
-        ),
-      },
+          TagsPicker(:final node) => Positioned(
+            left: _column(ref).$1 * scale - _tagEditorInset,
+            top: anchor.top - _tagEditorInset,
+            width:
+                (_column(ref).$2 - _column(ref).$1) * scale +
+                2 * _tagEditorInset,
+            child: PointerClaim(
+              child: TagEditor(
+                node: node,
+                scale: scale,
+                onClose: controller.closePicker,
+              ),
+            ),
+          ),
+        },
+      ),
     ];
   }
 }

@@ -81,21 +81,7 @@ const TLDS: &[&str] = &[
 ];
 
 fn is_email(text: &str) -> bool {
-    let Some((local, domain)) = text.split_once('@') else {
-        return false;
-    };
-    !local.is_empty()
-        && !domain.contains('@')
-        && domain.contains('.')
-        && !domain.starts_with('.')
-        && !domain.ends_with('.')
-        && !text.contains(char::is_whitespace)
-        && local
-            .chars()
-            .all(|c| c.is_alphanumeric() || "._%+-".contains(c))
-        && domain
-            .chars()
-            .all(|c| c.is_alphanumeric() || ".-".contains(c))
+    rg_model::is_email_address(text)
 }
 
 /// A link written with a scheme, with `www.`, or as a host with a known ending.

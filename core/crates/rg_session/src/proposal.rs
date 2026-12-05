@@ -5,7 +5,9 @@
 //! with the reason and its index, and nothing of the proposal is kept.
 
 use rg_model::{
-    Accent, AccentName, FieldRef, LangTag, NodeId, Op, PartialDate, Resume, ThemeRef, resolve,
+    Accent, AccentName, FieldKind, FieldRef, LangTag, LinkKind, NodeId, Op, PartialDate, Resume,
+    SectionBody, SectionKind, ThemeRef, is_email_address, is_web_address, parse_phone_input,
+    resolve,
 };
 use rg_theme::{builtin, builtin_by_id};
 use schemars::JsonSchema;
@@ -14,7 +16,9 @@ use serde::{Deserialize, Serialize};
 use crate::edit::{Context, DraftChange, Edit, prepare};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
-use crate::intent::{DateField, DesignPatch, Intent, NewContent, TextTarget, VersionStart};
+use crate::intent::{
+    DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
+};
 
 /// One change an agent proposes: what it does, a short title and the reason the person reads in
 /// the review.
@@ -25,6 +29,11 @@ pub struct ProposedChange {
     /// Why the change is worth making, one sentence, shown in the review: "Added the -85%
     /// figure from your Northwind notes."
     pub reason: String,
+    /// The language this change's texts are written in, such as `ru`, when it is not the
+    /// proposal's: one proposal can write English and Russian side by side. The language must
+    /// be one of the resume's, or be added by an earlier `add_language` change.
+    #[serde(default)]
+    pub language: Option<String>,
     /// What the change does.
     #[serde(flatten)]
     pub action: ChangeAction,
@@ -144,6 +153,72 @@ pub enum ChangeAction {
         #[serde(default)]
         accent: Option<String>,
     },
+    /// Adds a language to the resume: a translation of the same content. Until a text is
+    /// written in it (with `set_field` and that change's `language`), the main language's text
+    /// prints in its place.
+    AddLanguage {
+        /// The language tag, such as `ru` or `pt-BR`.
+        language: String,
+    },
+    /// Makes one of the resume's languages the main one.
+    SetPrimaryLanguage {
+        /// The language tag.
+        language: String,
+    },
+    /// Adds a contact to the header.
+    AddContact {
+        /// `email`, `phone`, `link` or `location`.
+        contact_type: String,
+        /// The address, the number (with its country code, or read in `region`), the URL or
+        /// the place.
+        value: String,
+        /// For a phone number without a country code, the ISO region it is read in, such as
+        /// `DE`.
+        #[serde(default)]
+        region: Option<String>,
+    },
+    /// Adds a section, shown in the proposal's version.
+    AddSection {
+        /// `summary`, `experience`, `education`, `skills`, `languages`, `projects`,
+        /// `certifications`, `publications`, `volunteering`, `awards`, `text_block` or
+        /// `item_list`.
+        section_type: String,
+        /// A title of its own; the default title of its type in the resume's language when
+        /// absent.
+        #[serde(default)]
+        title: Option<String>,
+        /// Where the section goes among the sections, counted from 0; the end when absent.
+        #[serde(default)]
+        position: Option<usize>,
+    },
+    /// Sets the dates of an entry. A field that is absent stays; an empty one is cleared.
+    SetDates {
+        /// The entry.
+        entry: String,
+        /// The start: "mar 2021", "2021-03" or "2021".
+        #[serde(default)]
+        start: Option<String>,
+        /// The end, or "present" for something still going.
+        #[serde(default)]
+        end: Option<String>,
+    },
+    /// Adds an item to a list. What it becomes depends on `parent`: a skill in a skill group,
+    /// a new skill group (labelled `text`) in a skills section, a spoken language (with
+    /// `level`) in a languages section, an item in a list section, a keyword of an entry.
+    AddItem {
+        /// The skill group, section or entry the item goes into.
+        parent: String,
+        /// The text: the skill, the group's label, the language, the item or the keyword.
+        text: String,
+        /// For a spoken language, the level: "Native", "C1".
+        #[serde(default)]
+        level: Option<String>,
+    },
+    /// Renames the resume in the library.
+    RenameResume {
+        /// The new name.
+        name: String,
+    },
 }
 
 fn everything() -> String {
@@ -171,6 +246,20 @@ pub enum ChangeKind {
     CreateVersion,
     /// A theme was changed.
     SetTheme,
+    /// A language was added.
+    AddLanguage,
+    /// The main language changed.
+    SetPrimaryLanguage,
+    /// A contact was added.
+    AddContact,
+    /// A section was added.
+    AddSection,
+    /// The dates of an entry changed.
+    SetDates,
+    /// A skill, group, language, list item or keyword was added.
+    AddItem,
+    /// The resume was renamed.
+    RenameResume,
 }
 
 impl ChangeAction {
@@ -186,6 +275,13 @@ impl ChangeAction {
             Self::ShowInVersion { .. } => ChangeKind::ShowInVersion,
             Self::CreateVersion { .. } => ChangeKind::CreateVersion,
             Self::SetTheme { .. } => ChangeKind::SetTheme,
+            Self::AddLanguage { .. } => ChangeKind::AddLanguage,
+            Self::SetPrimaryLanguage { .. } => ChangeKind::SetPrimaryLanguage,
+            Self::AddContact { .. } => ChangeKind::AddContact,
+            Self::AddSection { .. } => ChangeKind::AddSection,
+            Self::SetDates { .. } => ChangeKind::SetDates,
+            Self::AddItem { .. } => ChangeKind::AddItem,
+            Self::RenameResume { .. } => ChangeKind::RenameResume,
         }
     }
 }
@@ -203,6 +299,13 @@ impl ChangeKind {
             Self::ShowInVersion => "show_in_version",
             Self::CreateVersion => "create_version",
             Self::SetTheme => "set_theme",
+            Self::AddLanguage => "add_language",
+            Self::SetPrimaryLanguage => "set_primary_language",
+            Self::AddContact => "add_contact",
+            Self::AddSection => "add_section",
+            Self::SetDates => "set_dates",
+            Self::AddItem => "add_item",
+            Self::RenameResume => "rename_resume",
         }
     }
 }
@@ -321,12 +424,30 @@ impl Planner {
         describe_node(&self.scratch, id, &self.lang)
     }
 
+    /// Plans `change` in its own language when it names one, else in the proposal's.
+    fn plan_one(&mut self, mut change: ProposedChange) -> Result<PlannedChange> {
+        let Some(tag) = change.language.take() else {
+            return self.plan_action(change);
+        };
+        let lang = language(&tag)?;
+        if !self.scratch.languages.contains(&lang) {
+            return Err(SessionError::NotApplicable(format!(
+                "the resume has no language {lang}; add it first with add_language"
+            )));
+        }
+        let proposal_lang = std::mem::replace(&mut self.lang, lang);
+        let planned = self.plan_action(change);
+        self.lang = proposal_lang;
+        planned
+    }
+
     #[allow(clippy::too_many_lines)] // one arm per kind of change, clearer unsplit
-    fn plan_one(&mut self, change: ProposedChange) -> Result<PlannedChange> {
+    fn plan_action(&mut self, change: ProposedChange) -> Result<PlannedChange> {
         let ProposedChange {
             title,
             reason,
             action,
+            ..
         } = change;
         if title.trim().is_empty() || reason.trim().is_empty() {
             return Err(SessionError::NotApplicable(
@@ -541,9 +662,241 @@ impl Planner {
                 planned.after = Some(theme);
                 planned.ops = edit.ops;
             }
+            ChangeAction::AddLanguage { language: tag } => {
+                let lang = language(&tag)?;
+                planned.after = Some(lang.to_string());
+                planned.ops = self.run_here(Intent::AddLanguage { lang })?.ops;
+            }
+            ChangeAction::SetPrimaryLanguage { language: tag } => {
+                let lang = language(&tag)?;
+                planned.before = Some(self.scratch.languages.primary.to_string());
+                planned.after = Some(lang.to_string());
+                planned.ops = self.run_here(Intent::SetPrimaryLanguage { lang })?.ops;
+            }
+            ChangeAction::AddContact {
+                contact_type,
+                value,
+                region,
+            } => {
+                let contact = new_contact(&contact_type, &value, region.as_deref())?;
+                let edit = self.run_here(Intent::Insert {
+                    content: NewContent::Contact(contact),
+                    index: None,
+                })?;
+                planned.target = edit.created.first().cloned();
+                planned.after = Some(value);
+                planned.ops = edit.ops;
+            }
+            ChangeAction::AddSection {
+                section_type,
+                title: own_title,
+                position,
+            } => {
+                let kind: SectionKind =
+                    serde_json::from_value(serde_json::Value::String(section_type.clone()))
+                        .map_err(|_| {
+                            SessionError::NotApplicable(format!(
+                                "{section_type:?} is not a section type; use summary, \
+                                 experience, education, skills, languages, projects, \
+                                 certifications, publications, volunteering, awards, \
+                                 text_block or item_list"
+                            ))
+                        })?;
+                let edit = self.run_here(Intent::Insert {
+                    content: NewContent::Section { kind },
+                    index: position,
+                })?;
+                let section = edit.created.first().cloned().ok_or_else(|| {
+                    SessionError::NotApplicable("the section was not created".to_owned())
+                })?;
+                planned.ops = edit.ops;
+                if let Some(text) = own_title.filter(|t| !t.trim().is_empty()) {
+                    let edit = self.run_here(Intent::SetText {
+                        field: FieldRef::new(section.clone(), FieldKind::SectionTitle),
+                        value: text.clone(),
+                        target: TextTarget::Shared,
+                    })?;
+                    planned.ops.extend(edit.ops);
+                    planned.after = Some(text);
+                } else {
+                    planned.after = Some(section_type);
+                }
+                planned.target = Some(section);
+            }
+            ChangeAction::SetDates { entry, start, end } => {
+                let entry = node(&entry)?;
+                let dates = [(DateField::Start, start), (DateField::End, end)];
+                let dates: Vec<_> = dates
+                    .into_iter()
+                    .filter_map(|(field, text)| text.map(|text| (field, text)))
+                    .collect();
+                if dates.is_empty() {
+                    return Err(SessionError::NotApplicable(
+                        "give a start, an end or both".to_owned(),
+                    ));
+                }
+                planned.before = self.describe_dates(&entry);
+                planned.ops = self.set_dates(&entry, &dates)?;
+                planned.after = self.describe_dates(&entry);
+                planned.target = Some(entry);
+            }
+            ChangeAction::AddItem {
+                parent,
+                text,
+                level,
+            } => {
+                if text.trim().is_empty() {
+                    return Err(SessionError::NotApplicable(
+                        "the item has no text".to_owned(),
+                    ));
+                }
+                let parent = node(&parent)?;
+                let content = item_content(&self.scratch, parent, text.clone(), level)?;
+                let edit = self.run_here(Intent::Insert {
+                    content,
+                    index: None,
+                })?;
+                planned.target = edit.created.first().cloned();
+                planned.after = Some(text);
+                planned.ops = edit.ops;
+            }
+            ChangeAction::RenameResume { name } => {
+                planned.before = Some(self.scratch.name.clone());
+                planned.after = Some(name.clone());
+                planned.ops = self.run_here(Intent::RenameResume { name })?.ops;
+            }
         }
         Ok(planned)
     }
+
+    /// Sets the dates in order; when the first one alone would make the range invalid (a new
+    /// start after the old end), the other goes first.
+    fn set_dates(&mut self, entry: &NodeId, dates: &[(DateField, String)]) -> Result<Vec<Op>> {
+        let run = |planner: &mut Self, order: &mut dyn Iterator<Item = &(DateField, String)>| {
+            let mut ops = Vec::new();
+            for (field, text) in order {
+                let edit = planner.run_here(Intent::SetDate {
+                    entry: entry.clone(),
+                    field: *field,
+                    text: text.clone(),
+                })?;
+                ops.extend(edit.ops);
+            }
+            Ok::<_, SessionError>(ops)
+        };
+        let before = self.scratch.clone();
+        match run(self, &mut dates.iter()) {
+            Ok(ops) => Ok(ops),
+            Err(first_error) if dates.len() > 1 => {
+                self.scratch = before;
+                run(self, &mut dates.iter().rev()).map_err(|_| first_error)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    fn describe_dates(&self, entry: &NodeId) -> Option<String> {
+        self.scratch
+            .sections
+            .iter()
+            .find_map(|section| match &section.body {
+                SectionBody::Entries(entries) => entries
+                    .iter()
+                    .find(|e| &e.id == entry)
+                    .map(|e| format!("{:?}", e.dates)),
+                _ => None,
+            })
+    }
+}
+
+fn language(tag: &str) -> Result<LangTag> {
+    tag.trim().parse().map_err(|_| {
+        SessionError::NotApplicable(format!("{tag:?} is not a language tag such as en or pt-BR"))
+    })
+}
+
+/// The contact `contact_type` names, once `value` is one of that type.
+fn new_contact(contact_type: &str, value: &str, region: Option<&str>) -> Result<NewContact> {
+    let value = value.trim();
+    let refuse = |what: &str| {
+        Err(SessionError::NotApplicable(format!(
+            "{value:?} is not {what}"
+        )))
+    };
+    match contact_type.trim() {
+        "email" if is_email_address(value) => Ok(NewContact::Email(value.to_owned())),
+        "email" => refuse("an email address"),
+        "phone" => match parse_phone_input(value, region) {
+            rg_model::PhoneInput {
+                number: Some(number),
+                region,
+                ..
+            } => Ok(NewContact::Phone { number, region }),
+            _ => refuse("a valid phone number; give it with its country code"),
+        },
+        "link" if is_web_address(value) => Ok(NewContact::Link {
+            kind: LinkKind::of_url(value),
+            url: value.to_owned(),
+        }),
+        "link" => refuse("a web address"),
+        "location" if !value.is_empty() => Ok(NewContact::Location(value.to_owned())),
+        "location" => refuse("a place"),
+        other => Err(SessionError::NotApplicable(format!(
+            "{other:?} is not a contact type; use email, phone, link or location"
+        ))),
+    }
+}
+
+/// What `text` becomes when added to `parent`: see [`ChangeAction::AddItem`].
+fn item_content(
+    resume: &Resume,
+    parent: NodeId,
+    text: String,
+    level: Option<String>,
+) -> Result<NewContent> {
+    for section in &resume.sections {
+        if section.id == parent {
+            return match &section.body {
+                SectionBody::SkillGroups(_) => Ok(NewContent::SkillGroup {
+                    section: parent,
+                    label: text,
+                }),
+                SectionBody::Languages(_) => Ok(NewContent::LanguageItem {
+                    section: parent,
+                    language: text,
+                    level: level.unwrap_or_default(),
+                }),
+                SectionBody::Items(_) => Ok(NewContent::Item {
+                    section: parent,
+                    text,
+                }),
+                SectionBody::Prose(_) | SectionBody::Entries(_) => {
+                    Err(SessionError::NotApplicable(
+                        "that section takes no items: use set_field for its text or add_entry"
+                            .to_owned(),
+                    ))
+                }
+            };
+        }
+        match &section.body {
+            SectionBody::SkillGroups(groups) if groups.iter().any(|g| g.id == parent) => {
+                return Ok(NewContent::Skill {
+                    group: parent,
+                    name: text,
+                });
+            }
+            SectionBody::Entries(entries) if entries.iter().any(|e| e.id == parent) => {
+                return Ok(NewContent::Keyword {
+                    entry: parent,
+                    text,
+                });
+            }
+            _ => {}
+        }
+    }
+    Err(SessionError::NotApplicable(format!(
+        "{parent} is not a skill group, a section of skills, languages or items, or an entry"
+    )))
 }
 
 fn node_version(resume: &Resume, text: &str) -> Result<NodeId> {
@@ -574,7 +927,6 @@ fn parse_accent(text: &str) -> Result<Accent> {
 
 /// A short text that says what a node is: a bullet's text, an entry's title and organization.
 pub(crate) fn describe_node(resume: &Resume, id: &NodeId, lang: &LangTag) -> Option<String> {
-    use rg_model::SectionBody;
     let primary = &resume.languages.primary;
     let text = |t: &rg_model::Text| t.get_or_fallback(lang, primary).0.to_owned();
     for section in &resume.sections {

@@ -36,8 +36,8 @@ pub use field::{FieldKind, FieldRef};
 pub use history::{CoalesceKey, History};
 pub use id::{CONTACTS_ID, HEADER_ID, IdSource, NodeId, RandomIds, SeededIds};
 pub use input::{
-    DateInput, PhoneInput, format_phone_international, parse_date, parse_phone_input,
-    phone_calling_code,
+    DateInput, PhoneInput, format_phone_international, is_email_address, is_web_address,
+    parse_date, parse_phone_input, phone_calling_code,
 };
 pub use lang::{LangTag, Languages};
 pub use node::{NodeData, NodeKind, ParentRef};

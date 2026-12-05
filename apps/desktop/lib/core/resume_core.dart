@@ -37,6 +37,10 @@ abstract interface class ResumeCore {
   /// number without a country code is read in [region] (an ISO 3166 code).
   PhoneInputView readPhone(String text, {String? region});
 
+  /// Whether [input] holds a value of its kind: an email address, a valid phone number or a
+  /// web address.
+  bool isContactValue(ContactInput input);
+
   /// What pasted text would be read as so far: words, sections and jobs.
   RecognitionView recognizeImportText(String text);
 
