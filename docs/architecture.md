@@ -395,8 +395,11 @@ counter of the paste dialog.
 - **Blocks and controls** (`apps/desktop/lib/features/page_controls/`, owned by
   `PageControlsController`). The core says where things are: `page_blocks` (rg_session
   `blocks.rs`) turns the runs of the laid-out page into one rectangle per section, entry,
-  bullet and the contact line, across the text column, with the column of each page. Dart does
-  not guess structure from text. `PageBlocks` finds the innermost block under the pointer (the
+  bullet and the contact line, across the text column, with the column of each page. The column
+  is the one the layout reports (`LayoutReport::text_column`, the theme's side margins), so a
+  page with little text still has the full column. Dart does not guess structure from text.
+  Proposal marks use the same blocks; a change to a field outside every block (the name, the
+  headline) is marked on that field's lines across the column. `PageBlocks` finds the innermost block under the pointer (the
   room of the handle left of the column counts), the entry a bullet is in and the blocks of one
   list. The layer in each page's overlay (`PageControlsLayer`) shows the dashed outline, the
   block handle (plus: add below; grip: drag, drop line, `MoveBefore`), the toolbar (move, hide

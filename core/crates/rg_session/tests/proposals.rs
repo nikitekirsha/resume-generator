@@ -190,6 +190,49 @@ fn the_preview_page_shows_additions_and_edits_and_keeps_removals_with_their_bloc
 }
 
 #[test]
+fn a_change_to_the_headline_is_marked_on_its_line_across_the_column() {
+    let env = env();
+    let sample = sample(&env);
+    let headline = "Staff Data Engineer";
+    env.workspace
+        .submit_proposal(request(
+            &sample,
+            vec![change(
+                "Name the level",
+                ChangeAction::SetField {
+                    node: NodeId::header().to_string(),
+                    field: "headline".to_owned(),
+                    text: headline.to_owned(),
+                    own_to_version: false,
+                },
+            )],
+        ))
+        .unwrap();
+    let page = env
+        .workspace
+        .proposal_page(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let mark = &page.marks[0];
+    assert_eq!(mark.mark, Mark::Changed);
+    assert_eq!(mark.rects.len(), 1);
+    let rect = mark.rects[0].rect;
+    let run = page.document.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            rg_scene::Item::Text(run) if run.text == headline => Some(run.bounds()),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!((rect.y, rect.height), (run.y, run.height));
+    assert!(
+        rect.x <= run.x && rect.right() > run.right(),
+        "{rect:?} {run:?}"
+    );
+}
+
+#[test]
 fn accepting_some_and_rejecting_some_is_one_undo_step_and_one_snapshot() {
     let env = env();
     let sample = sample(&env);

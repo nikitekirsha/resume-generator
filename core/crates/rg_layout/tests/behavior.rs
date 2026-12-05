@@ -839,3 +839,23 @@ fn the_field_being_edited_does_not_change_the_layout_of_fields_that_have_text() 
     let laid = layouter.layout(&resolved, standard(), PageSize::A4, &editing);
     assert_eq!(laid.document, plain.document);
 }
+
+#[test]
+fn the_text_column_is_the_themes_also_on_a_page_with_one_short_line() {
+    let mut resolved = long_resume();
+    resolved.header.headline.text.clear();
+    resolved.contacts.clear();
+    resolved.sections.clear();
+    resolved.header.name.text = "Al".to_owned();
+    let layout = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
+    let page_x = standard().tokens.spacing.page_x;
+    let width = layout.document.pages[0].size.width;
+    assert_eq!(layout.report.text_column, (page_x, width - page_x));
+    let (_, name) = text_runs(&layout.document)[0];
+    let bounds = name.bounds();
+    let (left, right) = layout.report.text_column;
+    assert!(
+        left <= bounds.x && bounds.right() < right / 4.0,
+        "{bounds:?}"
+    );
+}

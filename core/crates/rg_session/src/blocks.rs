@@ -3,8 +3,9 @@
 
 use std::collections::HashMap;
 
+use rg_layout::Layout;
 use rg_model::resolve::{ResolvedBody, ResolvedResume, resolve};
-use rg_model::{BodyKind, NodeId};
+use rg_model::{BodyKind, FieldRef, NodeId};
 use rg_scene::{Document, Item, Rect, SourceTarget};
 
 use crate::session::Session;
@@ -60,7 +61,13 @@ impl Session {
     pub fn page_blocks(&mut self) -> PageBlocks {
         let resolved = resolve(&self.resume, &self.version, &self.lang);
         let places = places(&resolved);
-        blocks_of(&self.page().document, &resolved, &places)
+        let layout = self.page();
+        blocks_of(
+            &layout.document,
+            layout.report.text_column,
+            &resolved,
+            &places,
+        )
     }
 }
 
@@ -69,17 +76,76 @@ pub(crate) struct BlockMap {
     pub(crate) blocks: PageBlocks,
     places: HashMap<NodeId, Place>,
     contacts: Vec<NodeId>,
+    /// The lines of the fields outside every block (the header's name and headline), per page.
+    outside: Vec<(usize, FieldRef, Rect)>,
 }
 
 impl BlockMap {
-    /// Finds the blocks of `document`, which was laid out from `resolved`.
-    pub(crate) fn of(document: &Document, resolved: &ResolvedResume) -> Self {
+    /// Finds the blocks of `layout`, which was laid out from `resolved`.
+    pub(crate) fn of(layout: &Layout, resolved: &ResolvedResume) -> Self {
         let places = places(resolved);
-        Self {
-            blocks: blocks_of(document, resolved, &places),
-            places,
-            contacts: resolved.contacts.iter().map(|c| c.id.clone()).collect(),
+        let contacts: Vec<NodeId> = resolved.contacts.iter().map(|c| c.id.clone()).collect();
+        let document = &layout.document;
+        let blocks = blocks_of(document, layout.report.text_column, resolved, &places);
+        let mut outside: Vec<(usize, FieldRef, Rect)> = Vec::new();
+        for (page, items) in document.pages.iter().enumerate() {
+            for item in &items.items {
+                let Item::Text(run) = item else { continue };
+                let Some(SourceTarget::Field { field }) = run.source.as_ref().map(|s| &s.target)
+                else {
+                    continue;
+                };
+                if places.contains_key(&field.node)
+                    || contacts.contains(&field.node)
+                    || field.node == NodeId::contacts()
+                {
+                    continue;
+                }
+                match outside
+                    .iter_mut()
+                    .find(|(on, known, _)| *on == page && known == field)
+                {
+                    Some((_, _, rect)) => union(rect, run.bounds()),
+                    None => outside.push((page, field.clone(), run.bounds())),
+                }
+            }
         }
+        Self {
+            blocks,
+            places,
+            contacts,
+            outside,
+        }
+    }
+
+    /// Where a change to `field` of `node` shows across the text column, per page: the blocks
+    /// of [`Self::block_of`], else the lines of `field` (of any field of `node` when `None`) for
+    /// what has no block. Empty when it is not on the page.
+    pub(crate) fn rects_of(&self, node: &NodeId, field: Option<&FieldRef>) -> Vec<(usize, Rect)> {
+        if let Some(block) = self.block_of(node) {
+            return self
+                .blocks
+                .blocks
+                .iter()
+                .filter(|b| b.node == block)
+                .map(|b| (b.page, b.rect))
+                .collect();
+        }
+        let mut lines: Vec<(usize, Rect)> = Vec::new();
+        for (page, known, rect) in &self.outside {
+            if &known.node != node || field.is_some_and(|field| field != known) {
+                continue;
+            }
+            match lines.iter_mut().find(|(on, _)| on == page) {
+                Some((_, into)) => union(into, *rect),
+                None => lines.push((*page, *rect)),
+            }
+        }
+        for (page, rect) in &mut lines {
+            let (left, right) = self.blocks.columns[*page];
+            *rect = Rect::new(left, rect.y, right - left, rect.height);
+        }
+        lines
     }
 
     /// The innermost block that shows `node`: its bullet, else its entry, else its section; the
@@ -165,11 +231,12 @@ fn union(into: &mut Rect, other: Rect) {
 
 fn blocks_of(
     document: &Document,
+    column: (f32, f32),
     resolved: &ResolvedResume,
     places: &HashMap<NodeId, Place>,
 ) -> PageBlocks {
     let contacts = NodeId::contacts();
-    let mut columns = Vec::new();
+    let columns = vec![column; document.pages.len()];
     // (page, node, kind, section) in first-seen order, with the rectangle around its runs.
     let mut found: Vec<(usize, NodeId, BlockKind, NodeId, Rect)> = Vec::new();
     let mut index: HashMap<(usize, NodeId), usize> = HashMap::new();
@@ -182,13 +249,10 @@ fn blocks_of(
         }
     };
     for (page_index, page) in document.pages.iter().enumerate() {
-        let (mut left, mut right) = (f32::MAX, f32::MIN);
         for item in &page.items {
-            match item {
-                Item::Text(run) => {
-                    let bounds = run.bounds();
-                    left = left.min(bounds.x);
-                    right = right.max(bounds.right());
+            if let Item::Text(run) = item {
+                let bounds = run.bounds();
+                {
                     let Some(source) = &run.source else { continue };
                     let node = node_of(&source.target);
                     // The hint of an empty contact line names the contact block itself.
@@ -226,18 +290,8 @@ fn blocks_of(
                         }
                     }
                 }
-                Item::Line(line) => {
-                    left = left.min(line.from.x.min(line.to.x));
-                    right = right.max(line.from.x.max(line.to.x));
-                }
-                _ => {}
             }
         }
-        columns.push(if left < right {
-            (left, right)
-        } else {
-            (0.0, 0.0)
-        });
     }
     let bodies: HashMap<&NodeId, BodyKind> = resolved
         .sections

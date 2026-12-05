@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use jiff::Timestamp;
-use rg_model::{LangTag, NodeId, Op, Resume, apply_all, resolve};
+use rg_model::{FieldRef, LangTag, NodeId, Op, Resume, apply_all, resolve};
 use rg_scene::{Document, Rect};
 
 use crate::blocks::BlockMap;
@@ -316,6 +316,16 @@ fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
         | ChangeKind::CreateVersion
         | ChangeKind::SetTheme => Mark::Other,
     }
+}
+
+/// The field a change sets the text of, when it sets exactly one.
+fn edited_field(ops: &[Op]) -> Option<&FieldRef> {
+    let mut fields = ops.iter().filter_map(|op| match op {
+        Op::SetText { field, .. } => Some(field),
+        _ => None,
+    });
+    let field = fields.next()?;
+    fields.all(|other| other == field).then_some(field)
 }
 
 /// Whether the preview applies the change: removals stay on the page, and a theme or a new
@@ -749,28 +759,24 @@ impl Workspace {
             &EditorAids::default(),
         );
         let resolved = resolve(&preview, &stored.version, &stored.lang);
-        let map = BlockMap::of(&layout.document, &resolved);
+        let map = BlockMap::of(&layout, &resolved);
         let marks = review
             .changes
             .iter()
             .zip(&stored.changes)
             .map(|(shown, (change, _))| {
                 let mark = mark_of(shown.kind, change.version == stored.version);
-                let block = (mark != Mark::Other
+                let shows = mark != Mark::Other
                     && shown.decision != Decision::Rejected
-                    && shown.stale.is_none())
-                .then(|| shown.target.as_ref().and_then(|node| map.block_of(node)))
-                .flatten();
-                let rects = block
-                    .map(|block| {
-                        map.blocks
-                            .blocks
-                            .iter()
-                            .filter(|b| b.node == block)
-                            .map(|b| MarkRect {
-                                page: b.page,
-                                rect: b.rect,
-                            })
+                    && shown.stale.is_none();
+                let rects = shown
+                    .target
+                    .as_ref()
+                    .filter(|_| shows)
+                    .map(|node| {
+                        map.rects_of(node, edited_field(&change.ops))
+                            .into_iter()
+                            .map(|(page, rect)| MarkRect { page, rect })
                             .collect()
                     })
                     .unwrap_or_default();

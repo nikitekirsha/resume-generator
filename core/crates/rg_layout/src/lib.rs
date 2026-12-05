@@ -71,7 +71,7 @@ impl LayoutOptions {
 }
 
 /// Facts about a layout that the interface shows or acts on.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LayoutReport {
     /// Number of pages.
     pub pages: usize,
@@ -81,6 +81,9 @@ pub struct LayoutReport {
     pub fit: Option<bool>,
     /// Fields with a word or an unbreakable contact wider than its line.
     pub overflowing_fields: Vec<FieldRef>,
+    /// The left and right edge of the text column, in points: the same on every page, also
+    /// where a page holds little text.
+    pub text_column: (f32, f32),
 }
 
 /// A laid-out resume and the facts about it.
@@ -149,6 +152,10 @@ impl Layouter {
             words: count_words(&document),
             fit,
             overflowing_fields: overflowing,
+            text_column: (
+                theme.tokens.spacing.page_x,
+                size.width - theme.tokens.spacing.page_x,
+            ),
         };
         Layout { document, report }
     }
