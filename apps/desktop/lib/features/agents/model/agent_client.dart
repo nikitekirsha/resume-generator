@@ -64,8 +64,9 @@ enum AgentClient {
       'Add it to claude_desktop_config.json (Settings → Developer → Edit Config) '
           'and restart Claude Desktop. The app must be open for agents to edit.',
     opencode =>
-      'Add it to ~/.config/opencode/opencode.json, or to opencode.json in a project. '
-          'The app must be open for agents to edit.',
+      'Add it to ~/.config/opencode/opencode.json, or to opencode.json in a project, '
+          'and start OpenCode again: it reads its servers at startup. The app must be '
+          'open for agents to edit.',
     other =>
       'Any client that starts an MCP server over stdio can use this entry. The app '
           'must be open for agents to edit.',
