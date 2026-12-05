@@ -35,7 +35,7 @@ class SettingsPanel extends ConsumerWidget {
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
-      label: 'Settings',
+      label: tr('Settings'),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: RgColors.bgWindow,
@@ -92,7 +92,7 @@ class _TitleBar extends StatelessWidget {
           const SizedBox(width: RgSpacing.control),
           Expanded(
             child: Text(
-              'Settings',
+              tr('Settings'),
               textAlign: TextAlign.center,
               style: RgTextStyles.bodyStrong.copyWith(
                 color: RgColors.textSecondary,
@@ -101,7 +101,7 @@ class _TitleBar extends StatelessWidget {
           ),
           RgIconButton(
             icon: RgIcons.close,
-            label: 'Close settings',
+            label: tr('Close settings'),
             onPressed: onClose,
           ),
         ],

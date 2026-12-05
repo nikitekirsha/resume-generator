@@ -9,7 +9,9 @@ use rg_model::{
 use crate::contacts::check_contacts;
 use crate::content::{content, default_section_name, version_or_default};
 use crate::dates::check_dates;
-use crate::finding::{Finding, Rule, Target, count_of};
+use rg_i18n::{tr, trf, trn};
+
+use crate::finding::{Finding, Rule, Target};
 use crate::report::CheckReport;
 use crate::skills::check_skills;
 
@@ -58,13 +60,13 @@ pub fn check_at(
 
     out.passes.push(Finding::new(
         Rule::SelectableText,
-        "Text is selectable, single column",
+        tr("Text is selectable, single column"),
         "",
     ));
     if dates_fine {
         out.passes.push(Finding::new(
             Rule::DatesConsistent,
-            "Dates are consistent, newest first",
+            tr("Dates are consistent, newest first"),
             "",
         ));
     }
@@ -82,8 +84,12 @@ fn today() -> PartialDate {
 fn check_name(resume: &ResolvedResume, out: &mut Findings) {
     if resume.header.name.text.trim().is_empty() {
         out.errors.push(
-            Finding::new(Rule::NoName, "Add your name", "The header has no name.")
-                .with_targets(vec![Target::Field(resume.header.name.field.clone())]),
+            Finding::new(
+                Rule::NoName,
+                tr("Add your name"),
+                tr("The header has no name."),
+            )
+            .with_targets(vec![Target::Field(resume.header.name.field.clone())]),
         );
     }
 }
@@ -93,8 +99,8 @@ fn check_sections(resume: &ResolvedResume, version: &NodeId, out: &mut Findings)
         out.errors.push(
             Finding::new(
                 Rule::NoSections,
-                "No sections in this version",
-                "Tick some in What's included.",
+                tr("No sections in this version"),
+                tr("Tick some in What's included."),
             )
             .with_targets(vec![Target::Node(version.clone())]),
         );
@@ -106,8 +112,8 @@ fn check_headline(resume: &ResolvedResume, out: &mut Findings) {
         out.hints.push(
             Finding::new(
                 Rule::NoHeadline,
-                "No headline under your name",
-                "A line with the role you apply for tells readers and screening tools where to file you.",
+                tr("No headline under your name"),
+                tr("A line with the role you apply for tells readers and screening tools where to file you."),
             )
             .with_targets(vec![Target::Field(resume.header.headline.field.clone())]),
         );
@@ -119,8 +125,8 @@ fn check_photo(resume: &ResolvedResume, out: &mut Findings) {
         out.hints.push(
             Finding::new(
                 Rule::PhotoShown,
-                "A photo is shown",
-                "Many screening systems ignore it, and some employers prefer none.",
+                tr("A photo is shown"),
+                tr("Many screening systems ignore it, and some employers prefer none."),
             )
             .with_targets(vec![Target::Node(NodeId::header())]),
         );
@@ -153,11 +159,13 @@ fn check_bullets(resume: &ResolvedResume, out: &mut Findings) {
         out.hints.push(
             Finding::new(
                 Rule::BulletsWithoutNumbers,
-                format!(
-                    "{} no numbers",
-                    count_of(plain.len(), "bullet has", "bullets have")
+                trn(
+                    plain.len() as u64,
+                    "{count} bullet has no numbers",
+                    "{count} bullets have no numbers",
+                    &[],
                 ),
-                "Results with figures read stronger.",
+                tr("Results with figures read stronger."),
             )
             .with_targets(plain),
         );
@@ -166,11 +174,13 @@ fn check_bullets(resume: &ResolvedResume, out: &mut Findings) {
         out.hints.push(
             Finding::new(
                 Rule::LongBullets,
-                format!(
-                    "{} very long",
-                    count_of(long.len(), "bullet is", "bullets are")
+                trn(
+                    long.len() as u64,
+                    "{count} bullet is very long",
+                    "{count} bullets are very long",
+                    &[],
                 ),
-                "Two lines are easy to skim. Split a long bullet in two.",
+                tr("Two lines are easy to skim. Split a long bullet in two."),
             )
             .with_targets(long),
         );
@@ -193,23 +203,31 @@ fn check_empty_sections(resume: &ResolvedResume, out: &mut Findings) {
         return;
     }
     let title = match empty.as_slice() {
-        [one] => format!(
-            "{} is empty",
-            one.title
-                .as_ref()
-                .filter(|t| !t.text.is_empty())
-                .map_or_else(
-                    || default_section_name(one.kind).to_owned(),
-                    |t| t.text.clone()
-                )
+        [one] => trf(
+            "{section} is empty",
+            &[(
+                "section",
+                &one.title
+                    .as_ref()
+                    .filter(|t| !t.text.is_empty())
+                    .map_or_else(
+                        || default_section_name(one.kind).into_owned(),
+                        |t| t.text.clone(),
+                    ),
+            )],
         ),
-        many => format!("{} sections are empty", many.len()),
+        many => trn(
+            many.len() as u64,
+            "{count} section is empty",
+            "{count} sections are empty",
+            &[],
+        ),
     };
     out.hints.push(
         Finding::new(
             Rule::EmptySection,
             title,
-            "Fill it in, or hide it in What's included. An empty heading confuses readers.",
+            tr("Fill it in, or hide it in What's included. An empty heading confuses readers."),
         )
         .with_targets(empty.iter().map(|s| Target::Node(s.id.clone())).collect()),
     );
@@ -226,38 +244,40 @@ fn check_translation(resume: &Resume, resolved: &ResolvedResume, out: &mut Findi
     out.hints.push(
         Finding::new(
             Rule::UntranslatedTexts,
-            format!(
-                "{} not translated to {}",
-                count_of(fields.len(), "text is", "texts are"),
-                language_name(&resolved.lang)
+            trn(
+                fields.len() as u64,
+                "{count} text is not translated to {language}",
+                "{count} texts are not translated to {language}",
+                &[("language", &language_name(&resolved.lang))],
             ),
-            format!(
-                "They print in {} for now.",
-                language_name(&resume.languages.primary)
+            trf(
+                "They print in {language} for now.",
+                &[("language", &language_name(&resume.languages.primary))],
             ),
         )
         .with_targets(fields.into_iter().map(Target::Field).collect()),
     );
 }
 
-/// The English name of a language tag; the tag itself when it is not a common language.
+/// The name of a language tag in the interface language; the tag itself when it is not a
+/// common language.
 fn language_name(tag: &LangTag) -> String {
     let base = tag.as_str().split('-').next().unwrap_or("");
     match base {
-        "en" => "English",
-        "de" => "German",
-        "fr" => "French",
-        "es" => "Spanish",
-        "it" => "Italian",
-        "pt" => "Portuguese",
-        "nl" => "Dutch",
-        "pl" => "Polish",
-        "ru" => "Russian",
-        "uk" => "Ukrainian",
-        "tr" => "Turkish",
-        "zh" => "Chinese",
-        "ja" => "Japanese",
+        "en" => tr("English"),
+        "de" => tr("German"),
+        "fr" => tr("French"),
+        "es" => tr("Spanish"),
+        "it" => tr("Italian"),
+        "pt" => tr("Portuguese"),
+        "nl" => tr("Dutch"),
+        "pl" => tr("Polish"),
+        "ru" => tr("Russian"),
+        "uk" => tr("Ukrainian"),
+        "tr" => tr("Turkish"),
+        "zh" => tr("Chinese"),
+        "ja" => tr("Japanese"),
         _ => return tag.to_string(),
     }
-    .to_owned()
+    .into_owned()
 }

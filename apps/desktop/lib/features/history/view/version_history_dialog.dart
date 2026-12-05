@@ -90,10 +90,12 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
     final controller = ref.read(editorControllerProvider.notifier);
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Go back to this state?',
-      message:
-          '${HistoryText.quoted(state, _now)}. The current state is kept in the history, so you can come back to it.',
-      confirmLabel: 'Restore',
+      title: tr('Go back to this state?'),
+      message: tr(
+        '{state}. The current state is kept in the history, so you can come back to it.',
+        {'state': HistoryText.quoted(state, _now)},
+      ),
+      confirmLabel: tr('Restore'),
     );
     if (!confirmed || !mounted) return;
     Navigator.of(context).pop();
@@ -101,8 +103,10 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
       await controller.restoreState(state.id);
       toaster?.show(
         RgToastData(
-          message: 'Restored ${HistoryText.quoted(state, _now)}',
-          actionLabel: 'Undo',
+          message: tr('Restored {state}', {
+            'state': HistoryText.quoted(state, _now),
+          }),
+          actionLabel: tr('Undo'),
           onAction: controller.undo,
         ),
       );
@@ -123,7 +127,7 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
       container: true,
       scopesRoute: true,
       namesRoute: true,
-      label: 'Version history',
+      label: tr('Version history'),
       explicitChildNodes: true,
       child: RgDialogScope(
         child: SizedBox(
@@ -166,13 +170,13 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
         spacing: RgSpacing.x1,
         children: [
           Text(
-            'Version history',
+            tr('Version history'),
             style: RgTextStyles.dialogTitle.copyWith(
               color: RgColors.textPrimary,
             ),
           ),
           Text(
-            'Earlier states of "$name". Kept for 90 days.',
+            tr('Earlier states of "{name}". Kept for 90 days.', {'name': name}),
             style: RgTextStyles.hint.copyWith(color: RgColors.textTertiary),
           ),
           const SizedBox(height: RgSpacing.x2),
@@ -181,7 +185,9 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
                 ? const SizedBox.shrink()
                 : states.isEmpty
                 ? Text(
-                    'Nothing has been kept yet. Press ⌘S to keep the current state.',
+                    tr(
+                      'Nothing has been kept yet. Press ⌘S to keep the current state.',
+                    ),
                     style: RgTextStyles.body.copyWith(
                       color: RgColors.textSecondary,
                     ),
@@ -256,8 +262,9 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
                             page: page,
                             outlines: _editor!.outlines,
                             zoom: zoom,
-                            semanticLabel:
-                                'First page of ${HistoryText.title(selected)}',
+                            semanticLabel: tr('First page of {state}', {
+                              'state': HistoryText.title(selected),
+                            }),
                           );
                         },
                       );
@@ -284,7 +291,7 @@ class _VersionHistoryDialogState extends ConsumerState<VersionHistoryDialog> {
                     ),
                   ),
                   RgButton(
-                    label: 'Restore this state',
+                    label: tr('Restore this state'),
                     kind: RgButtonKind.primary,
                     onPressed: () => _restore(selected),
                   ),
@@ -315,8 +322,10 @@ class _HistoryItem extends StatelessWidget {
       child: RgPressable(
         onPressed: onPressed,
         selected: selected,
-        semanticLabel:
-            '${HistoryText.title(state)}, ${HistoryText.meta(state)}',
+        semanticLabel: tr('{state}, {meta}', {
+          'state': HistoryText.title(state),
+          'meta': HistoryText.meta(state),
+        }),
         builder: (context, interaction) => Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
           decoration: BoxDecoration(

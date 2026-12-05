@@ -20,31 +20,31 @@ class DesignTab extends ConsumerStatefulWidget {
   final EditorState editor;
 
   /// The accent swatches. The first is the theme's own accent, drawn as ink.
-  static const List<RgSwatchOption<AccentView>> accents = [
+  static List<RgSwatchOption<AccentView>> get accents => [
     RgSwatchOption(
       value: AccentView.themeDefault,
-      name: 'Theme default',
-      color: Color(0xFF14141A),
+      name: tr('Theme default'),
+      color: const Color(0xFF14141A),
     ),
     RgSwatchOption(
       value: AccentView.violet,
-      name: 'Violet',
-      color: Color(0xFF5B4BD1),
+      name: tr('Violet'),
+      color: const Color(0xFF5B4BD1),
     ),
     RgSwatchOption(
       value: AccentView.blue,
-      name: 'Blue',
-      color: Color(0xFF2F6BDB),
+      name: tr('Blue'),
+      color: const Color(0xFF2F6BDB),
     ),
     RgSwatchOption(
       value: AccentView.teal,
-      name: 'Teal',
-      color: Color(0xFF1F8A7A),
+      name: tr('Teal'),
+      color: const Color(0xFF1F8A7A),
     ),
     RgSwatchOption(
       value: AccentView.orange,
-      name: 'Orange',
-      color: Color(0xFFC2581C),
+      name: tr('Orange'),
+      color: const Color(0xFFC2581C),
     ),
   ];
 
@@ -55,8 +55,8 @@ class DesignTab extends ConsumerStatefulWidget {
 class _DesignTabState extends ConsumerState<DesignTab> {
   static const String _customThemeId = 'custom';
   static const String _themeDefaultFont = '';
-  static const String _densityHelp =
-      'Compact fits more on a page. Fit to one page tightens spacing';
+  static String get _densityHelp =>
+      tr('Compact fits more on a page. Fit to one page tightens spacing');
   final RgPopoverController _customAccent = RgPopoverController();
 
   @override
@@ -85,7 +85,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
       spacing: 18,
       children: [
         InspectorGroup(
-          label: 'THEME',
+          label: tr('THEME'),
           children: [
             RgSelect<String>(
               label: null,
@@ -96,7 +96,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                 if (design.themeId == null)
                   RgSelectOption(
                     value: _customThemeId,
-                    label: '${design.themeName} (custom)',
+                    label: tr('{name} (custom)', {'name': design.themeName}),
                   ),
               ],
               onChanged: (id) {
@@ -106,10 +106,11 @@ class _DesignTabState extends ConsumerState<DesignTab> {
             Align(
               alignment: Alignment.centerLeft,
               child: RgTooltip(
-                message:
-                    'Change colors, fonts, spacing and headings of this theme',
+                message: tr(
+                  'Change colors, fonts, spacing and headings of this theme',
+                ),
                 child: RgButton(
-                  label: 'Customize...',
+                  label: tr('Customize...'),
                   icon: RgIcons.sliders,
                   kind: RgButtonKind.ghost,
                   onPressed: ref.read(editorUiProvider.notifier).customizeTheme,
@@ -119,26 +120,32 @@ class _DesignTabState extends ConsumerState<DesignTab> {
           ],
         ),
         InspectorGroup(
-          label: 'PAGE',
+          label: tr('PAGE'),
           spacing: 10,
           children: [
             RgSegmentedControl<PageSizeView>(
-              semanticLabel: 'Page size',
+              semanticLabel: tr('Page size'),
               value: design.page,
-              segments: const [
-                RgSegment(value: PageSizeView.a4, label: 'A4'),
-                RgSegment(value: PageSizeView.usLetter, label: 'US Letter'),
+              segments: [
+                const RgSegment(value: PageSizeView.a4, label: 'A4'),
+                RgSegment(value: PageSizeView.usLetter, label: tr('US Letter')),
               ],
               onChanged: (page) => change(DesignPatchView(page: page)),
             ),
             RgTooltip(
               message: _densityHelp,
               child: RgSelect<DensityView>(
-                label: 'Density',
+                label: tr('Density'),
                 value: design.density,
-                options: const [
-                  RgSelectOption(value: DensityView.regular, label: 'Regular'),
-                  RgSelectOption(value: DensityView.compact, label: 'Compact'),
+                options: [
+                  RgSelectOption(
+                    value: DensityView.regular,
+                    label: tr('Regular'),
+                  ),
+                  RgSelectOption(
+                    value: DensityView.compact,
+                    label: tr('Compact'),
+                  ),
                 ],
                 onChanged: (density) =>
                     change(DesignPatchView(density: density)),
@@ -154,13 +161,13 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                     spacing: 3,
                     children: [
                       Text(
-                        'Fit to one page',
+                        tr('Fit to one page'),
                         style: RgTextStyles.body.copyWith(
                           color: RgColors.textPrimary,
                         ),
                       ),
                       Text(
-                        'Tightens spacing',
+                        tr('Tightens spacing'),
                         style: RgTextStyles.meta.copyWith(
                           color: RgColors.textTertiary,
                         ),
@@ -178,16 +185,16 @@ class _DesignTabState extends ConsumerState<DesignTab> {
           ],
         ),
         InspectorGroup(
-          label: 'TYPE',
+          label: tr('TYPE'),
           spacing: 10,
           children: [
             RgSelect<String>(
-              label: 'Font',
+              label: tr('Font'),
               value: design.font ?? _themeDefaultFont,
               options: [
-                const RgSelectOption(
+                RgSelectOption(
                   value: _themeDefaultFont,
-                  label: 'Theme default',
+                  label: tr('Theme default'),
                 ),
                 for (final family in editor.fonts)
                   RgSelectOption(value: family, label: family),
@@ -197,14 +204,14 @@ class _DesignTabState extends ConsumerState<DesignTab> {
           ],
         ),
         InspectorGroup(
-          label: 'ACCENT',
+          label: tr('ACCENT'),
           children: [
             Align(
               alignment: Alignment.centerLeft,
               child: RgPopover(
                 controller: _customAccent,
                 child: RgSwatchPicker<AccentView>(
-                  semanticLabel: 'Accent',
+                  semanticLabel: tr('Accent'),
                   options: DesignTab.accents,
                   value: design.accent == AccentView.custom
                       ? null
@@ -212,7 +219,7 @@ class _DesignTabState extends ConsumerState<DesignTab> {
                   onChanged: (accent) =>
                       change(DesignPatchView(accent: accent)),
                   onCustom: _customAccent.toggle,
-                  customLabel: 'Custom...',
+                  customLabel: tr('Custom...'),
                   customSelected: design.accent == AccentView.custom,
                 ),
                 builder: (context) => CustomAccentPopover(

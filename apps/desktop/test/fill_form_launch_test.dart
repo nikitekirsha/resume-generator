@@ -13,6 +13,7 @@ const FillFormLaunch _launch = FillFormLaunch(
   folder: '/data folder',
   versionId: 'version00001',
   language: 'de',
+  interfaceLanguage: 'fr',
 );
 
 void main() {
@@ -42,7 +43,7 @@ void main() {
       );
     });
 
-    test('the version and the language are read when given', () {
+    test('the version, the language and the interface language are read when given', () {
       final mode = LaunchMode.parse(_launch.arguments);
       expect((mode as FillFormMode).launch, _launch);
     });

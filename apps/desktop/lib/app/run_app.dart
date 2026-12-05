@@ -7,6 +7,7 @@ import 'package:resume_generator/core/native_resume_core.dart';
 import 'package:resume_generator/core/resume_core.dart';
 import 'package:resume_generator/features/fill_form/controller/fill_form_instances.dart';
 import 'package:resume_generator/features/fill_form/model/fill_form_launch.dart';
+import 'package:resume_generator/features/settings/controller/interface_language.dart';
 
 import 'app.dart';
 
@@ -59,6 +60,7 @@ Future<Widget?> prepareFillForm(
     return null;
   }
   final resumeCore = core ?? await NativeResumeCore.load();
+  await useInterfaceLanguage(launch.interfaceLanguage ?? 'en', resumeCore);
   await WindowSetup.configureFillForm();
   return FillFormApp(
     launch: launch,

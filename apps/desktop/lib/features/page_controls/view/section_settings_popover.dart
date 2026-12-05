@@ -55,22 +55,22 @@ class _SectionSettingsPopoverState
   String get _title {
     final kind = _info?.kind;
     final name = kind == null
-        ? 'Section'
+        ? tr('Section')
         : switch (kind) {
-            SectionKindView.summary => 'Summary',
-            SectionKindView.experience => 'Experience',
-            SectionKindView.education => 'Education',
-            SectionKindView.skills => 'Skills',
-            SectionKindView.languages => 'Languages',
-            SectionKindView.projects => 'Projects',
-            SectionKindView.certifications => 'Certifications',
-            SectionKindView.publications => 'Publications',
-            SectionKindView.volunteering => 'Volunteering',
-            SectionKindView.awards => 'Awards',
-            SectionKindView.textBlock => 'Text block',
-            SectionKindView.itemList => 'List',
+            SectionKindView.summary => tr('Summary'),
+            SectionKindView.experience => tr('Experience'),
+            SectionKindView.education => tr('Education'),
+            SectionKindView.skills => tr('Skills'),
+            SectionKindView.languages => tr('Languages'),
+            SectionKindView.projects => tr('Projects'),
+            SectionKindView.certifications => tr('Certifications'),
+            SectionKindView.publications => tr('Publications'),
+            SectionKindView.volunteering => tr('Volunteering'),
+            SectionKindView.awards => tr('Awards'),
+            SectionKindView.textBlock => tr('Text block'),
+            SectionKindView.itemList => tr('List'),
           };
-    return '$name settings';
+    return tr('{name} settings', {'name': name});
   }
 
   Future<void> _setInRow(bool inRow) async {
@@ -122,18 +122,18 @@ class _SectionSettingsPopoverState
               spacing: RgSpacing.x1,
               children: [
                 Text(
-                  'Show the items',
+                  tr('Show the items'),
                   style: RgTextStyles.small.copyWith(
                     color: RgColors.textSecondary,
                   ),
                 ),
                 RgSegmentedControl<bool>(
-                  semanticLabel: 'Show the items',
+                  semanticLabel: tr('Show the items'),
                   value: info.itemsInRow,
                   onChanged: _setInRow,
-                  segments: const [
-                    RgSegment(value: true, label: 'In a row'),
-                    RgSegment(value: false, label: 'As bullets'),
+                  segments: [
+                    RgSegment(value: true, label: tr('In a row')),
+                    RgSegment(value: false, label: tr('As bullets')),
                   ],
                 ),
               ],
@@ -141,14 +141,14 @@ class _SectionSettingsPopoverState
           if (hasKeywords)
             RgTextField(
               controller: _label,
-              label: 'Label before keywords',
-              placeholder: 'Tools',
-              hint: 'Printed before the keywords of each entry',
+              label: tr('Label before keywords'),
+              placeholder: tr('Tools'),
+              hint: tr('Printed before the keywords of each entry'),
               onChanged: _setLabel,
             ),
           const RgDivider(),
           RgMenuItem(
-            label: 'Hide in "${controls.versionName}"',
+            label: tr('Hide in "{version}"', {'version': controls.versionName}),
             icon: RgIcons.eyeOff,
             onPressed: () {
               final block = controls.blockOf(widget.section);
@@ -158,7 +158,7 @@ class _SectionSettingsPopoverState
           ),
           Builder(
             builder: (context) => RgMenuItem(
-              label: 'Delete this section...',
+              label: tr('Delete this section...'),
               icon: RgIcons.trash,
               kind: RgMenuItemKind.danger,
               onPressed: () {

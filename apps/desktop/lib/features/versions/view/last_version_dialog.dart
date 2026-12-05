@@ -14,11 +14,13 @@ class LastVersionDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return RgDialog(
       width: RgConfirmDialog.defaultWidth,
-      title: 'This is the only version',
-      description: 'A resume keeps at least one version. Create another one first, then delete this one.',
+      title: tr('This is the only version'),
+      description: tr(
+        'A resume keeps at least one version. Create another one first, then delete this one.',
+      ),
       actions: [
         RgButton(
-          label: 'OK',
+          label: tr('OK'),
           kind: RgButtonKind.primary,
           onPressed: () => Navigator.of(context).pop(),
         ),

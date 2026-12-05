@@ -26,24 +26,24 @@ class OnboardingStartStep extends ConsumerWidget {
   static const double _titleSize = 28;
   static const double _leadSize = 14;
 
-  static const List<(OnboardingStart, RgIcons, String, String)> _choices = [
+  static List<(OnboardingStart, RgIcons, String, String)> get _choices => [
     (
       OnboardingStart.importResume,
       RgIcons.upload,
-      'Import a resume',
-      'PDF, DOCX or plain text',
+      tr('Import a resume'),
+      tr('PDF, DOCX or plain text'),
     ),
     (
       OnboardingStart.agent,
       RgIcons.terminal,
-      'Have an agent draft it',
-      'Claude Code, Cursor and others, over a local connection',
+      tr('Have an agent draft it'),
+      tr('Claude Code, Cursor and others, over a local connection'),
     ),
     (
       OnboardingStart.blankPage,
       RgIcons.plus,
-      'Start with a blank page',
-      'Type your name and build from there',
+      tr('Start with a blank page'),
+      tr('Type your name and build from there'),
     ),
   ];
 
@@ -85,7 +85,7 @@ class OnboardingStartStep extends ConsumerWidget {
                     spacing: 10,
                     children: [
                       Text(
-                        'HOW DO YOU WANT TO START?',
+                        tr('HOW DO YOU WANT TO START?'),
                         style: RgTextStyles.groupLabel.copyWith(
                           fontSize: _labelSize,
                           color: RgColors.textTertiary,
@@ -105,13 +105,13 @@ class OnboardingStartStep extends ConsumerWidget {
                         child: Row(
                           children: [
                             RgButton(
-                              label: 'Skip, open the library',
+                              label: tr('Skip, open the library'),
                               kind: RgButtonKind.ghost,
                               onPressed: controller.skip,
                             ),
                             const Spacer(),
                             RgButton(
-                              label: 'Continue',
+                              label: tr('Continue'),
                               icon: RgIcons.arrowRight,
                               kind: RgButtonKind.primary,
                               onPressed: controller.next,
@@ -137,8 +137,8 @@ class _Welcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final computer = defaultTargetPlatform == TargetPlatform.macOS
-        ? 'this Mac'
-        : 'this computer';
+        ? tr('this Mac')
+        : tr('this computer');
     return Container(
       padding: const EdgeInsets.fromLTRB(48, 0, 48, 40),
       alignment: Alignment.center,
@@ -152,22 +152,24 @@ class _Welcome extends StatelessWidget {
           spacing: RgSpacing.x4,
           children: [
             Text(
-              'WELCOME',
+              tr('WELCOME'),
               style: RgTextStyles.groupLabel.copyWith(
                 fontSize: OnboardingStartStep._labelSize,
                 color: RgColors.textAccent,
               ),
             ),
             Text(
-              'Bring the resume you already have, or start from scratch',
+              tr('Bring the resume you already have, or start from scratch'),
               style: RgTextStyles.heading.copyWith(
                 fontSize: OnboardingStartStep._titleSize,
                 color: RgColors.textPrimary,
               ),
             ),
             Text(
-              'Write it once, keep a version for every job, and export a PDF that '
-              'people and screening software both read correctly.',
+              tr(
+                'Write it once, keep a version for every job, and export a PDF that '
+                'people and screening software both read correctly.',
+              ),
               style: RgTextStyles.body.copyWith(
                 fontSize: OnboardingStartStep._leadSize,
                 height: 1.45,
@@ -181,7 +183,9 @@ class _Welcome extends StatelessWidget {
                 children: [
                   const RgIcon(RgIcons.lock, tone: RgIconTone.tertiary),
                   Text(
-                    'Everything stays on $computer. No account.',
+                    tr('Everything stays on {computer}. No account.', {
+                      'computer': computer,
+                    }),
                     style: RgTextStyles.hint.copyWith(
                       color: RgColors.textTertiary,
                     ),

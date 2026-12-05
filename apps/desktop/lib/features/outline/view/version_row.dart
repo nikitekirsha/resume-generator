@@ -104,10 +104,12 @@ class _VersionRowState extends ConsumerState<VersionRow> {
                   Padding(
                     padding: const EdgeInsets.only(right: RgSpacing.x1),
                     child: RgTooltip(
-                      message: 'More actions',
+                      message: tr('More actions'),
                       child: RgIconButton(
                         icon: RgIcons.more,
-                        label: 'More actions for ${_version.name}',
+                        label: tr('More actions for {version}', {
+                          'version': _version.name,
+                        }),
                         onPressed: _menu.toggle,
                       ),
                     ),
@@ -134,7 +136,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
       onClose: close,
       children: [
         RgMenuItem(
-          label: 'Version settings...',
+          label: tr('Version settings...'),
           icon: RgIcons.sliders,
           onPressed: () => run(
             () => VersionFlows.rename(
@@ -146,13 +148,13 @@ class _VersionRowState extends ConsumerState<VersionRow> {
           ),
         ),
         RgMenuItem(
-          label: 'Fit to the job...',
+          label: tr('Fit to the job...'),
           icon: RgIcons.target,
           onPressed: () =>
               run(() => VersionFlows.fitToJob(ref, versionId: _version.id)),
         ),
         RgMenuItem(
-          label: 'Duplicate version',
+          label: tr('Duplicate version'),
           icon: RgIcons.copy,
           shortcut: const RgKeyCombo('D', command: true),
           onPressed: () => run(
@@ -165,7 +167,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
         ),
         const RgMenuSeparator(),
         RgMenuItem(
-          label: 'Delete version...',
+          label: tr('Delete version...'),
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           onPressed: () => run(

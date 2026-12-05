@@ -49,52 +49,60 @@ List<InterfaceTourStep> interfaceTourSteps({
   required String undo,
   required String search,
 }) => [
-  const InterfaceTourStep(
+  InterfaceTourStep(
     target: TourTarget.outline,
-    title: 'Your resume, part by part',
-    message:
-        'Every section is listed here. Click one to jump to it on the page. '
-        'Drag the grip to reorder. Versions are at the bottom: one resume, one '
-        'version per job.',
+    title: tr('Your resume, part by part'),
+    message: tr(
+      'Every section is listed here. Click one to jump to it on the page. '
+      'Drag the grip to reorder. Versions are at the bottom: one resume, one '
+      'version per job.',
+    ),
     sides: [RgSpotlightSide.right],
   ),
   InterfaceTourStep(
     target: TourTarget.page,
-    title: 'Edit right on the page',
-    message:
-        'Click any text to change it. Hover a block for its controls: add, '
-        'move or hide it. $undo undoes anything.',
+    title: tr('Edit right on the page'),
+    message: tr(
+      'Click any text to change it. Hover a block for its controls: add, '
+      'move or hide it. {undo} undoes anything.',
+      {'undo': undo},
+    ),
   ),
-  const InterfaceTourStep(
+  InterfaceTourStep(
     target: TourTarget.language,
-    title: 'One resume, several languages',
-    message:
-        'Switch the language you edit here. Every language shares the same '
-        'versions and layout.',
+    title: tr('One resume, several languages'),
+    message: tr(
+      'Switch the language you edit here. Every language shares the same '
+      'versions and layout.',
+    ),
     sides: [RgSpotlightSide.below],
   ),
-  const InterfaceTourStep(
+  InterfaceTourStep(
     target: TourTarget.inspector,
-    title: 'Design, content, check',
-    message:
-        'Design sets the theme, page size and accent of this version. Content '
-        'edits what you selected. Check scores the version the way screening '
-        'tools read it.',
+    title: tr('Design, content, check'),
+    message: tr(
+      'Design sets the theme, page size and accent of this version. Content '
+      'edits what you selected. Check scores the version the way screening '
+      'tools read it.',
+    ),
     sides: [RgSpotlightSide.left],
   ),
   InterfaceTourStep(
     target: TourTarget.search,
-    title: 'Everything from the keyboard',
-    message:
-        'Press $search to jump to a section, run a command or open a setting.',
+    title: tr('Everything from the keyboard'),
+    message: tr(
+      'Press {search} to jump to a section, run a command or open a setting.',
+      {'search': search},
+    ),
     sides: const [RgSpotlightSide.below],
   ),
-  const InterfaceTourStep(
+  InterfaceTourStep(
     target: TourTarget.export,
-    title: "Export when you're ready",
-    message:
-        'The PDF matches the page exactly. Only real errors, like a missing '
-        'name, stop the export.',
+    title: tr("Export when you're ready"),
+    message: tr(
+      'The PDF matches the page exactly. Only real errors, like a missing '
+      'name, stop the export.',
+    ),
     sides: [RgSpotlightSide.below],
   ),
 ];

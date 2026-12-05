@@ -40,7 +40,7 @@ class BlockHandle extends StatelessWidget {
   static const double height = 22;
 
   /// The tooltip of the handle.
-  static const String tooltip = 'Click to add below. Drag to move';
+  static String get tooltip => tr('Click to add below. Drag to move');
 
   static const double _buttonWidth = 18;
 
@@ -63,7 +63,7 @@ class BlockHandle extends StatelessWidget {
           children: [
             RgPressable(
               onPressed: onAdd,
-              semanticLabel: 'Add below',
+              semanticLabel: tr('Add below'),
               mouseCursor: SystemMouseCursors.click,
               builder: (context, interaction) => SizedBox(
                 width: _buttonWidth,

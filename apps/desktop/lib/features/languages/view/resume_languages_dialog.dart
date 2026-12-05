@@ -71,10 +71,12 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
     final name = LanguageNames.of(row.tag);
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Remove $name?',
-      message:
-          'Everything written in $name is removed from every version. You can undo this with ⌘Z.',
-      confirmLabel: 'Remove',
+      title: tr('Remove {name}?', {'name': name}),
+      message: tr(
+        'Everything written in {name} is removed from every version. You can undo this with ⌘Z.',
+        {'name': name},
+      ),
+      confirmLabel: tr('Remove'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed || !mounted) return;
@@ -93,15 +95,17 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
   Widget build(BuildContext context) {
     return RgDialog(
       width: ResumeLanguagesDialog.width,
-      title: 'Resume languages',
-      description: 'Each language is a separate translation of the same resume. Switch between them in the title bar.',
+      title: tr('Resume languages'),
+      description: tr(
+        'Each language is a separate translation of the same resume. Switch between them in the title bar.',
+      ),
       actions: [
         SizedBox(
           width: _addSelectWidth,
           child: RgSelect<String>(
             options: _addable,
             value: null,
-            placeholder: 'Add a language...',
+            placeholder: tr('Add a language...'),
             onChanged: (tag) => _change(
               () =>
                   ref.read(editorControllerProvider.notifier).addLanguage(tag),
@@ -110,7 +114,7 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
         ),
         const Spacer(),
         RgButton(
-          label: 'Done',
+          label: tr('Done'),
           kind: RgButtonKind.primary,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -134,7 +138,7 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
             ),
           ),
           Text(
-            'The checkbox includes a language in "Export all versions".',
+            tr('The checkbox includes a language in "Export all versions".'),
             style: RgTextStyles.small.copyWith(color: RgColors.textTertiary),
           ),
           if (_failure != null)
@@ -191,8 +195,8 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
                 ),
                 Text(
                   row.primary
-                      ? 'Main language of this resume'
-                      : 'Translate the texts yourself',
+                      ? tr('Main language of this resume')
+                      : tr('Translate the texts yourself'),
                   style: RgTextStyles.small.copyWith(
                     color: RgColors.textTertiary,
                   ),
@@ -201,11 +205,13 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
             ),
           ),
           RgBadge(
-            label: complete ? 'Complete' : '${row.untranslated} not translated',
+            label: complete
+                ? tr('Complete')
+                : tr('{count} not translated', {'count': row.untranslated}),
             kind: complete ? RgBadgeKind.success : RgBadgeKind.warning,
           ),
           Semantics(
-            label: 'Export $name',
+            label: tr('Export {name}', {'name': name}),
             child: RgCheckbox(
               value: row.exported,
               onChanged: (value) => _toggleExported(row, value),
@@ -213,10 +219,10 @@ class _ResumeLanguagesDialogState extends ConsumerState<ResumeLanguagesDialog> {
           ),
           if (!row.primary)
             RgTooltip(
-              message: 'Remove $name',
+              message: tr('Remove {name}', {'name': name}),
               child: RgIconButton(
                 icon: RgIcons.trash,
-                label: 'Remove $name',
+                label: tr('Remove {name}', {'name': name}),
                 onPressed: () => _remove(row),
               ),
             ),

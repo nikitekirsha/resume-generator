@@ -38,18 +38,46 @@ class CustomAccentPopover extends StatefulWidget {
   static const double previewSize = 28;
 
   /// The hues offered, with names for assistive technology and tooltips.
-  static const List<RgSwatchOption<String>> hues = [
-    RgSwatchOption(value: '#C2410C', name: 'Rust', color: Color(0xFFC2410C)),
-    RgSwatchOption(value: '#B45309', name: 'Amber', color: Color(0xFFB45309)),
-    RgSwatchOption(value: '#4D7C0F', name: 'Olive', color: Color(0xFF4D7C0F)),
-    RgSwatchOption(value: '#047857', name: 'Green', color: Color(0xFF047857)),
-    RgSwatchOption(value: '#0E7490', name: 'Cyan', color: Color(0xFF0E7490)),
-    RgSwatchOption(value: '#1D4ED8', name: 'Royal', color: Color(0xFF1D4ED8)),
-    RgSwatchOption(value: '#6D28D9', name: 'Purple', color: Color(0xFF6D28D9)),
+  static List<RgSwatchOption<String>> get hues => [
+    RgSwatchOption(
+      value: '#C2410C',
+      name: tr('Rust'),
+      color: const Color(0xFFC2410C),
+    ),
+    RgSwatchOption(
+      value: '#B45309',
+      name: tr('Amber'),
+      color: const Color(0xFFB45309),
+    ),
+    RgSwatchOption(
+      value: '#4D7C0F',
+      name: tr('Olive'),
+      color: const Color(0xFF4D7C0F),
+    ),
+    RgSwatchOption(
+      value: '#047857',
+      name: tr('Green'),
+      color: const Color(0xFF047857),
+    ),
+    RgSwatchOption(
+      value: '#0E7490',
+      name: tr('Cyan'),
+      color: const Color(0xFF0E7490),
+    ),
+    RgSwatchOption(
+      value: '#1D4ED8',
+      name: tr('Royal'),
+      color: const Color(0xFF1D4ED8),
+    ),
+    RgSwatchOption(
+      value: '#6D28D9',
+      name: tr('Purple'),
+      color: const Color(0xFF6D28D9),
+    ),
     RgSwatchOption(
       value: '#BE185D',
-      name: 'Raspberry',
-      color: Color(0xFFBE185D),
+      name: tr('Raspberry'),
+      color: const Color(0xFFBE185D),
     ),
   ];
 
@@ -84,7 +112,7 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
   void _typed(String text) {
     final hex = normalizeHexColor(text);
     setState(() {
-      _error = hex == null ? 'Use a color like #2F6BDB' : null;
+      _error = hex == null ? tr('Use a color like #2F6BDB') : null;
       if (hex != null) _color = colorOfHex(hex);
     });
     if (hex != null) widget.onChanged(hex);
@@ -126,7 +154,7 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
               ),
               Expanded(
                 child: Semantics(
-                  label: 'Hex color',
+                  label: tr('Hex color'),
                   child: RgTextField(
                     controller: _hex,
                     placeholder: '#2F6BDB',
@@ -139,7 +167,7 @@ class _CustomAccentPopoverState extends State<CustomAccentPopover> {
             ],
           ),
           RgSwatchPicker<String>(
-            semanticLabel: 'Hues',
+            semanticLabel: tr('Hues'),
             options: CustomAccentPopover.hues,
             value: CustomAccentPopover.hues.any((hue) => hue.value == current)
                 ? current

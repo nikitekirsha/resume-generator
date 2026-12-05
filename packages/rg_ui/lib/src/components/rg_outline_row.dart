@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icon.dart';
 import '../icons/rg_icon_theme.dart';
 import '../icons/rg_icons.dart';
@@ -191,7 +192,9 @@ class _RgOutlineRowState extends State<RgOutlineRow> {
                     ),
                     child: RgPressable(
                       onPressed: widget.onToggleVisibility,
-                      semanticLabel: hidden ? 'Show section' : 'Hide section',
+                      semanticLabel: hidden
+                          ? tr('Show section')
+                          : tr('Hide section'),
                       builder: (context, interaction) => Center(
                         child: RgIcon(
                           hidden ? RgIcons.eyeOff : RgIcons.eye,

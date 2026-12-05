@@ -48,7 +48,7 @@ class ResumeThumbnail extends ConsumerWidget {
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
                 gaplessPlayback: true,
-                semanticLabel: 'First page of ${entry.name}',
+                semanticLabel: tr('First page of {name}', {'name': entry.name}),
               ),
             ),
           ),

@@ -18,7 +18,7 @@ class BulletKeyboardHints extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: 'Keyboard hints for editing a bullet',
+      label: tr('Keyboard hints for editing a bullet'),
       child: Container(
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: _horizontalPadding),

@@ -32,20 +32,22 @@ class AgentTab extends ConsumerWidget {
         _StatusCard(server: server),
         if (!server.running && !server.starting)
           Text(
-            'Tools like Claude Code or Cursor can read your resumes and propose edits '
-            'while the server is on. It listens on this Mac only, and every proposed '
-            'change waits for your approval.',
+            tr(
+              'Tools like Claude Code or Cursor can read your resumes and propose edits '
+              'while the server is on. It listens on this Mac only, and every proposed '
+              'change waits for your approval.',
+            ),
             style: RgTextStyles.bodyParagraph.copyWith(
               color: RgColors.textSecondary,
             ),
           ),
         _Group(
-          label: 'CONNECTED',
+          label: tr('CONNECTED'),
           spacing: 6,
           children: [
             if (server.agents.isEmpty)
               Text(
-                'No agent has connected yet.',
+                tr('No agent has connected yet.'),
                 style: RgTextStyles.small.copyWith(
                   color: RgColors.textTertiary,
                 ),
@@ -55,10 +57,10 @@ class AgentTab extends ConsumerWidget {
           ],
         ),
         _Group(
-          label: 'WHEN AN AGENT EDITS',
+          label: tr('WHEN AN AGENT EDITS'),
           children: [
             RgSegmentedControl<AgentModeView>(
-              semanticLabel: 'When an agent edits',
+              semanticLabel: tr('When an agent edits'),
               value: mode,
               onChanged: ref.read(agentServerProvider.notifier).setMode,
               segments: [
@@ -75,7 +77,7 @@ class AgentTab extends ConsumerWidget {
           ],
         ),
         RgButton(
-          label: 'Connect an agent...',
+          label: tr('Connect an agent...'),
           icon: RgIcons.plug,
           expand: true,
           onPressed: () => ref
@@ -83,12 +85,12 @@ class AgentTab extends ConsumerWidget {
               .show(SettingsPane.agents),
         ),
         _Group(
-          label: 'ACTIVITY',
+          label: tr('ACTIVITY'),
           spacing: 6,
           children: [
             if (server.activity.isEmpty)
               Text(
-                'Nothing yet.',
+                tr('Nothing yet.'),
                 style: RgTextStyles.small.copyWith(
                   color: RgColors.textTertiary,
                 ),
@@ -122,11 +124,13 @@ class _StatusCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final on = server.running;
     final title = on
-        ? 'Agent server is on'
+        ? tr('Agent server is on')
         : server.starting
-        ? 'Starting the agent server...'
-        : 'Agent server is off';
-    final detail = on ? 'Local only · 127.0.0.1' : 'Nothing is listening';
+        ? tr('Starting the agent server...')
+        : tr('Agent server is off');
+    final detail = on
+        ? tr('Local only · 127.0.0.1')
+        : tr('Nothing is listening');
     final enabled = ref.watch(
       currentSettingsProvider.select((settings) => settings.agents.serverOn),
     );
@@ -168,10 +172,11 @@ class _StatusCard extends ConsumerWidget {
             ),
           ),
           RgTooltip.rich(
-            title: 'Agent server',
-            description:
-                'Listens on 127.0.0.1${port == null ? '' : ':$port'} only; '
-                'nothing leaves this Mac',
+            title: tr('Agent server'),
+            description: tr(
+              'Listens on {address} only; nothing leaves this Mac',
+              {'address': port == null ? '127.0.0.1' : '127.0.0.1:$port'},
+            ),
             child: RgSwitch(
               value: enabled,
               onChanged: ref.read(agentServerProvider.notifier).setServerOn,
@@ -244,7 +249,7 @@ class _AgentRow extends StatelessWidget {
           RgBadge(label: lastSeenText(now, lastSeen), kind: RgBadgeKind.success)
         else
           Text(
-            'not connected',
+            tr('not connected'),
             style: RgTextStyles.meta.copyWith(color: RgColors.textTertiary),
           ),
       ],

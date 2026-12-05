@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,8 +97,10 @@ final class PlatformUpdateInstaller implements UpdateInstaller {
     final bundle = _bundle;
     if (bundle == null || !_writable(p.dirname(bundle))) {
       await processes.run('open', [image]);
-      return const InstallByHand(
-        'The disk image was opened. Drag Resume Generator to Applications to update.',
+      return InstallByHand(
+        tr(
+          'The disk image was opened. Drag Resume Generator to Applications to update.',
+        ),
       );
     }
     final mount = Directory(p.join(p.dirname(image), 'mounted'))
@@ -117,7 +121,7 @@ final class PlatformUpdateInstaller implements UpdateInstaller {
             .whereType<Directory>()
             .where((entry) => entry.path.endsWith('.app'))
             .firstOrNull;
-        if (app == null) throw const _InstallStepFailed('no application in it');
+        if (app == null) throw _InstallStepFailed(tr('no application in it'));
         if (Directory(staging).existsSync()) {
           Directory(staging).deleteSync(recursive: true);
         }
@@ -128,8 +132,11 @@ final class PlatformUpdateInstaller implements UpdateInstaller {
     } on _InstallStepFailed catch (failure) {
       await processes.run('open', [image]);
       return InstallByHand(
-        'The update could not be installed automatically (${failure.reason}). '
-        'The disk image was opened. Drag Resume Generator to Applications.',
+        tr(
+          'The update could not be installed automatically ({reason}). '
+          'The disk image was opened. Drag Resume Generator to Applications.',
+          {'reason': failure.reason},
+        ),
       );
     }
     await processes.startDetached('/bin/sh', [
@@ -164,7 +171,12 @@ open "$2"
       throw _InstallStepFailed(error.message);
     }
     if (result.exitCode != 0) {
-      throw _InstallStepFailed('$program exited with ${result.exitCode}');
+      throw _InstallStepFailed(
+        tr('{program} exited with {code}', {
+          'program': program,
+          'code': result.exitCode,
+        }),
+      );
     }
   }
 
@@ -175,9 +187,11 @@ open "$2"
         .existsSync();
     if (!installed) {
       await processes.startDetached('cmd', ['/c', 'start', '', installer]);
-      return const InstallByHand(
-        'The installer was opened. This copy is portable and stays as it is; '
-        'the installer sets up a separate, installed copy.',
+      return InstallByHand(
+        tr(
+          'The installer was opened. This copy is portable and stays as it is; '
+          'the installer sets up a separate, installed copy.',
+        ),
       );
     }
     await processes.startDetached(installer, [
@@ -208,7 +222,10 @@ open "$2"
         !_writable(p.dirname(running))) {
       await processes.run('xdg-open', [p.dirname(package)]);
       return InstallByHand(
-        'The new AppImage is ready in ${p.dirname(package)}. Run it, then delete the old one.',
+        tr(
+          'The new AppImage is ready in {folder}. Run it, then delete the old one.',
+          {'folder': p.dirname(package)},
+        ),
       );
     }
     final replacement = '$running.update';

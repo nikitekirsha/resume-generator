@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 jiff.workspace = true
 phonenumber.workspace = true
+rg_i18n = { path = "../rg_i18n" }
 rg_model = { path = "../rg_model" }
 serde.workspace = true
 

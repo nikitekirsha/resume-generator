@@ -210,7 +210,9 @@ impl Workspace {
         if !name.is_empty() {
             resume.header.name = Text::of(language, name);
         }
-        resume.versions.push(Version::new(self.next_id(), "Main"));
+        resume
+            .versions
+            .push(Version::new(self.next_id(), &rg_i18n::tr("Main")));
         self.settings().apply_new_resume_defaults(&mut resume);
         self.store.create(&resume)?;
         Ok(resume.id)
@@ -223,7 +225,9 @@ impl Workspace {
             return Err(SessionError::InvalidResume(issue.to_string()));
         }
         if draft.versions.is_empty() {
-            draft.versions.push(Version::new(self.next_id(), "Main"));
+            draft
+                .versions
+                .push(Version::new(self.next_id(), &rg_i18n::tr("Main")));
         }
         let now = self.clock.now();
         draft.created = now;

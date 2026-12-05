@@ -2,6 +2,7 @@
 //! open session when there is one, else through a session opened for the call, and on copies for
 //! reading, checking and exporting a version the editor does not have open.
 
+use rg_i18n::trf;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
@@ -175,7 +176,7 @@ impl Workspace {
         self.store.snapshot(
             resume,
             SnapshotReason::BeforeExport,
-            Some(format!("PDF, {version_name}")),
+            Some(trf("PDF, {version}", &[("version", &version_name)])),
         )?;
         let options = self.settings().export_options();
         let name = file_name(resume, &options, &version_name, lang, &iso_date(now));

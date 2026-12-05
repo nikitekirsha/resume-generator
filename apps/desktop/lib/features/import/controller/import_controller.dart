@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +55,7 @@ class ImportFlow extends Notifier<ImportStage> {
 
   /// Reads pasted [text].
   Future<void> readText(String text) async =>
-      _read('Pasted text', (library) => library.readImportText(text));
+      _read(tr('Pasted text'), (library) => library.readImportText(text));
 
   Future<void> _read(
     String source,

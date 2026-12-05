@@ -51,11 +51,11 @@ class ImportWindow extends ConsumerWidget {
                 content: Row(
                   children: [
                     RgTooltip(
-                      message: 'Back to the library',
+                      message: tr('Back to the library'),
                       shortcut: const RgKeyCombo.special(RgSpecialKey.escape),
                       child: RgIconButton(
                         icon: RgIcons.back,
-                        label: 'Back to the library',
+                        label: tr('Back to the library'),
                         onPressed: flow.cancel,
                       ),
                     ),

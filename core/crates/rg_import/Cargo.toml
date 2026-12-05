@@ -11,6 +11,7 @@ jiff.workspace = true
 lopdf.workspace = true
 phonenumber.workspace = true
 quick-xml.workspace = true
+rg_i18n = { path = "../rg_i18n" }
 rg_model = { path = "../rg_model" }
 rg_store = { path = "../rg_store" }
 serde.workspace = true

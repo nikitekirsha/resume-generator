@@ -45,20 +45,20 @@ class OnboardingDefaultsStep extends ConsumerWidget {
                     spacing: RgSpacing.x1,
                     children: [
                       Text(
-                        'STEP 2 OF 2',
+                        tr('STEP 2 OF 2'),
                         style: RgTextStyles.groupLabel.copyWith(
                           fontSize: _stepSize,
                           color: RgColors.textTertiary,
                         ),
                       ),
                       Text(
-                        'Two quick defaults',
+                        tr('Two quick defaults'),
                         style: RgTextStyles.heading.copyWith(
                           color: RgColors.textPrimary,
                         ),
                       ),
                       Text(
-                        'Change any of this later in Settings.',
+                        tr('Change any of this later in Settings.'),
                         style: RgTextStyles.body.copyWith(
                           color: RgColors.textTertiary,
                         ),
@@ -66,9 +66,9 @@ class OnboardingDefaultsStep extends ConsumerWidget {
                     ],
                   ),
                   _Labeled(
-                    label: 'Paper size',
+                    label: tr('Paper size'),
                     child: RgSegmentedControl<PageSizeView>(
-                      semanticLabel: 'Paper size',
+                      semanticLabel: tr('Paper size'),
                       value: state.paperSize,
                       onChanged: controller.setPaperSize,
                       segments: [
@@ -78,7 +78,7 @@ class OnboardingDefaultsStep extends ConsumerWidget {
                     ),
                   ),
                   _Labeled(
-                    label: 'Phone region',
+                    label: tr('Phone region'),
                     child: PhoneRegionSelect(
                       value: state.phoneRegion,
                       onChanged: controller.setPhoneRegion,
@@ -93,14 +93,14 @@ class OnboardingDefaultsStep extends ConsumerWidget {
                     child: Row(
                       children: [
                         RgButton(
-                          label: 'Back',
+                          label: tr('Back'),
                           icon: RgIcons.back,
                           kind: RgButtonKind.ghost,
                           onPressed: controller.back,
                         ),
                         const Spacer(),
                         RgButton(
-                          label: 'Open Resume Generator',
+                          label: tr('Open Resume Generator'),
                           kind: RgButtonKind.primary,
                           onPressed: controller.finish,
                         ),
@@ -126,8 +126,8 @@ class _AgentsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final computer = defaultTargetPlatform == TargetPlatform.macOS
-        ? 'this Mac'
-        : 'this computer';
+        ? tr('this Mac')
+        : tr('this computer');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -144,14 +144,16 @@ class _AgentsRow extends StatelessWidget {
               spacing: 2,
               children: [
                 Text(
-                  'Allow agents on $computer',
+                  tr('Allow agents on {computer}', {'computer': computer}),
                   style: RgTextStyles.bodyStrong.copyWith(
                     color: RgColors.textPrimary,
                   ),
                 ),
                 Text(
-                  'Lets tools like Claude Code propose edits. Each one is reviewed '
-                  'by you. Off is fine.',
+                  tr(
+                    'Lets tools like Claude Code propose edits. Each one is reviewed '
+                    'by you. Off is fine.',
+                  ),
                   style: RgTextStyles.smallParagraph.copyWith(
                     color: RgColors.textTertiary,
                   ),

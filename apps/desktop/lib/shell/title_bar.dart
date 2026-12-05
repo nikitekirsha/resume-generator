@@ -68,9 +68,16 @@ class _TitleBarState extends ConsumerState<TitleBar> {
     if (mounted) setState(() => _exporting = false);
   }
 
-  static String _stepName(String? label) => label == null || label.isEmpty
-      ? ''
-      : ' ${label[0].toLowerCase()}${label.substring(1)}';
+  static String _undoText(String? label) => label == null || label.isEmpty
+      ? tr('Undo')
+      : tr('Undo {step}', {'step': _lowerFirst(label)});
+
+  static String _redoText(String? label) => label == null || label.isEmpty
+      ? tr('Redo')
+      : tr('Redo {step}', {'step': _lowerFirst(label)});
+
+  static String _lowerFirst(String text) =>
+      '${text[0].toLowerCase()}${text.substring(1)}';
 
   @override
   Widget build(BuildContext context) {
@@ -83,21 +90,25 @@ class _TitleBarState extends ConsumerState<TitleBar> {
       spacing: RgSpacing.x2,
       children: [
         RgTooltip(
-          message: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
+          message: ui.outlineOpen
+              ? tr('Hide the outline')
+              : tr('Show the outline'),
           shortcut: shortcuts.combo('toggle-outline'),
           child: RgIconButton(
             icon: RgIcons.panelLeft,
-            label: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
+            label: ui.outlineOpen
+                ? tr('Hide the outline')
+                : tr('Show the outline'),
             onPressed: uiController.toggleOutline,
           ),
         ),
         if (editor != null) ...[
           RgTooltip(
-            message: 'Back to the library',
+            message: tr('Back to the library'),
             shortcut: shortcuts.combo('go-to-library'),
             child: RgIconButton(
               icon: RgIcons.back,
-              label: 'Back to the library',
+              label: tr('Back to the library'),
               onPressed: () => ref.read(navigationProvider).showLibrary(),
             ),
           ),
@@ -117,10 +128,10 @@ class _TitleBarState extends ConsumerState<TitleBar> {
           child: SizedBox(
             width: TitleBar.commandBarWidth,
             child: RgTooltip(
-              message: 'Search commands, resumes and sections',
+              message: tr('Search commands, resumes and sections'),
               shortcut: shortcuts.combo('search'),
               child: RgSearchField.trigger(
-                placeholder: 'Search or run a command',
+                placeholder: tr('Search or run a command'),
                 shortcut: shortcuts.combo('search'),
                 onPressed: () => showCommandPalette(context, ref),
               ),
@@ -129,43 +140,43 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         ),
         const Spacer(),
         RgTooltip(
-          message: 'Undo${_stepName(editor?.undoLabel)}',
+          message: _undoText(editor?.undoLabel),
           shortcut: shortcuts.combo('undo'),
           child: RgIconButton(
             icon: RgIcons.undo,
-            label: 'Undo${_stepName(editor?.undoLabel)}',
+            label: _undoText(editor?.undoLabel),
             onPressed: editor?.undoLabel == null ? null : controller.undo,
           ),
         ),
         RgTooltip(
-          message: 'Redo${_stepName(editor?.redoLabel)}',
+          message: _redoText(editor?.redoLabel),
           shortcut: shortcuts.combo('redo'),
           child: RgIconButton(
             icon: RgIcons.redo,
-            label: 'Redo${_stepName(editor?.redoLabel)}',
+            label: _redoText(editor?.redoLabel),
             onPressed: editor?.redoLabel == null ? null : controller.redo,
           ),
         ),
         RgTooltip(
           message: ui.inspectorOpen
-              ? 'Hide the inspector'
-              : 'Show the inspector',
+              ? tr('Hide the inspector')
+              : tr('Show the inspector'),
           shortcut: shortcuts.combo('toggle-inspector'),
           child: RgIconButton(
             icon: RgIcons.panelRight,
             label: ui.inspectorOpen
-                ? 'Hide the inspector'
-                : 'Show the inspector',
+                ? tr('Hide the inspector')
+                : tr('Show the inspector'),
             selected: ui.inspectorOpen,
             onPressed: uiController.toggleInspector,
           ),
         ),
         RgTooltip(
-          message: 'Settings',
+          message: tr('Settings'),
           shortcut: shortcuts.combo('settings'),
           child: RgIconButton(
             icon: RgIcons.gear,
-            label: 'Settings',
+            label: tr('Settings'),
             onPressed: () => ref.read(settingsPanelProvider.notifier).show(),
           ),
         ),
@@ -177,7 +188,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
             onClose: _moreMenu.hide,
             children: [
               RgMenuItem(
-                label: 'Version history...',
+                label: tr('Version history...'),
                 icon: RgIcons.history,
                 onPressed: () {
                   _moreMenu.hide();
@@ -185,7 +196,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
                 },
               ),
               RgMenuItem(
-                label: 'Fill a form...',
+                label: tr('Fill a form...'),
                 icon: RgIcons.clipboard,
                 shortcut: shortcuts.combo('fill-form'),
                 onPressed: () {
@@ -196,10 +207,10 @@ class _TitleBarState extends ConsumerState<TitleBar> {
             ],
           ),
           child: RgTooltip(
-            message: 'More actions',
+            message: tr('More actions'),
             child: RgIconButton(
               icon: RgIcons.more,
-              label: 'More actions',
+              label: tr('More actions'),
               onPressed: editor == null ? null : _moreMenu.toggle,
             ),
           ),
@@ -207,7 +218,7 @@ class _TitleBarState extends ConsumerState<TitleBar> {
         TourTargetMarker(
           target: TourTarget.export,
           child: RgButton(
-            label: 'Export PDF',
+            label: tr('Export PDF'),
             icon: RgIcons.download,
             kind: RgButtonKind.primary,
             onPressed: editor == null || _exporting ? null : _export,
@@ -247,11 +258,13 @@ class _Breadcrumb extends StatelessWidget {
         spacing: 6,
         children: [
           RgTooltip(
-            message: 'Back to the library',
+            message: tr('Back to the library'),
             shortcut: shortcut,
             child: RgPressable(
               onPressed: onBack,
-              semanticLabel: 'Back to the library from ${editor.resumeName}',
+              semanticLabel: tr('Back to the library from {name}', {
+                'name': editor.resumeName,
+              }),
               builder: (context, interaction) => Text(
                 editor.resumeName,
                 style: RgTextStyles.bodyStrong.copyWith(

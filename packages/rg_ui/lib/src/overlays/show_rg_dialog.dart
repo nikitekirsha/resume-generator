@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../tokens/colors.g.dart';
 import '../tokens/spacing.dart';
 
@@ -29,7 +30,7 @@ Future<T?> showRgDialog<T>(
     RawDialogRoute<T>(
       barrierDismissible: barrierDismissible,
       barrierColor: RgColors.overlayScrim,
-      barrierLabel: barrierLabel ?? 'Close dialog',
+      barrierLabel: barrierLabel ?? tr('Close dialog'),
       transitionDuration: rgDialogTransitionDuration,
       pageBuilder: (context, _, _) => _DialogShell(
         alignment: alignment,

@@ -79,17 +79,18 @@ class _KeyboardPaneState extends ConsumerState<KeyboardPane> {
         if (query.isEmpty || entry.title.toLowerCase().contains(query)) entry,
     ];
     return SettingsPaneScaffold(
-      title: 'Keyboard',
-      hint:
-          'Every command can be run from the palette; these are the shortcuts. '
-          'Click Change, then press the new keys.',
+      title: tr('Keyboard'),
+      hint: tr(
+        'Every command can be run from the palette; these are the shortcuts. '
+        'Click Change, then press the new keys.',
+      ),
       padding: SettingsPaneScaffold.hintedPadding,
       gap: 16,
-      action: RgButton(label: 'Reset all', onPressed: _resetAll),
+      action: RgButton(label: tr('Reset all'), onPressed: _resetAll),
       children: [
         RgTextField(
           controller: _search,
-          placeholder: 'Search commands',
+          placeholder: tr('Search commands'),
           onChanged: (_) => setState(() {}),
         ),
         DecoratedBox(
@@ -107,7 +108,9 @@ class _KeyboardPaneState extends ConsumerState<KeyboardPane> {
                   Padding(
                     padding: const EdgeInsets.all(RgSpacing.x4),
                     child: Text(
-                      'No command matches "${_search.text.trim()}".',
+                      tr('No command matches "{query}".', {
+                        'query': _search.text.trim(),
+                      }),
                       style: RgTextStyles.body.copyWith(
                         color: RgColors.textSecondary,
                       ),
@@ -199,11 +202,11 @@ class _ShortcutRow extends StatelessWidget {
               children: [
                 title,
                 Text(
-                  'Press the new shortcut...',
+                  tr('Press the new shortcut...'),
                   style: RgTextStyles.hint.copyWith(color: RgColors.textAccent),
                 ),
                 RgButton(
-                  label: 'Cancel',
+                  label: tr('Cancel'),
                   kind: RgButtonKind.ghost,
                   onPressed: onCancel,
                 ),
@@ -227,14 +230,14 @@ class _ShortcutRow extends StatelessWidget {
             title,
             if (refused != null)
               RgBadge(
-                label: 'Also used by ${refused!.takenBy}',
+                label: tr('Also used by {name}', {'name': refused!.takenBy}),
                 kind: RgBadgeKind.warning,
               ),
             if (shown != null) RgShortcut(shown.combo),
             Semantics(
-              label: 'Change the shortcut of ${entry.title}',
+              label: tr('Change the shortcut of {name}', {'name': entry.title}),
               child: RgButton(
-                label: 'Change',
+                label: tr('Change'),
                 kind: RgButtonKind.ghost,
                 onPressed: entry.fixed ? null : onChange,
               ),

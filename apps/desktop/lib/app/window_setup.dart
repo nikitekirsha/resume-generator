@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
@@ -59,7 +61,7 @@ abstract final class WindowSetup {
 
   /// Sizes and shows the Fill a form window, always on top, like [configure].
   static Future<void> configureFillForm() => _configure(
-    title: 'Fill a form',
+    title: tr('Fill a form'),
     titleBarHeight: FillFormTitleBar.height,
     size: fillFormSize,
     minimum: fillFormSize,

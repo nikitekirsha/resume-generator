@@ -168,18 +168,20 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
   }
 
   String get _label => switch (_kind) {
-    ContactKindView.email => 'Address',
-    ContactKindView.phone => 'Number',
-    ContactKindView.link => 'URL',
-    ContactKindView.location => 'Place',
+    ContactKindView.email => tr('Address'),
+    ContactKindView.phone => tr('Number'),
+    ContactKindView.link => tr('URL'),
+    ContactKindView.location => tr('Place'),
   };
 
   String? get _error {
     if (!_refused || _fits) return null;
     return switch (_kind) {
-      ContactKindView.email => 'Not an email address, like name@example.com',
-      ContactKindView.phone => 'Not a valid phone number',
-      ContactKindView.link => 'Not a web address, like github.com/name',
+      ContactKindView.email => tr(
+        'Not an email address, like name@example.com',
+      ),
+      ContactKindView.phone => tr('Not a valid phone number'),
+      ContactKindView.link => tr('Not a web address, like github.com/name'),
       ContactKindView.location => null,
     };
   }
@@ -187,8 +189,10 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
   String? get _hint {
     if (_kind != ContactKindView.phone) return null;
     final region = _region;
-    return '${region == null ? 'International' : RegionNames.of(region)} · '
-        'formatted as international. Typing 0151... also works.';
+    return tr(
+      '{region} · formatted as international. Typing 0151... also works.',
+      {'region': region == null ? tr('International') : RegionNames.of(region)},
+    );
   }
 
   @override
@@ -201,13 +205,13 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
         spacing: RgSpacing.x3,
         children: [
           RgSegmentedControl<ContactKindView>(
-            semanticLabel: 'Kind of contact',
+            semanticLabel: tr('Kind of contact'),
             value: _kind,
             onChanged: _changeKind,
-            segments: const [
-              RgSegment(value: ContactKindView.email, label: 'Email'),
-              RgSegment(value: ContactKindView.phone, label: 'Phone'),
-              RgSegment(value: ContactKindView.link, label: 'Link'),
+            segments: [
+              RgSegment(value: ContactKindView.email, label: tr('Email')),
+              RgSegment(value: ContactKindView.phone, label: tr('Phone')),
+              RgSegment(value: ContactKindView.link, label: tr('Link')),
             ],
           ),
           RgTextField(
@@ -223,14 +227,14 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
             children: [
               if (_contact != null)
                 RgButton(
-                  label: 'Remove',
+                  label: tr('Remove'),
                   icon: RgIcons.trash,
                   kind: RgButtonKind.ghost,
                   onPressed: _remove,
                 ),
               const Spacer(),
               RgButton(
-                label: 'Done',
+                label: tr('Done'),
                 kind: RgButtonKind.primary,
                 onPressed: _done,
               ),

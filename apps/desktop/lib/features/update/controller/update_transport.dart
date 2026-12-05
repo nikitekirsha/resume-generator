@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -100,12 +102,12 @@ final class HttpUpdateTransport implements UpdateTransport {
     } on TimeoutException {
       throw const UpdateTransportException('GitHub did not answer in time.');
     } on SocketException {
-      throw const UpdateTransportException(
-        'GitHub could not be reached. Check the internet connection.',
+      throw UpdateTransportException(
+        tr('GitHub could not be reached. Check the internet connection.'),
       );
     } on HandshakeException {
-      throw const UpdateTransportException(
-        'A secure connection to GitHub could not be made.',
+      throw UpdateTransportException(
+        tr('A secure connection to GitHub could not be made.'),
       );
     } on HttpException catch (error) {
       throw UpdateTransportException(error.message);
@@ -136,10 +138,11 @@ final class HttpUpdateTransport implements UpdateTransport {
   }
 
   static String _statusMessage(int status) => switch (status) {
-    HttpStatus.notFound => 'GitHub has no such release.',
-    HttpStatus.forbidden || HttpStatus.tooManyRequests =>
+    HttpStatus.notFound => tr('GitHub has no such release.'),
+    HttpStatus.forbidden || HttpStatus.tooManyRequests => tr(
       'GitHub refused the request for now. Try later.',
-    _ => 'GitHub answered with status $status.',
+    ),
+    _ => tr('GitHub answered with status {status}.', {'status': status}),
   };
 }
 

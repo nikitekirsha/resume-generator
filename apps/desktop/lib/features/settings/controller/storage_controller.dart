@@ -10,6 +10,7 @@ import 'package:resume_generator/shell/app_notices.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/storage.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 import 'settings_controller.dart';
 
@@ -145,7 +146,11 @@ class _BackupScheduleHostState extends ConsumerState<BackupScheduleHost> {
       if (mounted) {
         ref
             .read(appNoticesProvider.notifier)
-            .postError('The automatic backup failed. ${error.message}');
+            .postError(
+              tr('The automatic backup failed. {message}', {
+                'message': error.message,
+              }),
+            );
       }
     } finally {
       _checking = false;

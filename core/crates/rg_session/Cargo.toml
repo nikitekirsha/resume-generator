@@ -12,6 +12,7 @@ jiff.workspace = true
 rg_check = { path = "../rg_check" }
 rg_export = { path = "../rg_export" }
 rg_fonts = { path = "../rg_fonts" }
+rg_i18n = { path = "../rg_i18n" }
 rg_import = { path = "../rg_import" }
 rg_layout = { path = "../rg_layout" }
 rg_model = { path = "../rg_model" }

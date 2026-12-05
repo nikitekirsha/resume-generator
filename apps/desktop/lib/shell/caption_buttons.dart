@@ -26,17 +26,17 @@ class CaptionButtons extends StatelessWidget {
       children: [
         _CaptionButton(
           icon: RgIcons.minus,
-          label: 'Minimize',
+          label: tr('Minimize'),
           onPressed: () => WindowManager.instance.getCurrent()?.minimize(),
         ),
-        const _CaptionButton(
+        _CaptionButton(
           icon: RgIcons.fit,
-          label: 'Maximize',
+          label: tr('Maximize'),
           onPressed: _toggleMaximize,
         ),
         _CaptionButton(
           icon: RgIcons.close,
-          label: 'Close',
+          label: tr('Close'),
           danger: true,
           onPressed: () => WindowManager.instance.getCurrent()?.close(),
         ),

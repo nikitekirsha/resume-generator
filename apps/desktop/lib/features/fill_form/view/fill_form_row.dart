@@ -41,7 +41,10 @@ class FillFormRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return RgPressable(
       onPressed: onCopy,
-      semanticLabel: '$label, $display. Copy',
+      semanticLabel: tr('{label}, {value}. Copy', {
+        'label': label,
+        'value': display,
+      }),
       mouseCursor: SystemMouseCursors.click,
       builder: (context, interaction) {
         final fill = copied
@@ -95,14 +98,11 @@ class FillFormRow extends StatelessWidget {
                         ),
                       ),
                       if (copied)
-                        const RgBadge(
-                          label: 'Copied',
-                          kind: RgBadgeKind.success,
-                        )
+                        RgBadge(label: tr('Copied'), kind: RgBadgeKind.success)
                       else
-                        const RgTooltip(
-                          message: 'Click a value to copy it',
-                          child: RgIcon(
+                        RgTooltip(
+                          message: tr('Click a value to copy it'),
+                          child: const RgIcon(
                             RgIcons.copy,
                             tone: RgIconTone.secondary,
                           ),

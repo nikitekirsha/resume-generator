@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
+import 'package:resume_generator/features/settings/view/general_pane.dart';
 import 'package:resume_generator/features/settings/view/settings_panel.dart';
+import 'package:resume_generator/features/settings/view/settings_select.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
@@ -23,6 +25,23 @@ Future<ProviderContainer> _pump(
   await openSettingsPane(tester, container, pane);
   return container;
 }
+
+/// The phone region select.
+final Finder _phoneRegion = find.descendant(
+  of: find.byType(PhoneRegionSelect),
+  matching: find.byType(RgSelect<String?>),
+);
+
+/// The interface language select.
+/// The interface language select, found by its label in the language in use.
+Finder get _interfaceLanguage => find.descendant(
+  of: find.byWidgetPredicate(
+    (widget) =>
+        widget is SettingsSelect<String?> &&
+        widget.label == tr('Interface language'),
+  ),
+  matching: find.byType(RgSelect<String?>),
+);
 
 /// Opens the select [select] and picks [option] from its menu.
 Future<void> _choose(WidgetTester tester, Finder select, String option) async {
@@ -149,6 +168,9 @@ void main() {
     testWidgets('shows its texts', (tester) async {
       await _pump(tester, FakeResumeCore());
       for (final text in [
+        'Language',
+        'Interface language',
+        'Menus, messages and the screening check. Resumes keep their own languages.',
         'Defaults for new resumes',
         'Paper size',
         'Theme',
@@ -206,12 +228,12 @@ void main() {
       // The closed select names the system's region; the menu says where it comes from.
       expect(
         find.descendant(
-          of: find.byType(RgSelect<String?>),
+          of: _phoneRegion,
           matching: find.text('United States (+1)'),
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byType(RgSelect<String?>));
+      await tester.tap(_phoneRegion);
       await tester.pump(const Duration(milliseconds: 100));
       Finder inMenu(String text) =>
           find.descendant(of: find.byType(RgMenu), matching: find.text(text));
@@ -232,6 +254,40 @@ void main() {
       await tester.tap(find.text('France (+33)'));
       await afterTransition(tester);
       expect(settingsOf(container).general.phoneRegion, 'FR');
+      await closeApp(tester);
+    });
+
+    testWidgets('the interface language follows the system until one is '
+        'chosen; the choice translates the window and reaches the core', (
+      tester,
+    ) async {
+      final core = FakeResumeCore();
+      final container = await _pump(tester, core);
+      expect(
+        find.descendant(of: _interfaceLanguage, matching: find.text('English')),
+        findsOneWidget,
+      );
+      expect(core.interfaceLanguages, ['en']);
+      await tester.tap(_interfaceLanguage);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('English, from your system'), findsOneWidget);
+      await tester.tap(find.text('Deutsch').last);
+      await afterTransition(tester);
+      await settle(tester);
+      expect(settingsOf(container).interfaceLanguage, 'de');
+      expect(core.savedSettings.last.interfaceLanguage, 'de');
+      expect(core.interfaceLanguages.last, 'de');
+      expect(RgStrings.language, 'de');
+      expect(find.text(tr('Interface language')), findsOneWidget);
+      expect(find.text('Interface language'), findsNothing);
+      await _choose(
+        tester,
+        _interfaceLanguage,
+        tr('{name}, from your system', {'name': 'English'}),
+      );
+      await settle(tester);
+      expect(settingsOf(container).interfaceLanguage, isNull);
+      expect(RgStrings.language, 'en');
       await closeApp(tester);
     });
 

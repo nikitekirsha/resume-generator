@@ -37,14 +37,16 @@ class _ImportPasteScreenState extends ConsumerState<ImportPasteScreen> {
         spacing: RgSpacing.x3,
         children: [
           Text(
-            'Paste the text of your resume',
+            tr('Paste the text of your resume'),
             style: RgTextStyles.dialogTitle.copyWith(
               color: RgColors.textPrimary,
             ),
           ),
           Text(
-            'From a chat, a document or a web form. Headings like Experience and '
-            'Education help; dates and bullets are recognized as you paste.',
+            tr(
+              'From a chat, a document or a web form. Headings like Experience and '
+              'Education help; dates and bullets are recognized as you paste.',
+            ),
             style: RgTextStyles.body.copyWith(color: RgColors.textSecondary),
           ),
           Expanded(
@@ -53,7 +55,7 @@ class _ImportPasteScreenState extends ConsumerState<ImportPasteScreen> {
               kind: RgTextAreaKind.document,
               height: null,
               autofocus: true,
-              placeholder: 'Alex Morgan\nSenior Data Engineer\n...',
+              placeholder: tr('Alex Morgan\nSenior Data Engineer\n...'),
               onChanged: (_) => setState(() {}),
             ),
           ),
@@ -69,12 +71,12 @@ class _ImportPasteScreenState extends ConsumerState<ImportPasteScreen> {
                 ),
               ),
               RgButton(
-                label: 'Cancel',
+                label: tr('Cancel'),
                 kind: RgButtonKind.ghost,
                 onPressed: flow.cancel,
               ),
               RgButton(
-                label: 'Review what we found',
+                label: tr('Review what we found'),
                 icon: RgIcons.arrowRight,
                 kind: RgButtonKind.primary,
                 onPressed: empty ? null : () => flow.readText(_text.text),

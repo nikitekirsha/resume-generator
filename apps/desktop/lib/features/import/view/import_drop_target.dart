@@ -44,7 +44,7 @@ class _ImportDropTargetState extends ConsumerState<ImportDropTarget> {
         children: [
           widget.child,
           if (_over)
-            const Positioned(
+            Positioned(
               left: 0,
               top: WindowTitleBar.height,
               right: 0,
@@ -52,12 +52,12 @@ class _ImportDropTargetState extends ConsumerState<ImportDropTarget> {
               child: ColoredBox(
                 color: RgColors.bgWindow,
                 child: Padding(
-                  padding: EdgeInsets.all(_inset),
+                  padding: const EdgeInsets.all(_inset),
                   child: RgDropZone(
                     child: DropZoneContent(
-                      title: 'Drop your resume here',
+                      title: tr('Drop your resume here'),
                       hint: dropHint,
-                      actions: [],
+                      actions: const [],
                     ),
                   ),
                 ),

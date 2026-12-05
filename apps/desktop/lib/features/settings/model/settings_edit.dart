@@ -4,7 +4,8 @@ import 'package:resume_generator/src/bridge/api/settings.dart';
 /// Changed copies of the settings the bridge mirrors. A nullable setting is cleared with its
 /// `clear...` flag, because passing `null` means "keep".
 extension SettingsEdit on SettingsView {
-  /// This settings with the given parts replaced.
+  /// This settings with the given parts replaced; [clearInterfaceLanguage] follows the system's
+  /// language again.
   SettingsView copyWith({
     GeneralSettingsView? general,
     EditingSettingsView? editing,
@@ -16,6 +17,8 @@ extension SettingsEdit on SettingsView {
     Map<String, String>? keyboardOverrides,
     bool? onboardingCompleted,
     bool? interfaceTourShown,
+    String? interfaceLanguage,
+    bool clearInterfaceLanguage = false,
   }) => SettingsView(
     general: general ?? this.general,
     editing: editing ?? this.editing,
@@ -27,6 +30,9 @@ extension SettingsEdit on SettingsView {
     keyboardOverrides: keyboardOverrides ?? this.keyboardOverrides,
     onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     interfaceTourShown: interfaceTourShown ?? this.interfaceTourShown,
+    interfaceLanguage: clearInterfaceLanguage
+        ? null
+        : interfaceLanguage ?? this.interfaceLanguage,
   );
 }
 

@@ -1,5 +1,6 @@
 //! Intents about versions and their job posts.
 
+use rg_i18n::tr;
 use std::collections::BTreeSet;
 
 use rg_model::{CoalesceKey, JobChange, JobTarget, NodeId, Op, Version, VersionPatch};
@@ -19,7 +20,7 @@ fn needs_name(name: &str) -> Result<&str> {
     let name = name.trim();
     if name.is_empty() {
         Err(SessionError::NotApplicable(
-            "A version needs a name".to_owned(),
+            tr("A version needs a name").into_owned(),
         ))
     } else {
         Ok(name)
@@ -70,7 +71,7 @@ pub(crate) fn create(
         }
     }
     version.job = job_text.and_then(job_target);
-    Ok(add(cx, version, "New version"))
+    Ok(add(cx, version, &tr("New version")))
 }
 
 /// "Duplicate version": everything of the source, the job post included.
@@ -78,7 +79,7 @@ pub(crate) fn duplicate(cx: &mut Context<'_>, source: &NodeId) -> Result<Prepare
     let mut version = known(cx, source)?.clone();
     version.name = format!("{} copy", version.name);
     version.id = cx.ids.next_id();
-    Ok(add(cx, version, "Duplicate version"))
+    Ok(add(cx, version, &tr("Duplicate version")))
 }
 
 /// Moves a version in front of `before`, or to the end when there is none; nothing changes when
@@ -107,7 +108,7 @@ pub(crate) fn move_before(
         return Ok(Prepared::unchanged());
     }
     Ok(Prepared::of(Edit::new(
-        "Move version",
+        tr("Move version"),
         vec![Op::MoveVersion { version, index }],
     )))
 }
@@ -123,7 +124,7 @@ pub(crate) fn remove(cx: &Context<'_>, version: NodeId) -> Result<Prepared> {
         .iter()
         .position(|v| v.id == version)
         .unwrap_or_default();
-    let mut edit = Edit::new("Delete version", vec![Op::RemoveVersion { version }]);
+    let mut edit = Edit::new(tr("Delete version"), vec![Op::RemoveVersion { version }]);
     if versions[index].id == *cx.version {
         let neighbour = if index == 0 { 1 } else { index - 1 };
         edit.open_version = Some(versions[neighbour].id.clone());
@@ -140,7 +141,7 @@ pub(crate) fn rename(cx: &Context<'_>, version: NodeId, name: &str) -> Result<Pr
     let key = CoalesceKey::new(format!("rename-version:{version}"));
     Ok(Prepared::of(
         Edit::new(
-            "Rename version",
+            tr("Rename version"),
             vec![Op::SetVersion {
                 version,
                 patch: VersionPatch {
@@ -170,7 +171,7 @@ pub(crate) fn set_job_text(cx: &Context<'_>, text: &str) -> Result<Prepared> {
         }
     };
     Ok(Prepared::of(
-        Edit::new("Edit job post", vec![job_op(cx.version, change)])
+        Edit::new(tr("Edit job post"), vec![job_op(cx.version, change)])
             .coalescing(CoalesceKey::new(format!("job:{}", cx.version))),
     ))
 }

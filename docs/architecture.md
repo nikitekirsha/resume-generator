@@ -40,6 +40,7 @@ interface looks the same on macOS, Windows and Linux.
 │ rg_import  PDF / DOCX / text / JSON → draft + doubts                   │
 │ rg_mcp     MCP tools, local server, `resume-generator mcp` bridge      │
 │ rg_update  release feed, package choice, checksums                     │
+│ rg_i18n    interface texts of the core in the chosen language          │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -175,7 +176,27 @@ languages. The review screen settles the doubts through the core.
 - The window has its own title bar: on macOS next to the native traffic lights, on Windows and
   Linux with its own caption buttons.
 - The Fill a form window is a second process of the app (`--fill-form <resume id>`), so it can
-  float over a browser.
+  float over a browser. It gets the interface language with `--interface-language`.
+
+## Interface languages
+
+The interface is in English, Spanish, Portuguese (Brazil), French, German, Italian, Russian,
+Ukrainian, Polish, Turkish, Chinese (Simplified) and Japanese: the language chosen in Settings,
+else the system's when it is one of these, else English. This is separate from the languages of
+a resume, whose headings, months and "Present" come from `rg_layout`.
+
+- The English text is the key. Dart calls `tr('Paper size')` and
+  `trn(count, '{count} version', '{count} versions')` from `rg_ui`; the core calls `tr`, `trf`
+  and `trn` from `rg_i18n`. Placeholders are named (`{name}`), and a plural is keyed by its
+  English `other` form.
+- Catalogs are JSON, one per language: `apps/desktop/assets/i18n/<tag>.json` for the app and
+  `core/crates/rg_i18n/catalogs/<tag>.json`, compiled in, for the core (check findings, undo
+  labels, import review, Fill a form labels). The app tells the core the language through
+  `set_interface_language`.
+- Texts are looked up when a widget builds, so a change of language rebuilds the window and
+  needs no restart. A text the catalog lacks stays English.
+- Texts for agents (MCP tool descriptions, errors and answers) and error messages from the core
+  that only describe a failure stay English.
 
 ## Distribution
 

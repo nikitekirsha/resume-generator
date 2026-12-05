@@ -12,15 +12,18 @@ Future<void> fitToTheJob(WidgetRef ref, BuildContext context) async {
   final unticked = await editor.fitToJob();
   toaster?.show(
     unticked == 0
-        ? const RgToastData(
-            message: 'Nothing to untick: every bullet has a keyword.',
+        ? RgToastData(
+            message: tr('Nothing to untick: every bullet has a keyword.'),
             kind: RgToastKind.info,
           )
         : RgToastData(
-            message:
-                'Fitted to the job: $unticked ${unticked == 1 ? 'point' : 'points'} unticked.',
+            message: trn(
+              unticked,
+              'Fitted to the job: {count} point unticked.',
+              'Fitted to the job: {count} points unticked.',
+            ),
             kind: RgToastKind.info,
-            actionLabel: 'Undo',
+            actionLabel: tr('Undo'),
             onAction: editor.undo,
           ),
   );

@@ -72,7 +72,7 @@ pub use intent::{
 pub use languages::{LanguageStatus, UntranslatedText};
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
-pub use pending::{PendingImport, PendingItem, PendingListing, UNTITLED_IMPORT, review_summary};
+pub use pending::{PendingImport, PendingItem, PendingListing, review_summary, untitled_import};
 pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};

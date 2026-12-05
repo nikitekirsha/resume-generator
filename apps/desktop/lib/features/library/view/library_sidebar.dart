@@ -43,17 +43,17 @@ class LibrarySidebar extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 2,
         children: [
-          const RgGroupHeader(label: 'LIBRARY'),
+          RgGroupHeader(label: tr('LIBRARY')),
           _row(
             RgIcons.folder,
-            'All resumes',
+            tr('All resumes'),
             '${state.listing.allCount}',
             LibraryFilterView.all,
           ),
-          _row(RgIcons.history, 'Recent', null, LibraryFilterView.recent),
+          _row(RgIcons.history, tr('Recent'), null, LibraryFilterView.recent),
           _row(
             RgIcons.folder,
-            'Archived',
+            tr('Archived'),
             '${state.listing.archivedCount}',
             LibraryFilterView.archived,
           ),
@@ -62,7 +62,7 @@ class LibrarySidebar extends ConsumerWidget {
             const _AgentStatus(),
           RgOutlineRow(
             icon: RgIcons.gear,
-            label: 'Settings',
+            label: tr('Settings'),
             meta: ref
                 .watch(shortcutMapProvider)
                 .combo('settings')
@@ -111,7 +111,7 @@ class _AgentStatus extends StatelessWidget {
             child: SizedBox.square(dimension: _dot),
           ),
           Text(
-            'Agent server on',
+            tr('Agent server on'),
             style: RgTextStyles.small.copyWith(color: RgColors.textTertiary),
           ),
         ],

@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1389554313;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1845784282;
 
 // Section: executor
 
@@ -7119,6 +7119,36 @@ fn wire__crate__api__settings__save_settings_impl(
         },
     )
 }
+fn wire__crate__api__settings__set_interface_language_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_interface_language",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_tag = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::settings::set_interface_language(api_tag))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__on_page__suggest_terms_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -10029,6 +10059,7 @@ impl SseDecode for crate::api::settings::SettingsView {
             <std::collections::HashMap<String, String>>::sse_decode(deserializer);
         let mut var_onboardingCompleted = <bool>::sse_decode(deserializer);
         let mut var_interfaceTourShown = <bool>::sse_decode(deserializer);
+        let mut var_interfaceLanguage = <Option<String>>::sse_decode(deserializer);
         return crate::api::settings::SettingsView {
             general: var_general,
             editing: var_editing,
@@ -10040,6 +10071,7 @@ impl SseDecode for crate::api::settings::SettingsView {
             keyboard_overrides: var_keyboardOverrides,
             onboarding_completed: var_onboardingCompleted,
             interface_tour_shown: var_interfaceTourShown,
+            interface_language: var_interfaceLanguage,
         };
     }
 }
@@ -10977,7 +11009,7 @@ fn pde_ffi_dispatcher_primary_impl(
         133 => wire__crate__api__glyphs__glyph_outlines_impl(port, ptr, rust_vec_len, data_len),
         136 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
         141 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        143 => {
+        144 => {
             wire__crate__api__update__verify_update_package_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -11032,7 +11064,8 @@ fn pde_ffi_dispatcher_sync_impl(
         138 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
         139 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
         140 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
-        142 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__settings__set_interface_language_impl(ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -13537,6 +13570,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::settings::SettingsView {
             self.keyboard_overrides.into_into_dart().into_dart(),
             self.onboarding_completed.into_into_dart().into_dart(),
             self.interface_tour_shown.into_into_dart().into_dart(),
+            self.interface_language.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -16240,6 +16274,7 @@ impl SseEncode for crate::api::settings::SettingsView {
         );
         <bool>::sse_encode(self.onboarding_completed, serializer);
         <bool>::sse_encode(self.interface_tour_shown, serializer);
+        <Option<String>>::sse_encode(self.interface_language, serializer);
     }
 }
 

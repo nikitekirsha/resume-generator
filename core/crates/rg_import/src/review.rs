@@ -1,5 +1,8 @@
 //! The rows of the review: a summary line and a status for each part of the resume.
 
+use std::borrow::Cow;
+
+use rg_i18n::{tr, trf, trn};
 use rg_model::{
     Contact, DateEnd, DateRange, Entry, LangTag, NodeId, PartialDate, Resume, Section, SectionBody,
     SectionKind, format_phone_international,
@@ -7,58 +10,75 @@ use rg_model::{
 
 use crate::draft::{Doubt, DoubtKind, DoubtTarget, ReviewItem, ReviewSection, ReviewStatus};
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+/// Short month names in the interface language.
+fn months() -> [Cow<'static, str>; 12] {
+    [
+        tr("Jan"),
+        tr("Feb"),
+        tr("Mar"),
+        tr("Apr"),
+        // The short name of May, which English writes in full.
+        tr("May "),
+        tr("Jun"),
+        tr("Jul"),
+        tr("Aug"),
+        tr("Sep"),
+        tr("Oct"),
+        tr("Nov"),
+        tr("Dec"),
+    ]
+}
 
-const FULL_MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
+/// Full month names in the interface language.
+fn full_months() -> [Cow<'static, str>; 12] {
+    [
+        tr("January"),
+        tr("February"),
+        tr("March"),
+        tr("April"),
+        tr("May"),
+        tr("June"),
+        tr("July"),
+        tr("August"),
+        tr("September"),
+        tr("October"),
+        tr("November"),
+        tr("December"),
+    ]
+}
 
-fn month_name(date: PartialDate, names: &[&'static str; 12]) -> String {
+fn month_name(date: PartialDate, names: &[Cow<'static, str>; 12]) -> String {
     match date.month.and_then(|m| names.get(usize::from(m) - 1)) {
-        Some(name) => format!("{name} {}", date.year),
+        Some(name) => trf(
+            "{month} {year}",
+            &[("month", &name.trim()), ("year", &date.year)],
+        ),
         None => date.year.to_string(),
     }
 }
 
 /// "Mar 2021–Present", "2012–2016".
 pub(crate) fn short_range(range: DateRange) -> String {
-    format_range(range, &MONTHS, "\u{2013}")
+    format_range(range, &months(), "\u{2013}")
 }
 
 /// "June 2018 – February 2021": the form a doubt's explanation uses.
 pub(crate) fn long_range(range: DateRange) -> String {
-    format_range(range, &FULL_MONTHS, " \u{2013} ")
+    format_range(range, &full_months(), " \u{2013} ")
 }
 
-fn format_range(range: DateRange, names: &[&'static str; 12], dash: &str) -> String {
+fn format_range(range: DateRange, names: &[Cow<'static, str>; 12], dash: &str) -> String {
     let start = range.start.map(|d| month_name(d, names));
     let end = match range.end {
         DateEnd::None => None,
         DateEnd::Date(d) => Some(month_name(d, names)),
-        DateEnd::Present => Some("Present".to_owned()),
+        DateEnd::Present => Some(tr("Present").into_owned()),
     };
     match (start, end) {
         (Some(s), Some(e)) => format!("{s}{dash}{e}"),
         (Some(t), None) | (None, Some(t)) => t,
         (None, None) => String::new(),
     }
-}
-
-fn plural(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
 }
 
 fn text<'a>(value: &'a rg_model::Text, lang: &LangTag) -> &'a str {
@@ -72,15 +92,15 @@ fn contacts_summary(resume: &Resume) -> String {
         .iter()
         .any(|c| matches!(c, Contact::Email { .. }))
     {
-        parts.push("email".to_owned());
+        parts.push(tr("email").into_owned());
     }
     if let Some(number) = resume.contacts.iter().find_map(|c| match c {
         Contact::Phone { number, .. } => Some(number),
         _ => None,
     }) {
-        parts.push(format!(
-            "phone (formatted {})",
-            format_phone_international(number)
+        parts.push(trf(
+            "phone (formatted {number})",
+            &[("number", &format_phone_international(number))],
         ));
     }
     let links = resume
@@ -89,25 +109,32 @@ fn contacts_summary(resume: &Resume) -> String {
         .filter(|c| matches!(c, Contact::Link { .. }))
         .count();
     if links > 0 {
-        parts.push(plural(links, "link", "links"));
+        parts.push(trn(links as u64, "{count} link", "{count} links", &[]));
     }
     if parts.is_empty() {
-        "No email, phone or links found".to_owned()
+        tr("No email, phone or links found").into_owned()
     } else {
         parts.join(" \u{b7} ")
     }
 }
 
-fn entry_noun(kind: SectionKind) -> (&'static str, &'static str) {
+/// "3 jobs", "1 school": how many entries a section of `kind` has.
+fn entry_count(kind: SectionKind, count: usize) -> String {
+    let count = count as u64;
     match kind {
-        SectionKind::Experience => ("job", "jobs"),
-        SectionKind::Education => ("school", "schools"),
-        SectionKind::Projects => ("project", "projects"),
-        SectionKind::Certifications => ("certification", "certifications"),
-        SectionKind::Publications => ("publication", "publications"),
-        SectionKind::Volunteering => ("role", "roles"),
-        SectionKind::Awards => ("award", "awards"),
-        _ => ("entry", "entries"),
+        SectionKind::Experience => trn(count, "{count} job", "{count} jobs", &[]),
+        SectionKind::Education => trn(count, "{count} school", "{count} schools", &[]),
+        SectionKind::Projects => trn(count, "{count} project", "{count} projects", &[]),
+        SectionKind::Certifications => trn(
+            count,
+            "{count} certification",
+            "{count} certifications",
+            &[],
+        ),
+        SectionKind::Publications => trn(count, "{count} publication", "{count} publications", &[]),
+        SectionKind::Volunteering => trn(count, "{count} role", "{count} roles", &[]),
+        SectionKind::Awards => trn(count, "{count} award", "{count} awards", &[]),
+        _ => trn(count, "{count} entry", "{count} entries", &[]),
     }
 }
 
@@ -126,14 +153,12 @@ fn single_entry_line(entry: &Entry, lang: &LangTag) -> String {
 fn section_summary(section: &Section, lang: &LangTag) -> String {
     match &section.body {
         SectionBody::Prose(prose) => {
-            plural(rg_model::count_words(text(prose, lang)), "word", "words")
+            let words = rg_model::count_words(text(prose, lang)) as u64;
+            trn(words, "{count} word", "{count} words", &[])
         }
         SectionBody::Entries(entries) => match entries.as_slice() {
             [only] if section.kind == SectionKind::Education => single_entry_line(only, lang),
-            _ => {
-                let (one, many) = entry_noun(section.kind);
-                plural(entries.len(), one, many)
-            }
+            _ => entry_count(section.kind, entries.len()),
         },
         SectionBody::SkillGroups(groups) => {
             let skills: usize = groups.iter().map(|g| g.skills.len()).sum();
@@ -141,11 +166,11 @@ fn section_summary(section: &Section, lang: &LangTag) -> String {
             if labelled > 0 {
                 format!(
                     "{} \u{b7} {}",
-                    plural(groups.len(), "group", "groups"),
-                    plural(skills, "skill", "skills")
+                    trn(groups.len() as u64, "{count} group", "{count} groups", &[]),
+                    trn(skills as u64, "{count} skill", "{count} skills", &[])
                 )
             } else {
-                plural(skills, "skill", "skills")
+                trn(skills as u64, "{count} skill", "{count} skills", &[])
             }
         }
         SectionBody::Languages(items) => {
@@ -164,10 +189,15 @@ fn section_summary(section: &Section, lang: &LangTag) -> String {
                     .collect::<Vec<_>>()
                     .join(" \u{b7} ")
             } else {
-                plural(items.len(), "language", "languages")
+                trn(
+                    items.len() as u64,
+                    "{count} language",
+                    "{count} languages",
+                    &[],
+                )
             }
         }
-        SectionBody::Items(items) => plural(items.len(), "item", "items"),
+        SectionBody::Items(items) => trn(items.len() as u64, "{count} item", "{count} items", &[]),
     }
 }
 
@@ -209,7 +239,7 @@ pub(crate) fn rows(resume: &Resume, notes: &[String], doubts: &[Doubt]) -> Vec<R
     rows.push(row(
         ReviewSection::Name,
         if name.is_empty() {
-            "No name found".to_owned()
+            tr("No name found").into_owned()
         } else {
             name.to_owned()
         },
@@ -219,7 +249,7 @@ pub(crate) fn rows(resume: &Resume, notes: &[String], doubts: &[Doubt]) -> Vec<R
     rows.push(row(
         ReviewSection::Headline,
         if headline.is_empty() {
-            "No headline".to_owned()
+            tr("No headline").into_owned()
         } else {
             headline.to_owned()
         },
@@ -247,9 +277,11 @@ pub(crate) fn rows(resume: &Resume, notes: &[String], doubts: &[Doubt]) -> Vec<R
     if !notes.is_empty() {
         rows.push(row(
             ReviewSection::Notes,
-            format!(
-                "{} will be kept as notes",
-                plural(notes.len(), "unmatched line", "unmatched lines")
+            trn(
+                notes.len() as u64,
+                "{count} unmatched line will be kept as notes",
+                "{count} unmatched lines will be kept as notes",
+                &[],
             ),
             for_row(&|d| d.kind == DoubtKind::UnmatchedLine),
         ));

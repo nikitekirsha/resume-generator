@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icons.dart';
 import '../interaction/rg_pressable.dart';
 import '../tokens/colors.g.dart';
@@ -65,26 +66,45 @@ class RgDatePicker extends StatefulWidget {
   State<RgDatePicker> createState() => _RgDatePickerState();
 }
 
-const List<String> _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+/// The months' names, looked up when shown.
+List<String> get _monthNames => [
+  tr('January'),
+  tr('February'),
+  tr('March'),
+  tr('April'),
+  tr('May'),
+  tr('June'),
+  tr('July'),
+  tr('August'),
+  tr('September'),
+  tr('October'),
+  tr('November'),
+  tr('December'),
+];
+
+/// The months' short names on the grid. "May " keeps its space to differ from the full name,
+/// which is the same word in English; it is trimmed when shown.
+List<String> get _shortMonthNames => [
+  tr('Jan'),
+  tr('Feb'),
+  tr('Mar'),
+  tr('Apr'),
+  tr('May '),
+  tr('Jun'),
+  tr('Jul'),
+  tr('Aug'),
+  tr('Sep'),
+  tr('Oct'),
+  tr('Nov'),
+  tr('Dec'),
 ];
 
 class _RgDatePickerState extends State<RgDatePicker> {
   late int _shownYear;
   late bool _yearOnly;
   final List<FocusNode> _monthNodes = [
-    for (final name in _monthNames) FocusNode(debugLabel: 'RgDatePicker $name'),
+    for (var month = 1; month <= 12; month++)
+      FocusNode(debugLabel: 'RgDatePicker month $month'),
   ];
 
   @override
@@ -141,7 +161,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
     if (from < 0) return;
     final column = from % RgDatePicker.columns + dx;
     final row = from ~/ RgDatePicker.columns + dy;
-    final rows = _monthNames.length ~/ RgDatePicker.columns;
+    const rows = 12 ~/ RgDatePicker.columns;
     if (column < 0 || column >= RgDatePicker.columns) return;
     if (row < 0 || row >= rows) return;
     _monthNodes[row * RgDatePicker.columns + column].requestFocus();
@@ -194,7 +214,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
           ),
           child: ExcludeSemantics(
             child: Text(
-              _monthNames[index].substring(0, 3),
+              _shortMonthNames[index].trim(),
               style: (selected ? RgTextStyles.bodyStrong : RgTextStyles.body)
                   .copyWith(color: color),
             ),
@@ -221,7 +241,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
               children: [
                 RgIconButton(
                   icon: RgIcons.back,
-                  label: 'Previous year',
+                  label: tr('Previous year'),
                   onPressed: () => _pageYear(-1),
                 ),
                 Expanded(
@@ -238,7 +258,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
                 ),
                 RgIconButton(
                   icon: RgIcons.chevronRight,
-                  label: 'Next year',
+                  label: tr('Next year'),
                   onPressed: () => _pageYear(1),
                 ),
               ],
@@ -257,11 +277,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
               child: Column(
                 spacing: RgDatePicker._monthGap,
                 children: [
-                  for (
-                    var row = 0;
-                    row < _monthNames.length ~/ RgDatePicker.columns;
-                    row++
-                  )
+                  for (var row = 0; row < 12 ~/ RgDatePicker.columns; row++)
                     Row(
                       spacing: RgDatePicker._monthGap,
                       children: [
@@ -295,7 +311,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
                         behavior: HitTestBehavior.opaque,
                         onTap: ongoing ? null : _toggleYearOnly,
                         child: Text(
-                          'Year only',
+                          tr('Year only'),
                           style: RgTextStyles.body.copyWith(
                             color: ongoing
                                 ? RgColors.textDisabled
@@ -305,7 +321,7 @@ class _RgDatePickerState extends State<RgDatePicker> {
                       ),
                     ),
                     RgButton(
-                      label: 'Ongoing',
+                      label: tr('Ongoing'),
                       kind: ongoing
                           ? RgButtonKind.primary
                           : RgButtonKind.secondary,

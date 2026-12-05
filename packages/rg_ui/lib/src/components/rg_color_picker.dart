@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../interaction/rg_focus_ring.dart';
 import '../tokens/radii.dart';
 import '../tokens/spacing.dart';
@@ -139,7 +140,7 @@ class _AreaState extends State<_Area> {
     return Semantics(
       container: true,
       slider: true,
-      label: 'Saturation and brightness',
+      label: tr('Saturation and brightness'),
       value: _areaValue(hsv.saturation, hsv.value),
       increasedValue: _areaValue(hsv.saturation, hsv.value + 0.01),
       decreasedValue: _areaValue(hsv.saturation, hsv.value - 0.01),
@@ -237,7 +238,7 @@ class _HueStripState extends State<_HueStrip> {
     return Semantics(
       container: true,
       slider: true,
-      label: 'Hue',
+      label: tr('Hue'),
       value: _degrees(hue),
       increasedValue: _degrees(hue + 1),
       decreasedValue: _degrees(hue - 1),
@@ -304,8 +305,10 @@ class _HueStripState extends State<_HueStrip> {
 String _percent(double fraction) =>
     '${(fraction.clamp(0.0, 1.0) * 100).round()}%';
 
-String _areaValue(double saturation, double value) =>
-    '${_percent(saturation)} saturation, ${_percent(value)} brightness';
+String _areaValue(double saturation, double value) => tr(
+  '{saturation} saturation, {brightness} brightness',
+  {'saturation': _percent(saturation), 'brightness': _percent(value)},
+);
 
 String _degrees(double hue) => '${hue.clamp(0.0, 360.0).round()}°';
 

@@ -1,3 +1,4 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:resume_generator/core/glyph_outline_cache.dart';
 import 'package:resume_generator/core/resume_core.dart';
@@ -176,5 +177,5 @@ final class NoResumeToOpen implements Exception {
   const NoResumeToOpen();
 
   @override
-  String toString() => 'There is no resume in the library yet.';
+  String toString() => tr('There is no resume in the library yet.');
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/editor/controller/editor_controller.dart';
+import 'package:resume_generator/features/settings/controller/interface_language.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -26,6 +27,7 @@ abstract final class FillFormFlows {
             folder: ref.read(activeDataFolderProvider),
             versionId: editor.openVersion?.id,
             language: editor.views.languages.current,
+            interfaceLanguage: ref.read(interfaceLanguageProvider).value,
           ),
         );
     switch (outcome) {
@@ -33,15 +35,15 @@ abstract final class FillFormFlows {
         break;
       case FillFormOpening.alreadyOpen:
         toaster?.show(
-          const RgToastData(
-            message: 'The Fill a form window is open already.',
+          RgToastData(
+            message: tr('The Fill a form window is open already.'),
             kind: RgToastKind.info,
           ),
         );
       case FillFormOpening.failed:
         toaster?.show(
-          const RgToastData(
-            message: 'The Fill a form window could not be opened.',
+          RgToastData(
+            message: tr('The Fill a form window could not be opened.'),
             kind: RgToastKind.error,
           ),
         );

@@ -82,7 +82,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1389554313;
+  int get rustContentHash => -1845784282;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -778,6 +778,8 @@ abstract class RustLibApi extends BaseApi {
     required String path,
     required SettingsView settings,
   });
+
+  String crateApiSettingsSetInterfaceLanguage({required String tag});
 
   List<SuggestionView> crateApiOnPageSuggestTerms({
     required String prefix,
@@ -6028,6 +6030,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String crateApiSettingsSetInterfaceLanguage({required String tag}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(tag, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 142,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSettingsSetInterfaceLanguageConstMeta,
+        argValues: [tag],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSettingsSetInterfaceLanguageConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_interface_language",
+        argNames: ["tag"],
+      );
+
+  @override
   List<SuggestionView> crateApiOnPageSuggestTerms({
     required String prefix,
     required int limit,
@@ -6041,7 +6073,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 142,
+            funcId: 143,
           )!;
         },
         codec: SseCodec(
@@ -6076,7 +6108,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 143,
+            funcId: 144,
             port: port_,
           );
         },
@@ -8267,8 +8299,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsView dco_decode_settings_view(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 10)
-      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
     return SettingsView(
       general: dco_decode_general_settings_view(arr[0]),
       editing: dco_decode_editing_settings_view(arr[1]),
@@ -8280,6 +8312,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keyboardOverrides: dco_decode_Map_String_String_None(arr[7]),
       onboardingCompleted: dco_decode_bool(arr[8]),
       interfaceTourShown: dco_decode_bool(arr[9]),
+      interfaceLanguage: dco_decode_opt_String(arr[10]),
     );
   }
 
@@ -11444,6 +11477,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_keyboardOverrides = sse_decode_Map_String_String_None(deserializer);
     var var_onboardingCompleted = sse_decode_bool(deserializer);
     var var_interfaceTourShown = sse_decode_bool(deserializer);
+    var var_interfaceLanguage = sse_decode_opt_String(deserializer);
     return SettingsView(
       general: var_general,
       editing: var_editing,
@@ -11455,6 +11489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keyboardOverrides: var_keyboardOverrides,
       onboardingCompleted: var_onboardingCompleted,
       interfaceTourShown: var_interfaceTourShown,
+      interfaceLanguage: var_interfaceLanguage,
     );
   }
 
@@ -14314,6 +14349,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_Map_String_String_None(self.keyboardOverrides, serializer);
     sse_encode_bool(self.onboardingCompleted, serializer);
     sse_encode_bool(self.interfaceTourShown, serializer);
+    sse_encode_opt_String(self.interfaceLanguage, serializer);
   }
 
   @protected

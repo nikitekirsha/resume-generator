@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icon.dart';
 import '../icons/rg_icons.dart';
 import '../tokens/colors.g.dart';
@@ -130,7 +131,7 @@ class RgBanner extends StatelessWidget {
             if (onClose != null)
               RgIconButton(
                 icon: RgIcons.close,
-                label: 'Close',
+                label: tr('Close'),
                 onPressed: onClose,
               ),
           ],

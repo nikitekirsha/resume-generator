@@ -26,11 +26,21 @@ class CheckTab extends ConsumerWidget {
     final ui = ref.read(editorUiProvider.notifier);
     final errors = check.errors.length;
     final hints = check.hints.length;
-    final title = check.ready ? 'Ready to send' : 'Not ready to export';
+    final title = check.ready ? tr('Ready to send') : tr('Not ready to export');
     final detail = check.ready
-        ? 'Hints, not rules.\n$hints ${hints == 1 ? 'thing' : 'things'} could be better.'
-        : '$errors ${errors == 1 ? 'error blocks' : 'errors block'} the PDF, '
-              '$hints ${hints == 1 ? 'hint' : 'hints'}';
+        ? trn(
+            hints,
+            'Hints, not rules.\n{count} thing could be better.',
+            'Hints, not rules.\n{count} things could be better.',
+          )
+        : tr('{errors}, {hints}', {
+            'errors': trn(
+              errors,
+              '{count} error blocks the PDF',
+              '{count} errors block the PDF',
+            ),
+            'hints': trn(hints, '{count} hint', '{count} hints'),
+          });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: RgSpacing.x4,
@@ -100,13 +110,13 @@ class CheckTab extends ConsumerWidget {
           ],
         ),
         RgButton(
-          label: 'View as a parser sees it',
+          label: tr('View as a parser sees it'),
           icon: RgIcons.doc,
           expand: true,
           onPressed: () => _viewAsParser(context, ref),
         ),
         RgButton(
-          label: 'Fill a form...',
+          label: tr('Fill a form...'),
           icon: RgIcons.clipboard,
           expand: true,
           onPressed: () => FillFormFlows.open(context, ref),
@@ -202,9 +212,9 @@ class _Finding extends StatelessWidget {
           ),
           if (onOpen != null)
             RgTooltip(
-              message: 'Go to the text and fix it',
+              message: tr('Go to the text and fix it'),
               child: RgButton(
-                label: 'Open',
+                label: tr('Open'),
                 kind: RgButtonKind.ghost,
                 onPressed: onOpen,
               ),

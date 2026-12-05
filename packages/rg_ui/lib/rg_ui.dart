@@ -7,6 +7,8 @@ export 'src/tokens/shadows.dart';
 export 'src/tokens/spacing.dart';
 export 'src/tokens/text_styles.dart';
 
+export 'src/i18n/rg_strings.dart';
+
 export 'src/icons/rg_icon.dart';
 export 'src/icons/rg_icon_theme.dart';
 export 'src/icons/rg_icons.dart';

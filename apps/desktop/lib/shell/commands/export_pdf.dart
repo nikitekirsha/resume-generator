@@ -14,7 +14,7 @@ Future<void> exportPdfWithToast(WidgetRef ref, BuildContext context) async {
     case ExportDone(:final fileName, :final path):
       toaster?.show(
         RgToastData(
-          message: 'Downloaded: $fileName',
+          message: tr('Downloaded: {file}', {'file': fileName}),
           actionLabel: revealLabel,
           onAction: () => reveal(path),
         ),

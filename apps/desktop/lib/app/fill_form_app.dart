@@ -49,7 +49,7 @@ class FillFormApp extends StatelessWidget {
         ...overrides,
       ],
       child: WidgetsApp(
-        title: 'Fill a form',
+        title: tr('Fill a form'),
         color: RgColors.accentDefault,
         debugShowCheckedModeBanner: false,
         textStyle: RgTextStyles.body.copyWith(color: RgColors.textPrimary),

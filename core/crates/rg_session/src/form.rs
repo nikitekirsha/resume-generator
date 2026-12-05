@@ -5,6 +5,9 @@
 //! here writes: [`FillForm`] is a copy of the file as it was read, and
 //! [`Workspace::fill_form_is_current`] says whether the file changed since.
 
+use std::borrow::Cow;
+
+use rg_i18n::{tr, trf, trn};
 use rg_layout::Language;
 use rg_model::resolve::{ResolvedBody, ResolvedContactValue, ResolvedEntry};
 use rg_model::{
@@ -55,14 +58,24 @@ impl FormFields {
     pub fn text(&self) -> String {
         let mut blocks = Vec::new();
         if !self.contact.is_empty() {
-            blocks.push(block("Contact", &self.contact));
+            blocks.push(block(&tr("Contact"), &self.contact));
         }
-        for (title, groups) in [("Experience", &self.jobs), ("Education", &self.schools)] {
+        for (title, groups) in [
+            (tr("Experience"), &self.jobs),
+            (tr("Education"), &self.schools),
+        ] {
             for (index, fields) in groups.iter().enumerate() {
                 let title = if groups.len() > 1 {
-                    format!("{title} {} of {}", index + 1, groups.len())
+                    trf(
+                        "{title} {index} of {count}",
+                        &[
+                            ("title", &title),
+                            ("index", &(index + 1)),
+                            ("count", &groups.len()),
+                        ],
+                    )
                 } else {
-                    title.to_owned()
+                    title.clone().into_owned()
                 };
                 blocks.push(block(&title, fields));
             }
@@ -96,7 +109,7 @@ pub fn form_fields(resume: &Resume, version: &NodeId, lang: &LangTag) -> FormFie
     };
     push(
         &mut contact,
-        "Email",
+        &tr("Email"),
         shown(|value| match value {
             ResolvedContactValue::Email { address } => Some(address.clone()),
             _ => None,
@@ -106,16 +119,19 @@ pub fn form_fields(resume: &Resume, version: &NodeId, lang: &LangTag) -> FormFie
         ResolvedContactValue::Phone { number, .. } => Some(number.clone()),
         _ => None,
     }) {
-        contact.push(FormField::new("Phone", format_phone_international(&number)));
+        contact.push(FormField::new(
+            &tr("Phone"),
+            format_phone_international(&number),
+        ));
         push(
             &mut contact,
-            "Country code",
+            &tr("Country code"),
             phone_calling_code(&number).map(|code| format!("+{code}")),
         );
     }
     push(
         &mut contact,
-        "City",
+        &tr("City"),
         shown(|value| match value {
             ResolvedContactValue::Location { text } => Some(city(&text.text)),
             _ => None,
@@ -123,7 +139,7 @@ pub fn form_fields(resume: &Resume, version: &NodeId, lang: &LangTag) -> FormFie
     );
     for entry in &resolved.contacts {
         if let ResolvedContactValue::Link { kind, url } = &entry.value {
-            push(&mut contact, link_label(*kind), Some(url.clone()));
+            push(&mut contact, &link_label(*kind), Some(url.clone()));
         }
     }
     FormFields {
@@ -155,8 +171,8 @@ fn entries_of(
 
 fn job_fields(entry: &ResolvedEntry, language: Language) -> Vec<FormField> {
     let mut fields = Vec::new();
-    push(&mut fields, "Job title", text(&entry.title.text));
-    push(&mut fields, "Company", text(&entry.organization.text));
+    push(&mut fields, &tr("Job title"), text(&entry.title.text));
+    push(&mut fields, &tr("Company"), text(&entry.organization.text));
     push_dates(&mut fields, entry, language);
     push_description(&mut fields, entry);
     fields
@@ -164,8 +180,8 @@ fn job_fields(entry: &ResolvedEntry, language: Language) -> Vec<FormField> {
 
 fn school_fields(entry: &ResolvedEntry, language: Language) -> Vec<FormField> {
     let mut fields = Vec::new();
-    push(&mut fields, "Degree", text(&entry.title.text));
-    push(&mut fields, "School", text(&entry.organization.text));
+    push(&mut fields, &tr("Degree"), text(&entry.title.text));
+    push(&mut fields, &tr("School"), text(&entry.organization.text));
     push_dates(&mut fields, entry, language);
     fields
 }
@@ -187,10 +203,10 @@ fn push_name(fields: &mut Vec<FormField>, name: &str) {
     let words: Vec<&str> = name.split_whitespace().collect();
     match words.split_last() {
         None => {}
-        Some((only, [])) => fields.push(FormField::new("First name", (*only).to_owned())),
+        Some((only, [])) => fields.push(FormField::new(&tr("First name"), (*only).to_owned())),
         Some((last, first)) => {
-            fields.push(FormField::new("First name", first.join(" ")));
-            fields.push(FormField::new("Last name", (*last).to_owned()));
+            fields.push(FormField::new(&tr("First name"), first.join(" ")));
+            fields.push(FormField::new(&tr("Last name"), (*last).to_owned()));
         }
     }
 }
@@ -205,12 +221,12 @@ fn city(place: &str) -> String {
         .to_owned()
 }
 
-fn link_label(kind: LinkKind) -> &'static str {
+fn link_label(kind: LinkKind) -> Cow<'static, str> {
     match kind {
-        LinkKind::LinkedIn => "LinkedIn",
-        LinkKind::GitHub => "GitHub",
-        LinkKind::Website => "Website",
-        LinkKind::Other => "Link",
+        LinkKind::LinkedIn => Cow::Borrowed("LinkedIn"),
+        LinkKind::GitHub => Cow::Borrowed("GitHub"),
+        LinkKind::Website => tr("Website"),
+        LinkKind::Other => tr("Link"),
     }
 }
 
@@ -223,10 +239,10 @@ fn date(date: PartialDate) -> String {
 }
 
 fn push_dates(fields: &mut Vec<FormField>, entry: &ResolvedEntry, language: Language) {
-    push(fields, "From", entry.dates.start.map(date));
+    push(fields, &tr("From"), entry.dates.start.map(date));
     push(
         fields,
-        "To",
+        &tr("To"),
         match &entry.dates.end {
             DateEnd::None => None,
             DateEnd::Date(end) => Some(date(*end)),
@@ -256,16 +272,25 @@ fn push_description(fields: &mut Vec<FormField>, entry: &ResolvedEntry) {
     if count == 0 {
         return;
     }
-    let noun = match (described.is_empty(), count) {
-        (true, 1) => "bullet",
-        (true, _) => "bullets",
-        (false, 1) => "line",
-        (false, _) => "lines",
+    let display = if described.is_empty() {
+        trn(
+            count as u64,
+            "{count} bullet, as plain lines",
+            "{count} bullets, as plain lines",
+            &[],
+        )
+    } else {
+        trn(
+            count as u64,
+            "{count} line, as plain lines",
+            "{count} lines, as plain lines",
+            &[],
+        )
     };
     let lines: Vec<String> = described.into_iter().chain(bullets).collect();
     fields.push(FormField {
-        label: "Description".to_owned(),
-        display: format!("{count} {noun}, as plain lines"),
+        label: tr("Description").into_owned(),
+        display,
         value: lines.join("\n"),
     });
 }

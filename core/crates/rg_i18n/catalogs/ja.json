@@ -1,0 +1,304 @@
+{
+  " and ": " と ",
+  "\"{address}\" is not an email address.": "「{address}」はメールアドレスではありません。",
+  "\"{a}\" and \"{b}\" overlap": "「{a}」と「{b}」が重なっています",
+  "\"{number}\" is not a phone number.": "「{number}」は電話番号ではありません。",
+  "\"{url}\" is not a web address.": "「{url}」はウェブアドレスではありません。",
+  "A job cannot start \"now\". Type the month and year.": "職歴の開始を「現在」にすることはできません。年月を入力してください。",
+  "A line with the role you apply for tells readers and screening tools where to file you.": "応募する職種を書いた行は、読み手と選考ツールがあなたをどの分類に入れるかを示します。",
+  "A link has no address.": "リンクに住所がありません。",
+  "A long link or an unbroken word runs past the margin. Shorten it.": "長いリンクや改行されない単語が余白からはみ出しています。短くしてください。",
+  "A photo is shown": "写真を表示",
+  "A resume needs a name": "履歴書には名前が必要です",
+  "A start date cannot be \"now\"": "開始日を「現在」にすることはできません",
+  "A version needs a name": "バージョンには名前が必要です",
+  "Add bullet": "箇条書きを追加",
+  "Add bullets": "箇条書きを追加",
+  "Add contact": "連絡先を追加",
+  "Add entry": "項目を追加",
+  "Add item": "項目を追加",
+  "Add keyword": "キーワードを追加",
+  "Add language": "言語を追加",
+  "Add section": "セクションを追加",
+  "Add skill": "スキルを追加",
+  "Add skill group": "スキルグループを追加",
+  "Add the dates, or leave the entry undated.": "日付を入力するか、日付なしのままにしてください。",
+  "Add your name": "名前を入力してください",
+  "Apr": "4月",
+  "April": "4月",
+  "Aug": "8月",
+  "August": "8月",
+  "Awards": "受賞歴",
+  "Back it with a bullet, or drop it.": "箇条書きで裏付けるか、削除してください。",
+  "Back them with bullets, or drop them.": "箇条書きで裏付けるか、削除してください。",
+  "Certifications": "資格",
+  "Change accent": "アクセントを変更",
+  "Change contact": "連絡先を変更",
+  "Change dates": "日付を変更",
+  "Change density": "密度を変更",
+  "Change design": "デザインを変更",
+  "Change exported languages": "書き出す言語を変更",
+  "Change font": "フォントを変更",
+  "Change item display": "項目の表示を変更",
+  "Change link": "リンクを変更",
+  "Change main language": "主要言語を変更",
+  "Change page size": "用紙サイズを変更",
+  "Change photo": "写真を変更",
+  "Change theme": "テーマを変更",
+  "Chinese": "中国語",
+  "City": "市区町村",
+  "Company": "会社",
+  "Contact": "連絡先",
+  "Contacts found: {contacts}": "見つかった連絡先：{contacts}",
+  "Could not read the theme file: {error}": "テーマファイルを読み込めませんでした：{error}",
+  "Could not write the theme file: {error}": "テーマファイルを書き込めませんでした：{error}",
+  "Country code": "国番号",
+  "Customize theme": "テーマをカスタマイズ",
+  "Dates are consistent, newest first": "日付は統一されており、新しいものが先頭です",
+  "Dates mix months and years only": "日付は月と年だけが混在しています",
+  "Dec": "12月",
+  "December": "12月",
+  "Degree": "学位",
+  "Delete version": "バージョンを削除",
+  "Delete {thing}": "{thing}を削除",
+  "Description": "説明",
+  "Duplicate entry": "項目を複製",
+  "Duplicate version": "バージョンを複製",
+  "Dutch": "オランダ語",
+  "Edit contact": "連絡先を編集",
+  "Edit job post": "求人票を編集",
+  "Education": "学歴",
+  "Email": "メール",
+  "English": "英語",
+  "Entry": "項目",
+  "Experience": "職歴",
+  "Feb": "2月",
+  "February": "2月",
+  "Fill it in, or hide it in What's included. An empty heading confuses readers.": "入力するか、「含める項目」で非表示にしてください。見出しが空だと読み手が戸惑います。",
+  "First name": "名",
+  "Fit to one page": "1ページに収める",
+  "Fit to the job": "職務に合わせる",
+  "Fix a link": "リンクを修正",
+  "Fix the email address": "メールアドレスを修正",
+  "Fix the phone number": "電話番号を修正",
+  "French": "フランス語",
+  "From": "開始",
+  "German": "ドイツ語",
+  "Headline": "見出し",
+  "Hide {thing}": "{thing}を非表示",
+  "Imported resume": "インポートした履歴書",
+  "Include keyword": "キーワードを含める",
+  "It will be kept as a note.": "メモとして残されます。",
+  "Italian": "イタリア語",
+  "Jan": "1月",
+  "January": "1月",
+  "Japanese": "日本語",
+  "Job title": "職種",
+  "Jul": "7月",
+  "July": "7月",
+  "Jun": "6月",
+  "June": "6月",
+  "Languages": "言語",
+  "Last name": "姓",
+  "Link": "リンク",
+  "List": "リスト",
+  "Looks like {dates}. Confirm or edit.": "{dates}のようです。確認または編集してください。",
+  "Main": "メイン",
+  "Many screening systems ignore it, and some employers prefer none.": "多くの選考システムはこれを無視し、一部の企業ではこれがないことを好みます。",
+  "Mar": "3月",
+  "March": "3月",
+  "Marked with {shortcut}": "{shortcut}で印を付けています",
+  "May": "5月",
+  "May ": "5月",
+  "Most readers stop after two. Hide the oldest entries, or use Fit to the job.": "多くの読み手は2ページ目で読むのを止めます。古い項目を非表示にするか、「職務に合わせる」を使ってください。",
+  "Move version": "バージョンを移動",
+  "Move {thing}": "{thing}を移動",
+  "New bullet": "新しい箇条書き",
+  "New version": "新しいバージョン",
+  "No LinkedIn link": "LinkedIn のリンクがありません",
+  "No email in the contacts": "連絡先にメールアドレスがありません",
+  "No email, phone or links found": "メール、電話、リンクが見つかりません",
+  "No grouping could be proposed.": "グループ分けを提案できませんでした。",
+  "No headline": "見出しなし",
+  "No headline under your name": "名前の下に見出しがありません",
+  "No name found": "名前が見つかりません",
+  "No sections in this version": "このバージョンにはセクションがありません",
+  "Not a theme file: {error}": "テーマファイルではありません：{error}",
+  "Nov": "11月",
+  "November": "11月",
+  "Oct": "10月",
+  "October": "10月",
+  "Overlapping dates read as a mistake. Shorten one of the two.": "重なっている日付は誤りとして扱われます。どちらか一方を短くしてください。",
+  "PDF, {version}": "PDF、{version}",
+  "Paste": "貼り付け",
+  "Paste lines": "行を貼り付け",
+  "Phone": "電話",
+  "Pick one format for a section, for example \"Mar 2021\".": "セクション内では形式を統一してください。例：「2021年3月」。",
+  "Polish": "ポーランド語",
+  "Portuguese": "ポルトガル語",
+  "Present": "現在",
+  "Projects": "プロジェクト",
+  "Proposed: {groups}.": "提案：{groups}。",
+  "Publications": "出版物",
+  "Readers and parsers expect the latest entry on top.": "読み手とパーサーは、最新の項目が一番上にあることを想定しています。",
+  "Recruiters look for a profile. Add one if you have it.": "採用担当者はプロフィールを探します。お持ちであれば追加してください。",
+  "Redo {action}": "{action}をやり直す",
+  "Remove language": "言語を削除",
+  "Rename resume": "履歴書の名前を変更",
+  "Rename version": "バージョン名を変更",
+  "Restore state": "状態を復元",
+  "Results with figures read stronger.": "数値を含む成果は、より説得力があります。",
+  "Russian": "ロシア語",
+  "School": "学校",
+  "Screening tools build your timeline from start and end dates.": "選考ツールは、開始日と終了日からあなたの経歴の時系列を作成します。",
+  "Screening tools file contacts from it.": "選考ツールはここから連絡先を取得します。",
+  "Sep": "9月",
+  "September": "9月",
+  "Show {thing}": "{thing}を表示",
+  "Skills": "スキル",
+  "Some sections are not newest first": "新しい順になっていないセクションがあります",
+  "Spanish": "スペイン語",
+  "Start it with + and the country, as in +49. Forms abroad reject the rest.": "「+」と国番号で始めてください（例：+49）。海外のフォームでは、それ以外の形式が拒否されることがあります。",
+  "Summary": "概要",
+  "Swapped to {dates}. Confirm or edit.": "{dates}に変更しました。確認または編集してください。",
+  "Text": "テキスト",
+  "Text is selectable, single column": "テキストは選択可能、1段組み",
+  "Text, {version}": "テキスト、{version}",
+  "The header has no name.": "ヘッダーに名前がありません。",
+  "The phone number has no country code": "電話番号に国番号がありません",
+  "The resume runs to {count} pages": {
+    "other": "履歴書は{count}ページにわたります"
+  },
+  "They print in {language} for now.": "現在、{language}で印刷されます。",
+  "Tick some in What's included.": "「含める項目」でいくつか選択してください。",
+  "To": "終了",
+  "Turkish": "トルコ語",
+  "Two lines are easy to skim. Split a long bullet in two.": "2行なら流し読みしやすくなります。長い箇条書きは2つに分けてください。",
+  "Type the name to put at the top of the resume.": "履歴書の先頭に載せる名前を入力してください。",
+  "Typing": "入力",
+  "Ukrainian": "ウクライナ語",
+  "Undo {action}": "{action}を取り消す",
+  "Unmatched line: \"{line}\"": "照合できなかった行：「{line}」",
+  "Untitled import": "無題のインポート",
+  "Use \"Present\" for a job that has not ended.": "終了していない職歴には「現在」を使ってください。",
+  "Volunteering": "ボランティア",
+  "Website": "ウェブサイト",
+  "ZIP, {count} PDFs": {
+    "other": "ZIP、PDF {count}件"
+  },
+  "bullet": "箇条書き",
+  "contact": "連絡先",
+  "contact block": "連絡先ブロック",
+  "email": "メール",
+  "end date reads \"{text}\"": "終了日は「{text}」",
+  "entry": "項目",
+  "header": "ヘッダー",
+  "item": "項目",
+  "keyword": "キーワード",
+  "language": "言語",
+  "phone": "電話",
+  "phone (formatted {number})": "電話（{number}）",
+  "resume": "履歴書",
+  "section": "セクション",
+  "skill": "スキル",
+  "skill group": "スキルグループ",
+  "start date reads \"{text}\"": "開始日は「{text}」",
+  "version": "バージョン",
+  "{a} and {b} are listed in Skills only": "{a}と{b}はスキルにのみ記載されています",
+  "{a}, {b} and {c} are listed in Skills only": "{a}、{b}、{c}はスキルにのみ記載されています",
+  "{count} awards": {
+    "other": "{count}件の受賞歴"
+  },
+  "{count} bullets are very long": {
+    "other": "{count}件の箇条書きが非常に長いです"
+  },
+  "{count} bullets have no numbers": {
+    "other": "{count}件の箇条書きに数字がありません"
+  },
+  "{count} bullets, as plain lines": {
+    "other": "{count}件の箇条書き（通常の行として）"
+  },
+  "{count} certifications": {
+    "other": "{count}件の資格"
+  },
+  "{count} entries": {
+    "other": "{count}件の項目"
+  },
+  "{count} entries have dates that lie in the future": {
+    "other": "{count}件の項目に未来の日付があります"
+  },
+  "{count} groups": {
+    "other": "{count}件のグループ"
+  },
+  "{count} items": {
+    "other": "{count}件の項目"
+  },
+  "{count} jobs": {
+    "other": "{count}件の職歴"
+  },
+  "{count} jobs have no complete dates": {
+    "other": "{count}件の職歴に完全な日付がありません"
+  },
+  "{count} languages": {
+    "other": "{count}言語"
+  },
+  "{count} lines, as plain lines": {
+    "other": "{count}行（通常の行として）"
+  },
+  "{count} links": {
+    "other": "{count}件のリンク"
+  },
+  "{count} pairs of jobs overlap": {
+    "other": "{count}組の職歴が重なっています"
+  },
+  "{count} projects": {
+    "other": "{count}件のプロジェクト"
+  },
+  "{count} publications": {
+    "other": "{count}件の出版物"
+  },
+  "{count} roles": {
+    "other": "{count}件の役職"
+  },
+  "{count} schools": {
+    "other": "{count}校"
+  },
+  "{count} sections": {
+    "other": "{count}個のセクション"
+  },
+  "{count} sections are empty": {
+    "other": "{count}個のセクションが空です"
+  },
+  "{count} skills": {
+    "other": "{count}件のスキル"
+  },
+  "{count} skills are listed in Skills only": {
+    "other": "{count}件のスキルがスキルにのみ記載されています"
+  },
+  "{count} skills in one line. Group them?": {
+    "other": "{count}件のスキルが1行にあります。グループ化しますか？"
+  },
+  "{count} texts are not translated to {language}": {
+    "other": "{language}に翻訳されていないテキストが{count}件あります"
+  },
+  "{count} texts are wider than the page": {
+    "other": "{count}件のテキストがページ幅を超えています"
+  },
+  "{count} unmatched lines will be kept as notes": {
+    "other": "照合できなかった{count}行はメモとして残されます"
+  },
+  "{count} words": {
+    "other": "{count}語"
+  },
+  "{entry}: no dates found": "{entry}：日付が見つかりません",
+  "{entry}: the end date is before the start date": "{entry}：終了日が開始日より前です",
+  "{entry}: {reads}": "{entry}：{reads}",
+  "{month} {year}": "{year}年{month}",
+  "{sections}, {count} need a look": {
+    "other": "{sections}、{count}件を確認してください"
+  },
+  "{section} is empty": "{section}は空です",
+  "{section} is not newest first": "{section}は新しい順になっていません",
+  "{skill} is listed in Skills only": "{skill}はスキルにのみ記載されています",
+  "{title} {index} of {count}": "{title} {index}／{count}"
+}

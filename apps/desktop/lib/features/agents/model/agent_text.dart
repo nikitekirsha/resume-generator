@@ -1,14 +1,16 @@
 import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// How long ago an agent was last seen: "just now", "2 min ago", "3 h ago", "4 days ago".
 String lastSeenText(DateTime now, DateTime lastSeen) {
   final ago = now.difference(lastSeen);
-  if (ago.inMinutes < 1) return 'just now';
-  if (ago.inHours < 1) return '${ago.inMinutes} min ago';
-  if (ago.inDays < 1) return '${ago.inHours} h ago';
-  final days = ago.inDays;
-  return '$days ${days == 1 ? 'day' : 'days'} ago';
+  if (ago.inMinutes < 1) return tr('just now');
+  if (ago.inHours < 1) {
+    return tr('{count} min ago', {'count': ago.inMinutes});
+  }
+  if (ago.inDays < 1) return tr('{count} h ago', {'count': ago.inHours});
+  return trn(ago.inDays, '{count} day ago', '{count} days ago');
 }
 
 /// One line of the activity log: the time of day and what happened, "14:32  get_resume Senior".
@@ -24,51 +26,61 @@ String activityLine(AgentActivityView entry) {
 
 /// The names of the three ways an agent may edit, as the radio group of Settings has them.
 String agentModeTitle(AgentModeView mode) => switch (mode) {
-  AgentModeView.askFirst => 'Ask first (recommended)',
-  AgentModeView.applyAutomatically => 'Apply automatically',
-  AgentModeView.readOnly => 'Read-only',
+  AgentModeView.askFirst => tr('Ask first (recommended)'),
+  AgentModeView.applyAutomatically => tr('Apply automatically'),
+  AgentModeView.readOnly => tr('Read-only'),
 };
 
 /// The short names of the three modes, as the inspector's segmented control has them.
 String agentModeShortTitle(AgentModeView mode) => switch (mode) {
-  AgentModeView.askFirst => 'Ask first',
-  AgentModeView.applyAutomatically => 'Auto-apply',
-  AgentModeView.readOnly => 'Read-only',
+  AgentModeView.askFirst => tr('Ask first'),
+  AgentModeView.applyAutomatically => tr('Auto-apply'),
+  AgentModeView.readOnly => tr('Read-only'),
 };
 
 /// What a mode means, under its radio in Settings.
 String agentModeHint(AgentModeView mode) => switch (mode) {
-  AgentModeView.askFirst =>
+  AgentModeView.askFirst => tr(
     'Changes show up as a proposal. You accept or reject each one.',
+  ),
   AgentModeView.applyAutomatically ||
   AgentModeView.readOnly => agentModeExplanation(mode),
 };
 
 /// What a mode means for the person, one sentence, under the inspector's segmented control.
 String agentModeExplanation(AgentModeView mode) => switch (mode) {
-  AgentModeView.askFirst =>
+  AgentModeView.askFirst => tr(
     'Edits arrive as a proposal. You accept or reject each change, and '
-        'everything stays undoable.',
-  AgentModeView.applyAutomatically =>
+    'everything stays undoable.',
+  ),
+  AgentModeView.applyAutomatically => tr(
     'Edits are applied at once. Each batch is one undo step, with a history '
-        'snapshot.',
-  AgentModeView.readOnly =>
+    'snapshot.',
+  ),
+  AgentModeView.readOnly => tr(
     'Agents can read resumes and run checks, but cannot change anything.',
+  ),
 };
 
 /// What the toast after a review says: "Accepted 5, rejected 1", "Accepted 6", "Rejected 6".
 String reviewOutcomeText({required int accepted, required int rejected}) {
-  final parts = [
-    if (accepted > 0) 'accepted $accepted',
-    if (rejected > 0) 'rejected $rejected',
-  ];
-  final text = parts.join(', ');
-  return text.isEmpty ? text : '${text[0].toUpperCase()}${text.substring(1)}';
+  if (accepted > 0 && rejected > 0) {
+    return tr('Accepted {accepted}, rejected {rejected}', {
+      'accepted': accepted,
+      'rejected': rejected,
+    });
+  }
+  if (accepted > 0) return tr('Accepted {count}', {'count': accepted});
+  if (rejected > 0) return tr('Rejected {count}', {'count': rejected});
+  return '';
 }
 
 /// "Claude Code proposed 6 changes to "Senior"".
 String proposalBannerText(ProposalView proposal) {
-  final count = proposal.changes.length;
-  final noun = count == 1 ? 'change' : 'changes';
-  return '${proposal.agent} proposed $count $noun to "${proposal.versionName}"';
+  return trn(
+    proposal.changes.length,
+    '{agent} proposed {count} change to "{name}"',
+    '{agent} proposed {count} changes to "{name}"',
+    {'agent': proposal.agent, 'name': proposal.versionName},
+  );
 }

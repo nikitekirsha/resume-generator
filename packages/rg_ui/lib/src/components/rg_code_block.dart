@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icons.dart';
 import '../tokens/colors.g.dart';
 import '../tokens/radii.dart';
@@ -84,7 +85,7 @@ class _RgCodeBlockState extends State<RgCodeBlock> {
               ),
             ),
             RgButton(
-              label: _copied ? 'Copied' : 'Copy',
+              label: _copied ? tr('Copied') : tr('Copy'),
               icon: _copied ? RgIcons.check : RgIcons.copy,
               onPressed: _copy,
             ),

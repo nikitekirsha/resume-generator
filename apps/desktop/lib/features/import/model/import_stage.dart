@@ -1,3 +1,4 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
@@ -17,7 +18,7 @@ final class ImportDropStage extends ImportStage {
   const ImportDropStage();
 
   @override
-  String get title => 'Import';
+  String get title => tr('Import');
 }
 
 final class ImportPasteStage extends ImportStage {
@@ -25,7 +26,7 @@ final class ImportPasteStage extends ImportStage {
   const ImportPasteStage();
 
   @override
-  String get title => 'Import · Paste text';
+  String get title => tr('Import · Paste text');
 }
 
 /// A source being read.
@@ -40,7 +41,7 @@ final class ImportReadingStage extends ImportStage {
   final List<ImportProgressView> steps;
 
   @override
-  String get title => 'Import · $source';
+  String get title => tr('Import · {source}', {'source': source});
 
   /// This stage with [progress] added.
   ImportReadingStage withProgress(ImportProgressView progress) =>
@@ -119,7 +120,7 @@ final class ImportReviewStage extends ImportStage {
   final bool creating;
 
   @override
-  String get title => 'Import · ${pending.name}';
+  String get title => tr('Import · {source}', {'source': pending.name});
 
   /// This stage with the draft, problem or creating flag replaced.
   ImportReviewStage copyWith({
@@ -148,5 +149,5 @@ final class ImportFailedStage extends ImportStage {
   final BridgeError error;
 
   @override
-  String get title => 'Import · $source';
+  String get title => tr('Import · {source}', {'source': source});
 }

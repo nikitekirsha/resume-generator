@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:resume_generator/src/bridge/api/agents.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// The tools Settings explains how to connect, in the order of its tabs.
 enum AgentClient {
@@ -22,10 +23,12 @@ enum AgentClient {
   /// Any other client that starts an MCP server over stdio.
   other('Other (JSON)');
 
-  const AgentClient(this.label);
+  const AgentClient(this._name);
+
+  final String _name;
 
   /// The name on the tab.
-  final String label;
+  String get label => this == other ? tr('Other (JSON)') : _name;
 
   /// The name the server is registered under in the client.
   static const String serverName = 'resume-generator';
@@ -51,25 +54,31 @@ enum AgentClient {
 
   /// A sentence about where the setup goes.
   String get hint => switch (this) {
-    claudeCode =>
+    claudeCode => tr(
       'The command starts a small bridge that talks to this app. The app must be '
-          'open for agents to edit.',
-    codex =>
+      'open for agents to edit.',
+    ),
+    codex => tr(
       'The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE '
-          'extension and app share. The app must be open for agents to edit.',
-    cursor =>
+      'extension and app share. The app must be open for agents to edit.',
+    ),
+    cursor => tr(
       'Add it to ~/.cursor/mcp.json, or to .cursor/mcp.json in a project. The app '
-          'must be open for agents to edit.',
-    claudeDesktop =>
+      'must be open for agents to edit.',
+    ),
+    claudeDesktop => tr(
       'Add it to claude_desktop_config.json (Settings → Developer → Edit Config) '
-          'and restart Claude Desktop. The app must be open for agents to edit.',
-    opencode =>
+      'and restart Claude Desktop. The app must be open for agents to edit.',
+    ),
+    opencode => tr(
       'Add it to ~/.config/opencode/opencode.json, or to opencode.json in a project, '
-          'and start OpenCode again: it reads its servers at startup. The app must be '
-          'open for agents to edit.',
-    other =>
+      'and start OpenCode again: it reads its servers at startup. The app must be '
+      'open for agents to edit.',
+    ),
+    other => tr(
       'Any client that starts an MCP server over stdio can use this entry. The app '
-          'must be open for agents to edit.',
+      'must be open for agents to edit.',
+    ),
   };
 
   static Map<String, Object> _entry(BridgeCommandView command) => {

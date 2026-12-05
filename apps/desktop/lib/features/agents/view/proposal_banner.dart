@@ -46,13 +46,13 @@ class ProposalBanner extends ConsumerWidget {
               ),
             ),
             RgButton(
-              label: 'Reject all',
+              label: tr('Reject all'),
               kind: RgButtonKind.ghost,
               onPressed: controller.rejectAll,
             ),
-            RgButton(label: 'Next change', onPressed: controller.next),
+            RgButton(label: tr('Next change'), onPressed: controller.next),
             RgButton(
-              label: 'Accept all',
+              label: tr('Accept all'),
               icon: RgIcons.check,
               kind: RgButtonKind.primary,
               onPressed: controller.acceptAll,

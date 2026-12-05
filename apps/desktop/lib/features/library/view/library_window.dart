@@ -217,7 +217,7 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
             child: RgSearchField(
               controller: _search,
               focusNode: _searchFocus,
-              placeholder: 'Search resumes',
+              placeholder: tr('Search resumes'),
               onChanged: _controller.setQuery,
             ),
           ),
@@ -238,7 +238,7 @@ class _Loading extends StatelessWidget {
       color: RgColors.bgWindow,
       child: Center(
         child: Text(
-          error ?? 'Opening the library...',
+          error ?? tr('Opening the library...'),
           style: RgTextStyles.body.copyWith(color: RgColors.textSecondary),
         ),
       ),

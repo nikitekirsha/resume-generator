@@ -55,14 +55,17 @@ class ImportReviewScreen extends ConsumerWidget {
                     Semantics(
                       header: true,
                       child: Text(
-                        'Review what we found',
+                        tr('Review what we found'),
                         style: RgTextStyles.heading.copyWith(
                           color: RgColors.textPrimary,
                         ),
                       ),
                     ),
                     Text(
-                      'Read on $thisComputer, nothing was uploaded. ${pending.summary}.',
+                      tr(
+                        'Read on {computer}, nothing was uploaded. {summary}.',
+                        {'computer': thisComputer, 'summary': pending.summary},
+                      ),
                       style: RgTextStyles.body.copyWith(
                         color: RgColors.textTertiary,
                       ),
@@ -124,7 +127,7 @@ class _Original extends StatelessWidget {
             spacing: RgSpacing.x2,
             children: [
               Text(
-                'ORIGINAL',
+                tr('ORIGINAL'),
                 style: RgTextStyles.groupLabel.copyWith(
                   color: RgColors.textTertiary,
                 ),
@@ -259,7 +262,7 @@ class _FindingRow extends StatelessWidget {
                 ),
               ),
               RgBadge(
-                label: check ? 'Check' : 'OK',
+                label: check ? tr('Check') : tr('OK'),
                 kind: check ? RgBadgeKind.warning : RgBadgeKind.success,
               ),
             ],
@@ -306,7 +309,7 @@ class _DoubtFixState extends ConsumerState<_DoubtFix> {
     if (dates == null) return '';
     return switch (dates.endKind) {
       DateEndView.none => '',
-      DateEndView.present => 'Present',
+      DateEndView.present => tr('Present'),
       DateEndView.date => dates.end == null ? '' : DateText.of(dates.end!),
     };
   }
@@ -348,7 +351,7 @@ class _DoubtFixState extends ConsumerState<_DoubtFix> {
         return _fix(
           input: RgTextField(
             controller: _name,
-            label: 'Name',
+            label: tr('Name'),
             placeholder: 'Jane Doe',
           ),
           hint: hint,
@@ -373,7 +376,7 @@ class _DoubtFixState extends ConsumerState<_DoubtFix> {
                   width: _dateWidth,
                   child: RgTextField(
                     controller: _start,
-                    label: 'Start date',
+                    label: tr('Start date'),
                     placeholder: 'Mar 2021',
                   ),
                 ),
@@ -381,8 +384,8 @@ class _DoubtFixState extends ConsumerState<_DoubtFix> {
                 width: _dateWidth,
                 child: RgTextField(
                   controller: _end,
-                  label: 'End date',
-                  placeholder: 'Present',
+                  label: tr('End date'),
+                  placeholder: tr('Present'),
                   autofocus: true,
                 ),
               ),
@@ -418,7 +421,7 @@ class _DoubtFixState extends ConsumerState<_DoubtFix> {
               ),
             ),
           ),
-          RgButton(label: 'Confirm', onPressed: onConfirm),
+          RgButton(label: tr('Confirm'), onPressed: onConfirm),
         ],
       ),
     );
@@ -448,9 +451,9 @@ class _ActionBar extends StatelessWidget {
               style: RgTextStyles.small.copyWith(color: RgColors.textTertiary),
             ),
           ),
-          RgButton(label: 'Cancel', onPressed: flow.cancel),
+          RgButton(label: tr('Cancel'), onPressed: flow.cancel),
           RgButton(
-            label: 'Create resume',
+            label: tr('Create resume'),
             icon: RgIcons.arrowRight,
             kind: RgButtonKind.primary,
             onPressed: stage.creating ? null : flow.create,

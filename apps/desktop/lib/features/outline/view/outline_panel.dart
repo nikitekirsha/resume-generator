@@ -92,17 +92,17 @@ class OutlinePanel extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 2,
           children: [
-            const RgGroupHeader(label: 'OUTLINE'),
+            RgGroupHeader(label: tr('OUTLINE')),
             RgOutlineRow(
               icon: RgIcons.user,
-              label: 'Header',
+              label: tr('Header'),
               selected: selected == ScenePositions.headerId,
               onPressed: () => ui.scrollTo(ScenePositions.headerId),
               onToggleVisibility: null,
             ),
             RgOutlineRow(
               icon: RgIcons.mail,
-              label: 'Contacts',
+              label: tr('Contacts'),
               meta: '${outline.contactsCount}',
               selected: selected == ScenePositions.contactsId,
               hidden: outline.contactsHidden,
@@ -127,7 +127,7 @@ class OutlinePanel extends ConsumerWidget {
               alignment: Alignment.centerLeft,
               child: AddSectionAnchor(
                 builder: (context, open) => RgButton(
-                  label: 'Add section',
+                  label: tr('Add section'),
                   icon: RgIcons.plus,
                   kind: RgButtonKind.ghost,
                   onPressed: open,
@@ -136,8 +136,8 @@ class OutlinePanel extends ConsumerWidget {
             ),
             const SizedBox(height: _dividerGap),
             const RgDivider(),
-            const RgGroupHeader(
-              label: 'VERSIONS',
+            RgGroupHeader(
+              label: tr('VERSIONS'),
               padding: _versionsHeaderPadding,
             ),
             for (var i = 0; i < outline.versions.length; i++)
@@ -179,7 +179,7 @@ class OutlinePanel extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: RgButton(
-                label: 'New version',
+                label: tr('New version'),
                 icon: RgIcons.plus,
                 kind: RgButtonKind.ghost,
                 onPressed: () => VersionFlows.create(context, ref),
@@ -244,13 +244,13 @@ class OutlineRail extends ConsumerWidget {
           children: [
             button(
               RgIcons.user,
-              'Header',
+              tr('Header'),
               selected == ScenePositions.headerId,
               () => ui.scrollTo(ScenePositions.headerId),
             ),
             button(
               RgIcons.mail,
-              'Contacts',
+              tr('Contacts'),
               selected == ScenePositions.contactsId,
               () => _showContacts(ref),
             ),
@@ -263,7 +263,7 @@ class OutlineRail extends ConsumerWidget {
               ),
             AddSectionAnchor(
               builder: (context, open) =>
-                  button(RgIcons.plus, 'Add section', false, open),
+                  button(RgIcons.plus, tr('Add section'), false, open),
             ),
             const SizedBox(width: 24, child: RgDivider()),
             for (final version in outline.versions)
@@ -275,7 +275,7 @@ class OutlineRail extends ConsumerWidget {
               ),
             button(
               RgIcons.plus,
-              'New version',
+              tr('New version'),
               false,
               () => VersionFlows.create(context, ref),
             ),

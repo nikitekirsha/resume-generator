@@ -55,7 +55,7 @@ class _LanguageChipState extends ConsumerState<LanguageChip> {
             _languageItem(tag, current, _rows?.where((row) => row.tag == tag)),
           const RgMenuSeparator(),
           RgMenuItem(
-            label: 'Edit languages...',
+            label: tr('Edit languages...'),
             icon: RgIcons.globe,
             onPressed: () {
               _menu.hide();
@@ -65,8 +65,10 @@ class _LanguageChipState extends ConsumerState<LanguageChip> {
         ],
       ),
       child: RgTooltip(
-        message:
-            'Resume language: ${LanguageNames.of(current)}. Switch to see the other translation',
+        message: tr(
+          'Resume language: {language}. Switch to see the other translation',
+          {'language': LanguageNames.of(current)},
+        ),
         shortcut: ref.watch(shortcutMapProvider).combo('next-language'),
         child: RgLanguageChip(
           code: LanguageNames.code(current),
@@ -87,7 +89,12 @@ class _LanguageChipState extends ConsumerState<LanguageChip> {
         ? RgIcons.check
         : (missing > 0 ? RgIcons.alert : null);
     return RgMenuItem(
-      label: missing > 0 ? '$name · $missing not translated' : name,
+      label: missing > 0
+          ? tr('{name} · {count} not translated', {
+              'name': name,
+              'count': missing,
+            })
+          : name,
       icon: icon,
       reserveIconSpace: true,
       autofocus: tag == current,

@@ -1,6 +1,9 @@
 //! Turning intents into ops: the rules of the editor, with no state of their own.
 
+use std::borrow::Cow;
+
 use rg_check::{fit_to_job, match_job};
+use rg_i18n::{tr, trf};
 use rg_model::{BodyKind, CoalesceKey, NodeKind};
 use rg_model::{
     Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
@@ -158,7 +161,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
                 Prepared::unchanged()
             } else {
                 Prepared::of(Edit::new(
-                    "Change item display",
+                    tr("Change item display"),
                     vec![Op::SetValue {
                         node: section,
                         value: NodeValue::ItemsDisplay(display),
@@ -172,7 +175,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             let place =
                 place_of(cx.resume, &node).ok_or(SessionError::UnknownNode(node.clone()))?;
             Ok(Prepared::of(Edit::new(
-                format!("Delete {}", noun(place.kind)),
+                trf("Delete {thing}", &[("thing", &noun(place.kind))]),
                 vec![Op::Remove { node }],
             )))
         }
@@ -208,18 +211,18 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
         }
         Intent::RenameVersion { version, name } => versions::rename(cx, version, &name),
         Intent::AddLanguage { lang } => Ok(Prepared::of(Edit::new(
-            "Add language",
+            tr("Add language"),
             vec![Op::AddLanguage { lang, index: None }],
         ))),
         Intent::RemoveLanguage { lang } => Ok(Prepared::of(Edit::new(
-            "Remove language",
+            tr("Remove language"),
             vec![Op::RemoveLanguage { lang }],
         ))),
         Intent::SetPrimaryLanguage { lang } => Ok(if cx.resume.languages.primary == lang {
             Prepared::unchanged()
         } else {
             Prepared::of(Edit::new(
-                "Change main language",
+                tr("Change main language"),
                 vec![Op::SetPrimaryLanguage { lang }],
             ))
         }),
@@ -228,7 +231,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
                 Prepared::unchanged()
             } else {
                 Prepared::of(Edit::new(
-                    "Change exported languages",
+                    tr("Change exported languages"),
                     vec![Op::SetValue {
                         node: cx.resume.id.clone(),
                         value: NodeValue::ExportedLanguages(languages),
@@ -294,7 +297,7 @@ pub(crate) fn set_text(
         scope,
         value,
     };
-    Prepared::of(Edit::new("Typing", vec![op]).coalescing(key))
+    Prepared::of(Edit::new(tr("Typing"), vec![op]).coalescing(key))
 }
 
 fn entry_of<'a>(resume: &'a Resume, id: &NodeId) -> Result<&'a Entry> {
@@ -334,7 +337,7 @@ fn set_date(cx: &Context<'_>, entry: &NodeId, field: DateField, text: &str) -> R
         (DateField::Start, None) => range.start = None,
         (DateField::Start, Some(DateInput::Date(date))) => range.start = Some(date),
         (DateField::Start, Some(DateInput::Present)) => {
-            return Ok(rejected("A start date cannot be \"now\"".to_owned()));
+            return Ok(rejected(tr("A start date cannot be \"now\"").into_owned()));
         }
         (DateField::End, None) => range.end = DateEnd::None,
         (DateField::End, Some(DateInput::Date(date))) => range.end = DateEnd::Date(date),
@@ -352,7 +355,7 @@ fn set_date(cx: &Context<'_>, entry: &NodeId, field: DateField, text: &str) -> R
     }
     Ok(Prepared {
         edit: Some(Edit::new(
-            "Change dates",
+            tr("Change dates"),
             vec![Op::SetValue {
                 node: entry.clone(),
                 value: NodeValue::Dates(range),
@@ -369,7 +372,7 @@ fn set_entry_link(cx: &Context<'_>, entry: &NodeId, link: Option<String>) -> Res
     }
     Ok(Prepared::of(
         Edit::new(
-            "Change link",
+            tr("Change link"),
             vec![Op::SetValue {
                 node: entry.clone(),
                 value: NodeValue::EntryLink(link),
@@ -418,7 +421,7 @@ fn set_contact(cx: &Context<'_>, contact: &NodeId, value: ContactValue) -> Resul
     }
     Ok(Prepared::of(
         Edit::new(
-            "Edit contact",
+            tr("Edit contact"),
             vec![Op::SetValue {
                 node: contact.clone(),
                 value,
@@ -445,7 +448,7 @@ fn replace_contact(cx: &mut Context<'_>, contact: &NodeId, with: NewContact) -> 
         },
     ];
     Ok(Prepared::of(
-        Edit::new("Change contact", ops).creating(created),
+        Edit::new(tr("Change contact"), ops).creating(created),
     ))
 }
 
@@ -453,7 +456,7 @@ fn rename_resume(cx: &Context<'_>, name: &str) -> Result<Prepared> {
     let name = name.trim();
     if name.is_empty() {
         return Err(SessionError::NotApplicable(
-            "A resume needs a name".to_owned(),
+            tr("A resume needs a name").into_owned(),
         ));
     }
     if cx.resume.name == name {
@@ -461,7 +464,7 @@ fn rename_resume(cx: &Context<'_>, name: &str) -> Result<Prepared> {
     }
     Ok(Prepared::of(
         Edit::new(
-            "Rename resume",
+            tr("Rename resume"),
             vec![Op::SetValue {
                 node: cx.resume.id.clone(),
                 value: NodeValue::ResumeName(name.to_owned()),
@@ -483,7 +486,7 @@ fn empty_body(kind: SectionKind) -> SectionBody {
 
 /// What a content request becomes: where it goes, what it adds and how the undo step is named.
 struct Insertion {
-    label: &'static str,
+    label: Cow<'static, str>,
     parent: ParentRef,
     nodes: Vec<NodeData>,
 }
@@ -506,7 +509,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
     let body = |section: NodeId| ParentRef::SectionBody { section };
     match content {
         NewContent::Section { kind } => Insertion {
-            label: "Add section",
+            label: tr("Add section"),
             parent: ParentRef::Sections,
             nodes: vec![NodeData::Section(Section {
                 id: cx.ids.next_id(),
@@ -517,7 +520,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             })],
         },
         NewContent::Entry { section } => Insertion {
-            label: "Add entry",
+            label: tr("Add entry"),
             parent: body(section),
             nodes: vec![NodeData::Entry(Entry {
                 id: cx.ids.next_id(),
@@ -533,9 +536,9 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
         },
         NewContent::Bullets { entry, texts } => Insertion {
             label: if texts.len() > 1 {
-                "Add bullets"
+                tr("Add bullets")
             } else {
-                "Add bullet"
+                tr("Add bullet")
             },
             parent: ParentRef::EntryBullets { entry },
             nodes: texts
@@ -549,7 +552,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
                 .collect(),
         },
         NewContent::Keyword { entry, text } => Insertion {
-            label: "Add keyword",
+            label: tr("Add keyword"),
             parent: ParentRef::EntryKeywords { entry },
             nodes: vec![NodeData::Keyword(Keyword {
                 id: cx.ids.next_id(),
@@ -557,7 +560,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             })],
         },
         NewContent::SkillGroup { section, label } => Insertion {
-            label: "Add skill group",
+            label: tr("Add skill group"),
             parent: body(section),
             nodes: vec![NodeData::SkillGroup(SkillGroup {
                 id: cx.ids.next_id(),
@@ -566,7 +569,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             })],
         },
         NewContent::Skill { group, name } => Insertion {
-            label: "Add skill",
+            label: tr("Add skill"),
             parent: ParentRef::GroupSkills { group },
             nodes: vec![NodeData::Skill(Skill {
                 id: cx.ids.next_id(),
@@ -578,7 +581,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             language,
             level,
         } => Insertion {
-            label: "Add language",
+            label: tr("Add language"),
             parent: body(section),
             nodes: vec![NodeData::LanguageItem(LanguageItem {
                 id: cx.ids.next_id(),
@@ -587,7 +590,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             })],
         },
         NewContent::Item { section, text } => Insertion {
-            label: "Add item",
+            label: tr("Add item"),
             parent: body(section),
             nodes: vec![NodeData::Item(Item {
                 id: cx.ids.next_id(),
@@ -595,7 +598,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             })],
         },
         NewContent::Contact(contact) => Insertion {
-            label: "Add contact",
+            label: tr("Add contact"),
             parent: ParentRef::Contacts,
             nodes: vec![contact_node(cx, contact)],
         },
@@ -667,7 +670,7 @@ fn duplicate(cx: &mut Context<'_>, node: &NodeId) -> Result<Prepared> {
         NodeData::Entry(copy),
     );
     Ok(Prepared::of(
-        Edit::new("Duplicate entry", ops).creating(created),
+        Edit::new(tr("Duplicate entry"), ops).creating(created),
     ))
 }
 
@@ -677,7 +680,7 @@ fn step(cx: &Context<'_>, node: NodeId, down: bool) -> Result<Prepared> {
         return Ok(Prepared::unchanged());
     };
     Ok(Prepared::of(Edit::new(
-        format!("Move {}", noun(place.kind)),
+        trf("Move {thing}", &[("thing", &noun(place.kind))]),
         vec![Op::Move {
             node,
             parent: place.parent,
@@ -724,7 +727,7 @@ fn move_to(
         return Ok(Prepared::unchanged());
     }
     Ok(Prepared::of(Edit::new(
-        format!("Move {}", noun(place.kind)),
+        trf("Move {thing}", &[("thing", &noun(place.kind))]),
         vec![Op::Move {
             node,
             parent,
@@ -781,11 +784,13 @@ pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Re
     if ops.is_empty() {
         return Ok(Prepared::unchanged());
     }
-    let verb = if included { "Show" } else { "Hide" };
-    Ok(Prepared::of(Edit::new(
-        format!("{verb} {}", noun(kind)),
-        ops,
-    )))
+    let thing = noun(kind);
+    let label = if included {
+        trf("Show {thing}", &[("thing", &thing)])
+    } else {
+        trf("Hide {thing}", &[("thing", &thing)])
+    };
+    Ok(Prepared::of(Edit::new(label, ops)))
 }
 
 fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {
@@ -794,7 +799,7 @@ fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {
         .version(cx.version)
         .ok_or_else(|| SessionError::UnknownVersion(cx.version.clone()))?;
     let design = &version.design;
-    let mut changed: Vec<&'static str> = Vec::new();
+    let mut changed: Vec<Cow<'static, str>> = Vec::new();
     let mut out = VersionPatch::default();
     macro_rules! field {
         ($name:ident, $label:expr) => {
@@ -806,19 +811,19 @@ fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {
             }
         };
     }
-    field!(theme, "Change theme");
-    field!(accent, "Change accent");
-    field!(page, "Change page size");
-    field!(density, "Change density");
-    field!(font, "Change font");
-    field!(fit_to_one_page, "Fit to one page");
-    field!(photo_visible, "Change photo");
+    field!(theme, tr("Change theme"));
+    field!(accent, tr("Change accent"));
+    field!(page, tr("Change page size"));
+    field!(density, tr("Change density"));
+    field!(font, tr("Change font"));
+    field!(fit_to_one_page, tr("Fit to one page"));
+    field!(photo_visible, tr("Change photo"));
+    let accent_only = changed.len() == 1 && out.accent.is_some();
     let label = match changed.as_slice() {
         [] => return Ok(Prepared::unchanged()),
-        [one] => (*one).to_owned(),
-        _ => "Change design".to_owned(),
+        [one] => one.clone().into_owned(),
+        _ => tr("Change design").into_owned(),
     };
-    let accent_only = changed == ["Change accent"];
     let mut edit = Edit::new(
         label,
         vec![Op::SetVersion {
@@ -846,7 +851,7 @@ fn fit(cx: &Context<'_>) -> Result<Prepared> {
     if ops.is_empty() {
         return Ok(Prepared::unchanged());
     }
-    Ok(Prepared::of(Edit::new("Fit to the job", ops)))
+    Ok(Prepared::of(Edit::new(tr("Fit to the job"), ops)))
 }
 
 fn apply_proposal(ops: Vec<Op>, accepted: usize, proposed: usize, source: &str) -> Prepared {

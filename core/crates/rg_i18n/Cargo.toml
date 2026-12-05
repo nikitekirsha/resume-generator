@@ -1,0 +1,16 @@
+[package]
+name = "rg_i18n"
+version = "0.1.0"
+description = "Interface strings in the person's language: English text as the key, one catalog per language."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+
+[lints]
+workspace = true

@@ -43,11 +43,13 @@ const List<String> _opened = [
   'version00001',
   '--language',
   'en',
+  '--interface-language',
+  'en',
 ];
 
 void main() {
   testWidgets(
-    'Fill a form in the More actions menu opens the window for the open version and language',
+    'Fill a form in the More actions menu opens the window for the open version and language, in the interface language',
     (tester) async {
       final started = await _pump(tester);
 

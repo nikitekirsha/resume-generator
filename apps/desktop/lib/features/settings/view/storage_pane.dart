@@ -39,7 +39,7 @@ class StoragePane extends ConsumerWidget {
     ) => controller.change((all) => all.copyWith(storage: edit(all.storage)));
 
     return SettingsPaneScaffold(
-      title: 'Storage',
+      title: tr('Storage'),
       children: [
         RgSettingsBox(
           child: Column(
@@ -47,7 +47,7 @@ class StoragePane extends ConsumerWidget {
             spacing: RgSpacing.x3,
             children: [
               Text(
-                'Where your resumes are saved',
+                tr('Where your resumes are saved'),
                 style: RgTextStyles.bannerTitle.copyWith(
                   color: RgColors.textPrimary,
                 ),
@@ -58,8 +58,14 @@ class StoragePane extends ConsumerWidget {
                 onChange: () => _changeFolder(context, ref),
               ),
               Text(
-                '${stats == null ? '' : '${storageNumbersText(stats)}. '}'
-                'Plain JSON files plus photos, readable without this app.',
+                stats == null
+                    ? tr(
+                        'Plain JSON files plus photos, readable without this app.',
+                      )
+                    : tr(
+                        '{numbers}. Plain JSON files plus photos, readable without this app.',
+                        {'numbers': storageNumbersText(stats)},
+                      ),
                 style: RgTextStyles.small.copyWith(
                   color: RgColors.textTertiary,
                 ),
@@ -68,18 +74,22 @@ class StoragePane extends ConsumerWidget {
           ),
         ),
         RgSettingsCard(
-          title: 'Backups',
+          title: tr('Backups'),
           trailing: last == null
               ? null
               : RgBadge(
-                  label:
-                      'Last backup ${lastBackupText(now, DateTime.fromMillisecondsSinceEpoch(last))}',
+                  label: tr('Last backup {when}', {
+                    'when': lastBackupText(
+                      now,
+                      DateTime.fromMillisecondsSinceEpoch(last),
+                    ),
+                  }),
                   kind: RgBadgeKind.success,
                 ),
           children: [
             RgSettingsRow(
-              title: 'Back up automatically',
-              hint: 'A copy of everything, as a ZIP, in the folder below.',
+              title: tr('Back up automatically'),
+              hint: tr('A copy of everything, as a ZIP, in the folder below.'),
               trailing: RgSwitch(
                 value: storage.backUpAutomatically,
                 onChanged: (on) =>
@@ -87,18 +97,18 @@ class StoragePane extends ConsumerWidget {
               ),
             ),
             RgSettingsRow(
-              title: 'How often',
+              title: tr('How often'),
               trailing: SettingsSelect<BackupFrequencyView>(
-                label: 'How often',
+                label: tr('How often'),
                 value: storage.frequency,
-                options: const [
+                options: [
                   RgSelectOption(
                     value: BackupFrequencyView.daily,
-                    label: 'Every day',
+                    label: tr('Every day'),
                   ),
                   RgSelectOption(
                     value: BackupFrequencyView.weekly,
-                    label: 'Every week',
+                    label: tr('Every week'),
                   ),
                 ],
                 onChanged: (value) =>
@@ -106,13 +116,16 @@ class StoragePane extends ConsumerWidget {
               ),
             ),
             RgSettingsRow(
-              title: 'Keep',
+              title: tr('Keep'),
               trailing: SettingsSelect<int>(
-                label: 'Keep',
+                label: tr('Keep'),
                 value: storage.keepLast,
                 options: [
                   for (final count in keepChoices)
-                    RgSelectOption(value: count, label: 'Last $count backups'),
+                    RgSelectOption(
+                      value: count,
+                      label: tr('Last {count} backups', {'count': count}),
+                    ),
                 ],
                 onChanged: (value) =>
                     changeStorage((s) => s.copyWith(keepLast: value)),
@@ -121,12 +134,12 @@ class StoragePane extends ConsumerWidget {
             RgSettingsActionRow(
               children: [
                 RgButton(
-                  label: 'Back up now',
+                  label: tr('Back up now'),
                   icon: RgIcons.download,
                   onPressed: () => _backUp(context, ref),
                 ),
                 RgButton(
-                  label: 'Restore from backup...',
+                  label: tr('Restore from backup...'),
                   icon: RgIcons.history,
                   onPressed: () => _restore(context, ref),
                 ),
@@ -148,13 +161,15 @@ class StoragePane extends ConsumerWidget {
                   spacing: 2,
                   children: [
                     Text(
-                      'Version history',
+                      tr('Version history'),
                       style: RgTextStyles.bannerTitle.copyWith(
                         color: RgColors.textPrimary,
                       ),
                     ),
                     Text(
-                      'Snapshots before exports, agent edits and restores. Kept for 90 days.',
+                      tr(
+                        'Snapshots before exports, agent edits and restores. Kept for 90 days.',
+                      ),
                       style: RgTextStyles.small.copyWith(
                         color: RgColors.textTertiary,
                       ),
@@ -163,7 +178,7 @@ class StoragePane extends ConsumerWidget {
                 ),
               ),
               RgButton(
-                label: 'Clear history...',
+                label: tr('Clear history...'),
                 kind: RgButtonKind.danger,
                 onPressed: () => _clearHistory(context, ref),
               ),
@@ -183,13 +198,16 @@ class StoragePane extends ConsumerWidget {
     if (target == null || target == current || !context.mounted) return;
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Move your resumes to "${displayPath(target)}"?',
-      message:
-          'Your resumes, photos and version history are copied to the new folder and '
-          'checked. Then the old copies are removed and Resume Generator opens from the '
-          'new folder. Settings and backups stay where they are. If that folder already '
-          'holds a library, nothing is copied and you can open it instead.',
-      confirmLabel: 'Move',
+      title: tr('Move your resumes to "{path}"?', {
+        'path': displayPath(target),
+      }),
+      message: tr(
+        'Your resumes, photos and version history are copied to the new folder and '
+        'checked. Then the old copies are removed and Resume Generator opens from the '
+        'new folder. Settings and backups stay where they are. If that folder already '
+        'holds a library, nothing is copied and you can open it instead.',
+      ),
+      confirmLabel: tr('Move'),
     );
     if (!confirmed || !context.mounted) return;
     final actions = ref.read(storageActionsProvider);
@@ -198,9 +216,12 @@ class StoragePane extends ConsumerWidget {
       if (outcome.moved) {
         toaster?.show(
           RgToastData(
-            message:
-                'Moved ${outcome.files} ${outcome.files == 1 ? 'file' : 'files'} to '
-                '${displayPath(target)}',
+            message: trn(
+              outcome.files,
+              'Moved {count} file to {path}',
+              'Moved {count} files to {path}',
+              {'path': displayPath(target)},
+            ),
           ),
         );
         return;
@@ -208,13 +229,18 @@ class StoragePane extends ConsumerWidget {
       if (!context.mounted) return;
       final open = await showRgConfirmDialog(
         context,
-        title: 'Open the library in that folder?',
-        message:
-            '"${displayPath(target)}" already holds a library with '
-            '${outcome.resumesInTarget} ${outcome.resumesInTarget == 1 ? 'resume' : 'resumes'}. '
-            'Nothing was copied. Open that library instead? Your current resumes stay where '
-            'they are.',
-        confirmLabel: 'Open it',
+        title: tr('Open the library in that folder?'),
+        message: trn(
+          outcome.resumesInTarget,
+          '"{path}" already holds a library with {count} resume. '
+              'Nothing was copied. Open that library instead? Your current resumes stay where '
+              'they are.',
+          '"{path}" already holds a library with {count} resumes. '
+              'Nothing was copied. Open that library instead? Your current resumes stay where '
+              'they are.',
+          {'path': displayPath(target)},
+        ),
+        confirmLabel: tr('Open it'),
       );
       if (open) actions.useDataFolder(target);
     } on BridgeError catch (error) {
@@ -229,7 +255,7 @@ class StoragePane extends ConsumerWidget {
       final report = await ref.read(storageActionsProvider).backUpNow();
       toaster?.show(
         RgToastData(
-          message: 'Backup saved',
+          message: tr('Backup saved'),
           actionLabel: revealLabel,
           onAction: () => reveal(report.path),
         ),
@@ -256,12 +282,13 @@ class StoragePane extends ConsumerWidget {
     final toaster = RgToaster.maybeOf(context);
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Clear the version history?',
-      message:
-          'Every saved state of every resume is deleted: the snapshots made before '
-          'exports, agent edits and restores. Your resumes are not changed. This cannot '
-          'be undone.',
-      confirmLabel: 'Clear history',
+      title: tr('Clear the version history?'),
+      message: tr(
+        'Every saved state of every resume is deleted: the snapshots made before '
+        'exports, agent edits and restores. Your resumes are not changed. This cannot '
+        'be undone.',
+      ),
+      confirmLabel: tr('Clear history'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed) return;
@@ -269,8 +296,11 @@ class StoragePane extends ConsumerWidget {
       final deleted = await ref.read(storageActionsProvider).clearHistory();
       toaster?.show(
         RgToastData(
-          message:
-              'Cleared $deleted history ${deleted == 1 ? 'snapshot' : 'snapshots'}',
+          message: trn(
+            deleted,
+            'Cleared {count} history snapshot',
+            'Cleared {count} history snapshots',
+          ),
         ),
       );
     } on BridgeError catch (error) {
@@ -322,8 +352,8 @@ class _PathBox extends StatelessWidget {
                 style: RgTextStyles.code.copyWith(color: RgColors.textPrimary),
               ),
             ),
-            RgButton(label: 'Reveal', onPressed: onReveal),
-            RgButton(label: 'Change...', onPressed: onChange),
+            RgButton(label: tr('Reveal'), onPressed: onReveal),
+            RgButton(label: tr('Change...'), onPressed: onChange),
           ],
         ),
       ),

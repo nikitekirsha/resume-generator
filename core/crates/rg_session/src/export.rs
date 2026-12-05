@@ -4,6 +4,7 @@
 //! A PDF is refused while the screening check has errors; the check is the same one the
 //! inspector shows.
 
+use rg_i18n::{trf, trn};
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 
@@ -133,7 +134,10 @@ impl Session {
         if !errors.is_empty() {
             return Err(SessionError::NotReady(errors));
         }
-        self.snapshot_before_export(format!("PDF, {}", self.open_version_name()))?;
+        self.snapshot_before_export(trf(
+            "PDF, {version}",
+            &[("version", &self.open_version_name())],
+        ))?;
         let file_name = self.pdf_file_name(options);
         let bytes = pdf(&self.exported_page().document, &options.pdf_options())?;
         Ok(ExportedFile { file_name, bytes })
@@ -205,7 +209,12 @@ impl Session {
         if !errors.is_empty() {
             return Err(SessionError::NotReady(errors));
         }
-        self.snapshot_before_export(format!("ZIP, {} PDFs", pdfs.len()))?;
+        self.snapshot_before_export(trn(
+            pdfs.len() as u64,
+            "ZIP, {count} PDF",
+            "ZIP, {count} PDFs",
+            &[],
+        ))?;
         let bytes = zip_files(pdfs)?;
         Ok(ExportedFile {
             file_name: sanitize(&format!("{} - all versions.zip", self.resume.name)),
@@ -220,7 +229,10 @@ impl Session {
 
     /// The plain text as a file; kept in the history like any export.
     pub fn export_text(&mut self, options: &ExportOptions) -> Result<ExportedFile> {
-        self.snapshot_before_export(format!("Text, {}", self.open_version_name()))?;
+        self.snapshot_before_export(trf(
+            "Text, {version}",
+            &[("version", &self.open_version_name())],
+        ))?;
         let file_name = with_extension(&self.pdf_file_name(options), "txt");
         Ok(ExportedFile {
             file_name,

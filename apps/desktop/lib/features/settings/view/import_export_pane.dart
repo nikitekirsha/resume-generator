@@ -35,17 +35,19 @@ class ImportExportPane extends ConsumerWidget {
     }
 
     return SettingsPaneScaffold(
-      title: 'Import & export',
-      hint: 'How resumes come in and how PDFs go out.',
+      title: tr('Import & export'),
+      hint: tr('How resumes come in and how PDFs go out.'),
       padding: SettingsPaneScaffold.hintedPadding,
       gap: 16,
       children: [
         RgSettingsCard(
-          title: 'Export defaults',
+          title: tr('Export defaults'),
           children: [
             RgSettingsRow(
-              title: 'File name',
-              hint: '{name}, {version}, {language} and {date} are filled in.',
+              title: tr('File name'),
+              hint: tr(
+                '{name}, {version}, {language} and {date} are filled in.',
+              ),
               trailing: SizedBox(
                 width: fileNameFieldWidth,
                 child: _FileNameField(
@@ -56,8 +58,10 @@ class ImportExportPane extends ConsumerWidget {
               ),
             ),
             RgSettingsRow(
-              title: 'Embed structured data',
-              hint: 'Adds machine-readable contacts and dates for screening tools.',
+              title: tr('Embed structured data'),
+              hint: tr(
+                'Adds machine-readable contacts and dates for screening tools.',
+              ),
               trailing: RgSwitch(
                 value: export.embedStructuredData,
                 onChanged: (on) =>
@@ -65,8 +69,8 @@ class ImportExportPane extends ConsumerWidget {
               ),
             ),
             RgSettingsRow(
-              title: 'Make links clickable',
-              hint: 'The address is always printed as text too.',
+              title: tr('Make links clickable'),
+              hint: tr('The address is always printed as text too.'),
               trailing: RgSwitch(
                 value: export.clickableLinks,
                 onChanged: (on) =>
@@ -74,7 +78,7 @@ class ImportExportPane extends ConsumerWidget {
               ),
             ),
             RgSettingsRow(
-              title: 'Save PDFs to',
+              title: tr('Save PDFs to'),
               hint: displayPath(ref.watch(pdfFolderProvider)),
               monospaceHint: true,
               trailing: Row(
@@ -83,23 +87,25 @@ class ImportExportPane extends ConsumerWidget {
                 children: [
                   if (export.pdfFolder != null)
                     RgButton(
-                      label: 'Use default',
+                      label: tr('Use default'),
                       kind: RgButtonKind.ghost,
                       onPressed: () =>
                           changeExport((e) => e.copyWith(clearPdfFolder: true)),
                     ),
-                  RgButton(label: 'Change...', onPressed: choosePdfFolder),
+                  RgButton(label: tr('Change...'), onPressed: choosePdfFolder),
                 ],
               ),
             ),
           ],
         ),
         RgSettingsCard(
-          title: 'Import',
+          title: tr('Import'),
           children: [
             RgSettingsRow(
-              title: 'Keep the original file',
-              hint: 'Stores a copy of the imported PDF or ZIP with the resume.',
+              title: tr('Keep the original file'),
+              hint: tr(
+                'Stores a copy of the imported PDF or ZIP with the resume.',
+              ),
               trailing: RgSwitch(
                 value: settings.import_.keepOriginal,
                 onChanged: (on) => controller.change(
@@ -109,9 +115,9 @@ class ImportExportPane extends ConsumerWidget {
                 ),
               ),
             ),
-            const RgSettingsRow(
-              title: 'Supported files',
-              hint: 'PDF, DOCX, plain text, JSON backups.',
+            RgSettingsRow(
+              title: tr('Supported files'),
+              hint: tr('PDF, DOCX, plain text, JSON backups.'),
             ),
           ],
         ),
@@ -146,7 +152,7 @@ class _FileNameFieldState extends State<_FileNameField> {
   Widget build(BuildContext context) {
     return RgTextField(
       controller: _controller,
-      placeholder: 'File name',
+      placeholder: tr('File name'),
       onChanged: widget.onChanged,
     );
   }

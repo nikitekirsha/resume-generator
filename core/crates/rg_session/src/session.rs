@@ -1,6 +1,7 @@
 //! One open resume: the document, undo, the open version and language, and everything the
 //! editor needs derived from them.
 
+use rg_i18n::{tr, trf};
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -325,7 +326,7 @@ impl Session {
         Ok(self.shared.store.snapshot(
             &self.resume,
             SnapshotReason::Marked,
-            Some("Marked with \u{2318}S".to_owned()),
+            Some(trf("Marked with {shortcut}", &[("shortcut", &"\u{2318}S")])),
         )?)
     }
 
@@ -349,7 +350,7 @@ impl Session {
             .store
             .snapshot(&self.resume, SnapshotReason::BeforeRestore, None)?;
         let now = self.shared.clock.now();
-        self.commit(Edit::new("Restore state", ops), now)
+        self.commit(Edit::new(tr("Restore state"), ops), now)
     }
 
     /// Applies ops outside the intents, as one undo step. For tools that build ops themselves.

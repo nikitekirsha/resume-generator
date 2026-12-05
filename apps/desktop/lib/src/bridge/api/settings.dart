@@ -39,6 +39,12 @@ bool isBackupDue({
   nowUnixMs: nowUnixMs,
 );
 
+/// Sets the language of the texts the core writes (findings, undo steps, errors): the chosen
+/// language, or the system's; one the interface does not have is English. Returns the language
+/// in use.
+String setInterfaceLanguage({required String tag}) =>
+    RustLib.instance.api.crateApiSettingsSetInterfaceLanguage(tag: tag);
+
 /// Every region phone numbers can be read in, sorted by name.
 List<PhoneRegionView> phoneRegions() =>
     RustLib.instance.api.crateApiSettingsPhoneRegions();
@@ -319,6 +325,9 @@ class SettingsView {
   /// Whether the interface tour has been shown in the editor.
   final bool interfaceTourShown;
 
+  /// The language of the interface (`pt-BR`); `None` means the system's.
+  final String? interfaceLanguage;
+
   const SettingsView({
     required this.general,
     required this.editing,
@@ -330,6 +339,7 @@ class SettingsView {
     required this.keyboardOverrides,
     required this.onboardingCompleted,
     required this.interfaceTourShown,
+    this.interfaceLanguage,
   });
 
   @override
@@ -343,7 +353,8 @@ class SettingsView {
       lastUpdateCheckUnixMs.hashCode ^
       keyboardOverrides.hashCode ^
       onboardingCompleted.hashCode ^
-      interfaceTourShown.hashCode;
+      interfaceTourShown.hashCode ^
+      interfaceLanguage.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -359,7 +370,8 @@ class SettingsView {
           lastUpdateCheckUnixMs == other.lastUpdateCheckUnixMs &&
           keyboardOverrides == other.keyboardOverrides &&
           onboardingCompleted == other.onboardingCompleted &&
-          interfaceTourShown == other.interfaceTourShown;
+          interfaceTourShown == other.interfaceTourShown &&
+          interfaceLanguage == other.interfaceLanguage;
 }
 
 /// Data folder and backups.

@@ -162,6 +162,8 @@ pub struct SettingsView {
     pub onboarding_completed: bool,
     /// Whether the interface tour has been shown in the editor.
     pub interface_tour_shown: bool,
+    /// The language of the interface (`pt-BR`); `None` means the system's.
+    pub interface_language: Option<String>,
 }
 
 /// What loading the settings file found.
@@ -186,6 +188,7 @@ impl From<Settings> for SettingsView {
             keyboard,
             onboarding_completed,
             interface_tour_shown,
+            interface_language,
             ..
         } = settings;
         Self {
@@ -232,6 +235,7 @@ impl From<Settings> for SettingsView {
             keyboard_overrides: keyboard.overrides.into_iter().collect(),
             onboarding_completed,
             interface_tour_shown,
+            interface_language,
         }
     }
 }
@@ -291,6 +295,7 @@ impl From<SettingsView> for Settings {
             },
             onboarding_completed: view.onboarding_completed,
             interface_tour_shown: view.interface_tour_shown,
+            interface_language: view.interface_language,
             ..Self::default()
         }
         .normalized()
@@ -336,6 +341,15 @@ pub struct PhoneRegionView {
     pub name: String,
     /// International calling code without the plus sign.
     pub calling_code: u16,
+}
+
+/// Sets the language of the texts the core writes (findings, undo steps, errors): the chosen
+/// language, or the system's; one the interface does not have is English. Returns the language
+/// in use.
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_interface_language(tag: String) -> String {
+    rg_i18n::set_language(&tag);
+    rg_i18n::language().to_owned()
 }
 
 /// Every region phone numbers can be read in, sorted by name.

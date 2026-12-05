@@ -64,6 +64,10 @@ abstract interface class ResumeCore {
   /// The regions phone numbers can be read in, sorted by name, with their calling codes.
   List<PhoneRegionView> phoneRegions();
 
+  /// Sets the language of the texts the core writes (findings, undo steps, errors) and returns
+  /// the one in use: [tag], or English when the interface does not have it.
+  String setInterfaceLanguage(String tag);
+
   /// The paper size to start with for a person in [region] (an ISO 3166 code; `null` when
   /// unknown): US Letter in the Americas that use it and the Philippines, else A4.
   PageSizeView paperSizeFor(String? region);

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
-import 'package:rg_ui/rg_ui.dart' show RgKeyCombo;
+import 'package:rg_ui/rg_ui.dart' show RgKeyCombo, tr;
 
 import 'app_command.dart';
 
@@ -36,114 +36,114 @@ final class ShortcutEntry {
 ///
 /// The command registry (`appCommands`) takes its shortcuts from here, so that the palette, the
 /// window's keys, the tooltips and the Keyboard pane cannot disagree.
-final List<ShortcutEntry> shortcutCatalog = [
-  const ShortcutEntry(
+List<ShortcutEntry> get shortcutCatalog => [
+  ShortcutEntry(
     'search',
-    'Command palette',
-    CommandShortcut(LogicalKeyboardKey.keyK, 'K'),
+    tr('Command palette'),
+    const CommandShortcut(LogicalKeyboardKey.keyK, 'K'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'settings',
-    'Settings...',
-    CommandShortcut(LogicalKeyboardKey.comma, ','),
+    tr('Settings...'),
+    const CommandShortcut(LogicalKeyboardKey.comma, ','),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'export-pdf',
-    'Export PDF',
-    CommandShortcut(LogicalKeyboardKey.keyE, 'E'),
+    tr('Export PDF'),
+    const CommandShortcut(LogicalKeyboardKey.keyE, 'E'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'undo',
-    'Undo',
-    CommandShortcut(LogicalKeyboardKey.keyZ, 'Z'),
+    tr('Undo'),
+    const CommandShortcut(LogicalKeyboardKey.keyZ, 'Z'),
     fixed: true,
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'redo',
-    'Redo',
-    CommandShortcut(LogicalKeyboardKey.keyZ, 'Z', shift: true),
+    tr('Redo'),
+    const CommandShortcut(LogicalKeyboardKey.keyZ, 'Z', shift: true),
     fixed: true,
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'toggle-outline',
-    'Show or hide the outline',
-    CommandShortcut(LogicalKeyboardKey.backslash, '\\'),
+    tr('Show or hide the outline'),
+    const CommandShortcut(LogicalKeyboardKey.backslash, '\\'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'toggle-inspector',
-    'Show or hide the inspector',
-    CommandShortcut(LogicalKeyboardKey.backslash, '\\', option: true),
+    tr('Show or hide the inspector'),
+    const CommandShortcut(LogicalKeyboardKey.backslash, '\\', option: true),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'zoom-in',
-    'Zoom in',
-    CommandShortcut(LogicalKeyboardKey.equal, '+'),
+    tr('Zoom in'),
+    const CommandShortcut(LogicalKeyboardKey.equal, '+'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'zoom-out',
-    'Zoom out',
-    CommandShortcut(LogicalKeyboardKey.minus, '−'),
+    tr('Zoom out'),
+    const CommandShortcut(LogicalKeyboardKey.minus, '−'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'zoom-actual',
-    'Actual size',
-    CommandShortcut(LogicalKeyboardKey.digit0, '0'),
+    tr('Actual size'),
+    const CommandShortcut(LogicalKeyboardKey.digit0, '0'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'zoom-fit',
-    'Fit the page to the window',
-    CommandShortcut(LogicalKeyboardKey.digit9, '9'),
+    tr('Fit the page to the window'),
+    const CommandShortcut(LogicalKeyboardKey.digit9, '9'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'mark-state',
-    'Keep this state in the history',
-    CommandShortcut(LogicalKeyboardKey.keyS, 'S'),
+    tr('Keep this state in the history'),
+    const CommandShortcut(LogicalKeyboardKey.keyS, 'S'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'new-version',
-    'New version...',
-    CommandShortcut(LogicalKeyboardKey.keyN, 'N', shift: true),
+    tr('New version...'),
+    const CommandShortcut(LogicalKeyboardKey.keyN, 'N', shift: true),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'previous-version',
-    'Open the previous version',
-    CommandShortcut(LogicalKeyboardKey.bracketLeft, '['),
+    tr('Open the previous version'),
+    const CommandShortcut(LogicalKeyboardKey.bracketLeft, '['),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'next-version',
-    'Open the next version',
-    CommandShortcut(LogicalKeyboardKey.bracketRight, ']'),
+    tr('Open the next version'),
+    const CommandShortcut(LogicalKeyboardKey.bracketRight, ']'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'next-language',
-    'Switch to the next language',
-    CommandShortcut(LogicalKeyboardKey.keyL, 'L', control: true),
+    tr('Switch to the next language'),
+    const CommandShortcut(LogicalKeyboardKey.keyL, 'L', control: true),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'go-to-library',
-    'Go to library',
-    CommandShortcut(LogicalKeyboardKey.keyL, 'L', shift: true),
+    tr('Go to library'),
+    const CommandShortcut(LogicalKeyboardKey.keyL, 'L', shift: true),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'fill-form',
-    'Fill a form...',
-    CommandShortcut(LogicalKeyboardKey.keyF, 'F', option: true),
+    tr('Fill a form...'),
+    const CommandShortcut(LogicalKeyboardKey.keyF, 'F', option: true),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'duplicate-entry',
-    'Duplicate this entry',
-    CommandShortcut(LogicalKeyboardKey.keyD, 'D'),
+    tr('Duplicate this entry'),
+    const CommandShortcut(LogicalKeyboardKey.keyD, 'D'),
   ),
-  const ShortcutEntry(
+  ShortcutEntry(
     'delete-block',
-    'Delete this entry',
-    CommandShortcut(LogicalKeyboardKey.backspace, '⌫'),
+    tr('Delete this entry'),
+    const CommandShortcut(LogicalKeyboardKey.backspace, '⌫'),
     fixed: true,
   ),
   for (var i = 1; i <= 9; i++)
     ShortcutEntry(
       sectionShortcutId(i),
-      'Go to section $i',
+      tr('Go to section {number}', {'number': i}),
       CommandShortcut(_digits[i - 1], '$i', shift: true),
     ),
 ];
@@ -260,7 +260,7 @@ abstract final class ShortcutCodec {
     'semicolon': (LogicalKeyboardKey.semicolon, ';'),
     'quote': (LogicalKeyboardKey.quote, "'"),
     'backquote': (LogicalKeyboardKey.backquote, '`'),
-    'space': (LogicalKeyboardKey.space, 'Space'),
+    'space': (LogicalKeyboardKey.space, tr('Space')),
     for (var i = 0; i <= 9; i++) 'digit$i': (_digit(i), '$i'),
     for (var i = 0; i < 26; i++)
       String.fromCharCode(0x61 + i): (

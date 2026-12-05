@@ -54,7 +54,9 @@ class _Failure extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(RgSpacing.x4),
       child: Text(
-        "This resume can't be read: ${cause is BridgeError ? cause.message : cause}",
+        tr("This resume can't be read: {reason}", {
+          'reason': cause is BridgeError ? cause.message : cause,
+        }),
         style: RgTextStyles.smallParagraph.copyWith(
           color: RgColors.statusDanger,
         ),
@@ -68,9 +70,10 @@ class _Content extends ConsumerWidget {
 
   final FillFormState state;
 
-  static const String hint =
-      'Click a value to copy it, then paste into the application form. '
-      'Nothing leaves this Mac.';
+  static String get hint => tr(
+    'Click a value to copy it, then paste into the application form. '
+    'Nothing leaves this Mac.',
+  );
 
   /// Line height of the hint.
   static const double _hintHeight = 1.45;
@@ -81,7 +84,7 @@ class _Content extends ConsumerWidget {
     final fields = state.fields;
     final groups = <Widget>[
       _Group(
-        title: 'Contact',
+        title: tr('Contact'),
         rows: fields.contact,
         keyOf: FillFormRowKey.contact,
         copied: state.copied,
@@ -90,7 +93,7 @@ class _Content extends ConsumerWidget {
       ),
       if (fields.jobs.isNotEmpty)
         _Group(
-          title: 'Experience',
+          title: tr('Experience'),
           rows: state.job,
           position: (state.jobIndex, fields.jobs.length),
           onStep: controller.stepJob,
@@ -101,7 +104,7 @@ class _Content extends ConsumerWidget {
         ),
       if (fields.schools.isNotEmpty)
         _Group(
-          title: 'Education',
+          title: tr('Education'),
           rows: state.school,
           position: (state.schoolIndex, fields.schools.length),
           onStep: controller.stepSchool,
@@ -133,7 +136,7 @@ class _Content extends ConsumerWidget {
                   ),
                 ),
                 RgSelect<String>(
-                  label: 'Version',
+                  label: tr('Version'),
                   value: state.versionId,
                   options: [
                     for (final version in state.versions)
@@ -184,7 +187,11 @@ class _Group extends StatelessWidget {
     final position = this.position;
     final paged = position != null && position.$2 > 1;
     final label = paged
-        ? '${title.toUpperCase()}  ·  ${position.$1 + 1} OF ${position.$2}'
+        ? tr('{title}  ·  {index} of {total}', {
+            'title': title,
+            'index': position.$1 + 1,
+            'total': position.$2,
+          }).toUpperCase()
         : title.toUpperCase();
     final heading = Text(
       label,
@@ -203,8 +210,12 @@ class _Group extends StatelessWidget {
                     children: [
                       heading,
                       FillFormStepper(
-                        previousLabel: 'Previous ${title.toLowerCase()}',
-                        nextLabel: 'Next ${title.toLowerCase()}',
+                        previousLabel: tr('Previous {title}', {
+                          'title': title.toLowerCase(),
+                        }),
+                        nextLabel: tr('Next {title}', {
+                          'title': title.toLowerCase(),
+                        }),
                         onPrevious: position.$1 > 0
                             ? () => onStep?.call(-1)
                             : null,
@@ -250,9 +261,9 @@ class _Footer extends ConsumerWidget {
         spacing: RgSpacing.x2,
         children: [
           RgTooltip(
-            message: 'Keep this window above the browser',
+            message: tr('Keep this window above the browser'),
             child: Semantics(
-              label: 'Keep on top',
+              label: tr('Keep on top'),
               container: true,
               child: Row(
                 spacing: RgSpacing.x2,
@@ -265,7 +276,7 @@ class _Footer extends ConsumerWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => controller.setKeepOnTop(!state.keepOnTop),
                     child: Text(
-                      'Keep on top',
+                      tr('Keep on top'),
                       style: RgTextStyles.hint.copyWith(
                         color: RgColors.textSecondary,
                       ),
@@ -277,7 +288,7 @@ class _Footer extends ConsumerWidget {
           ),
           const Spacer(),
           RgButton(
-            label: state.copiedAll ? 'Copied' : 'Copy all as text',
+            label: state.copiedAll ? tr('Copied') : tr('Copy all as text'),
             onPressed: controller.copyAll,
           ),
         ],

@@ -66,10 +66,14 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
     }
     Widget picture = ResumeThumbnail(entry: _entry);
     final hint = switch (kind) {
-      LibraryItemKind.resume =>
-        'Open "${_entry.name}". Double-click or press Return',
-      LibraryItemKind.pendingImport =>
-        'Review "${_entry.name}". Double-click or press Return',
+      LibraryItemKind.resume => tr(
+        'Open "{name}". Double-click or press Return',
+        {'name': _entry.name},
+      ),
+      LibraryItemKind.pendingImport => tr(
+        'Review "{name}". Double-click or press Return',
+        {'name': _entry.name},
+      ),
       _ => null,
     };
     if (hint != null) {
@@ -108,31 +112,33 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
       if (kindOf(entry) == LibraryItemKind.resume ||
           kindOf(entry) == LibraryItemKind.pendingImport)
         RgMenuItem(
-          label: kindOf(entry) == LibraryItemKind.resume ? 'Open' : 'Review',
+          label: kindOf(entry) == LibraryItemKind.resume
+              ? tr('Open')
+              : tr('Review'),
           icon: RgIcons.pencil,
           shortcut: const RgKeyCombo.special(RgSpecialKey.enter),
           onPressed: () => run(() => LibraryFlows.open(owner, ref, entry)),
         ),
       if (kindOf(entry) == LibraryItemKind.resume) ...[
         RgMenuItem(
-          label: 'Rename...',
+          label: tr('Rename...'),
           icon: RgIcons.type,
           onPressed: () => run(() => LibraryFlows.rename(owner, ref, entry)),
         ),
         RgMenuItem(
-          label: 'Duplicate',
+          label: tr('Duplicate'),
           icon: RgIcons.copy,
           shortcut: const RgKeyCombo('D', command: true),
           onPressed: () => run(() => LibraryFlows.duplicate(owner, ref, entry)),
         ),
         RgMenuItem(
-          label: 'Export PDF...',
+          label: tr('Export PDF...'),
           icon: RgIcons.download,
           shortcut: const RgKeyCombo('E', command: true),
           onPressed: () => run(() => LibraryFlows.exportPdf(owner, ref, entry)),
         ),
         RgMenuItem(
-          label: 'Download JSON copy',
+          label: tr('Download JSON copy'),
           icon: RgIcons.external,
           onPressed: () =>
               run(() => LibraryFlows.exportJson(owner, ref, entry)),
@@ -151,14 +157,14 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         const RgMenuSeparator(),
       if (kindOf(entry) == LibraryItemKind.resume)
         RgMenuItem(
-          label: archived ? 'Unarchive' : 'Archive',
+          label: archived ? tr('Unarchive') : tr('Archive'),
           icon: RgIcons.minusCircle,
           onPressed: () =>
               run(() => LibraryFlows.toggleArchived(owner, ref, entry)),
         ),
       if (entry.pendingImport)
         RgMenuItem(
-          label: 'Discard import...',
+          label: tr('Discard import...'),
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           onPressed: () =>
@@ -166,7 +172,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         )
       else if (entry.id != null)
         RgMenuItem(
-          label: 'Move to Trash',
+          label: tr('Move to Trash'),
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           shortcut: const RgKeyCombo.special(

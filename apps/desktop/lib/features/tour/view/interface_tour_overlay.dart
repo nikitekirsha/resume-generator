@@ -116,22 +116,25 @@ class _InterfaceTourOverlayState extends ConsumerState<InterfaceTourOverlay> {
         node: _scope,
         child: RgSpotlight(
           target: _target,
-          step: '${step + 1} of ${steps.length}',
+          step: tr('{step} of {count}', {
+            'step': step + 1,
+            'count': steps.length,
+          }),
           title: current.title,
           message: current.message,
           sides: current.sides,
           leading: RgButton(
-            label: 'Skip',
+            label: tr('Skip'),
             kind: RgButtonKind.ghost,
             onPressed: controller.skip,
           ),
           actions: [
             RgButton(
-              label: 'Back',
+              label: tr('Back'),
               onPressed: step == 0 ? null : controller.back,
             ),
             RgButton(
-              label: last ? 'Done' : 'Next',
+              label: last ? tr('Done') : tr('Next'),
               kind: RgButtonKind.primary,
               onPressed: controller.next,
             ),

@@ -1,3 +1,4 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,14 +23,12 @@ final class NativeResumeFilePicker implements ResumeFilePicker {
   /// The system panel.
   const NativeResumeFilePicker();
 
-  static const XTypeGroup _resumes = XTypeGroup(
-    label: 'Resume',
-    extensions: importExtensions,
-  );
+  static XTypeGroup get _resumes =>
+      XTypeGroup(label: tr('Resume'), extensions: importExtensions);
 
   @override
   Future<String?> choose() async {
-    final file = await openFile(acceptedTypeGroups: const [_resumes]);
+    final file = await openFile(acceptedTypeGroups: [_resumes]);
     return file?.path;
   }
 }

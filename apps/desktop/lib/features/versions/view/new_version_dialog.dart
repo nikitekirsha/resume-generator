@@ -78,16 +78,18 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
   Widget build(BuildContext context) {
     return RgDialog(
       width: NewVersionDialog.width,
-      title: 'New version',
-      description: 'The same texts with a different set of entries and look. Nothing to retype.',
+      title: tr('New version'),
+      description: tr(
+        'The same texts with a different set of entries and look. Nothing to retype.',
+      ),
       actions: [
         RgButton(
-          label: 'Cancel',
+          label: tr('Cancel'),
           kind: RgButtonKind.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         RgButton(
-          label: 'Create and choose content',
+          label: tr('Create and choose content'),
           kind: RgButtonKind.primary,
           onPressed: _canCreate ? _create : null,
         ),
@@ -99,8 +101,8 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
           children: [
             RgTextField(
               controller: _name,
-              label: 'Version name',
-              placeholder: 'For example, Platform · Stripe',
+              label: tr('Version name'),
+              placeholder: tr('For example, Platform · Stripe'),
               autofocus: true,
               onSubmitted: (_) => _create(),
             ),
@@ -109,32 +111,36 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
               spacing: RgSpacing.x1,
               children: [
                 Text(
-                  'Start from',
+                  tr('Start from'),
                   style: RgTextStyles.small.copyWith(
                     color: RgColors.textSecondary,
                   ),
                 ),
                 RgRadioGroup<VersionStartView>(
                   value: _start,
-                  semanticLabel: 'Start from',
+                  semanticLabel: tr('Start from'),
                   onChanged: (value) => setState(() => _start = value),
                   child: Column(
                     spacing: RgSpacing.x2,
                     children: [
                       RgRadioCard(
                         value: VersionStartView.like,
-                        title: 'Like "${widget.openVersionName}"',
-                        hint: 'The same entries and look',
+                        title: tr('Like "{name}"', {
+                          'name': widget.openVersionName,
+                        }),
+                        hint: tr('The same entries and look'),
                       ),
-                      const RgRadioCard(
+                      RgRadioCard(
                         value: VersionStartView.everything,
-                        title: 'Everything',
-                        hint: "All entries ticked, untick what you don't need",
+                        title: tr('Everything'),
+                        hint: tr(
+                          "All entries ticked, untick what you don't need",
+                        ),
                       ),
-                      const RgRadioCard(
+                      RgRadioCard(
                         value: VersionStartView.blank,
-                        title: 'A blank page',
-                        hint: 'Nothing ticked, you pick',
+                        title: tr('A blank page'),
+                        hint: tr('Nothing ticked, you pick'),
                       ),
                     ],
                   ),
@@ -143,8 +149,10 @@ class _NewVersionDialogState extends State<NewVersionDialog> {
             ),
             RgTextArea(
               controller: _job,
-              label: 'Job description (optional)',
-              placeholder: 'Paste the job post to see which keywords your resume lacks. It stays on this Mac.',
+              label: tr('Job description (optional)'),
+              placeholder: tr(
+                'Paste the job post to see which keywords your resume lacks. It stays on this Mac.',
+              ),
               height: _jobHeight,
             ),
           ],

@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitType;
@@ -103,10 +105,10 @@ class UpdateController extends Notifier<UpdateState> {
       if (error.notFound) {
         state = UpdateNoReleases(_recordCheck());
       } else {
-        state = UpdateFailed("Couldn't check for updates", error.message);
+        state = UpdateFailed(tr("Couldn't check for updates"), error.message);
       }
     } on BridgeError catch (error) {
-      state = UpdateFailed("Couldn't check for updates", error.message);
+      state = UpdateFailed(tr("Couldn't check for updates"), error.message);
     }
   }
 
@@ -151,21 +153,21 @@ class UpdateController extends Notifier<UpdateState> {
     } on UpdateTransportException catch (error) {
       _discard(folder);
       state = UpdateFailed(
-        "Couldn't download version ${offer.version}",
+        tr("Couldn't download version {version}", {'version': offer.version}),
         error.message,
         offer: offer,
       );
     } on BridgeError catch (error) {
       _discard(folder);
       state = UpdateFailed(
-        'Version ${offer.version} was not installed',
-        '${error.message} The download was deleted.',
+        tr('Version {version} was not installed', {'version': offer.version}),
+        tr('{reason} The download was deleted.', {'reason': error.message}),
         offer: offer,
       );
     } on FileSystemException catch (error) {
       _discard(folder);
       state = UpdateFailed(
-        "Couldn't save version ${offer.version}",
+        tr("Couldn't save version {version}", {'version': offer.version}),
         error.message,
         offer: offer,
       );
@@ -189,7 +191,9 @@ class UpdateController extends Notifier<UpdateState> {
       }
     } on Exception catch (error) {
       state = UpdateFailed(
-        "Couldn't install version ${current.offer.version}",
+        tr("Couldn't install version {version}", {
+          'version': current.offer.version,
+        }),
         '$error',
         offer: current.offer,
       );

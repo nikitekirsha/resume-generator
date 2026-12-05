@@ -1,6 +1,7 @@
 //! From a [`Parsed`] resume to a draft: ids, texts in the resume's language, and the doubts.
 
 use jiff::Timestamp;
+use rg_i18n::{tr, trf, trn};
 use rg_model::{
     Bullet, Contact, DateEnd, DateRange, Entry, FieldKind, FieldRef, Header, IdSource, Item,
     ItemsDisplay, Keyword, LangTag, LanguageItem, NodeId, Resume, SCHEMA_VERSION, Section,
@@ -99,8 +100,7 @@ impl<I: IdSource> Builder<'_, I> {
         let label = [&parsed.organization, &parsed.title]
             .into_iter()
             .find(|s| !s.is_empty())
-            .map_or("Entry", String::as_str)
-            .to_owned();
+            .map_or_else(|| tr("Entry").into_owned(), String::clone);
         let entry_target = DoubtTarget::Node(id.clone());
         let set_dates = Some(Resolution::SetDates {
             entry: id.clone(),
@@ -110,27 +110,36 @@ impl<I: IdSource> Builder<'_, I> {
             self.doubt(
                 entry_target.clone(),
                 DoubtKind::DatesOutOfOrder,
-                format!("{label}: the end date is before the start date"),
-                format!("Swapped to {}. Confirm or edit.", long_range(dates)),
+                trf(
+                    "{entry}: the end date is before the start date",
+                    &[("entry", &label)],
+                ),
+                trf(
+                    "Swapped to {dates}. Confirm or edit.",
+                    &[("dates", &long_range(dates))],
+                ),
                 set_dates.clone(),
             );
         } else if !parsed.ambiguities.is_empty() {
             let reads: Vec<String> = parsed
                 .ambiguities
                 .iter()
-                .map(|a| {
-                    let part = match a.part {
-                        DatePart::Start => "start",
-                        DatePart::End => "end",
-                    };
-                    format!("{part} date reads \"{}\"", a.text)
+                .map(|a| match a.part {
+                    DatePart::Start => trf("start date reads \"{text}\"", &[("text", &a.text)]),
+                    DatePart::End => trf("end date reads \"{text}\"", &[("text", &a.text)]),
                 })
                 .collect();
             self.doubt(
                 entry_target.clone(),
                 DoubtKind::AmbiguousDate,
-                format!("{label}: {}", reads.join(" and ")),
-                format!("Looks like {}. Confirm or edit.", long_range(dates)),
+                trf(
+                    "{entry}: {reads}",
+                    &[("entry", &label), ("reads", &reads.join(&tr(" and ")))],
+                ),
+                trf(
+                    "Looks like {dates}. Confirm or edit.",
+                    &[("dates", &long_range(dates))],
+                ),
                 set_dates,
             );
         } else if dates == DateRange::default()
@@ -139,8 +148,8 @@ impl<I: IdSource> Builder<'_, I> {
             self.doubt(
                 entry_target,
                 DoubtKind::MissingDates,
-                format!("{label}: no dates found"),
-                "Add the dates, or leave the entry undated.".to_owned(),
+                trf("{entry}: no dates found", &[("entry", &label)]),
+                tr("Add the dates, or leave the entry undated.").into_owned(),
                 None,
             );
         }
@@ -192,20 +201,28 @@ impl<I: IdSource> Builder<'_, I> {
                     let proposal = propose_grouping(&group.skills, self.code);
                     let count = group.skills.len();
                     let detail = match &proposal {
-                        Some(groups) => format!(
-                            "Proposed: {}.",
-                            groups
-                                .iter()
-                                .map(|g| g.label.as_str())
-                                .collect::<Vec<_>>()
-                                .join(", ")
+                        Some(groups) => trf(
+                            "Proposed: {groups}.",
+                            &[(
+                                "groups",
+                                &groups
+                                    .iter()
+                                    .map(|g| g.label.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", "),
+                            )],
                         ),
-                        None => "No grouping could be proposed.".to_owned(),
+                        None => tr("No grouping could be proposed.").into_owned(),
                     };
                     self.doubt(
                         DoubtTarget::Node(built.id.clone()),
                         DoubtKind::GroupedSkills,
-                        format!("{count} skills in one line. Group them?"),
+                        trn(
+                            count as u64,
+                            "{count} skill in one line. Group it?",
+                            "{count} skills in one line. Group them?",
+                            &[],
+                        ),
                         detail,
                         proposal.map(|groups| Resolution::GroupSkills {
                             group: built.id.clone(),
@@ -345,7 +362,8 @@ pub(crate) fn build(parsed: &Parsed, input: BuildInput, ids: &mut impl IdSource)
     let title = [&parsed.headline, &parsed.name]
         .into_iter()
         .find(|s| !s.is_empty())
-        .map_or("Imported resume", String::as_str);
+        .map_or_else(|| tr("Imported resume").into_owned(), |s| (*s).clone());
+    let title = title.as_str();
     let mut resume = Resume::new(resume_id, title, lang.clone(), input.now);
     resume.header = Header {
         name: text(&lang, &parsed.name),
@@ -355,15 +373,15 @@ pub(crate) fn build(parsed: &Parsed, input: BuildInput, ids: &mut impl IdSource)
     resume.contacts = parsed.contacts.iter().map(|c| builder.contact(c)).collect();
     resume.sections = parsed.sections.iter().map(|s| builder.section(s)).collect();
     let main = builder.ids.next_id();
-    resume.versions.push(Version::new(main, "Main"));
+    resume.versions.push(Version::new(main, &tr("Main")));
     debug_assert_eq!(resume.schema_version, SCHEMA_VERSION);
 
     if parsed.name.is_empty() {
         builder.doubt(
             DoubtTarget::Field(FieldRef::new(NodeId::header(), FieldKind::Name)),
             DoubtKind::MissingName,
-            "No name found".to_owned(),
-            "Type the name to put at the top of the resume.".to_owned(),
+            tr("No name found").into_owned(),
+            tr("Type the name to put at the top of the resume.").into_owned(),
             None,
         );
     }
@@ -371,8 +389,8 @@ pub(crate) fn build(parsed: &Parsed, input: BuildInput, ids: &mut impl IdSource)
         builder.doubt(
             DoubtTarget::Resume,
             DoubtKind::UnmatchedLine,
-            format!("Unmatched line: \"{}\"", note.text),
-            "It will be kept as a note.".to_owned(),
+            trf("Unmatched line: \"{line}\"", &[("line", &note.text)]),
+            tr("It will be kept as a note.").into_owned(),
             None,
         );
     }

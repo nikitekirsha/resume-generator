@@ -7,6 +7,7 @@ import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/shell/app_notices.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// The application settings: loaded once at start, written to the settings file on every change
 /// and given to the library (`CoreLibrary.applySettings`) by [libraryProvider].
@@ -57,8 +58,11 @@ class SettingsController extends AsyncNotifier<SettingsView> {
           ref
               .read(appNoticesProvider.notifier)
               .postError(
-                'The settings file was damaged, so the defaults are in use. '
-                'The damaged file was kept as ${p.basename(damaged)}.',
+                tr(
+                  'The settings file was damaged, so the defaults are in use. '
+                  'The damaged file was kept as {name}.',
+                  {'name': p.basename(damaged)},
+                ),
               );
         });
       }
@@ -69,8 +73,11 @@ class SettingsController extends AsyncNotifier<SettingsView> {
         ref
             .read(appNoticesProvider.notifier)
             .postError(
-              'The settings could not be read, so the defaults are in use. '
-              '${error.message}',
+              tr(
+                'The settings could not be read, so the defaults are in use. '
+                '{message}',
+                {'message': error.message},
+              ),
             );
       });
       return core.defaultSettings();
@@ -98,7 +105,11 @@ class SettingsController extends AsyncNotifier<SettingsView> {
         if (ref.mounted) {
           ref
               .read(appNoticesProvider.notifier)
-              .postError('The settings could not be saved. ${error.message}');
+              .postError(
+                tr('The settings could not be saved. {message}', {
+                  'message': error.message,
+                }),
+              );
         }
       }
     });

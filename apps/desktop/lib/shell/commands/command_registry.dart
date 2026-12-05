@@ -29,38 +29,44 @@ import 'export_pdf.dart';
 import 'shortcut_catalog.dart';
 
 /// The palette group of the commands of the window.
-const String commandsGroup = 'Commands';
+String get commandsGroup => tr('Commands');
 
 /// The palette group of "Go to a section" and "Add to a section".
-const String sectionsGroup = 'Sections';
+String get sectionsGroup => tr('Sections');
 
 /// The palette group that opens a version.
-const String versionsGroup = 'Versions';
+String get versionsGroup => tr('Versions');
 
 /// The palette group that switches the editing language.
-const String languagesGroup = 'Languages';
+String get languagesGroup => tr('Languages');
 
-/// What a new entry in a section of [kind] is called in "Add job to Experience"; `null` for
+/// The title of "Add job to Experience" for a section of [kind] named [section]; `null` for
 /// sections that hold a single text.
-String? entryNoun(SectionKindView kind) => switch (kind) {
-  SectionKindView.experience => 'job',
-  SectionKindView.education => 'school',
-  SectionKindView.projects => 'project',
-  SectionKindView.skills => 'skill group',
-  SectionKindView.languages => 'language',
-  SectionKindView.certifications => 'certification',
-  SectionKindView.publications => 'publication',
-  SectionKindView.volunteering => 'role',
-  SectionKindView.awards => 'award',
-  SectionKindView.itemList => 'item',
-  SectionKindView.summary || SectionKindView.textBlock => null,
-};
+String? addEntryTitle(SectionKindView kind, String section) {
+  final args = {'section': section};
+  return switch (kind) {
+    SectionKindView.experience => tr('Add job to {section}', args),
+    SectionKindView.education => tr('Add school to {section}', args),
+    SectionKindView.projects => tr('Add project to {section}', args),
+    SectionKindView.skills => tr('Add skill group to {section}', args),
+    SectionKindView.languages => tr('Add language to {section}', args),
+    SectionKindView.certifications => tr(
+      'Add certification to {section}',
+      args,
+    ),
+    SectionKindView.publications => tr('Add publication to {section}', args),
+    SectionKindView.volunteering => tr('Add role to {section}', args),
+    SectionKindView.awards => tr('Add award to {section}', args),
+    SectionKindView.itemList => tr('Add item to {section}', args),
+    SectionKindView.summary || SectionKindView.textBlock => null,
+  };
+}
 
 /// The palette group of "New resume", "Import..." and "Go to library".
-const String libraryGroup = 'Library';
+String get libraryGroup => tr('Library');
 
 /// The palette group that opens a resume by its name.
-const String resumesGroup = 'Resumes';
+String get resumesGroup => tr('Resumes');
 
 /// Every command of the window, in the order the palette lists them. The keyboard shortcuts of
 /// [EditorShortcuts] are built from the same list.
@@ -83,7 +89,7 @@ List<AppCommand> appCommands(
     else
       AppCommand(
         id: 'search',
-        title: 'Search commands, resumes and sections',
+        title: tr('Search commands, resumes and sections'),
         group: commandsGroup,
         icon: RgIcons.search,
         shortcut: shortcuts.of('search'),
@@ -103,7 +109,7 @@ List<AppCommand> _libraryCommands(
   return [
     AppCommand(
       id: 'settings',
-      title: 'Settings...',
+      title: tr('Settings...'),
       group: commandsGroup,
       icon: RgIcons.gear,
       shortcut: shortcuts.of('settings'),
@@ -111,21 +117,21 @@ List<AppCommand> _libraryCommands(
     ),
     AppCommand(
       id: 'new-resume',
-      title: 'New resume',
+      title: tr('New resume'),
       group: libraryGroup,
       icon: RgIcons.plus,
       run: (host) => LibraryFlows.newResume(host.context, host.ref),
     ),
     AppCommand(
       id: 'import',
-      title: 'Import...',
+      title: tr('Import...'),
       group: libraryGroup,
       icon: RgIcons.upload,
       run: (host) => host.ref.read(importFlowProvider.notifier).showDrop(),
     ),
     AppCommand(
       id: 'go-to-library',
-      title: 'Go to library',
+      title: tr('Go to library'),
       group: libraryGroup,
       icon: RgIcons.folder,
       shortcut: route is EditorRoute ? shortcuts.of('go-to-library') : null,
@@ -136,7 +142,7 @@ List<AppCommand> _libraryCommands(
       if (entry.id != null && entry.id != openId)
         AppCommand(
           id: 'open-resume-${entry.id}',
-          title: 'Open ${entry.name}',
+          title: tr('Open {name}', {'name': entry.name}),
           group: resumesGroup,
           icon: RgIcons.doc,
           run: (host) =>
@@ -160,7 +166,7 @@ List<AppCommand> _editorCommands(
 
   AppCommand tab(InspectorTab tab, RgIcons icon) => AppCommand(
     id: 'open-${tab.name}-tab',
-    title: 'Open the ${tab.label} tab',
+    title: tr('Open the {tab} tab', {'tab': tab.label}),
     group: commandsGroup,
     icon: icon,
     run: (_) => uiController.showTab(tab),
@@ -169,7 +175,7 @@ List<AppCommand> _editorCommands(
   final commands = <AppCommand>[
     AppCommand(
       id: 'search',
-      title: 'Search commands, resumes and sections',
+      title: tr('Search commands, resumes and sections'),
       group: commandsGroup,
       icon: RgIcons.search,
       shortcut: shortcuts.of('search'),
@@ -178,7 +184,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'interface-tour',
-      title: 'Take the interface tour',
+      title: tr('Take the interface tour'),
       group: commandsGroup,
       icon: RgIcons.help,
       enabled: state != null,
@@ -186,7 +192,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'export-pdf',
-      title: 'Export PDF',
+      title: tr('Export PDF'),
       group: commandsGroup,
       icon: RgIcons.download,
       shortcut: shortcuts.of('export-pdf'),
@@ -195,7 +201,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'undo',
-      title: 'Undo',
+      title: tr('Undo'),
       group: commandsGroup,
       icon: RgIcons.undo,
       shortcut: shortcuts.of('undo'),
@@ -204,7 +210,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'redo',
-      title: 'Redo',
+      title: tr('Redo'),
       group: commandsGroup,
       icon: RgIcons.redo,
       shortcut: shortcuts.of('redo'),
@@ -213,7 +219,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'toggle-outline',
-      title: ui.outlineOpen ? 'Hide the outline' : 'Show the outline',
+      title: ui.outlineOpen ? tr('Hide the outline') : tr('Show the outline'),
       group: commandsGroup,
       icon: RgIcons.panelLeft,
       shortcut: shortcuts.of('toggle-outline'),
@@ -221,7 +227,9 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'toggle-inspector',
-      title: ui.inspectorOpen ? 'Hide the inspector' : 'Show the inspector',
+      title: ui.inspectorOpen
+          ? tr('Hide the inspector')
+          : tr('Show the inspector'),
       group: commandsGroup,
       icon: RgIcons.panelRight,
       shortcut: shortcuts.of('toggle-inspector'),
@@ -229,7 +237,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'zoom-in',
-      title: 'Zoom in',
+      title: tr('Zoom in'),
       group: commandsGroup,
       icon: RgIcons.plus,
       shortcut: shortcuts.of('zoom-in'),
@@ -237,7 +245,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'zoom-in-shifted',
-      title: 'Zoom in',
+      title: tr('Zoom in'),
       group: commandsGroup,
       icon: RgIcons.plus,
       shortcut: shortcuts.of('zoom-in-shifted'),
@@ -246,7 +254,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'zoom-out',
-      title: 'Zoom out',
+      title: tr('Zoom out'),
       group: commandsGroup,
       icon: RgIcons.minus,
       shortcut: shortcuts.of('zoom-out'),
@@ -254,7 +262,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'zoom-actual',
-      title: 'Actual size',
+      title: tr('Actual size'),
       group: commandsGroup,
       icon: RgIcons.fit,
       shortcut: shortcuts.of('zoom-actual'),
@@ -262,7 +270,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'zoom-fit',
-      title: 'Fit the page to the window',
+      title: tr('Fit the page to the window'),
       group: commandsGroup,
       icon: RgIcons.fit,
       shortcut: shortcuts.of('zoom-fit'),
@@ -270,7 +278,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'fill-form',
-      title: 'Fill a form...',
+      title: tr('Fill a form...'),
       group: commandsGroup,
       icon: RgIcons.clipboard,
       shortcut: shortcuts.of('fill-form'),
@@ -279,7 +287,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'mark-state',
-      title: 'Keep this state in the history',
+      title: tr('Keep this state in the history'),
       group: commandsGroup,
       icon: RgIcons.history,
       shortcut: shortcuts.of('mark-state'),
@@ -288,14 +296,12 @@ List<AppCommand> _editorCommands(
         final toaster = RgToaster.maybeOf(host.context);
         await host.ref.read(pageEditingProvider.notifier).flush();
         await editor.markState();
-        toaster?.show(
-          const RgToastData(message: 'Saved to the version history'),
-        );
+        toaster?.show(RgToastData(message: tr('Saved to the version history')));
       },
     ),
     AppCommand(
       id: 'new-version',
-      title: 'New version...',
+      title: tr('New version...'),
       group: commandsGroup,
       icon: RgIcons.plusCircle,
       shortcut: shortcuts.of('new-version'),
@@ -304,7 +310,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'rename-resume',
-      title: 'Rename resume...',
+      title: tr('Rename resume...'),
       group: commandsGroup,
       icon: RgIcons.type,
       enabled: state != null,
@@ -313,8 +319,8 @@ List<AppCommand> _editorCommands(
         if (current == null) return;
         final name = await showNameDialog(
           host.context,
-          title: 'Rename resume',
-          label: 'Resume name',
+          title: tr('Rename resume'),
+          label: tr('Resume name'),
           name: current.resumeName,
         );
         if (name == null) return;
@@ -323,7 +329,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'previous-version',
-      title: 'Open the previous version',
+      title: tr('Open the previous version'),
       group: commandsGroup,
       icon: RgIcons.back,
       shortcut: shortcuts.of('previous-version'),
@@ -331,7 +337,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'next-version',
-      title: 'Open the next version',
+      title: tr('Open the next version'),
       group: commandsGroup,
       icon: RgIcons.arrowRight,
       shortcut: shortcuts.of('next-version'),
@@ -339,7 +345,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'next-language',
-      title: 'Switch to the next language',
+      title: tr('Switch to the next language'),
       group: commandsGroup,
       icon: RgIcons.globe,
       shortcut: shortcuts.of('next-language'),
@@ -351,7 +357,7 @@ List<AppCommand> _editorCommands(
     tab(InspectorTab.agent, RgIcons.plug),
     AppCommand(
       id: 'customize-theme',
-      title: 'Customize the theme...',
+      title: tr('Customize the theme...'),
       group: commandsGroup,
       icon: RgIcons.sliders,
       enabled: state != null,
@@ -359,7 +365,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'import-theme',
-      title: 'Import a theme...',
+      title: tr('Import a theme...'),
       group: commandsGroup,
       icon: RgIcons.upload,
       enabled: state != null,
@@ -367,7 +373,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'match-keywords',
-      title: 'Match keywords of the job post',
+      title: tr('Match keywords of the job post'),
       group: commandsGroup,
       icon: RgIcons.target,
       enabled: hasJob,
@@ -375,7 +381,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'fit-to-job',
-      title: 'Fit to the job',
+      title: tr('Fit to the job'),
       group: commandsGroup,
       icon: RgIcons.zap,
       enabled: hasJob,
@@ -383,7 +389,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'parser-view',
-      title: 'View as a parser sees it',
+      title: tr('View as a parser sees it'),
       group: commandsGroup,
       icon: RgIcons.doc,
       enabled: state != null,
@@ -401,7 +407,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'copy-plain-text',
-      title: 'Copy the resume as plain text',
+      title: tr('Copy the resume as plain text'),
       group: commandsGroup,
       icon: RgIcons.clipboard,
       enabled: state != null,
@@ -409,13 +415,13 @@ List<AppCommand> _editorCommands(
         final toaster = RgToaster.maybeOf(host.context);
         final text = await editor.plainText();
         await host.ref.read(clipboardProvider).writeText(text);
-        toaster?.show(const RgToastData(message: 'Copied'));
+        toaster?.show(RgToastData(message: tr('Copied')));
       },
     ),
     // Shortcuts of the page: they act on the block under the pointer or being edited.
     AppCommand(
       id: 'duplicate-entry',
-      title: 'Duplicate this entry',
+      title: tr('Duplicate this entry'),
       group: commandsGroup,
       icon: RgIcons.copy,
       shortcut: shortcuts.of('duplicate-entry'),
@@ -429,7 +435,7 @@ List<AppCommand> _editorCommands(
     ),
     AppCommand(
       id: 'delete-block',
-      title: 'Delete this entry',
+      title: tr('Delete this entry'),
       group: commandsGroup,
       icon: RgIcons.trash,
       shortcut: shortcuts.of('delete-block'),
@@ -448,19 +454,19 @@ List<AppCommand> _editorCommands(
       commands.add(
         AppCommand(
           id: 'go-to-${section.id}',
-          title: 'Go to ${section.label}',
+          title: tr('Go to {section}', {'section': section.label}),
           group: sectionsGroup,
           icon: iconOfSection(section.kind),
           shortcut: i < 9 ? shortcuts.of(sectionShortcutId(i + 1)) : null,
           run: (_) => uiController.scrollTo(section.id),
         ),
       );
-      final noun = entryNoun(section.kind);
-      if (noun != null) {
+      final addTitle = addEntryTitle(section.kind, section.label);
+      if (addTitle != null) {
         commands.add(
           AppCommand(
             id: 'add-to-${section.id}',
-            title: 'Add $noun to ${section.label}',
+            title: addTitle,
             group: sectionsGroup,
             icon: RgIcons.plus,
             run: (_) =>
@@ -474,7 +480,7 @@ List<AppCommand> _editorCommands(
       commands.add(
         AppCommand(
           id: 'open-version-${version.id}',
-          title: 'Open ${version.name}',
+          title: tr('Open {name}', {'name': version.name}),
           group: versionsGroup,
           icon: RgIcons.doc,
           run: (_) => editor.selectVersion(version.id),
@@ -487,7 +493,7 @@ List<AppCommand> _editorCommands(
       commands.add(
         AppCommand(
           id: 'write-in-$tag',
-          title: 'Write in ${LanguageNames.of(tag)}',
+          title: tr('Write in {language}', {'language': LanguageNames.of(tag)}),
           group: languagesGroup,
           icon: RgIcons.globe,
           run: (_) => editor.selectLanguage(tag),

@@ -29,8 +29,8 @@ final phoneRegionOptionsProvider = Provider<List<RgSelectOption<String?>>>((
     RgSelectOption(
       value: null,
       label: systemRegion == null
-          ? 'From your system'
-          : '${regionLabel(systemRegion)}, from your system',
+          ? tr('From your system')
+          : tr('{name}, from your system', {'name': regionLabel(systemRegion)}),
       fieldLabel: systemRegion == null ? null : regionLabel(systemRegion),
     ),
     for (final region in regions)
@@ -43,15 +43,15 @@ String regionLabel(PhoneRegionView region) =>
     '${region.name} (+${region.callingCode})';
 
 /// The paper sizes, as the selects and the onboarding show them.
-const Map<PageSizeView, String> paperSizeNames = {
+Map<PageSizeView, String> get paperSizeNames => {
   PageSizeView.a4: 'A4',
-  PageSizeView.usLetter: 'US Letter',
+  PageSizeView.usLetter: tr('US Letter'),
 };
 
 /// The date styles with an example, as the Date format select shows them.
-const Map<DateStyleView, String> dateStyleNames = {
-  DateStyleView.shortMonth: 'Mar 2021',
-  DateStyleView.longMonth: 'March 2021',
+Map<DateStyleView, String> get dateStyleNames => {
+  DateStyleView.shortMonth: tr('Mar 2021'),
+  DateStyleView.longMonth: tr('March 2021'),
   DateStyleView.slashNumeric: '03/2021',
   DateStyleView.isoNumeric: '2021-03',
 };

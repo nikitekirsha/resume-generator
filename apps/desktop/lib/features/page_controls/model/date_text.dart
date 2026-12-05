@@ -3,6 +3,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 /// Dates as the date popover shows and types them.
 abstract final class DateText {
+  /// The English names the core parses typed text with.
   static const List<String> _months = [
     'Jan',
     'Feb',
@@ -18,10 +19,26 @@ abstract final class DateText {
     'Dec',
   ];
 
+  /// The month names as shown, in the language of the interface.
+  static List<String> get _shownMonths => [
+    tr('Jan'),
+    tr('Feb'),
+    tr('Mar'),
+    tr('Apr'),
+    tr('May'),
+    tr('Jun'),
+    tr('Jul'),
+    tr('Aug'),
+    tr('Sep'),
+    tr('Oct'),
+    tr('Nov'),
+    tr('Dec'),
+  ];
+
   /// "Mar 2021" or "2021".
   static String of(PartialDateView date) => date.month == null
       ? '${date.year}'
-      : '${_months[date.month! - 1]} ${date.year}';
+      : '${_shownMonths[date.month! - 1]} ${date.year}';
 
   /// What the start field shows: the stored start, or what was typed while it is not a date.
   static String start(EntryDatesView dates) =>
@@ -32,7 +49,7 @@ abstract final class DateText {
       dates.endDraft?.text ??
       switch (dates.endKind) {
         DateEndView.none => '',
-        DateEndView.present => 'Present',
+        DateEndView.present => tr('Present'),
         DateEndView.date => of(dates.end!),
       };
 

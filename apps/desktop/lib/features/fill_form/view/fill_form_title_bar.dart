@@ -26,7 +26,7 @@ class FillFormTitleBar extends StatelessWidget {
   static const double controlsWidth = 52;
 
   /// The title.
-  static const String title = 'Fill a form';
+  static String get title => tr('Fill a form');
 
   /// Who draws the window's controls.
   final WindowChrome chrome;

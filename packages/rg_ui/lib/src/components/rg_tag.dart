@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icon.dart';
 import '../icons/rg_icon_theme.dart';
 import '../icons/rg_icons.dart';
@@ -85,7 +86,7 @@ class RgTag extends StatelessWidget {
           ),
           RgPressable(
             onPressed: onRemove,
-            semanticLabel: 'Remove $label',
+            semanticLabel: tr('Remove {label}', {'label': label}),
             mouseCursor: SystemMouseCursors.click,
             builder: (context, interaction) => RgFocusRing(
               visible: interaction.focusVisible,
@@ -103,7 +104,7 @@ class RgTag extends StatelessWidget {
   }
 
   Widget _buildDismiss() {
-    final name = dismissLabel ?? 'Remove $label';
+    final name = dismissLabel ?? tr('Remove {label}', {'label': label});
     return RgTooltip(
       message: name,
       child: RgPressable(

@@ -1,24 +1,28 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// The tabs of the inspector.
 enum InspectorTab {
   /// Theme, page, type and accent.
-  design('Design'),
+  design,
 
   /// The job post and what the version includes.
-  content('Content'),
+  content,
 
   /// The screening check.
-  check('Check'),
+  check,
 
   /// The agent server.
-  agent('Agent');
-
-  const InspectorTab(this.label);
+  agent;
 
   /// The text on the tab.
-  final String label;
+  String get label => switch (this) {
+    design => tr('Design'),
+    content => tr('Content'),
+    check => tr('Check'),
+    agent => tr('Agent'),
+  };
 }
 
 /// A request to bring a node of the resume into view on the canvas.

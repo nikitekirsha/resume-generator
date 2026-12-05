@@ -161,8 +161,3 @@ impl Finding {
         self
     }
 }
-
-/// "1 bullet", "3 bullets".
-pub(crate) fn count_of(count: usize, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}

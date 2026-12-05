@@ -369,7 +369,7 @@ class _TagEditorState extends ConsumerState<TagEditor> {
             Expanded(
               child: Text(
                 suggestion.isNew
-                    ? 'Add "${suggestion.text}" as new'
+                    ? tr('Add "{name}" as new', {'name': suggestion.text})
                     : suggestion.text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

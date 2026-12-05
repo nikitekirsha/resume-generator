@@ -1,28 +1,29 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:resume_generator/src/bridge/api/import.dart';
 import 'package:resume_generator/src/bridge/api/views.dart';
 
 /// "Experience", "Education": what a section's row in the review is called.
 String sectionLabel(SectionKindView kind) => switch (kind) {
-  SectionKindView.summary => 'Summary',
-  SectionKindView.experience => 'Experience',
-  SectionKindView.education => 'Education',
-  SectionKindView.skills => 'Skills',
-  SectionKindView.languages => 'Languages',
-  SectionKindView.projects => 'Projects',
-  SectionKindView.certifications => 'Certifications',
-  SectionKindView.publications => 'Publications',
-  SectionKindView.volunteering => 'Volunteering',
-  SectionKindView.awards => 'Awards',
-  SectionKindView.itemList => 'List',
-  SectionKindView.textBlock => 'Text',
+  SectionKindView.summary => tr('Summary'),
+  SectionKindView.experience => tr('Experience'),
+  SectionKindView.education => tr('Education'),
+  SectionKindView.skills => tr('Skills'),
+  SectionKindView.languages => tr('Languages'),
+  SectionKindView.projects => tr('Projects'),
+  SectionKindView.certifications => tr('Certifications'),
+  SectionKindView.publications => tr('Publications'),
+  SectionKindView.volunteering => tr('Volunteering'),
+  SectionKindView.awards => tr('Awards'),
+  SectionKindView.itemList => tr('List'),
+  SectionKindView.textBlock => tr('Text'),
 };
 
 /// What a row of the review is called: "Name", "Headline", "Contacts" or the section.
 String rowLabel(ReviewRowView row) => switch (row.kind) {
-  ReviewRowKindView.name => 'Name',
-  ReviewRowKindView.headline => 'Headline',
-  ReviewRowKindView.contacts => 'Contacts',
-  ReviewRowKindView.notes => 'Notes',
+  ReviewRowKindView.name => tr('Name'),
+  ReviewRowKindView.headline => tr('Headline'),
+  ReviewRowKindView.contacts => tr('Contacts'),
+  ReviewRowKindView.notes => tr('Notes'),
   ReviewRowKindView.section => sectionLabel(
     row.sectionKind ?? SectionKindView.textBlock,
   ),
@@ -37,20 +38,24 @@ String groupTag(SkillGroupingView group, {int shown = 4}) {
 }
 
 /// "2 unmatched lines will be kept as notes."
-String notesText(int lines) => lines == 1
-    ? '1 unmatched line will be kept as a note.'
-    : '$lines unmatched lines will be kept as notes.';
+String notesText(int lines) => trn(
+  lines,
+  '{count} unmatched line will be kept as a note.',
+  '{count} unmatched lines will be kept as notes.',
+);
 
 /// What is said above the original text: "Page 1 of 1 · text layer found".
 String sourceHint(PendingImportView pending) => switch (pending.source) {
   ImportSourceKindView.pdf =>
     pending.pages == null
-        ? 'PDF · text layer found'
+        ? tr('PDF · text layer found')
         : (pending.pages == 1
-              ? 'Page 1 of 1 · text layer found'
-              : '${pending.pages} pages · text layer found'),
-  ImportSourceKindView.docx => 'Word document',
-  ImportSourceKindView.text => 'Text',
-  ImportSourceKindView.linkedInZip => 'LinkedIn data',
-  ImportSourceKindView.json => 'JSON backup',
+              ? tr('Page 1 of 1 · text layer found')
+              : tr('{pages} pages · text layer found', {
+                  'pages': pending.pages,
+                })),
+  ImportSourceKindView.docx => tr('Word document'),
+  ImportSourceKindView.text => tr('Text'),
+  ImportSourceKindView.linkedInZip => tr('LinkedIn data'),
+  ImportSourceKindView.json => tr('JSON backup'),
 };

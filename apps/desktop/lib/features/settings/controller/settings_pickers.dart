@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// Asks the user for a folder or a backup file with the system's panels.
 abstract interface class SettingsPicker {
@@ -15,10 +16,8 @@ final class NativeSettingsPicker implements SettingsPicker {
   /// The system panels.
   const NativeSettingsPicker();
 
-  static const XTypeGroup _backups = XTypeGroup(
-    label: 'Backup',
-    extensions: ['zip'],
-  );
+  static XTypeGroup get _backups =>
+      XTypeGroup(label: tr('Backup'), extensions: const ['zip']);
 
   @override
   Future<String?> chooseFolder({String? initialFolder}) =>
@@ -26,7 +25,7 @@ final class NativeSettingsPicker implements SettingsPicker {
 
   @override
   Future<String?> chooseBackup() async {
-    final file = await openFile(acceptedTypeGroups: const [_backups]);
+    final file = await openFile(acceptedTypeGroups: [_backups]);
     return file?.path;
   }
 }

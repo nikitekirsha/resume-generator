@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../i18n/rg_strings.dart';
 import '../icons/rg_icons.dart';
 
 /// A keyboard key that has no single printable character.
@@ -57,18 +58,19 @@ class RgKeyFace {
   final RgIcons? icon;
 
   /// A readable name for assistive technology.
-  String get description => text ?? _iconNames[icon] ?? icon!.name;
+  String get description => text ?? _iconName(icon!);
 
-  static const Map<RgIcons, String> _iconNames = {
-    RgIcons.keyCommand: 'Command',
-    RgIcons.keyOption: 'Option',
-    RgIcons.keyControl: 'Control',
-    RgIcons.keyShift: 'Shift',
-    RgIcons.keyReturn: 'Return',
-    RgIcons.keyBackspace: 'Backspace',
-    RgIcons.keyArrowUp: 'Up',
-    RgIcons.keyArrowDown: 'Down',
-    RgIcons.keyWin: 'Windows',
+  static String _iconName(RgIcons icon) => switch (icon) {
+    RgIcons.keyCommand => tr('Command'),
+    RgIcons.keyOption => tr('Option'),
+    RgIcons.keyControl => tr('Control'),
+    RgIcons.keyShift => tr('Shift'),
+    RgIcons.keyReturn => tr('Return'),
+    RgIcons.keyBackspace => tr('Backspace'),
+    RgIcons.keyArrowUp => tr('Up'),
+    RgIcons.keyArrowDown => tr('Down'),
+    RgIcons.keyWin => tr('Windows'),
+    _ => icon.name,
   };
 
   @override

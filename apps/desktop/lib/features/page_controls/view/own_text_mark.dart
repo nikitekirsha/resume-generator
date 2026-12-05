@@ -25,11 +25,13 @@ class OwnTextMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RgTooltip(
-      message:
-          'Rewritten for "$versionName" only. Click to go back to the shared text',
+      message: tr(
+        'Rewritten for "{version}" only. Click to go back to the shared text',
+        {'version': versionName},
+      ),
       child: RgPressable(
         onPressed: onBackToShared,
-        semanticLabel: 'Own text for $versionName',
+        semanticLabel: tr('Own text for {version}', {'version': versionName}),
         mouseCursor: SystemMouseCursors.click,
         builder: (context, interaction) => SizedBox(
           width: hitSize,

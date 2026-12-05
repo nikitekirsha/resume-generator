@@ -39,12 +39,12 @@ class PageControlsLayer extends ConsumerWidget {
   final double scale;
 
   /// Message of the hint over the dates.
-  static const String datesHint =
-      'Click to choose dates. Typing "3/21" or "Mar 2021" works too';
+  static String get datesHint =>
+      tr('Click to choose dates. Typing "3/21" or "Mar 2021" works too');
 
   /// Message of the hint over a contact.
-  static const String contactHint =
-      'Click to edit. Phone numbers are formatted as you type';
+  static String get contactHint =>
+      tr('Click to edit. Phone numbers are formatted as you type');
 
   Rect _px(Rect points) => Rect.fromLTRB(
     points.left * scale,
@@ -165,7 +165,7 @@ class PageControlsLayer extends ConsumerWidget {
         child: ControlsHover(
           child: Builder(
             builder: (context) => BlockHandle(
-              message: movable ? null : 'Add a contact',
+              message: movable ? null : tr('Add a contact'),
               onAdd: () => controller.addBelow(block),
               onDragStart: movable ? () => controller.startDrag(block) : null,
               onDragUpdate: movable

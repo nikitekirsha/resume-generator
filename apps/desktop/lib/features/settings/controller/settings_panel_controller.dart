@@ -1,27 +1,32 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// The panes of the settings panel, in sidebar order.
 enum SettingsPane {
   /// Defaults for new resumes, editing aids, the application's version.
-  general('General'),
+  general,
 
   /// The local agent server, how to connect an agent and what agents may do.
-  agents('Agents'),
+  agents,
 
   /// File name, structured data, links, the PDF folder, importing.
-  importExport('Import & export'),
+  importExport,
 
   /// The data folder, backups, version history.
-  storage('Storage'),
+  storage,
 
   /// Every command's shortcut.
-  keyboard('Keyboard');
-
-  const SettingsPane(this.label);
+  keyboard;
 
   /// The name in the sidebar and as the pane's title.
-  final String label;
+  String get label => switch (this) {
+    general => tr('General'),
+    agents => tr('Agents'),
+    importExport => tr('Import & export'),
+    storage => tr('Storage'),
+    keyboard => tr('Keyboard'),
+  };
 }
 
 /// Whether the settings panel is showing and which pane it has open.

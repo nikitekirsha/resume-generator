@@ -39,10 +39,11 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
     final controller = ref.read(agentServerProvider.notifier);
     final command = ref.watch(agentBridgeCommandProvider).value;
     return SettingsPaneScaffold(
-      title: 'Agents',
-      hint:
-          'Let tools on this Mac, like Claude Code or Cursor, read and edit your '
-          'resumes through MCP.',
+      title: tr('Agents'),
+      hint: tr(
+        'Let tools on this Mac, like Claude Code or Cursor, read and edit your '
+        'resumes through MCP.',
+      ),
       padding: SettingsPaneScaffold.hintedPadding,
       children: [
         RgSettingsBox(
@@ -59,13 +60,15 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
                   spacing: 2,
                   children: [
                     Text(
-                      'Run the local agent server',
+                      tr('Run the local agent server'),
                       style: RgTextStyles.bannerTitle.copyWith(
                         color: RgColors.textPrimary,
                       ),
                     ),
                     Text(
-                      'Listens on 127.0.0.1 only. Off by default. Nothing is sent to the internet.',
+                      tr(
+                        'Listens on 127.0.0.1 only. Off by default. Nothing is sent to the internet.',
+                      ),
                       style: RgTextStyles.small.copyWith(
                         color: RgColors.textTertiary,
                       ),
@@ -86,7 +89,7 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
             spacing: RgSpacing.x3,
             children: [
               Text(
-                'Connect an agent',
+                tr('Connect an agent'),
                 style: RgTextStyles.bannerTitle.copyWith(
                   color: RgColors.textPrimary,
                 ),
@@ -95,7 +98,7 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
                 alignment: Alignment.centerLeft,
                 child: RgSegmentedControl<AgentClient>(
                   expand: false,
-                  semanticLabel: 'Agent',
+                  semanticLabel: tr('Agent'),
                   value: _client,
                   onChanged: (client) => setState(() => _client = client),
                   segments: [
@@ -107,7 +110,9 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
               RgCodeBlock(
                 key: ValueKey(_client),
                 text: _client.setup(command ?? _unknownCommand),
-                semanticLabel: 'Setup for ${_client.label}',
+                semanticLabel: tr('Setup for {agent}', {
+                  'agent': _client.label,
+                }),
               ),
               Text(
                 _client.hint,
@@ -117,8 +122,10 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
               ),
               if (command != null && !command.exists)
                 Text(
-                  'The bridge program is not built yet: run "cargo build -p rg_mcp" '
-                  'in the repository.',
+                  tr(
+                    'The bridge program is not built yet: run "cargo build -p rg_mcp" '
+                    'in the repository.',
+                  ),
                   style: RgTextStyles.small.copyWith(
                     color: RgColors.statusWarning,
                   ),
@@ -132,7 +139,7 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
             spacing: 10,
             children: [
               Text(
-                'When an agent wants to edit',
+                tr('When an agent wants to edit'),
                 style: RgTextStyles.bannerTitle.copyWith(
                   color: RgColors.textPrimary,
                 ),
@@ -140,7 +147,7 @@ class _AgentsPaneState extends ConsumerState<AgentsPane> {
               RgRadioGroup<AgentModeView>(
                 value: agents.mode,
                 onChanged: controller.setMode,
-                semanticLabel: 'When an agent wants to edit',
+                semanticLabel: tr('When an agent wants to edit'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 10,

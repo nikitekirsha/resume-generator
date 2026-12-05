@@ -67,13 +67,13 @@ class _Opening extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(_padding),
+    return Padding(
+      padding: const EdgeInsets.all(_padding),
       child: Row(
         spacing: RgSpacing.x6,
         children: [
-          SizedBox(width: _outlineWidth, child: RgSkeleton.outline()),
-          Expanded(child: RgSkeleton.page(message: 'Opening...')),
+          const SizedBox(width: _outlineWidth, child: RgSkeleton.outline()),
+          Expanded(child: RgSkeleton.page(message: tr('Opening...'))),
         ],
       ),
     );

@@ -299,6 +299,15 @@ final class FakeResumeCore implements ResumeCore {
   bool isBackupDue(SettingsView settings, int nowUnixMs) => backupDue;
 
   @override
+  String setInterfaceLanguage(String tag) {
+    interfaceLanguages.add(tag);
+    return tag;
+  }
+
+  /// The languages [setInterfaceLanguage] was given, in order.
+  final List<String> interfaceLanguages = [];
+
+  @override
   List<PhoneRegionView> phoneRegions() => const [
     PhoneRegionView(code: 'FR', name: 'France', callingCode: 33),
     PhoneRegionView(code: 'DE', name: 'Germany', callingCode: 49),

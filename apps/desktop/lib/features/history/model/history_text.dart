@@ -1,4 +1,5 @@
 import 'package:resume_generator/src/bridge/api/versions.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// A day of the history list with the states kept on it, newest first.
 final class HistoryDay {
@@ -14,19 +15,19 @@ final class HistoryDay {
 
 /// Words of the version history: groups by day, titles, times and the difference from now.
 abstract final class HistoryText {
-  static const List<String> _months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
+  static List<String> get _months => [
+    tr('January'),
+    tr('February'),
+    tr('March'),
+    tr('April'),
+    tr('May'),
+    tr('June'),
+    tr('July'),
+    tr('August'),
+    tr('September'),
+    tr('October'),
+    tr('November'),
+    tr('December'),
   ];
 
   /// When [state] was kept, on this computer's clock.
@@ -52,32 +53,45 @@ abstract final class HistoryText {
 
   /// "Today", "Yesterday", "November 21" or, in another year, "November 21, 2025".
   static String dayLabel(DateTime time, DateTime now) {
+    final apart = _daysApart(time, now);
+    if (apart == 0) return tr('Today');
+    if (apart == 1) return tr('Yesterday');
+    return _date(time, now);
+  }
+
+  static int _daysApart(DateTime time, DateTime now) {
     final day = DateTime(time.year, time.month, time.day);
     final today = DateTime(now.year, now.month, now.day);
-    final apart = DateTime.utc(
+    return DateTime.utc(
       today.year,
       today.month,
       today.day,
     ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
-    if (apart == 0) return 'Today';
-    if (apart == 1) return 'Yesterday';
-    final date = '${_months[time.month - 1]} ${time.day}';
-    return time.year == now.year ? date : '$date, ${time.year}';
+  }
+
+  static String _date(DateTime time, DateTime now) {
+    final date = tr('{month} {day}', {
+      'month': _months[time.month - 1],
+      'day': time.day,
+    });
+    return time.year == now.year
+        ? date
+        : tr('{date}, {year}', {'date': date, 'year': time.year});
   }
 
   /// The name of a state: "Before an export", "Saved".
   static String title(SnapshotView state) => switch (state.reason) {
-    SnapshotReasonView.beforeExport => 'Before an export',
-    SnapshotReasonView.agentChanges => 'Agent changes accepted',
-    SnapshotReasonView.marked => 'Saved',
-    SnapshotReasonView.beforeRestore => 'Before restoring a state',
-    SnapshotReasonView.changedElsewhere => 'Changed in another window',
+    SnapshotReasonView.beforeExport => tr('Before an export'),
+    SnapshotReasonView.agentChanges => tr('Agent changes accepted'),
+    SnapshotReasonView.marked => tr('Saved'),
+    SnapshotReasonView.beforeRestore => tr('Before restoring a state'),
+    SnapshotReasonView.changedElsewhere => tr('Changed in another window'),
   };
 
   /// The line under the name: "14:36 · PDF, Senior"; "automatic" when the state has no detail.
   static String meta(SnapshotView state) {
     final detail = state.detail;
-    return '${clock(timeOf(state))} · ${detail == null || detail.isEmpty ? 'automatic' : detail}';
+    return '${clock(timeOf(state))} · ${detail == null || detail.isEmpty ? tr('automatic') : detail}';
   }
 
   /// "14:36".
@@ -87,27 +101,39 @@ abstract final class HistoryText {
   /// How the restore question names a state: "Saved · today 12:10".
   static String quoted(SnapshotView state, DateTime now) {
     final time = timeOf(state);
-    final day = dayLabel(time, now);
-    final when = day == 'Today' || day == 'Yesterday' ? day.toLowerCase() : day;
-    return '"${title(state)} · $when ${clock(time)}"';
+    final apart = _daysApart(time, now);
+    final when = switch (apart) {
+      0 => tr('today'),
+      1 => tr('yesterday'),
+      _ => _date(time, now),
+    };
+    return tr('"{state} · {when} {time}"', {
+      'state': title(state),
+      'when': when,
+      'time': clock(time),
+    });
   }
 
   /// "Differs from now: 2 bullets, 1 skill"; "Same as now" when nothing differs.
   static String difference(DiffSummaryView summary) {
     final parts = <String>[
-      _count(summary.bullets, 'bullet', 'bullets'),
-      _count(summary.entries, 'entry', 'entries'),
-      _count(summary.skills, 'skill', 'skills'),
-      _count(summary.sections, 'section', 'sections'),
-      _count(summary.texts, 'text', 'texts'),
-      _count(summary.versions, 'version', 'versions'),
-      _count(summary.languages, 'language', 'languages'),
-    ].where((part) => part.isNotEmpty).toList();
+      if (summary.bullets > 0)
+        trn(summary.bullets, '{count} bullet', '{count} bullets'),
+      if (summary.entries > 0)
+        trn(summary.entries, '{count} entry', '{count} entries'),
+      if (summary.skills > 0)
+        trn(summary.skills, '{count} skill', '{count} skills'),
+      if (summary.sections > 0)
+        trn(summary.sections, '{count} section', '{count} sections'),
+      if (summary.texts > 0)
+        trn(summary.texts, '{count} text', '{count} texts'),
+      if (summary.versions > 0)
+        trn(summary.versions, '{count} version', '{count} versions'),
+      if (summary.languages > 0)
+        trn(summary.languages, '{count} language', '{count} languages'),
+    ];
     return parts.isEmpty
-        ? 'Same as now'
-        : 'Differs from now: ${parts.join(', ')}';
+        ? tr('Same as now')
+        : tr('Differs from now: {parts}', {'parts': parts.join(', ')});
   }
-
-  static String _count(int n, String one, String many) =>
-      n == 0 ? '' : '$n ${n == 1 ? one : many}';
 }

@@ -31,7 +31,7 @@ class ChangePopover extends StatelessWidget {
     final stale = change.stale;
     return Semantics(
       container: true,
-      label: 'Change: ${change.title}',
+      label: tr('Change: {title}', {'title': change.title}),
       child: Container(
         width: width,
         padding: const EdgeInsets.all(10),
@@ -70,9 +70,9 @@ class ChangePopover extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 6,
               children: [
-                RgButton(label: 'Reject', onPressed: onReject),
+                RgButton(label: tr('Reject'), onPressed: onReject),
                 RgButton(
-                  label: 'Accept',
+                  label: tr('Accept'),
                   kind: RgButtonKind.primary,
                   onPressed: stale == null ? onAccept : null,
                 ),

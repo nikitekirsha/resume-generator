@@ -2,7 +2,9 @@
 
 use rg_model::FieldRef;
 
-use crate::finding::{Finding, Rule, Target, count_of};
+use rg_i18n::{tr, trn};
+
+use crate::finding::{Finding, Rule, Target};
 use crate::report::CheckReport;
 
 /// Pages beyond this many are reported.
@@ -26,8 +28,13 @@ pub fn check_layout(report: &mut CheckReport, layout: &LayoutFacts) {
     if layout.pages > MAX_PAGES {
         report.hints.push(Finding::new(
             Rule::TooManyPages,
-            format!("The resume runs to {} pages", layout.pages),
-            "Most readers stop after two. Hide the oldest entries, or use Fit to the job.",
+            trn(
+                layout.pages as u64,
+                "The resume runs to {count} page",
+                "The resume runs to {count} pages",
+                &[],
+            ),
+            tr("Most readers stop after two. Hide the oldest entries, or use Fit to the job."),
         ));
     }
     if !layout.overflowing_fields.is_empty() {
@@ -35,11 +42,13 @@ pub fn check_layout(report: &mut CheckReport, layout: &LayoutFacts) {
         report.hints.push(
             Finding::new(
                 Rule::OverflowingText,
-                format!(
-                    "{} wider than the page",
-                    count_of(n, "text is", "texts are")
+                trn(
+                    n as u64,
+                    "{count} text is wider than the page",
+                    "{count} texts are wider than the page",
+                    &[],
                 ),
-                "A long link or an unbroken word runs past the margin. Shorten it.",
+                tr("A long link or an unbroken word runs past the margin. Shorten it."),
             )
             .with_targets(
                 layout

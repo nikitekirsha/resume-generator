@@ -90,6 +90,12 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 - Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set
   by the theme.
 
+### Interface languages
+English, Español, Português (Brasil), Français, Deutsch, Italiano, Русский, Українська, Polski,
+Türkçe, 中文（简体） and 日本語. The first start uses the system's language when it is one of
+these and English otherwise; Settings → General → Language changes it at once. Resumes keep
+their own languages.
+
 ### Desktop conventions
 Command palette, own title bar, status bar, shortcuts shown inline, no Save button (everything is
 saved continuously and has history).
@@ -109,4 +115,4 @@ tour". Esc skips, → and Return go on, ← goes back.
 
 ## Out of scope
 OCR, a free-form template designer, job search, cloud sync or accounts, a light theme, mobile and
-tablet layouts, interface languages other than English, a browser autofill extension.
+tablet layouts, a browser autofill extension.

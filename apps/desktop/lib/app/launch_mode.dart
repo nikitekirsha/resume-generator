@@ -7,8 +7,8 @@ sealed class LaunchMode {
   const LaunchMode();
 
   /// Reads the arguments the process was started with: `--fill-form` (the resume id) and
-  /// `--folder` (the data folder), and optionally `--version` and `--language`, start the Fill
-  /// a form window, anything else the main window. Arguments the application does not know are
+  /// `--folder` (the data folder), and optionally `--version`, `--language` and
+  /// `--interface-language`, start the Fill a form window, anything else the main window. Arguments the application does not know are
   /// skipped, since the system adds some of its own on macOS; a known flag without its value,
   /// or `--fill-form` without `--folder`, is a [LaunchError].
   static LaunchMode parse(List<String> arguments) {
@@ -31,6 +31,7 @@ sealed class LaunchMode {
         folder: folder,
         versionId: values[FillFormLaunch.versionFlag],
         language: values[FillFormLaunch.languageFlag],
+        interfaceLanguage: values[FillFormLaunch.interfaceLanguageFlag],
       ),
     );
   }
@@ -40,6 +41,7 @@ sealed class LaunchMode {
     FillFormLaunch.folderFlag,
     FillFormLaunch.versionFlag,
     FillFormLaunch.languageFlag,
+    FillFormLaunch.interfaceLanguageFlag,
   };
 }
 

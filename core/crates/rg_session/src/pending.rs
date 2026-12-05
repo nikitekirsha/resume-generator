@@ -6,6 +6,7 @@
 //! makes the resume or [`Workspace::discard_import`] throws the draft away. Closing the window
 //! in between loses nothing.
 
+use rg_i18n::{tr, trn};
 use std::fs;
 use std::path::PathBuf;
 
@@ -25,8 +26,11 @@ use crate::workspace::Workspace;
 const PENDING_VERSION: u32 = 1;
 const DRAFT_FILE: &str = "draft.json";
 
-/// The title of an import that came without a file name (pasted text).
-pub const UNTITLED_IMPORT: &str = "Untitled import";
+/// The title of an import that came without a file name (pasted text), in the interface
+/// language.
+pub fn untitled_import() -> String {
+    tr("Untitled import").into_owned()
+}
 
 #[derive(Serialize, Deserialize)]
 struct PendingFile {
@@ -57,7 +61,7 @@ pub struct PendingImport {
 pub struct PendingListing {
     /// Identifies the draft.
     pub id: NodeId,
-    /// The file name, or [`UNTITLED_IMPORT`].
+    /// The file name, or [`untitled_import`].
     pub name: String,
     /// What kind of source it was read from.
     pub source: SourceKind,
@@ -96,21 +100,22 @@ impl PendingItem {
     pub fn name(&self) -> String {
         match self {
             Self::Ready(listing) => listing.name.clone(),
-            Self::Damaged { .. } => UNTITLED_IMPORT.to_owned(),
+            Self::Damaged { .. } => untitled_import(),
         }
     }
 }
 
 /// "6 sections, 2 need a look": what the library and the review say about a draft.
 pub fn review_summary(sections: usize, to_check: usize) -> String {
-    let sections_text = match sections {
-        1 => "1 section".to_owned(),
-        n => format!("{n} sections"),
-    };
+    let sections_text = trn(sections as u64, "{count} section", "{count} sections", &[]);
     match to_check {
         0 => sections_text,
-        1 => format!("{sections_text}, 1 needs a look"),
-        n => format!("{sections_text}, {n} need a look"),
+        n => trn(
+            n as u64,
+            "{sections}, {count} needs a look",
+            "{sections}, {count} need a look",
+            &[("sections", &sections_text)],
+        ),
     }
 }
 
@@ -175,10 +180,7 @@ impl Workspace {
             }
             items.push(match self.load_pending(&id) {
                 Ok(pending) => PendingItem::Ready(PendingListing {
-                    name: pending
-                        .file_name
-                        .clone()
-                        .unwrap_or_else(|| UNTITLED_IMPORT.to_owned()),
+                    name: pending.file_name.clone().unwrap_or_else(untitled_import),
                     sections: pending.draft.stats.sections,
                     to_check: pending.draft.rows_to_check(),
                     id,

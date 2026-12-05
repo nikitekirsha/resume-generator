@@ -262,15 +262,18 @@ class PageControlsController extends Notifier<PageControlsState> {
         block.kind != PageBlockKind.section) {
       return;
     }
-    final noun = block.kind == PageBlockKind.entry ? 'entry' : 'section';
+    final isEntry = block.kind == PageBlockKind.entry;
     final name = describe(block);
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Delete this $noun?',
+      title: isEntry ? tr('Delete this entry?') : tr('Delete this section?'),
       message: name.isEmpty
-          ? 'It disappears from every version. You can undo this with ⌘Z.'
-          : '"$name" disappears from every version. You can undo this with ⌘Z.',
-      confirmLabel: 'Delete',
+          ? tr('It disappears from every version. You can undo this with ⌘Z.')
+          : tr(
+              '"{name}" disappears from every version. You can undo this with ⌘Z.',
+              {'name': name},
+            ),
+      confirmLabel: tr('Delete'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed) return;

@@ -21,6 +21,7 @@ rg_check = { path = "../rg_check" }
 rg_fonts = { path = "../rg_fonts" }
 rg_import = { path = "../rg_import" }
 rg_mcp = { path = "../rg_mcp" }
+rg_i18n = { path = "../rg_i18n" }
 rg_model = { path = "../rg_model" }
 rg_scene = { path = "../rg_scene" }
 rg_session = { path = "../rg_session" }

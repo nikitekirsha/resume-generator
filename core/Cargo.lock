@@ -2012,6 +2012,7 @@ dependencies = [
  "pretty_assertions",
  "rg_check",
  "rg_fonts",
+ "rg_i18n",
  "rg_import",
  "rg_mcp",
  "rg_model",
@@ -2032,6 +2033,7 @@ dependencies = [
  "jiff",
  "phonenumber",
  "pretty_assertions",
+ "rg_i18n",
  "rg_model",
  "serde",
  "serde_json",
@@ -2079,6 +2081,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rg_i18n"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+]
+
+[[package]]
 name = "rg_import"
 version = "0.1.0"
 dependencies = [
@@ -2089,6 +2099,7 @@ dependencies = [
  "pretty_assertions",
  "quick-xml",
  "rg_export",
+ "rg_i18n",
  "rg_layout",
  "rg_model",
  "rg_scene",
@@ -2179,6 +2190,7 @@ dependencies = [
  "rg_check",
  "rg_export",
  "rg_fonts",
+ "rg_i18n",
  "rg_import",
  "rg_layout",
  "rg_model",

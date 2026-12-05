@@ -3,18 +3,26 @@ import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The sections that can be added, in the order of the menu.
-const List<AddableSection> addableSections = [
-  AddableSection('Projects', SectionKindView.projects, RgIcons.briefcase),
-  AddableSection('Certifications', SectionKindView.certifications, RgIcons.doc),
+List<AddableSection> get addableSections => [
+  AddableSection(tr('Projects'), SectionKindView.projects, RgIcons.briefcase),
   AddableSection(
-    'Publications and talks',
+    tr('Certifications'),
+    SectionKindView.certifications,
+    RgIcons.doc,
+  ),
+  AddableSection(
+    tr('Publications and talks'),
     SectionKindView.publications,
     RgIcons.doc,
   ),
-  AddableSection('Volunteering', SectionKindView.volunteering, RgIcons.doc),
-  AddableSection('Awards', SectionKindView.awards, RgIcons.doc),
-  AddableSection('Text block', SectionKindView.textBlock, RgIcons.pencil),
-  AddableSection('List of items', SectionKindView.itemList, RgIcons.bullets),
+  AddableSection(tr('Volunteering'), SectionKindView.volunteering, RgIcons.doc),
+  AddableSection(tr('Awards'), SectionKindView.awards, RgIcons.doc),
+  AddableSection(tr('Text block'), SectionKindView.textBlock, RgIcons.pencil),
+  AddableSection(
+    tr('List of items'),
+    SectionKindView.itemList,
+    RgIcons.bullets,
+  ),
 ];
 
 /// A kind of section the menu offers.
@@ -78,7 +86,7 @@ class _AddSectionMenuState extends State<AddSectionMenu> {
       children: [
         RgSearchField(
           controller: _query,
-          placeholder: 'Find a section',
+          placeholder: tr('Find a section'),
           autofocus: true,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) {

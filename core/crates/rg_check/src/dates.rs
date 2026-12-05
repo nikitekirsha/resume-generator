@@ -5,7 +5,9 @@ use rg_model::{DateEnd, DateRange, PartialDate, SectionKind};
 
 use crate::check::Findings;
 use crate::content::default_section_name;
-use crate::finding::{Finding, Rule, Target, count_of};
+use rg_i18n::{tr, trf, trn};
+
+use crate::finding::{Finding, Rule, Target};
 
 /// Jobs may overlap by this many months before the overlap is reported: a handover or a side
 /// job is normal, three months is the usual notice period.
@@ -65,7 +67,7 @@ fn scan(resume: &ResolvedResume, today: PartialDate) -> DateIssues {
         if !out_of_order.is_empty() {
             issues.unordered_sections.push(match &section.title {
                 Some(title) if !title.text.is_empty() => title.text.clone(),
-                _ => default_section_name(section.kind).to_owned(),
+                _ => default_section_name(section.kind).into_owned(),
             });
             issues.unordered.extend(out_of_order);
         }
@@ -89,16 +91,17 @@ fn report(
     out: &mut Findings,
 ) {
     if !missing.is_empty() {
-        let title = if missing.len() == 1 {
-            "A job has no complete dates".to_owned()
-        } else {
-            format!("{} jobs have no complete dates", missing.len())
-        };
+        let title = trn(
+            missing.len() as u64,
+            "A job has no complete dates",
+            "{count} jobs have no complete dates",
+            &[],
+        );
         out.hints.push(
             Finding::new(
                 Rule::MissingDates,
                 title,
-                "Screening tools build your timeline from start and end dates.",
+                tr("Screening tools build your timeline from start and end dates."),
             )
             .with_targets(missing),
         );
@@ -107,22 +110,22 @@ fn report(
         out.hints.push(
             Finding::new(
                 Rule::InconsistentDateFormats,
-                "Dates mix months and years only",
-                "Pick one format for a section, for example \"Mar 2021\".",
+                tr("Dates mix months and years only"),
+                tr("Pick one format for a section, for example \"Mar 2021\"."),
             )
             .with_targets(mixed),
         );
     }
     if !unordered.is_empty() {
         let title = match unordered_sections {
-            [one] => format!("{one} is not newest first"),
-            _ => "Some sections are not newest first".to_owned(),
+            [one] => trf("{section} is not newest first", &[("section", one)]),
+            _ => tr("Some sections are not newest first").into_owned(),
         };
         out.hints.push(
             Finding::new(
                 Rule::NotNewestFirst,
                 title,
-                "Readers and parsers expect the latest entry on top.",
+                tr("Readers and parsers expect the latest entry on top."),
             )
             .with_targets(unordered),
         );
@@ -132,8 +135,13 @@ fn report(
 fn report_overlaps_and_future(overlaps: &[Overlap], future: Vec<Target>, out: &mut Findings) {
     if !overlaps.is_empty() {
         let title = match overlaps {
-            [(a, b)] => format!("\"{}\" and \"{}\" overlap", a.1, b.1),
-            pairs => format!("{} pairs of jobs overlap", pairs.len()),
+            [(a, b)] => trf("\"{a}\" and \"{b}\" overlap", &[("a", &a.1), ("b", &b.1)]),
+            pairs => trn(
+                pairs.len() as u64,
+                "{count} pair of jobs overlap",
+                "{count} pairs of jobs overlap",
+                &[],
+            ),
         };
         let targets = overlaps
             .iter()
@@ -143,7 +151,7 @@ fn report_overlaps_and_future(overlaps: &[Overlap], future: Vec<Target>, out: &m
             Finding::new(
                 Rule::OverlappingDates,
                 title,
-                "Overlapping dates read as a mistake. Shorten one of the two.",
+                tr("Overlapping dates read as a mistake. Shorten one of the two."),
             )
             .with_targets(targets),
         );
@@ -152,15 +160,13 @@ fn report_overlaps_and_future(overlaps: &[Overlap], future: Vec<Target>, out: &m
         out.hints.push(
             Finding::new(
                 Rule::FutureDates,
-                format!(
-                    "{} lie in the future",
-                    count_of(
-                        future.len(),
-                        "entry has dates that",
-                        "entries have dates that"
-                    )
+                trn(
+                    future.len() as u64,
+                    "{count} entry has dates that lie in the future",
+                    "{count} entries have dates that lie in the future",
+                    &[],
                 ),
-                "Use \"Present\" for a job that has not ended.",
+                tr("Use \"Present\" for a job that has not ended."),
             )
             .with_targets(future),
         );

@@ -48,10 +48,12 @@ class AgentNotices {
           .read(appNoticesProvider.notifier)
           .post(
             RgToastData(
-              message:
-                  '${proposal.agent} proposed changes to "${proposal.resumeName}"',
+              message: tr('{agent} proposed changes to "{name}"', {
+                'agent': proposal.agent,
+                'name': proposal.resumeName,
+              }),
               kind: RgToastKind.info,
-              actionLabel: 'Open',
+              actionLabel: tr('Open'),
               onAction: () =>
                   _ref.read(navigationProvider).openResume(resumeId),
             ),
@@ -70,9 +72,11 @@ class AgentNotices {
         .read(appNoticesProvider.notifier)
         .post(
           RgToastData(
-            message: '${event.agent ?? 'An agent'} created a resume',
+            message: event.agent == null
+                ? tr('An agent created a resume')
+                : tr('{agent} created a resume', {'agent': event.agent}),
             kind: RgToastKind.info,
-            actionLabel: 'Open',
+            actionLabel: tr('Open'),
             onAction: () => _ref.read(navigationProvider).openResume(resumeId),
           ),
         );
@@ -91,11 +95,16 @@ class AgentNotices {
           .read(appNoticesProvider.notifier)
           .post(
             RgToastData(
-              message:
-                  '${event.agent ?? 'An agent'} added "${pending.name}" '
-                  'to the library for review',
+              message: event.agent == null
+                  ? tr('An agent added "{name}" to the library for review', {
+                      'name': pending.name,
+                    })
+                  : tr('{agent} added "{name}" to the library for review', {
+                      'agent': event.agent,
+                      'name': pending.name,
+                    }),
               kind: RgToastKind.info,
-              actionLabel: 'Review',
+              actionLabel: tr('Review'),
               onAction: () =>
                   _ref.read(importFlowProvider.notifier).openPending(id),
             ),

@@ -11,6 +11,7 @@ import 'package:resume_generator/shell/app_notices.dart';
 import 'package:resume_generator/src/bridge/api/agents.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:resume_generator/src/bridge/api/settings.dart';
+import 'package:rg_ui/rg_ui.dart';
 
 /// What the interface knows of the agent server.
 @immutable
@@ -206,7 +207,9 @@ class AgentServerController extends Notifier<AgentServerState> {
     final reason = error is BridgeError ? error.message : '$error';
     ref
         .read(appNoticesProvider.notifier)
-        .postError('The agent server could not start. $reason');
+        .postError(
+          tr('The agent server could not start. {reason}', {'reason': reason}),
+        );
     setServerOn(false);
   }
 }

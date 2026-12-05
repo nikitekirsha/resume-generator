@@ -43,7 +43,9 @@ class StatusBar extends ConsumerWidget {
                 const Spacer(),
                 const _ZoomControls(),
                 RgBadge(
-                  label: 'Screening ${status.screeningScore}',
+                  label: tr('Screening {score}', {
+                    'score': status.screeningScore,
+                  }),
                   kind: ScreeningScore.badge(status.screeningScore),
                 ),
               ],
@@ -54,9 +56,9 @@ class StatusBar extends ConsumerWidget {
   static const double _gap = 14;
 
   static String _pagesAndWords(StatusBarView status) {
-    final pages = status.pages == 1 ? 'page' : 'pages';
-    final words = status.words == 1 ? 'word' : 'words';
-    return '${status.pages} $pages · ${status.words} $words';
+    final pages = trn(status.pages, '{count} page', '{count} pages');
+    final words = trn(status.words, '{count} word', '{count} words');
+    return '$pages · $words';
   }
 }
 
@@ -73,27 +75,27 @@ class _SaveStatus extends StatelessWidget {
     // Dot color and text color as the states board draws them.
     final (label, dot, text) = switch (status.state) {
       SaveState.saved => (
-        'Saved on this Mac',
+        tr('Saved on this Mac'),
         RgColors.statusSuccess,
         RgColors.textTertiary,
       ),
       SaveState.saving => (
-        'Saving...',
+        tr('Saving...'),
         RgColors.accentDefault,
         RgColors.textTertiary,
       ),
       SaveState.unsaved => (
-        'Unsaved changes',
+        tr('Unsaved changes'),
         RgColors.statusWarning,
         RgColors.textSecondary,
       ),
       SaveState.couldNotSave => (
-        'Could not save',
+        tr('Could not save'),
         RgColors.statusDanger,
         RgColors.statusDanger,
       ),
       SaveState.changedElsewhere => (
-        'Changed in another window',
+        tr('Changed in another window'),
         RgColors.statusWarning,
         RgColors.statusWarning,
       ),
@@ -155,7 +157,7 @@ class _ZoomControls extends ConsumerWidget {
       children: [
         action(
           '−',
-          'Zoom out',
+          tr('Zoom out'),
           controller.zoomOut,
           shortcut: shortcuts.combo('zoom-out'),
         ),
@@ -169,13 +171,13 @@ class _ZoomControls extends ConsumerWidget {
         ),
         action(
           '+',
-          'Zoom in',
+          tr('Zoom in'),
           controller.zoomIn,
           shortcut: shortcuts.combo('zoom-in'),
         ),
         action(
-          'Fit',
-          'Fit the page width',
+          tr('Fit'),
+          tr('Fit the page width'),
           controller.fit,
           shortcut: shortcuts.combo('zoom-fit'),
           active: ui.fitWidth,

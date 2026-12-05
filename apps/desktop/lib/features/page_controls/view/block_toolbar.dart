@@ -51,21 +51,20 @@ class BlockToolbar extends StatelessWidget {
   final VoidCallback onAdd;
 
   /// The tooltip of the settings button.
-  static const String settingsTooltip =
-      'Section settings: how the items show, the label before keywords';
+  static String get settingsTooltip =>
+      tr('Section settings: how the items show, the label before keywords');
 
   /// The label of the ghost button for what a section holds.
   static String addLabel(BodyKindView? body) => switch (body) {
-    BodyKindView.skillGroups => 'Add a group',
-    BodyKindView.languages => 'Add a language',
-    BodyKindView.items => 'Add an item',
-    _ => 'Add an entry',
+    BodyKindView.skillGroups => tr('Add a group'),
+    BodyKindView.languages => tr('Add a language'),
+    BodyKindView.items => tr('Add an item'),
+    _ => tr('Add an entry'),
   };
 
   @override
   Widget build(BuildContext context) {
     final entry = block.kind == PageBlockKind.entry;
-    final noun = entry ? 'entry' : 'section';
     Widget button(
       RgIcons icon,
       String label,
@@ -81,7 +80,7 @@ class BlockToolbar extends StatelessWidget {
       children: [
         button(
           RgIcons.chevronUp,
-          'Move up',
+          tr('Move up'),
           onMoveUp,
           shortcut: const RgKeyCombo.special(
             RgSpecialKey.arrowUp,
@@ -90,29 +89,33 @@ class BlockToolbar extends StatelessWidget {
         ),
         button(
           RgIcons.chevronDown,
-          'Move down',
+          tr('Move down'),
           onMoveDown,
           shortcut: const RgKeyCombo.special(
             RgSpecialKey.arrowDown,
             option: true,
           ),
         ),
-        button(RgIcons.eyeOff, 'Hide in "$versionName" only', onHide),
+        button(
+          RgIcons.eyeOff,
+          tr('Hide in "{version}" only', {'version': versionName}),
+          onHide,
+        ),
         button(
           RgIcons.sliders,
-          'Section settings',
+          tr('Section settings'),
           onSettings,
           tooltip: settingsTooltip,
         ),
         button(
           RgIcons.copy,
-          'Duplicate this $noun',
+          entry ? tr('Duplicate this entry') : tr('Duplicate this section'),
           entry ? onDuplicate : null,
           shortcut: const RgKeyCombo('D', command: true),
         ),
         button(
           RgIcons.trash,
-          'Delete this $noun',
+          entry ? tr('Delete this entry') : tr('Delete this section'),
           onDelete,
           shortcut: const RgKeyCombo.special(
             RgSpecialKey.backspace,

@@ -1,5 +1,6 @@
 //! What an intent, an undo or a restore did, for the bridge to forward to the interface.
 
+use rg_i18n::tr;
 use rg_model::NodeId;
 
 /// The outcome of one action on a session.
@@ -38,22 +39,26 @@ impl Change {
     pub fn undo_tooltip(&self) -> Option<String> {
         self.undo_label
             .as_deref()
-            .map(|label| tooltip("Undo", label))
+            .map(|label| tooltip(&tr("Undo {action}"), label))
     }
 
     /// The tooltip of the redo button: "Redo move section".
     pub fn redo_tooltip(&self) -> Option<String> {
         self.redo_label
             .as_deref()
-            .map(|label| tooltip("Redo", label))
+            .map(|label| tooltip(&tr("Redo {action}"), label))
     }
 }
 
-/// "Undo" and a label with its first letter in lower case: "Undo move section", "Undo typing".
-pub(crate) fn tooltip(verb: &str, label: &str) -> String {
+/// `template` ("Undo {action}") with the label: in English with its first letter in lower case,
+/// "Undo move section"; other languages keep the label as it is.
+pub(crate) fn tooltip(template: &str, label: &str) -> String {
     let mut chars = label.chars();
-    match chars.next() {
-        Some(first) => format!("{verb} {}{}", first.to_lowercase(), chars.as_str()),
-        None => verb.to_owned(),
-    }
+    let action = match chars.next() {
+        Some(first) if rg_i18n::language() == "en" => {
+            format!("{}{}", first.to_lowercase(), chars.as_str())
+        }
+        _ => label.to_owned(),
+    };
+    template.replace("{action}", &action).trim().to_owned()
 }

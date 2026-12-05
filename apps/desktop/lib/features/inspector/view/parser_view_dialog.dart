@@ -58,7 +58,7 @@ class _ParserViewDialogState extends ConsumerState<ParserViewDialog> {
 
   Future<void> _copy() async {
     await ref.read(clipboardProvider).writeText(widget.text);
-    widget.toaster?.show(const RgToastData(message: 'Copied'));
+    widget.toaster?.show(RgToastData(message: tr('Copied')));
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -66,10 +66,11 @@ class _ParserViewDialogState extends ConsumerState<ParserViewDialog> {
   Widget build(BuildContext context) {
     return RgDialog(
       width: ParserViewDialog.width,
-      title: 'What a parser receives',
-      description:
-          'The PDF as plain text in reading order. You can paste it into an '
-          'application form or an AI assistant.',
+      title: tr('What a parser receives'),
+      description: tr(
+        'The PDF as plain text in reading order. You can paste it into an '
+        'application form or an AI assistant.',
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,18 +88,22 @@ class _ParserViewDialogState extends ConsumerState<ParserViewDialog> {
               const RgIcon(RgIcons.command),
               Expanded(
                 child: Text(
-                  'Single column, selectable text, ${widget.words} words',
+                  trn(
+                    widget.words,
+                    'Single column, selectable text, {count} word',
+                    'Single column, selectable text, {count} words',
+                  ),
                   style: RgTextStyles.hint.copyWith(
                     color: RgColors.textTertiary,
                   ),
                 ),
               ),
               RgButton(
-                label: 'Close',
+                label: tr('Close'),
                 onPressed: () => Navigator.of(context).pop(),
               ),
               RgButton(
-                label: 'Copy the text',
+                label: tr('Copy the text'),
                 icon: RgIcons.clipboard,
                 kind: RgButtonKind.primary,
                 onPressed: _copy,

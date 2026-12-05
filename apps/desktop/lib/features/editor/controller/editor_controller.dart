@@ -1,3 +1,5 @@
+import 'package:rg_ui/rg_ui.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,7 +222,7 @@ class EditorController extends AsyncNotifier<EditorState> {
     await _exclusive(() async {
       final current = _current;
       if (current == null) {
-        outcome = const ExportBlocked('There is no resume to export.');
+        outcome = ExportBlocked(tr('There is no resume to export.'));
         return;
       }
       try {

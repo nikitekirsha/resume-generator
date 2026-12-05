@@ -2,6 +2,7 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../interaction/rg_focus_ring.dart';
 import '../interaction/rg_roving_group.dart';
 import '../interaction/rg_pressable.dart';
@@ -24,7 +25,7 @@ class RgSwatchPicker<T> extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.onCustom,
-    this.customLabel = 'Custom',
+    this.customLabel,
     this.customSelected = false,
     this.semanticLabel,
     super.key,
@@ -59,7 +60,7 @@ class RgSwatchPicker<T> extends StatelessWidget {
   final VoidCallback? onCustom;
 
   /// The name of the custom swatch.
-  final String customLabel;
+  final String? customLabel;
 
   /// Whether a color picked with the custom swatch is the choice: the swatch keeps its dashed
   /// outline and gets the selection ring, since the color is shown where it is picked.
@@ -99,10 +100,10 @@ class RgSwatchPicker<T> extends StatelessWidget {
                 ),
               if (onCustom != null)
                 RgTooltip(
-                  message: customLabel,
+                  message: customLabel ?? tr('Custom'),
                   child: RgPressable(
                     onPressed: onChanged == null ? null : onCustom,
-                    semanticLabel: customLabel,
+                    semanticLabel: customLabel ?? tr('Custom'),
                     mouseCursor: SystemMouseCursors.click,
                     builder: (context, interaction) => _Swatch(
                       fill: null,

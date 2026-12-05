@@ -1,6 +1,7 @@
 //! Intents of the inspector: showing what a keyword needs and customizing the theme.
 
 use rg_check::match_job;
+use rg_i18n::tr;
 use rg_model::{CoalesceKey, NodeId, Op, ParentRef, ThemeRef, VersionPatch};
 use rg_theme::ThemeCustomization;
 
@@ -33,7 +34,7 @@ pub(crate) fn show_keyword(cx: &Context<'_>, keyword: &str) -> Result<Prepared> 
     let prepared = set_included(cx, node, true)?;
     Ok(match prepared.edit {
         Some(mut edit) => {
-            "Include keyword".clone_into(&mut edit.label);
+            edit.label = tr("Include keyword").into_owned();
             Prepared::of(edit)
         }
         None => prepared,
@@ -85,7 +86,7 @@ pub(crate) fn customize_theme(
         },
     };
     Ok(Prepared::of(
-        Edit::new("Customize theme", vec![op])
+        Edit::new(tr("Customize theme"), vec![op])
             .coalescing(CoalesceKey::new(format!("customize:{}", cx.version))),
     ))
 }

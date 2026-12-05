@@ -51,19 +51,21 @@ abstract final class LibraryFlows {
         }
       case LibraryItemKind.damaged:
         RgToaster.maybeOf(context)?.show(
-          const RgToastData(
-            message:
-                "This resume can't be opened. Its file is damaged, so the editor can't "
-                'show it.',
+          RgToastData(
+            message: tr(
+              "This resume can't be opened. Its file is damaged, so the editor can't "
+              'show it.',
+            ),
             kind: RgToastKind.error,
           ),
         );
       case LibraryItemKind.damagedImport:
         RgToaster.maybeOf(context)?.show(
           RgToastData(
-            message:
-                "This import can't be reviewed: ${entry.problem ?? 'its files are damaged'}. "
-                'Discard it from its menu.',
+            message: tr(
+              "This import can't be reviewed: {problem}. Discard it from its menu.",
+              {'problem': entry.problem ?? tr('its files are damaged')},
+            ),
             kind: RgToastKind.error,
           ),
         );
@@ -94,8 +96,8 @@ abstract final class LibraryFlows {
     if (kindOf(entry) != LibraryItemKind.resume || id == null) return;
     final name = await showNameDialog(
       context,
-      title: 'Rename resume',
-      label: 'Resume name',
+      title: tr('Rename resume'),
+      label: tr('Resume name'),
       name: entry.name,
     );
     if (name == null || !context.mounted) return;
@@ -130,16 +132,22 @@ abstract final class LibraryFlows {
     final id = entry.id;
     if (id == null || kindOf(entry) == LibraryItemKind.pendingImport) return;
     final versions = entry.versions.length;
-    final what = versions == 0
-        ? 'The resume is'
-        : 'The resume and its ${versions == 1 ? '1 version' : '$versions versions'} '
-              '${versions == 1 ? 'is' : 'are'}';
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Delete "${entry.name}"?',
-      message:
-          '$what moved to the Trash and can be put back from the Trash for 30 days.',
-      confirmLabel: 'Move to Trash',
+      title: tr('Delete "{name}"?', {'name': entry.name}),
+      message: versions == 0
+          ? tr(
+              'The resume is moved to the Trash and can be put back from the '
+              'Trash for 30 days.',
+            )
+          : trn(
+              versions,
+              'The resume and its {count} version is moved to the Trash and can '
+                  'be put back from the Trash for 30 days.',
+              'The resume and its {count} versions are moved to the Trash and '
+                  'can be put back from the Trash for 30 days.',
+            ),
+      confirmLabel: tr('Move to Trash'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed || !context.mounted) return;
@@ -159,9 +167,11 @@ abstract final class LibraryFlows {
     if (id == null || !entry.pendingImport) return;
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Discard "${entry.name}"?',
-      message: 'The import is thrown away. The original file is not touched.',
-      confirmLabel: 'Discard',
+      title: tr('Discard "{name}"?', {'name': entry.name}),
+      message: tr(
+        'The import is thrown away. The original file is not touched.',
+      ),
+      confirmLabel: tr('Discard'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed || !context.mounted) return;
@@ -186,7 +196,7 @@ abstract final class LibraryFlows {
       final file = await library.exportPdf(id, ref.read(pdfFolderProvider));
       toaster?.show(
         RgToastData(
-          message: 'Downloaded: ${file.fileName}',
+          message: tr('Downloaded: {file}', {'file': file.fileName}),
           actionLabel: revealLabel,
           onAction: () => reveal(file.path),
         ),
@@ -211,7 +221,7 @@ abstract final class LibraryFlows {
       final file = await library.exportJson(id, _exportsFolder(ref));
       toaster?.show(
         RgToastData(
-          message: 'Downloaded: ${file.fileName}',
+          message: tr('Downloaded: {file}', {'file': file.fileName}),
           actionLabel: revealLabel,
           onAction: () => reveal(file.path),
         ),

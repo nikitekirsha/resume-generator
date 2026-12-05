@@ -5,7 +5,9 @@ use rg_model::{LinkKind, NodeId};
 
 use crate::address::{PhoneState, is_valid_email, is_valid_url, phone_state};
 use crate::check::Findings;
-use crate::finding::{Finding, Rule, Target, count_of};
+use rg_i18n::{tr, trf, trn};
+
+use crate::finding::{Finding, Rule, Target};
 
 pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
     let mut has_email = false;
@@ -27,8 +29,11 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
                     out.errors.push(
                         Finding::new(
                             Rule::InvalidEmail,
-                            "Fix the email address",
-                            format!("\"{address}\" is not an email address."),
+                            tr("Fix the email address"),
+                            trf(
+                                "\"{address}\" is not an email address.",
+                                &[("address", address)],
+                            ),
                         )
                         .with_targets(vec![node]),
                     );
@@ -44,8 +49,8 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
                     PhoneState::Invalid => out.errors.push(
                         Finding::new(
                             Rule::InvalidPhone,
-                            "Fix the phone number",
-                            format!("\"{number}\" is not a phone number."),
+                            tr("Fix the phone number"),
+                            trf("\"{number}\" is not a phone number.", &[("number", number)]),
                         )
                         .with_targets(vec![node]),
                     ),
@@ -90,8 +95,8 @@ fn contact_hints(
         out.hints.push(
             Finding::new(
                 Rule::NoEmail,
-                "No email in the contacts",
-                "Screening tools file contacts from it.",
+                tr("No email in the contacts"),
+                tr("Screening tools file contacts from it."),
             )
             .with_targets(vec![Target::Node(NodeId::contacts())]),
         );
@@ -100,8 +105,8 @@ fn contact_hints(
         out.hints.push(
             Finding::new(
                 Rule::PhoneWithoutCountryCode,
-                "The phone number has no country code",
-                "Start it with + and the country, as in +49. Forms abroad reject the rest.",
+                tr("The phone number has no country code"),
+                tr("Start it with + and the country, as in +49. Forms abroad reject the rest."),
             )
             .with_targets(phones_without_code),
         );
@@ -110,8 +115,8 @@ fn contact_hints(
         out.hints.push(
             Finding::new(
                 Rule::NoLinkedIn,
-                "No LinkedIn link",
-                "Recruiters look for a profile. Add one if you have it.",
+                tr("No LinkedIn link"),
+                tr("Recruiters look for a profile. Add one if you have it."),
             )
             .with_targets(vec![Target::Node(NodeId::contacts())]),
         );
@@ -121,18 +126,21 @@ fn contact_hints(
 fn contacts_found(emails: usize, phones: usize, links: usize) -> Option<Finding> {
     let mut found = Vec::new();
     if emails > 0 {
-        found.push("email".to_owned());
+        found.push(tr("email").into_owned());
     }
     if phones > 0 {
-        found.push("phone".to_owned());
+        found.push(tr("phone").into_owned());
     }
     if links > 0 {
-        found.push(count_of(links, "link", "links"));
+        found.push(trn(links as u64, "{count} link", "{count} links", &[]));
     }
     (!found.is_empty()).then(|| {
         Finding::new(
             Rule::ContactsFound,
-            format!("Contacts found: {}", found.join(", ")),
+            trf(
+                "Contacts found: {contacts}",
+                &[("contacts", &found.join(", "))],
+            ),
             "",
         )
     })
@@ -141,11 +149,11 @@ fn contacts_found(emails: usize, phones: usize, links: usize) -> Option<Finding>
 fn invalid_link(url: &str, target: Target) -> Finding {
     Finding::new(
         Rule::InvalidLink,
-        "Fix a link",
+        tr("Fix a link"),
         if url.trim().is_empty() {
-            "A link has no address.".to_owned()
+            tr("A link has no address.").into_owned()
         } else {
-            format!("\"{url}\" is not a web address.")
+            trf("\"{url}\" is not a web address.", &[("url", &url)])
         },
     )
     .with_targets(vec![target])

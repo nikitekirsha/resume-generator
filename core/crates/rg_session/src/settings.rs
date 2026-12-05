@@ -228,6 +228,9 @@ pub struct Settings {
     pub onboarding_completed: bool,
     /// Whether the interface tour has been shown in the editor.
     pub interface_tour_shown: bool,
+    /// The language of the interface, one of [`rg_i18n::LANGUAGES`]; `None` means the system's
+    /// when the interface has it, else English.
+    pub interface_language: Option<String>,
 }
 
 impl Default for Settings {
@@ -244,6 +247,7 @@ impl Default for Settings {
             keyboard: KeyboardSettings::default(),
             onboarding_completed: false,
             interface_tour_shown: false,
+            interface_language: None,
         }
     }
 }
@@ -348,6 +352,9 @@ impl Settings {
             .map(str::trim)
             .filter(|r| r.len() == 2 && r.bytes().all(|b| b.is_ascii_alphabetic()))
             .map(str::to_ascii_uppercase);
+        settings.interface_language = settings
+            .interface_language
+            .filter(|code| rg_i18n::LANGUAGES.contains(&code.as_str()));
         if settings.export.file_name_template.trim().is_empty() {
             DEFAULT_FILE_NAME_TEMPLATE.clone_into(&mut settings.export.file_name_template);
         }
@@ -541,6 +548,7 @@ mod tests {
             .insert("file.new".to_owned(), "cmd+shift+n".to_owned());
         settings.onboarding_completed = true;
         settings.interface_tour_shown = true;
+        settings.interface_language = Some("pt-BR".to_owned());
 
         settings.save(&path).unwrap();
         let loaded = Settings::load(&path, &clock()).unwrap();

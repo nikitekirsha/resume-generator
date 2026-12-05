@@ -76,12 +76,12 @@ class _NameDialogState extends State<NameDialog> {
       title: widget.title,
       actions: [
         RgButton(
-          label: 'Cancel',
+          label: tr('Cancel'),
           kind: RgButtonKind.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         RgButton(
-          label: 'Save',
+          label: tr('Save'),
           kind: RgButtonKind.primary,
           onPressed: _canSave ? _save : null,
         ),

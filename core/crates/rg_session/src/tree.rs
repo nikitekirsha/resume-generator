@@ -1,5 +1,8 @@
 //! Reading the shape of a document: where a node sits, what holds it, what hides with it.
 
+use std::borrow::Cow;
+
+use rg_i18n::tr;
 use rg_model::{NodeId, NodeKind, ParentRef, Resume, SectionBody};
 
 /// Where a node sits in its list.
@@ -144,11 +147,22 @@ pub(crate) fn includable_nodes(resume: &Resume) -> Vec<NodeId> {
     nodes
 }
 
-/// The word for a node kind in labels such as "Move section".
-pub(crate) fn noun(kind: NodeKind) -> &'static str {
+/// The word for a node kind in labels such as "Move section", in the interface language.
+pub(crate) fn noun(kind: NodeKind) -> Cow<'static, str> {
     match kind {
-        NodeKind::LanguageItem => "language",
-        other => other.name(),
+        NodeKind::Resume => tr("resume"),
+        NodeKind::Header => tr("header"),
+        NodeKind::ContactList => tr("contact block"),
+        NodeKind::Contact => tr("contact"),
+        NodeKind::Section => tr("section"),
+        NodeKind::Entry => tr("entry"),
+        NodeKind::Bullet => tr("bullet"),
+        NodeKind::Keyword => tr("keyword"),
+        NodeKind::SkillGroup => tr("skill group"),
+        NodeKind::Skill => tr("skill"),
+        NodeKind::LanguageItem => tr("language"),
+        NodeKind::Item => tr("item"),
+        NodeKind::Version => tr("version"),
     }
 }
 

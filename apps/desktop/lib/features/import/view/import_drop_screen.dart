@@ -64,7 +64,7 @@ class DropZoneContent extends StatelessWidget {
 }
 
 /// The text of the two drop screens that names what can be dropped.
-const String dropHint = 'PDF, DOCX or plain text';
+String get dropHint => tr('PDF, DOCX or plain text');
 
 /// "Drop your resume here" with "Choose file..." and "Paste text".
 class ImportDropScreen extends ConsumerWidget {
@@ -76,17 +76,17 @@ class ImportDropScreen extends ConsumerWidget {
     final flow = ref.read(importFlowProvider.notifier);
     return RgDropZone(
       child: DropZoneContent(
-        title: 'Drop your resume here',
+        title: tr('Drop your resume here'),
         hint: dropHint,
         actions: [
           RgButton(
-            label: 'Choose file...',
+            label: tr('Choose file...'),
             icon: RgIcons.folder,
             kind: RgButtonKind.primary,
             onPressed: flow.chooseFile,
           ),
           RgButton(
-            label: 'Paste text',
+            label: tr('Paste text'),
             icon: RgIcons.clipboard,
             onPressed: flow.showPaste,
           ),

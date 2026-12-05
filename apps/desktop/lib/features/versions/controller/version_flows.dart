@@ -44,8 +44,8 @@ abstract final class VersionFlows {
     final toaster = RgToaster.maybeOf(context);
     final renamed = await showNameDialog(
       context,
-      title: 'Version settings',
-      label: 'Version name',
+      title: tr('Version settings'),
+      label: tr('Version name'),
       name: name,
     );
     if (renamed == null || !context.mounted) return;
@@ -107,9 +107,11 @@ abstract final class VersionFlows {
     }
     final confirmed = await showRgConfirmDialog(
       context,
-      title: 'Delete "$name"?',
-      message: 'The version goes away; the texts and the other versions stay. You can undo this with ⌘Z.',
-      confirmLabel: 'Delete',
+      title: tr('Delete "{name}"?', {'name': name}),
+      message: tr(
+        'The version goes away; the texts and the other versions stay. You can undo this with ⌘Z.',
+      ),
+      confirmLabel: tr('Delete'),
       kind: RgConfirmKind.danger,
     );
     if (!confirmed || !context.mounted) return;

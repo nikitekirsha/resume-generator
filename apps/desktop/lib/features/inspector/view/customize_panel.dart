@@ -12,11 +12,11 @@ import 'inspector_group.dart';
 Future<void> saveThemeAs(WidgetRef ref, BuildContext context) async {
   final toaster = RgToaster.maybeOf(context);
   final editor = ref.read(editorControllerProvider);
-  final name = editor.value?.views.customization.themeName ?? 'Theme';
+  final name = editor.value?.views.customization.themeName ?? tr('Theme');
   final path = await ref.read(themeFilesProvider).chooseSavePath(name);
   if (path == null) return;
   await ref.read(editorControllerProvider.notifier).saveTheme(path, name);
-  toaster?.show(const RgToastData(message: 'Theme saved'));
+  toaster?.show(RgToastData(message: tr('Theme saved')));
 }
 
 /// Reads a theme file chosen in the open panel and makes it the version's theme; a file that is
@@ -59,38 +59,41 @@ class CustomizePanel extends ConsumerWidget {
           spacing: RgSpacing.x2,
           children: [
             RgTooltip(
-              message: 'Back to the design',
+              message: tr('Back to the design'),
               child: RgIconButton(
                 icon: RgIcons.back,
-                label: 'Back to the design',
+                label: tr('Back to the design'),
                 onPressed: onBack,
               ),
             ),
             Expanded(
               child: Text(
-                '${values.themeName} · customizing',
+                tr('{name} · customizing', {'name': values.themeName}),
                 style: RgTextStyles.bodyStrong.copyWith(
                   color: RgColors.textPrimary,
                 ),
               ),
             ),
             RgButton(
-              label: 'Save as...',
+              label: tr('Save as...'),
               onPressed: () => saveThemeAs(ref, context),
             ),
           ],
         ),
         InspectorGroup(
-          label: 'SECTION HEADINGS',
+          label: tr('SECTION HEADINGS'),
           children: [
             RgSegmentedControl<HeadingChoiceView?>(
-              semanticLabel: 'Section headings',
+              semanticLabel: tr('Section headings'),
               value: values.heading,
-              segments: const [
-                RgSegment(value: HeadingChoiceView.rule, label: 'Rule'),
-                RgSegment(value: HeadingChoiceView.caps, label: 'Caps'),
-                RgSegment(value: HeadingChoiceView.standard, label: 'Standard'),
-                RgSegment(value: HeadingChoiceView.chip, label: 'Chip'),
+              segments: [
+                RgSegment(value: HeadingChoiceView.rule, label: tr('Rule')),
+                RgSegment(value: HeadingChoiceView.caps, label: tr('Caps')),
+                RgSegment(
+                  value: HeadingChoiceView.standard,
+                  label: tr('Standard'),
+                ),
+                RgSegment(value: HeadingChoiceView.chip, label: tr('Chip')),
               ],
               onChanged: (heading) =>
                   change(CustomizationPatchView(heading: heading)),
@@ -98,14 +101,14 @@ class CustomizePanel extends ConsumerWidget {
           ],
         ),
         InspectorGroup(
-          label: 'BULLETS',
+          label: tr('BULLETS'),
           children: [
             RgSelect<BulletView>(
-              label: 'Bullet',
+              label: tr('Bullet'),
               value: values.bullet,
-              options: const [
-                RgSelectOption(value: BulletView.dot, label: '• Dot'),
-                RgSelectOption(value: BulletView.dash, label: '– Dash'),
+              options: [
+                RgSelectOption(value: BulletView.dot, label: tr('• Dot')),
+                RgSelectOption(value: BulletView.dash, label: tr('– Dash')),
               ],
               onChanged: (bullet) =>
                   change(CustomizationPatchView(bullet: bullet)),
@@ -113,21 +116,22 @@ class CustomizePanel extends ConsumerWidget {
           ],
         ),
         InspectorGroup(
-          label: 'SPACING',
+          label: tr('SPACING'),
           spacing: 14,
           children: [
             RgSlider(
-              label: 'Section gap',
+              label: tr('Section gap'),
               value: values.sectionGap,
               min: values.sectionGapMin,
               max: values.sectionGapMax,
               step: 1,
-              valueFormatter: (value) => '${value.round()} pt',
+              valueFormatter: (value) =>
+                  tr('{value} pt', {'value': value.round()}),
               onChanged: (gap) =>
                   change(CustomizationPatchView(sectionGap: gap)),
             ),
             RgSlider(
-              label: 'Line height',
+              label: tr('Line height'),
               value: values.lineHeight,
               min: values.lineHeightMin,
               max: values.lineHeightMax,
@@ -141,7 +145,7 @@ class CustomizePanel extends ConsumerWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: RgButton(
-            label: 'Import theme...',
+            label: tr('Import theme...'),
             icon: RgIcons.upload,
             kind: RgButtonKind.ghost,
             onPressed: () => importTheme(ref, context),

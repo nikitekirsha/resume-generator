@@ -51,9 +51,9 @@ class EmptyVersionState extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
-            const Text(
-              'This version has no sections yet',
-              style: TextStyle(
+            Text(
+              tr('This version has no sections yet'),
+              style: const TextStyle(
                 package: 'rg_ui',
                 fontFamily: 'Inter',
                 fontSize: 18,
@@ -61,9 +61,11 @@ class EmptyVersionState extends ConsumerWidget {
                 color: _title,
               ),
             ),
-            const Text(
-              "Add a section from the outline, or tick some in What's included.",
-              style: TextStyle(
+            Text(
+              tr(
+                "Add a section from the outline, or tick some in What's included.",
+              ),
+              style: const TextStyle(
                 package: 'rg_ui',
                 fontFamily: 'Inter',
                 fontSize: 14,
@@ -78,14 +80,14 @@ class EmptyVersionState extends ConsumerWidget {
                 children: [
                   AddSectionAnchor(
                     builder: (context, open) => RgButton(
-                      label: 'Add a section',
+                      label: tr('Add a section'),
                       icon: RgIcons.plus,
                       kind: RgButtonKind.primary,
                       onPressed: open,
                     ),
                   ),
                   RgButton(
-                    label: 'Include sections...',
+                    label: tr('Include sections...'),
                     onPressed: () => ref
                         .read(editorUiProvider.notifier)
                         .showTab(InspectorTab.content),

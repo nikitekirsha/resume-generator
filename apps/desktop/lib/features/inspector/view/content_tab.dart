@@ -68,17 +68,19 @@ class _ContentTabState extends ConsumerState<ContentTab> {
       spacing: 18,
       children: [
         InspectorGroup(
-          label: 'TARGET A JOB',
+          label: tr('TARGET A JOB'),
           children: [
             RgTextArea(
               controller: _job,
-              placeholder: 'Paste a job post or its link. Keywords are matched on this Mac.',
+              placeholder: tr(
+                'Paste a job post or its link. Keywords are matched on this Mac.',
+              ),
               onChanged: _typed,
             ),
             Align(
               alignment: Alignment.centerLeft,
               child: RgButton(
-                label: 'Match keywords',
+                label: tr('Match keywords'),
                 icon: RgIcons.target,
                 onPressed: () =>
                     ref.read(editorUiProvider.notifier).matchKeywords(),
@@ -87,7 +89,7 @@ class _ContentTabState extends ConsumerState<ContentTab> {
             if (showMatch)
               keywords == null
                   ? Text(
-                      'Paste a job post to see its keywords.',
+                      tr('Paste a job post to see its keywords.'),
                       style: RgTextStyles.small.copyWith(
                         color: RgColors.textTertiary,
                       ),
@@ -127,7 +129,10 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
           spacing: 6,
           children: [
             Text(
-              '${match.matched} of ${match.total} keywords are in this version',
+              tr('{matched} of {total} keywords are in this version', {
+                'matched': match.matched,
+                'total': match.total,
+              }),
               style: RgTextStyles.bodyStrong.copyWith(
                 color: RgColors.textPrimary,
               ),
@@ -135,7 +140,7 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
             RgProgressBar(
               value: fraction,
               tone: RgProgressTone.success,
-              semanticLabel: 'Keywords in this version',
+              semanticLabel: tr('Keywords in this version'),
             ),
           ],
         ),
@@ -157,8 +162,15 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
                 const RgIcon(RgIcons.alert, tone: RgIconTone.warning),
                 Expanded(
                   child: Text(
-                    'Your title lacks ${match.titleMissing.map((word) => '"$word"').join(', ')}. '
-                    'It weighs most; each version can have its own title.',
+                    tr(
+                      'Your title lacks {words}. It weighs most; each version can '
+                      'have its own title.',
+                      {
+                        'words': match.titleMissing
+                            .map((word) => '"$word"')
+                            .join(', '),
+                      },
+                    ),
                     style: RgTextStyles.smallParagraph.copyWith(
                       color: RgColors.textPrimary,
                     ),
@@ -169,7 +181,9 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
           ),
         if (match.missing.isNotEmpty) ...[
           RgGroupHeader(
-            label: 'NOT IN THE RESUME · ${match.missing.length}',
+            label: tr('NOT IN THE RESUME · {count}', {
+              'count': match.missing.length,
+            }),
             padding: EdgeInsets.zero,
           ),
           Wrap(
@@ -180,14 +194,16 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
                 RgTag.suggestion(
                   label: keyword,
                   onPressed: null,
-                  dismissLabel: 'Do not count this word',
+                  dismissLabel: tr('Do not count this word'),
                   onDismiss: () => editor.ignoreKeyword(keyword),
                 ),
             ],
           ),
           Text(
-            'Add only what you have really done, to the skills and to the bullets. '
-            'The cross ignores a word that does not matter.',
+            tr(
+              'Add only what you have really done, to the skills and to the bullets. '
+              'The cross ignores a word that does not matter.',
+            ),
             style: RgTextStyles.smallParagraph.copyWith(
               color: RgColors.textTertiary,
             ),
@@ -195,8 +211,9 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
         ],
         if (match.elsewhere.isNotEmpty) ...[
           RgGroupHeader(
-            label:
-                'YOU HAVE IT, BUT NOT IN THIS VERSION · ${match.elsewhere.length}',
+            label: tr('YOU HAVE IT, BUT NOT IN THIS VERSION · {count}', {
+              'count': match.elsewhere.length,
+            }),
             padding: EdgeInsets.zero,
           ),
           for (final hidden in match.elsewhere)
@@ -207,14 +224,17 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
                   child: Text(
                     hidden.place.isEmpty
                         ? hidden.keyword
-                        : '${hidden.keyword} · in "${hidden.place}"',
+                        : tr('{keyword} · in "{place}"', {
+                            'keyword': hidden.keyword,
+                            'place': hidden.place,
+                          }),
                     style: RgTextStyles.body.copyWith(
                       color: RgColors.textPrimary,
                     ),
                   ),
                 ),
                 RgButton(
-                  label: 'Include',
+                  label: tr('Include'),
                   icon: RgIcons.plus,
                   kind: RgButtonKind.ghost,
                   onPressed: () => editor.includeKeyword(hidden.keyword),
@@ -229,7 +249,7 @@ class _KeywordMatchState extends ConsumerState<_KeywordMatch> {
             onToggle: () => setState(() => _matchesOpen = !_matchesOpen),
           ),
         RgButton(
-          label: 'Fit to the job',
+          label: tr('Fit to the job'),
           icon: RgIcons.zap,
           kind: RgButtonKind.primary,
           expand: true,
@@ -259,14 +279,14 @@ class _MatchesRow extends StatelessWidget {
       children: [
         RgPressable(
           onPressed: onToggle,
-          semanticLabel: 'Matches · ${keywords.length}',
+          semanticLabel: tr('Matches · {count}', {'count': keywords.length}),
           mouseCursor: SystemMouseCursors.click,
           builder: (context, interaction) => Row(
             spacing: RgSpacing.x2,
             children: [
               RgIcon(open ? RgIcons.chevronDown : RgIcons.chevronRight),
               Text(
-                'Matches · ${keywords.length}',
+                tr('Matches · {count}', {'count': keywords.length}),
                 style: RgTextStyles.body.copyWith(
                   color: RgColors.textSecondary,
                 ),
@@ -318,8 +338,13 @@ class _IncludedTree extends ConsumerWidget {
       spacing: 2,
       children: [
         RgGroupHeader(
-          label: 'INCLUDED IN "${tree.versionName.toUpperCase()}"',
-          trailing: '${tree.shown} of ${tree.total}',
+          label: tr('INCLUDED IN "{version}"', {
+            'version': tree.versionName.toUpperCase(),
+          }),
+          trailing: tr('{shown} of {total}', {
+            'shown': tree.shown,
+            'total': tree.total,
+          }),
           padding: RgGroupHeader.inspectorPadding,
         ),
         for (final node in tree.nodes)

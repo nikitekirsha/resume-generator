@@ -39,9 +39,9 @@ class LibraryMain extends ConsumerWidget {
   final VoidCallback onClearSearch;
 
   static String _title(LibraryFilterView filter) => switch (filter) {
-    LibraryFilterView.all => 'All resumes',
-    LibraryFilterView.recent => 'Recent',
-    LibraryFilterView.archived => 'Archived',
+    LibraryFilterView.all => tr('All resumes'),
+    LibraryFilterView.recent => tr('Recent'),
+    LibraryFilterView.archived => tr('Archived'),
   };
 
   @override
@@ -100,12 +100,12 @@ class _Header extends ConsumerWidget {
           spacing: RgSpacing.x2,
           children: [
             RgButton(
-              label: 'Import...',
+              label: tr('Import...'),
               icon: RgIcons.upload,
               onPressed: () => ref.read(importFlowProvider.notifier).showDrop(),
             ),
             RgButton(
-              label: 'New resume',
+              label: tr('New resume'),
               icon: RgIcons.plus,
               kind: RgButtonKind.primary,
               onPressed: () => LibraryFlows.newResume(context, ref),
@@ -152,7 +152,7 @@ class StartStrip extends ConsumerWidget {
       spacing: 10,
       children: [
         Text(
-          'START FROM',
+          tr('START FROM'),
           style: RgTextStyles.groupLabel.copyWith(color: RgColors.textTertiary),
         ),
         Row(
@@ -160,18 +160,19 @@ class StartStrip extends ConsumerWidget {
           children: [
             tile(
               icon: RgIcons.upload,
-              title: 'Import a file',
-              hint: 'PDF, DOCX, plain text or pasted text',
-              tooltip: 'Import a file: or drop one anywhere in this window',
+              title: tr('Import a file'),
+              hint: tr('PDF, DOCX, plain text or pasted text'),
+              tooltip: tr('Import a file: or drop one anywhere in this window'),
               key: '1',
               onPressed: flow.showDrop,
             ),
             tile(
               icon: RgIcons.terminal,
-              title: 'Ask an agent',
-              hint: 'Claude Code, Cursor and others',
-              tooltip:
-                  'Connect Claude Code, Cursor or another tool to draft one',
+              title: tr('Ask an agent'),
+              hint: tr('Claude Code, Cursor and others'),
+              tooltip: tr(
+                'Connect Claude Code, Cursor or another tool to draft one',
+              ),
               key: '2',
               onPressed: () => ref
                   .read(settingsPanelProvider.notifier)
@@ -179,9 +180,9 @@ class StartStrip extends ConsumerWidget {
             ),
             tile(
               icon: RgIcons.plus,
-              title: 'Blank resume',
-              hint: 'Start from an empty page',
-              tooltip: 'Start from an empty page',
+              title: tr('Blank resume'),
+              hint: tr('Start from an empty page'),
+              tooltip: tr('Start from an empty page'),
               key: '3',
               onPressed: () => LibraryFlows.newResume(context, ref),
             ),
@@ -211,7 +212,7 @@ class _Grid extends ConsumerWidget {
       spacing: RgSpacing.x3,
       children: [
         Text(
-          'YOUR RESUMES',
+          tr('YOUR RESUMES'),
           style: RgTextStyles.groupLabel.copyWith(color: RgColors.textTertiary),
         ),
         LayoutBuilder(
@@ -249,18 +250,22 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     final (title, message) = switch (filter) {
       LibraryFilterView.all => (
-        'No resumes yet',
-        'Import the one you have, paste its text, or start from a blank page. '
-            'You can drop a file on this window at any time.',
+        tr('No resumes yet'),
+        tr(
+          'Import the one you have, paste its text, or start from a blank page. '
+          'You can drop a file on this window at any time.',
+        ),
       ),
       LibraryFilterView.recent => (
-        'Nothing opened lately',
-        'Resumes you opened in the last 14 days are listed here.',
+        tr('Nothing opened lately'),
+        tr('Resumes you opened in the last 14 days are listed here.'),
       ),
       LibraryFilterView.archived => (
-        'Nothing archived',
-        'Archive a resume from its menu to keep it out of the way. It stays '
-            'here until you bring it back.',
+        tr('Nothing archived'),
+        tr(
+          'Archive a resume from its menu to keep it out of the way. It stays '
+          'here until you bring it back.',
+        ),
       ),
     };
     return Padding(
@@ -284,9 +289,11 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.only(top: _top),
       child: RgEmptyState(
         icon: RgIcons.search,
-        title: 'Nothing matches "${query.trim()}"',
-        message: 'Search looks at resume names, version names, job titles and employers.',
-        actions: [RgButton(label: 'Clear search', onPressed: onClear)],
+        title: tr('Nothing matches "{query}"', {'query': query.trim()}),
+        message: tr(
+          'Search looks at resume names, version names, job titles and employers.',
+        ),
+        actions: [RgButton(label: tr('Clear search'), onPressed: onClear)],
       ),
     );
   }

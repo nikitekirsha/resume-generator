@@ -22,15 +22,21 @@ class ImportReadingScreen extends ConsumerWidget {
     switch (step) {
       case ImportStepView.readText:
         final pages = stage.pages;
-        if (!done) return 'Reading the text';
-        if (pages == null) return 'Read the text';
-        return 'Read the text layer: $pages ${pages == 1 ? 'page' : 'pages'}';
+        if (!done) return tr('Reading the text');
+        if (pages == null) return tr('Read the text');
+        return trn(
+          pages,
+          'Read the text layer: {count} page',
+          'Read the text layer: {count} pages',
+        );
       case ImportStepView.findSectionsAndDates:
-        return done ? 'Found sections and dates' : 'Finding sections and dates';
+        return done
+            ? tr('Found sections and dates')
+            : tr('Finding sections and dates');
       case ImportStepView.checkContacts:
         return done
-            ? 'Checked contacts and links'
-            : 'Checking contacts and links';
+            ? tr('Checked contacts and links')
+            : tr('Checking contacts and links');
     }
   }
 
@@ -52,7 +58,7 @@ class ImportReadingScreen extends ConsumerWidget {
             width: barWidth,
             child: RgProgressBar(
               value: stage.fraction,
-              semanticLabel: 'Reading ${stage.source}',
+              semanticLabel: tr('Reading {source}', {'source': stage.source}),
             ),
           ),
           Padding(
@@ -70,7 +76,7 @@ class ImportReadingScreen extends ConsumerWidget {
             ),
           ),
           RgButton(
-            label: 'Cancel',
+            label: tr('Cancel'),
             kind: RgButtonKind.ghost,
             onPressed: ref.read(importFlowProvider.notifier).cancel,
           ),

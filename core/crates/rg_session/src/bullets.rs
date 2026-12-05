@@ -1,5 +1,6 @@
 //! Intents on bullets: the keys of the page editor (Return, paste, move) as undo steps.
 
+use rg_i18n::tr;
 use rg_model::{FieldKind, FieldRef, NodeId, NodeKind, Op, ParentRef, Resume, SectionBody};
 
 use crate::edit::{Context, Edit, Prepared, insert, set_text};
@@ -81,7 +82,7 @@ pub(crate) fn split(
     let (entry, index) = locate(cx, bullet)?;
     let mut built = text_ops(cx, bullet, before, target);
     built.append(insert_ops(cx, entry, index + 1, vec![after])?);
-    Ok(built.step("New bullet"))
+    Ok(built.step(&tr("New bullet")))
 }
 
 pub(crate) fn paste(
@@ -107,14 +108,14 @@ pub(crate) fn paste(
     }
     let mut built = text_ops(cx, bullet, first, target);
     let label = if texts.is_empty() {
-        "Paste"
+        tr("Paste")
     } else {
-        "Paste lines"
+        tr("Paste lines")
     };
     if !texts.is_empty() {
         built.append(insert_ops(cx, entry, index + 1, texts)?);
     }
-    Ok(built.step(label))
+    Ok(built.step(&label))
 }
 
 /// The ops and created ids of a step under construction.

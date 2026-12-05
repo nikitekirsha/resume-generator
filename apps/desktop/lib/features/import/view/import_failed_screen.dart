@@ -16,15 +16,19 @@ class ImportFailedScreen extends ConsumerWidget {
 
   static (String, String) _words(BridgeError error) => switch (error.kind) {
     BridgeErrorKind.importNoTextLayer => (
-      'This PDF has no text to read',
-      'This PDF has no text to read: every page is a picture. Export the '
-          'original as a PDF with selectable text, or paste the text.',
+      tr('This PDF has no text to read'),
+      tr(
+        'This PDF has no text to read: every page is a picture. Export the '
+        'original as a PDF with selectable text, or paste the text.',
+      ),
     ),
     BridgeErrorKind.importEmpty => (
-      'There is no text to read',
-      'Nothing in it looks like a resume. Choose another file, or paste the text.',
+      tr('There is no text to read'),
+      tr(
+        'Nothing in it looks like a resume. Choose another file, or paste the text.',
+      ),
     ),
-    _ => ("This file can't be read", _sentence(error.message)),
+    _ => (tr("This file can't be read"), _sentence(error.message)),
   };
 
   static String _sentence(String text) =>
@@ -43,12 +47,12 @@ class ImportFailedScreen extends ConsumerWidget {
         message: message,
         actions: [
           RgButton(
-            label: 'Choose another file...',
+            label: tr('Choose another file...'),
             icon: RgIcons.folder,
             onPressed: flow.chooseFile,
           ),
           RgButton(
-            label: 'Paste the text instead',
+            label: tr('Paste the text instead'),
             icon: RgIcons.clipboard,
             kind: RgButtonKind.primary,
             onPressed: flow.showPaste,

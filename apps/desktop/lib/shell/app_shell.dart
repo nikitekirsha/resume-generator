@@ -6,6 +6,7 @@ import 'package:resume_generator/features/import/view/import_window.dart';
 import 'package:resume_generator/features/library/view/library_window.dart';
 import 'package:resume_generator/features/onboarding/view/onboarding_window.dart';
 import 'package:resume_generator/features/update/controller/update_host.dart';
+import 'package:resume_generator/features/settings/controller/interface_language.dart';
 import 'package:resume_generator/features/settings/controller/settings_controller.dart';
 import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/settings/controller/storage_controller.dart';
@@ -24,8 +25,8 @@ import 'window_chrome.dart';
 /// import or the onboarding) with the settings panel and toasts above it. A file dropped on the
 /// library or the import starts an import.
 ///
-/// Nothing is shown until the settings are loaded: they decide the first screen and the folder
-/// of the library.
+/// Nothing is shown until the settings and the texts of the interface language are loaded: the
+/// settings decide the first screen and the folder of the library.
 class AppShell extends ConsumerWidget {
   /// Creates the shell; [chrome] says who draws the title bar.
   const AppShell({
@@ -42,9 +43,15 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final loading = ref.watch(
-      settingsProvider.select((settings) => settings.isLoading),
-    );
+    ref.listen(interfaceLanguageProvider, (previous, next) {
+      final before = previous?.value;
+      if (before != null && next.value != null && before != next.value) {
+        rebuildForLanguage();
+      }
+    });
+    final loading =
+        ref.watch(settingsProvider.select((settings) => settings.isLoading)) ||
+        !ref.watch(interfaceLanguageProvider.select((l) => l.hasValue));
     // The route is read once the settings are loaded: they decide the first screen.
     final editing = !loading && ref.watch(appRouteProvider) is EditorRoute;
     return RgToasterHost(

@@ -1,3 +1,4 @@
+import 'package:rg_ui/rg_ui.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,24 +16,22 @@ final class NativeThemeFiles implements ThemeFiles {
   /// The system panels.
   const NativeThemeFiles();
 
-  static const XTypeGroup _themes = XTypeGroup(
-    label: 'Resume theme',
-    extensions: ['json'],
-  );
+  static XTypeGroup get _themes =>
+      XTypeGroup(label: tr('Resume theme'), extensions: const ['json']);
 
   @override
   Future<String?> chooseSavePath(String suggestedName) async {
     final location = await getSaveLocation(
       suggestedName: '$suggestedName.json',
-      acceptedTypeGroups: const [_themes],
-      confirmButtonText: 'Save',
+      acceptedTypeGroups: [_themes],
+      confirmButtonText: tr('Save'),
     );
     return location?.path;
   }
 
   @override
   Future<String?> chooseOpenPath() async {
-    final file = await openFile(acceptedTypeGroups: const [_themes]);
+    final file = await openFile(acceptedTypeGroups: [_themes]);
     return file?.path;
   }
 }

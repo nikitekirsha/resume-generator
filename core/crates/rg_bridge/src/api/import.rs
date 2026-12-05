@@ -384,7 +384,7 @@ pub(crate) fn pending_view(pending: &PendingImport) -> PendingImportView {
         name: pending
             .file_name
             .clone()
-            .unwrap_or_else(|| rg_session::UNTITLED_IMPORT.to_owned()),
+            .unwrap_or_else(rg_session::untitled_import),
         source: pending.source.into(),
         sections: count(draft.stats.sections),
         to_check: count(to_check),
@@ -534,7 +534,8 @@ impl Library {
                 DateInput::Date(date) => Some(date),
                 DateInput::Present => {
                     return Err(BridgeError::invalid_argument(
-                        "a job cannot start \"now\"; type the month and year".to_owned(),
+                        rg_i18n::tr("A job cannot start \"now\". Type the month and year.")
+                            .into_owned(),
                     ));
                 }
             },

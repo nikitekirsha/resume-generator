@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../i18n/rg_strings.dart';
 import '../components/rg_button.dart';
 import 'rg_dialog.dart';
 import 'show_rg_dialog.dart';
@@ -23,7 +24,7 @@ class RgConfirmDialog extends StatelessWidget {
     required this.title,
     required this.message,
     required this.confirmLabel,
-    this.cancelLabel = 'Cancel',
+    this.cancelLabel,
     this.kind = RgConfirmKind.primary,
     this.width = defaultWidth,
     super.key,
@@ -42,7 +43,7 @@ class RgConfirmDialog extends StatelessWidget {
   final String confirmLabel;
 
   /// The label of the cancelling button.
-  final String cancelLabel;
+  final String? cancelLabel;
 
   /// Whether the confirming action is primary or destructive.
   final RgConfirmKind kind;
@@ -58,7 +59,7 @@ class RgConfirmDialog extends StatelessWidget {
       description: message,
       actions: [
         RgButton(
-          label: cancelLabel,
+          label: cancelLabel ?? tr('Cancel'),
           kind: RgButtonKind.ghost,
           onPressed: () => Navigator.of(context).pop(false),
         ),
@@ -82,7 +83,7 @@ Future<bool> showRgConfirmDialog(
   required String title,
   required String message,
   required String confirmLabel,
-  String cancelLabel = 'Cancel',
+  String? cancelLabel,
   RgConfirmKind kind = RgConfirmKind.primary,
   double width = RgConfirmDialog.defaultWidth,
 }) async {

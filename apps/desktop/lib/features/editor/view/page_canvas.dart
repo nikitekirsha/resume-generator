@@ -434,8 +434,14 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
                                             ),
                                         ],
                                       ),
-                                semanticLabel:
-                                    'Page ${i + 1} of ${pages.length}: ${scene.title}',
+                                semanticLabel: tr(
+                                  'Page {page} of {pages}: {title}',
+                                  {
+                                    'page': i + 1,
+                                    'pages': pages.length,
+                                    'title': scene.title,
+                                  },
+                                ),
                               ),
                             ],
                           ],

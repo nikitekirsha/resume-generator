@@ -18,8 +18,10 @@ class OwnTextChip extends StatelessWidget {
   final VoidCallback onBackToShared;
 
   /// The tooltip of the badge.
-  String get tooltip =>
-      'Rewritten for "$versionName" only. Click to go back to the shared text';
+  String get tooltip => tr(
+    'Rewritten for "{version}" only. Click to go back to the shared text',
+    {'version': versionName},
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -27,14 +29,14 @@ class OwnTextChip extends StatelessWidget {
       children: [
         RgTooltip(
           message: tooltip,
-          child: const RgBadge(label: 'Own text', kind: RgBadgeKind.accent),
+          child: RgBadge(label: tr('Own text'), kind: RgBadgeKind.accent),
         ),
         Text(
-          'Rewritten for "$versionName" only',
+          tr('Rewritten for "{version}" only', {'version': versionName}),
           style: RgTextStyles.small.copyWith(color: RgColors.textSecondary),
         ),
         RgButton(
-          label: 'Back to shared',
+          label: tr('Back to shared'),
           kind: RgButtonKind.ghost,
           onPressed: onBackToShared,
         ),

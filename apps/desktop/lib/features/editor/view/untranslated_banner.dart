@@ -83,14 +83,18 @@ class _UntranslatedBannerState extends ConsumerState<UntranslatedBanner> {
     ];
     final more = count > named.length && named.isNotEmpty ? ', ...' : '';
     final list = named.isEmpty ? '' : ': ${named.join(', ')}$more';
-    final noun = count == 1 ? 'text is' : 'texts are';
     final reviewing = ref.watch(untranslatedReviewProvider) != null;
     return SizedBox(
       width: widget.width,
       child: RgBanner(
         kind: RgBannerKind.warning,
-        message: '$count $noun not translated to $language$list',
-        actionLabel: reviewing ? 'Next' : 'Review',
+        message: trn(
+          count,
+          '{count} text is not translated to {language}{list}',
+          '{count} texts are not translated to {language}{list}',
+          {'language': language, 'list': list},
+        ),
+        actionLabel: reviewing ? tr('Next') : tr('Review'),
         onAction: () => ref.read(untranslatedReviewProvider.notifier).next(),
       ),
     );

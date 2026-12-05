@@ -4,6 +4,9 @@
 //! view: every content text of the resume in a language, with whether the version shows it and a
 //! name for the place it belongs to.
 
+use std::borrow::Cow;
+
+use rg_i18n::tr;
 use rg_model::{
     Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, SectionKind, Text,
     Version,
@@ -50,21 +53,22 @@ pub(crate) fn effective_text(
     pick(lang).or_else(|| pick(primary)).unwrap_or_default()
 }
 
-/// The English name of a kind of section, for sections without a title of their own.
-pub(crate) fn default_section_name(kind: SectionKind) -> &'static str {
+/// The name of a kind of section in the interface language, for sections without a title of
+/// their own.
+pub(crate) fn default_section_name(kind: SectionKind) -> Cow<'static, str> {
     match kind {
-        SectionKind::Summary => "Summary",
-        SectionKind::Experience => "Experience",
-        SectionKind::Education => "Education",
-        SectionKind::Skills => "Skills",
-        SectionKind::Languages => "Languages",
-        SectionKind::Projects => "Projects",
-        SectionKind::Certifications => "Certifications",
-        SectionKind::Publications => "Publications",
-        SectionKind::Volunteering => "Volunteering",
-        SectionKind::Awards => "Awards",
-        SectionKind::TextBlock => "Text",
-        SectionKind::ItemList => "List",
+        SectionKind::Summary => tr("Summary"),
+        SectionKind::Experience => tr("Experience"),
+        SectionKind::Education => tr("Education"),
+        SectionKind::Skills => tr("Skills"),
+        SectionKind::Languages => tr("Languages"),
+        SectionKind::Projects => tr("Projects"),
+        SectionKind::Certifications => tr("Certifications"),
+        SectionKind::Publications => tr("Publications"),
+        SectionKind::Volunteering => tr("Volunteering"),
+        SectionKind::Awards => tr("Awards"),
+        SectionKind::TextBlock => tr("Text"),
+        SectionKind::ItemList => tr("List"),
     }
 }
 
@@ -79,7 +83,7 @@ fn section_label(
         effective_text(version, &field, shared, lang, primary)
     });
     if title.is_empty() {
-        default_section_name(section.kind).to_owned()
+        default_section_name(section.kind).into_owned()
     } else {
         title
     }
@@ -211,7 +215,7 @@ pub(crate) fn content(resume: &Resume, version: &Version, lang: &LangTag) -> Vec
     let header = NodeId::header();
     let place = Place {
         target: Target::Node(header.clone()),
-        label: "Headline".to_owned(),
+        label: tr("Headline").into_owned(),
     };
     collector.push(
         FieldKind::Headline,

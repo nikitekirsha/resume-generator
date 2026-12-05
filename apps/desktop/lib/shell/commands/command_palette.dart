@@ -33,7 +33,7 @@ Future<void> showCommandPalette(BuildContext context, WidgetRef ref) async {
       recent: ref.read(recentCommandsProvider),
     ),
     alignment: Alignment.topCenter,
-    barrierLabel: 'Close the command palette',
+    barrierLabel: tr('Close the command palette'),
   );
   if (picked == null || !context.mounted) return;
   ref.read(recentCommandsProvider.notifier).record(picked.id);
@@ -101,7 +101,7 @@ List<PaletteGroup> paletteGroups(
           .add(PaletteRow(command, const []));
     }
     return [
-      if (recentRows.isNotEmpty) PaletteGroup('Recent', recentRows),
+      if (recentRows.isNotEmpty) PaletteGroup(tr('Recent'), recentRows),
       for (final entry in groups.entries) PaletteGroup(entry.key, entry.value),
     ];
   }
@@ -268,7 +268,7 @@ class _CommandPaletteState extends State<CommandPalette> {
       container: true,
       scopesRoute: true,
       namesRoute: true,
-      label: 'Command palette',
+      label: tr('Command palette'),
       explicitChildNodes: true,
       child: Padding(
         padding: const EdgeInsets.only(top: 60),
@@ -300,7 +300,9 @@ class _CommandPaletteState extends State<CommandPalette> {
                       ? Padding(
                           padding: const EdgeInsets.all(RgSpacing.x4),
                           child: Text(
-                            'Nothing matches "${_query.text.trim()}"',
+                            tr('Nothing matches "{query}"', {
+                              'query': _query.text.trim(),
+                            }),
                             style: RgTextStyles.body.copyWith(
                               color: RgColors.textTertiary,
                             ),
@@ -358,7 +360,7 @@ class _InputRow extends StatelessWidget {
               onKeyEvent: onKey,
               child: Semantics(
                 textField: true,
-                label: 'Search commands, resumes and sections',
+                label: tr('Search commands, resumes and sections'),
                 child: EditableText(
                   controller: controller,
                   focusNode: focusNode,
@@ -498,7 +500,7 @@ class _Footer extends StatelessWidget {
         border: Border(top: BorderSide(color: RgColors.borderSubtle)),
       ),
       child: Text(
-        '↑↓ navigate    ↵ run    esc close',
+        tr('↑↓ navigate    ↵ run    esc close'),
         style: RgTextStyles.caption.copyWith(color: RgColors.textTertiary),
       ),
     );

@@ -89,6 +89,10 @@ final class NativeResumeCore implements ResumeCore {
   List<PhoneRegionView> phoneRegions() => settings_api.phoneRegions();
 
   @override
+  String setInterfaceLanguage(String tag) =>
+      settings_api.setInterfaceLanguage(tag: tag);
+
+  @override
   PageSizeView paperSizeFor(String? region) =>
       settings_api.paperSizeFor(region: region);
 

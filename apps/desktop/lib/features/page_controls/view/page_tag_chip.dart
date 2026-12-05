@@ -67,7 +67,7 @@ class PageTagChip extends StatelessWidget {
           ),
           Semantics(
             button: true,
-            label: 'Remove $label',
+            label: tr('Remove {name}', {'name': label}),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onRemove,

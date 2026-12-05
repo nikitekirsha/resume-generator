@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use rg_i18n::{tr, trf, trn};
 use rg_model::FieldKind;
 
 use crate::check::Findings;
@@ -66,20 +67,31 @@ pub(crate) fn check_skills(content: &[Located], out: &mut Findings) {
     }
     let (title, detail) = match names.as_slice() {
         [one] => (
-            format!("{one} is listed in Skills only"),
-            "Back it with a bullet, or drop it.",
+            trf("{skill} is listed in Skills only", &[("skill", one)]),
+            tr("Back it with a bullet, or drop it."),
         ),
         [a, b] => (
-            format!("{a} and {b} are listed in Skills only"),
-            "Back them with bullets, or drop them.",
+            trf(
+                "{a} and {b} are listed in Skills only",
+                &[("a", a), ("b", b)],
+            ),
+            tr("Back them with bullets, or drop them."),
         ),
         [a, b, c] => (
-            format!("{a}, {b} and {c} are listed in Skills only"),
-            "Back them with bullets, or drop them.",
+            trf(
+                "{a}, {b} and {c} are listed in Skills only",
+                &[("a", a), ("b", b), ("c", c)],
+            ),
+            tr("Back them with bullets, or drop them."),
         ),
         many => (
-            format!("{} skills are listed in Skills only", many.len()),
-            "Back them with bullets, or drop them.",
+            trn(
+                many.len() as u64,
+                "{count} skill is listed in Skills only",
+                "{count} skills are listed in Skills only",
+                &[],
+            ),
+            tr("Back them with bullets, or drop them."),
         ),
     };
     out.hints

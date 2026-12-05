@@ -20,6 +20,10 @@ next bullet"), not why the test was added.
 - `rg_mcp`: every tool over JSON-RPC on the real socket, the token handshake, and the
   `resume-generator mcp` bridge as a child process.
 - `rg_update`: versions, a recorded GitHub API response, package choice and checksums. No network.
+- `rg_i18n`: plural rules, and the catalogs against the code: every `tr`, `trf` and `trn` call
+  has a literal English key and a translation in every language
+  (`UPDATE_CATALOGS=1 cargo test -p rg_i18n --test catalogs` adds new keys with empty values and
+  drops unused ones).
 
 ### ATS check
 
@@ -41,6 +45,9 @@ poppler (`brew install poppler`) and creates its own Python environment on first
   regenerate them when layout, themes or fonts change.
 - `apps/desktop`: widget and controller tests against a fake `ResumeCore`, without the native
   library.
+- `test/interface_catalogs_test.dart` does for the app what the `rg_i18n` catalog test does for
+  the core, over `lib` and both packages (`UPDATE_CATALOGS=1` the same way). Tests run in
+  English.
 - Integration tests (`flutter test integration_test -d macos`, or `windows`, `linux`) launch the
   real app on the real core with a temporary data folder: the page is drawn, edits are saved, PDF
   export works, and an agent connects, proposes changes and has them reviewed. They drive a real

@@ -118,7 +118,7 @@ impl From<PendingItem> for LibraryEntry {
                 damaged: true,
                 pending_import: true,
                 problem: Some(reason),
-                ..Self::blank(Some(id.to_string()), rg_session::UNTITLED_IMPORT.to_owned())
+                ..Self::blank(Some(id.to_string()), rg_session::untitled_import())
             },
         }
     }

@@ -188,17 +188,28 @@ impl ResumeSession {
         } else {
             theme.renamed(&theme_id(name), name)
         };
-        std::fs::write(Path::new(&path), theme.to_file_json())
-            .map_err(|error| BridgeError::core(format!("could not write the theme file: {error}")))
+        std::fs::write(Path::new(&path), theme.to_file_json()).map_err(|error| {
+            BridgeError::core(rg_i18n::trf(
+                "Could not write the theme file: {error}",
+                &[("error", &error)],
+            ))
+        })
     }
 
     /// Reads a theme file and makes it the open version's theme.
     pub fn import_theme(&self, path: String) -> Result<ChangeView, BridgeError> {
         let text = std::fs::read_to_string(Path::new(&path)).map_err(|error| {
-            BridgeError::core(format!("could not read the theme file: {error}"))
+            BridgeError::core(rg_i18n::trf(
+                "Could not read the theme file: {error}",
+                &[("error", &error)],
+            ))
         })?;
-        let theme = Theme::from_file_json(&text)
-            .map_err(|error| BridgeError::core(format!("not a theme file: {error}")))?;
+        let theme = Theme::from_file_json(&text).map_err(|error| {
+            BridgeError::core(rg_i18n::trf(
+                "Not a theme file: {error}",
+                &[("error", &error)],
+            ))
+        })?;
         let value = serde_json::from_str(&theme.to_file_json())
             .map_err(|error| BridgeError::core(error.to_string()))?;
         self.apply(Intent::SetDesign(DesignPatch {
@@ -339,7 +350,7 @@ mod tests {
         let error = session
             .import_theme(path.display().to_string())
             .expect_err("refused");
-        assert!(error.message.starts_with("not a theme file"));
+        assert!(error.message.starts_with("Not a theme file"));
     }
 
     #[test]
