@@ -891,6 +891,50 @@ void main() {
       expect(session.calls, contains('replaceContact contact1 link'));
     });
 
+    testWidgets(
+      'a link turned into a phone becomes one when a valid number is typed',
+      (tester) async {
+        final (session, container) = await _open(tester);
+        session.contacts['contact1'] = const ContactView(
+          id: 'contact1',
+          kind: ContactKindView.link,
+          value: 'github.com',
+        );
+        await _openPicker(
+          tester,
+          container,
+          const ContactPicker(
+            contact: 'contact1',
+            page: 0,
+            anchor: Rect.fromLTWH(200, 60, 80, 10),
+          ),
+        );
+
+        await tester.tap(find.text('Phone'));
+        await settle(tester);
+        expect(
+          session.calls.where((c) => c.startsWith('replaceContact')),
+          isEmpty,
+          reason: 'github.com is not a number',
+        );
+
+        await tester.enterText(find.byType(EditableText), '+995 531 06 22 47');
+        await settle(tester);
+        expect(session.calls, contains('replaceContact contact1 phone'));
+
+        await tester.enterText(find.byType(EditableText), '+995 531 06 22 48');
+        await settle(tester);
+        expect(
+          session.calls.where((c) => c.startsWith('setContact contact9')),
+          hasLength(1),
+        );
+        expect(
+          session.calls.where((c) => c.startsWith('setContact contact1')),
+          isEmpty,
+        );
+      },
+    );
+
     testWidgets('adding a contact inserts it with Done', (tester) async {
       final (session, container) = await openContact(tester, contact: null);
       expect(find.text('Remove'), findsNothing);

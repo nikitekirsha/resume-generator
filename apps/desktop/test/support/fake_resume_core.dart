@@ -654,7 +654,26 @@ base class FakeCoreSession implements CoreSession {
   Future<ChangeView?> replaceContact(
     String contactId,
     ContactInput input,
-  ) async => _intent('replaceContact $contactId ${input.kind.name}');
+  ) async {
+    if (input.kind == ContactKindView.phone &&
+        input.value.replaceAll(RegExp(r'\D'), '').length < 10) {
+      return null;
+    }
+    final change = await _intent(
+      'replaceContact $contactId ${input.kind.name}',
+    );
+    return ChangeView(
+      documentRevision: change.documentRevision,
+      documentChanged: change.documentChanged,
+      selectionChanged: change.selectionChanged,
+      undoLabel: change.undoLabel,
+      redoLabel: change.redoLabel,
+      created: [replacedContact],
+    );
+  }
+
+  /// The id [replaceContact] gives the contact it creates.
+  String replacedContact = 'contact9';
 
   @override
   Future<ChangeView> setDate(String entryId, DateFieldView field, String text) {

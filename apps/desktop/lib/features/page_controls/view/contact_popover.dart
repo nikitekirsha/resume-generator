@@ -37,6 +37,10 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
   final TextEditingController _value = TextEditingController();
   late ContactKindView _kind;
   String? _contact;
+
+  /// The kind [_contact] has in the resume. It differs from [_kind] while a change of kind
+  /// waits for a value the new kind accepts (a phone number that is not valid yet).
+  ContactKindView? _storedKind;
   String? _region;
 
   CoreSession get _session =>
@@ -52,6 +56,7 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
     _contact = widget.contact;
     final existing = _contact == null ? null : _session.contact(_contact!);
     _kind = existing?.kind ?? ContactKindView.phone;
+    _storedKind = existing?.kind;
     _region = existing?.region ?? ref.read(phoneRegionProvider);
     if (existing != null) {
       _value.text = existing.kind == ContactKindView.phone
@@ -96,6 +101,10 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
       _draft(shown);
       return;
     }
+    if (_kind != _storedKind) {
+      await _replace(id, shown);
+      return;
+    }
     await _editor.edit(
       (session) => session.setContact(id, _input(shown)),
       viewsLater: true,
@@ -114,14 +123,21 @@ class _ContactPopoverState extends ConsumerState<ContactPopover> {
       _draft(_value.text);
       return;
     }
-    if (_value.text.isEmpty) return;
+    if (_value.text.isEmpty || _kind == _storedKind) return;
+    await _replace(id, _value.text);
+  }
+
+  /// Turns the contact into one of [_kind] with [text], once [text] is a value of that kind.
+  Future<void> _replace(String id, String text) async {
     ChangeView? change;
     await _editor.edit((session) async {
-      change = await session.replaceContact(id, _input(_value.text));
+      change = await session.replaceContact(id, _input(text));
       return change;
     });
     final created = change?.created.firstOrNull;
-    if (created != null) _contact = created;
+    if (created == null) return;
+    _contact = created;
+    _storedKind = _kind;
   }
 
   Future<void> _done() async {
