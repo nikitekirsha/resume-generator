@@ -34,6 +34,17 @@ Future<void> _choose(WidgetTester tester, Finder select, String option) async {
 
 void main() {
   group('opening and closing', () {
+    testWidgets('the gear in the editor title bar opens the panel', (
+      tester,
+    ) async {
+      final container = await pumpApp(tester, FakeResumeCore());
+      await tester.tap(find.bySemanticsLabel('Settings'));
+      await settle(tester);
+      expect(container.read(settingsPanelProvider).open, isTrue);
+      expect(find.byType(SettingsPanel), findsOneWidget);
+      await closeApp(tester);
+    });
+
     testWidgets('⌘, opens the panel and Esc closes it', (tester) async {
       final container = await pumpApp(
         tester,

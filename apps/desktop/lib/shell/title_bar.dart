@@ -6,6 +6,7 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/fill_form/controller/fill_form_flows.dart';
 import 'package:resume_generator/features/history/view/version_history_dialog.dart';
 import 'package:resume_generator/features/languages/view/language_chip.dart';
+import 'package:resume_generator/features/settings/controller/settings_panel_controller.dart';
 import 'package:resume_generator/features/tour/model/interface_tour_step.dart';
 import 'package:resume_generator/features/tour/view/tour_target_marker.dart';
 import 'package:rg_ui/rg_ui.dart';
@@ -17,8 +18,8 @@ import 'commands/shortcut_catalog.dart';
 import 'window_chrome.dart';
 import 'window_title_bar.dart';
 
-/// The title bar of the editor window: outline toggle, breadcrumb, language, command bar, undo,
-/// redo, inspector toggle and "Export PDF".
+/// The title bar of the editor window: outline toggle, back to the library, breadcrumb,
+/// language, command bar, undo, redo, inspector toggle, settings and "Export PDF".
 ///
 /// On macOS the system's traffic lights stay where the system puts them and the content starts
 /// to their right. On Windows and Linux the window is frameless and the bar ends in caption
@@ -91,6 +92,15 @@ class _TitleBarState extends ConsumerState<TitleBar> {
           ),
         ),
         if (editor != null) ...[
+          RgTooltip(
+            message: 'Back to the library',
+            shortcut: shortcuts.combo('go-to-library'),
+            child: RgIconButton(
+              icon: RgIcons.back,
+              label: 'Back to the library',
+              onPressed: () => ref.read(navigationProvider).showLibrary(),
+            ),
+          ),
           _Breadcrumb(
             editor: editor,
             shortcut: shortcuts.combo('go-to-library'),
@@ -148,6 +158,15 @@ class _TitleBarState extends ConsumerState<TitleBar> {
                 : 'Show the inspector',
             selected: ui.inspectorOpen,
             onPressed: uiController.toggleInspector,
+          ),
+        ),
+        RgTooltip(
+          message: 'Settings',
+          shortcut: shortcuts.combo('settings'),
+          child: RgIconButton(
+            icon: RgIcons.gear,
+            label: 'Settings',
+            onPressed: () => ref.read(settingsPanelProvider.notifier).show(),
           ),
         ),
         RgPopover(
