@@ -226,9 +226,9 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     });
   }
 
-  /// Space held outside a text field turns dragging into moving the canvas, as in design
+  /// Space held while no text is edited turns dragging into moving the canvas, as in design
   /// tools. The canvas then claims the key and its repeats, so that the system does not beep
-  /// for a key nobody handled; in a text field Space is left alone.
+  /// for a key nobody handled; in a text field or a field on the page Space is left alone.
   bool _space(KeyEvent event) {
     if (event.logicalKey != LogicalKeyboardKey.space) return false;
     if (_editingText()) {
@@ -240,10 +240,12 @@ class _PageCanvasState extends ConsumerState<PageCanvas> {
     return true;
   }
 
-  static bool _editingText() =>
+  /// Whether text is being edited: a field on the page or a text field elsewhere.
+  bool _editingText() =>
+      ref.read(pageEditingProvider).active != null ||
       FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<EditableText>() !=
-      null;
+              ?.findAncestorWidgetOfExactType<EditableText>() !=
+          null;
 
   /// A drag with the middle button, or with Space held, moves the canvas.
   void _panStart(PointerDownEvent event) {

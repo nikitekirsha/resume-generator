@@ -392,4 +392,17 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'Space in a field on the page is left to the text, not taken for moving the canvas',
+    (tester) async {
+      final (session, _) = await _open(tester);
+      await tester.tapAt(_screen(tester, session, _second, 4));
+      await settle(tester);
+
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.space), isFalse);
+      expect(await tester.sendKeyUpEvent(LogicalKeyboardKey.space), isFalse);
+      await closeApp(tester);
+    },
+  );
 }
