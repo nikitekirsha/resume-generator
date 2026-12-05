@@ -458,7 +458,10 @@ fn default_section_titles_and_dates_are_generated_text_in_the_layout_language() 
         ("ru", "Опыт работы", "н. в."),
         ("es", "Experiencia", "actualidad"),
         ("fr", "Expérience professionnelle", "aujourd'hui"),
-        ("pt", "Experience", "Present"),
+        ("pt-BR", "Experiência profissional", "atual"),
+        ("uk", "Досвід роботи", "дотепер"),
+        ("ja", "職務経歴", "現在"),
+        ("nl", "Experience", "Present"),
     ] {
         let laid = layouter.layout(
             &resolved,
