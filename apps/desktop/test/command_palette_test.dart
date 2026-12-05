@@ -8,6 +8,7 @@ import 'package:resume_generator/shell/commands/fuzzy_match.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
+import 'support/key_events.dart';
 import 'support/pump_app.dart';
 
 Future<void> _openPalette(WidgetTester tester) async {
@@ -168,6 +169,15 @@ void main() {
       }
       expect(inPalette('⌘E'), findsOneWidget);
 
+      await closeApp(tester);
+    });
+
+    testWidgets('⌘K opens the palette on a Russian layout, where the key '
+        'prints л', (tester) async {
+      await pumpApp(tester, FakeResumeCore());
+      await pressCommandOnLayout(tester, russianEl, PhysicalKeyboardKey.keyK);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CommandPalette), findsOneWidget);
       await closeApp(tester);
     });
 

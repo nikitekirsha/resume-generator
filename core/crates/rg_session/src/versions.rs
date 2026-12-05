@@ -81,6 +81,37 @@ pub(crate) fn duplicate(cx: &mut Context<'_>, source: &NodeId) -> Result<Prepare
     Ok(add(cx, version, "Duplicate version"))
 }
 
+/// Moves a version in front of `before`, or to the end when there is none; nothing changes when
+/// it would stay where it is.
+pub(crate) fn move_before(
+    cx: &Context<'_>,
+    version: NodeId,
+    before: Option<&NodeId>,
+) -> Result<Prepared> {
+    let versions = &cx.resume.versions;
+    let from = versions
+        .iter()
+        .position(|v| v.id == version)
+        .ok_or_else(|| SessionError::UnknownVersion(version.clone()))?;
+    let index = match before {
+        None => versions.len() - 1,
+        Some(other) => {
+            let target = versions
+                .iter()
+                .position(|v| &v.id == other)
+                .ok_or_else(|| SessionError::UnknownVersion(other.clone()))?;
+            if from < target { target - 1 } else { target }
+        }
+    };
+    if index == from {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(
+        "Move version",
+        vec![Op::MoveVersion { version, index }],
+    )))
+}
+
 /// Deletes a version; the neighbour opens when the open version goes.
 pub(crate) fn remove(cx: &Context<'_>, version: NodeId) -> Result<Prepared> {
     known(cx, &version)?;

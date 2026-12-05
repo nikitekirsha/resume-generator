@@ -10,6 +10,7 @@ import 'package:resume_generator/src/bridge/api/settings.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
+import 'support/key_events.dart';
 import 'support/pump_app.dart';
 import 'support/settings_support.dart';
 
@@ -49,15 +50,24 @@ void main() {
       await closeApp(tester);
     });
 
-    testWidgets('the gear at the bottom of the library sidebar opens it', (
-      tester,
-    ) async {
+    testWidgets('⌘, opens the panel on a Russian layout', (tester) async {
       await pumpApp(tester, FakeResumeCore(), start: const LibraryRoute());
-      await tester.tap(find.bySemanticsLabel('Settings'));
+      await pressCommandOnLayout(tester, russianBe, PhysicalKeyboardKey.comma);
       await settle(tester);
       expect(find.byType(SettingsPanel), findsOneWidget);
       await closeApp(tester);
     });
+
+    testWidgets(
+      'the Settings row at the bottom of the library sidebar opens it',
+      (tester) async {
+        await pumpApp(tester, FakeResumeCore(), start: const LibraryRoute());
+        await tester.tap(find.text('Settings'));
+        await settle(tester);
+        expect(find.byType(SettingsPanel), findsOneWidget);
+        await closeApp(tester);
+      },
+    );
 
     testWidgets('the palette has Settings… and runs it', (tester) async {
       await pumpApp(tester, FakeResumeCore(), start: const LibraryRoute());

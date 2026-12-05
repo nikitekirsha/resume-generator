@@ -42,7 +42,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1737790482;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2017968639;
 
 // Section: executor
 
@@ -4553,6 +4553,61 @@ fn wire__crate__api__session__ResumeSession_move_up_impl(
                     let api_that_guard = api_that_guard.unwrap();
                     let output_ok =
                         crate::api::session::ResumeSession::move_up(&*api_that_guard, api_node_id)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__session__ResumeSession_move_version_before_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ResumeSession_move_version_before",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ResumeSession>,
+            >>::sse_decode(&mut deserializer);
+            let api_version_id = <String>::sse_decode(&mut deserializer);
+            let api_before = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::BridgeError>((move || {
+                    let mut api_that_guard = None;
+                    let decode_indices_ =
+                        flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                            flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                &api_that, 0, false,
+                            ),
+                        ]);
+                    for i in decode_indices_ {
+                        match i {
+                            0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                            _ => unreachable!(),
+                        }
+                    }
+                    let api_that_guard = api_that_guard.unwrap();
+                    let output_ok = crate::api::session::ResumeSession::move_version_before(
+                        &*api_that_guard,
+                        api_version_id,
+                        api_before,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -10575,191 +10630,197 @@ fn pde_ffi_dispatcher_primary_impl(
         86 => {
             wire__crate__api__session__ResumeSession_move_up_impl(port, ptr, rust_vec_len, data_len)
         }
-        87 => {
+        87 => wire__crate__api__session__ResumeSession_move_version_before_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        88 => {
             wire__crate__api__session__ResumeSession_outline_impl(port, ptr, rust_vec_len, data_len)
         }
-        89 => wire__crate__api__session__ResumeSession_page_impl(port, ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__session__ResumeSession_paste_into_bullet_impl(
+        90 => wire__crate__api__session__ResumeSession_page_impl(port, ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__session__ResumeSession_paste_into_bullet_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        92 => wire__crate__api__session__ResumeSession_plain_text_impl(
+        93 => wire__crate__api__session__ResumeSession_plain_text_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        93 => wire__crate__api__session__ResumeSession_preview_state_impl(
+        94 => wire__crate__api__session__ResumeSession_preview_state_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        94 => wire__crate__api__session__ResumeSession_redo_impl(port, ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__session__ResumeSession_remove_language_impl(
+        95 => wire__crate__api__session__ResumeSession_redo_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__session__ResumeSession_remove_language_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        96 => wire__crate__api__session__ResumeSession_remove_node_impl(
+        97 => wire__crate__api__session__ResumeSession_remove_node_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        97 => wire__crate__api__session__ResumeSession_remove_version_impl(
+        98 => wire__crate__api__session__ResumeSession_remove_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        98 => wire__crate__api__session__ResumeSession_rename_version_impl(
+        99 => wire__crate__api__session__ResumeSession_rename_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        99 => wire__crate__api__session__ResumeSession_replace_contact_impl(
+        100 => wire__crate__api__session__ResumeSession_replace_contact_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        100 => wire__crate__api__session__ResumeSession_restore_state_impl(
+        101 => wire__crate__api__session__ResumeSession_restore_state_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        101 => wire__crate__api__session__ResumeSession_save_now_impl(
+        102 => wire__crate__api__session__ResumeSession_save_now_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        102 => wire__crate__api__session__ResumeSession_save_status_impl(
+        103 => wire__crate__api__session__ResumeSession_save_status_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        103 => wire__crate__api__session__ResumeSession_save_theme_impl(
+        104 => wire__crate__api__session__ResumeSession_save_theme_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        105 => wire__crate__api__session__ResumeSession_select_language_impl(
+        106 => wire__crate__api__session__ResumeSession_select_language_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        106 => wire__crate__api__session__ResumeSession_select_version_impl(
+        107 => wire__crate__api__session__ResumeSession_select_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        108 => wire__crate__api__session__ResumeSession_set_contact_impl(
+        109 => wire__crate__api__session__ResumeSession_set_contact_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        109 => wire__crate__api__session__ResumeSession_set_date_impl(
+        110 => wire__crate__api__session__ResumeSession_set_date_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        110 => wire__crate__api__session__ResumeSession_set_design_impl(
+        111 => wire__crate__api__session__ResumeSession_set_design_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__session__ResumeSession_set_exported_languages_impl(
+        113 => wire__crate__api__session__ResumeSession_set_exported_languages_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__session__ResumeSession_set_included_impl(
+        114 => wire__crate__api__session__ResumeSession_set_included_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        114 => wire__crate__api__session__ResumeSession_set_items_in_row_impl(
+        115 => wire__crate__api__session__ResumeSession_set_items_in_row_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        115 => wire__crate__api__session__ResumeSession_set_job_text_impl(
+        116 => wire__crate__api__session__ResumeSession_set_job_text_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        116 => wire__crate__api__session__ResumeSession_set_text_impl(
+        117 => wire__crate__api__session__ResumeSession_set_text_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => wire__crate__api__session__ResumeSession_split_bullet_impl(
+        118 => wire__crate__api__session__ResumeSession_split_bullet_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        118 => wire__crate__api__session__ResumeSession_status_bar_impl(
+        119 => wire__crate__api__session__ResumeSession_status_bar_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => {
+        121 => {
             wire__crate__api__session__ResumeSession_undo_impl(port, ptr, rust_vec_len, data_len)
         }
-        121 => wire__crate__api__session__ResumeSession_untranslated_impl(
+        122 => wire__crate__api__session__ResumeSession_untranslated_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        122 => wire__crate__api__session__ResumeSession_untranslated_texts_impl(
+        123 => wire__crate__api__session__ResumeSession_untranslated_texts_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        123 => {
+        124 => {
             wire__crate__api__agents__agent_bridge_command_impl(port, ptr, rust_vec_len, data_len)
         }
-        124 => wire__crate__api__inspector__built_in_themes_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__inspector__bundled_fonts_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__inspector_actions__customization_patch_view_default_impl(
+        125 => wire__crate__api__inspector__built_in_themes_impl(port, ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__inspector__bundled_fonts_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__inspector_actions__customization_patch_view_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__inspector__design_patch_view_default_impl(
+        130 => wire__crate__api__inspector__design_patch_view_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        130 => wire__crate__api__glyphs__glyph_outlines_impl(port, ptr, rust_vec_len, data_len),
-        132 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
-        139 => {
+        131 => wire__crate__api__glyphs__glyph_outlines_impl(port, ptr, rust_vec_len, data_len),
+        133 => wire__crate__api__settings__load_settings_impl(port, ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__settings__save_settings_impl(port, ptr, rust_vec_len, data_len),
+        140 => {
             wire__crate__api__update__verify_update_package_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -10788,32 +10849,32 @@ fn pde_ffi_dispatcher_sync_impl(
             wire__crate__api__session__ResumeSession_field_order_impl(ptr, rust_vec_len, data_len)
         }
         72 => wire__crate__api__session__ResumeSession_hit_test_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__session__ResumeSession_own_fields_impl(ptr, rust_vec_len, data_len),
-        90 => {
+        89 => wire__crate__api__session__ResumeSession_own_fields_impl(ptr, rust_vec_len, data_len),
+        91 => {
             wire__crate__api__session__ResumeSession_page_blocks_impl(ptr, rust_vec_len, data_len)
         }
-        104 => {
+        105 => {
             wire__crate__api__session__ResumeSession_section_info_impl(ptr, rust_vec_len, data_len)
         }
-        107 => wire__crate__api__session__ResumeSession_selection_rects_impl(
+        108 => wire__crate__api__session__ResumeSession_selection_rects_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        111 => wire__crate__api__session__ResumeSession_set_editing_field_impl(
+        112 => wire__crate__api__session__ResumeSession_set_editing_field_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        119 => wire__crate__api__session__ResumeSession_tag_line_impl(ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__update__check_for_update_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__settings__default_settings_impl(ptr, rust_vec_len, data_len),
-        131 => wire__crate__api__settings__is_backup_due_impl(ptr, rust_vec_len, data_len),
-        133 => wire__crate__api__settings__paper_size_for_impl(ptr, rust_vec_len, data_len),
-        134 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
-        135 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__session__ResumeSession_tag_line_impl(ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__update__check_for_update_impl(ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__settings__default_settings_impl(ptr, rust_vec_len, data_len),
+        132 => wire__crate__api__settings__is_backup_due_impl(ptr, rust_vec_len, data_len),
+        134 => wire__crate__api__settings__paper_size_for_impl(ptr, rust_vec_len, data_len),
+        135 => wire__crate__api__settings__phone_regions_impl(ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__on_page__read_phone_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__import__recognize_import_text_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__on_page__suggest_terms_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

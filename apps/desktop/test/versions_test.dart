@@ -10,6 +10,7 @@ import 'package:rg_ui/rg_ui.dart';
 
 import 'support/fake_resume_core.dart';
 import 'support/pump_app.dart';
+import 'support/settings_support.dart';
 
 Finder _inOutline(Finder finder) =>
     find.descendant(of: find.byType(OutlinePanel), matching: finder);
@@ -183,6 +184,17 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a right click on a version opens the menu at the pointer', (
+    tester,
+  ) async {
+    await pumpApp(tester, FakeResumeCore());
+    final at = tester.getCenter(_versionRow('Startup'));
+    await tester.tapAt(at, buttons: kSecondaryMouseButton);
+    await settle(tester);
+    expect(tester.getTopLeft(find.byType(RgMenu)), at);
+    await closeApp(tester);
+  });
+
   testWidgets('Version settings renames the version', (tester) async {
     final core = FakeResumeCore();
     await pumpApp(tester, core);
@@ -257,6 +269,55 @@ void main() {
 
     expect(_calls(core), contains('duplicateVersion version00002'));
 
+    await closeApp(tester);
+  });
+
+  testWidgets('dragging a version row below another moves the version', (
+    tester,
+  ) async {
+    final core = FakeResumeCore();
+    await pumpApp(tester, core);
+    final senior = tester.getCenter(_versionRow('Senior'));
+    final startup = tester.getRect(_versionRow('Startup'));
+
+    final mouse = await tester.startGesture(
+      senior,
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.moveBy(const Offset(0, 10));
+    await tester.pump();
+    await mouse.moveTo(Offset(senior.dx, startup.center.dy + 10));
+    await tester.pump();
+    await mouse.up();
+    await settle(tester);
+
+    expect(_calls(core), contains('moveVersionBefore version00001 null'));
+    expect(core.session.undoLabel, 'Move version');
+    expect(
+      tester.getCenter(_versionRow('Senior')).dy,
+      greaterThan(tester.getCenter(_versionRow('Startup')).dy),
+    );
+    await closeApp(tester);
+  });
+
+  testWidgets('⌥⌘↓ and ⌥⌘↑ on a focused version row move it', (tester) async {
+    final core = FakeResumeCore();
+    await pumpApp(tester, core);
+
+    Focus.of(tester.element(_versionRow('Senior'))).requestFocus();
+    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.arrowDown, alt: true);
+    await settle(tester);
+    expect(_calls(core), contains('moveVersionBefore version00001 null'));
+
+    Focus.of(tester.element(_versionRow('Senior'))).requestFocus();
+    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.arrowUp, alt: true);
+    await settle(tester);
+    expect(
+      _calls(core).last,
+      startsWith('moveVersionBefore version00001 version'),
+    );
     await closeApp(tester);
   });
 

@@ -586,6 +586,10 @@ final class _NativeSession implements CoreSession {
       _session.removeVersion(versionId: versionId);
 
   @override
+  Future<ChangeView> moveVersionBefore(String versionId, String? before) =>
+      _session.moveVersionBefore(versionId: versionId, before: before);
+
+  @override
   Future<ChangeView> renameVersion(String versionId, String name) =>
       _session.renameVersion(versionId: versionId, name: name);
 

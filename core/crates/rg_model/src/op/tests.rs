@@ -953,6 +953,43 @@ fn create_version_rejects_bad_index_duplicate_ids_and_dangling_references() {
     });
 }
 
+#[test]
+fn move_version_reorders_the_versions_and_the_inverse_restores_the_order() {
+    let resume = fixture();
+    let first = resume.versions[0].id.clone();
+    let last = resume.versions[2].id.clone();
+    let changed = assert_inverts(Op::MoveVersion {
+        version: first.clone(),
+        index: 2,
+    });
+    assert_eq!(changed.versions[2].id, first);
+    assert_eq!(changed.versions[0].id, resume.versions[1].id);
+    let changed = assert_inverts(Op::MoveVersion {
+        version: last.clone(),
+        index: 0,
+    });
+    assert_eq!(changed.versions[0].id, last);
+}
+
+#[test]
+fn move_version_rejects_unknown_versions_and_indices_past_the_end() {
+    let resume = fixture();
+    assert_rejected(
+        Op::MoveVersion {
+            version: resume.versions[0].id.clone(),
+            index: 3,
+        },
+        |e| matches!(e, OpError::IndexOutOfRange { index: 3, len: 2 }),
+    );
+    assert_rejected(
+        Op::MoveVersion {
+            version: new_id(),
+            index: 0,
+        },
+        |e| matches!(e, OpError::UnknownVersion(_)),
+    );
+}
+
 // Languages
 
 #[test]

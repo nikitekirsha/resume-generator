@@ -13,6 +13,7 @@ export 'src/icons/rg_icons.dart';
 
 export 'src/interaction/rg_focus_ring.dart';
 export 'src/interaction/rg_interaction.dart';
+export 'src/interaction/rg_key_activator.dart';
 export 'src/interaction/rg_pressable.dart';
 
 export 'src/components/rg_action_card.dart';
@@ -37,6 +38,7 @@ export 'src/components/rg_menu.dart';
 export 'src/components/rg_menu_item.dart';
 export 'src/components/rg_menu_separator.dart';
 export 'src/components/rg_outline_row.dart';
+export 'src/components/rg_reorderable.dart';
 export 'src/components/rg_progress_bar.dart';
 export 'src/components/rg_radio.dart';
 export 'src/components/rg_radio_card.dart';
@@ -69,6 +71,7 @@ export 'src/components/rg_tooltip.dart';
 export 'src/components/rg_tooltip_bubble.dart';
 
 export 'src/overlays/rg_confirm_dialog.dart';
+export 'src/overlays/rg_context_menu.dart';
 export 'src/overlays/rg_dialog.dart';
 export 'src/overlays/rg_dialog_scope.dart';
 export 'src/overlays/rg_popover.dart';

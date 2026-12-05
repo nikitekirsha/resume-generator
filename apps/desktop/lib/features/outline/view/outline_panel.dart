@@ -6,6 +6,7 @@ import 'package:resume_generator/features/editor/controller/editor_ui.dart';
 import 'package:resume_generator/features/editor/controller/scene_positions.dart';
 import 'package:resume_generator/features/page_controls/view/add_section_anchor.dart';
 import 'package:resume_generator/features/versions/controller/version_flows.dart';
+import 'package:resume_generator/src/bridge/api/views.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 import 'section_icons.dart';
@@ -26,6 +27,9 @@ class OutlinePanel extends ConsumerWidget {
   /// Width from the design (`Sidebar`).
   static const double width = 232;
 
+  static const Object _sectionsGroup = 'outline sections';
+  static const Object _versionsGroup = 'outline versions';
+
   static const EdgeInsets _padding = EdgeInsets.fromLTRB(8, 14, 8, 12);
   static const EdgeInsets _versionsHeaderPadding = EdgeInsets.fromLTRB(
     RgSpacing.x2,
@@ -33,6 +37,34 @@ class OutlinePanel extends ConsumerWidget {
     RgSpacing.x2,
     RgSpacing.x1,
   );
+
+  Widget _sectionRow(
+    SectionRowView row, {
+    required String? next,
+    required bool selected,
+    required EditorUiController ui,
+    required EditorController controller,
+  }) {
+    RgOutlineRow rowOf() => RgOutlineRow(
+      icon: iconOfSection(row.kind),
+      label: row.label,
+      meta: row.count?.toString(),
+      selected: selected,
+      hidden: row.hidden,
+      reorderable: true,
+      onPressed: () => ui.scrollTo(row.id),
+      onToggleVisibility: () =>
+          controller.setIncluded(row.id, included: row.hidden),
+    );
+    return RgReorderable<String>(
+      group: _sectionsGroup,
+      value: row.id,
+      next: next,
+      onReorder: controller.moveSectionBefore,
+      feedback: rowOf(),
+      child: rowOf(),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,16 +106,15 @@ class OutlinePanel extends ConsumerWidget {
                 included: outline.contactsHidden,
               ),
             ),
-            for (final row in outline.sections)
-              RgOutlineRow(
-                icon: iconOfSection(row.kind),
-                label: row.label,
-                meta: row.count?.toString(),
-                selected: selected == row.id,
-                hidden: row.hidden,
-                onPressed: () => ui.scrollTo(row.id),
-                onToggleVisibility: () =>
-                    controller.setIncluded(row.id, included: row.hidden),
+            for (var i = 0; i < outline.sections.length; i++)
+              _sectionRow(
+                outline.sections[i],
+                next: i + 1 < outline.sections.length
+                    ? outline.sections[i + 1].id
+                    : null,
+                selected: selected == outline.sections[i].id,
+                ui: ui,
+                controller: controller,
               ),
             Align(
               alignment: Alignment.centerLeft,
@@ -101,8 +132,41 @@ class OutlinePanel extends ConsumerWidget {
               label: 'VERSIONS',
               padding: _versionsHeaderPadding,
             ),
-            for (final version in outline.versions)
-              VersionRow(version: version),
+            for (var i = 0; i < outline.versions.length; i++)
+              RgReorderable<String>(
+                group: _versionsGroup,
+                value: outline.versions[i].id,
+                next: i + 1 < outline.versions.length
+                    ? outline.versions[i + 1].id
+                    : null,
+                onReorder: controller.moveVersionBefore,
+                feedback: RgOutlineRow(
+                  icon: RgIcons.doc,
+                  label: outline.versions[i].name,
+                  meta: '${outline.versions[i].score}',
+                  selected: outline.versions[i].open,
+                  reorderable: true,
+                  onPressed: () {},
+                  onToggleVisibility: null,
+                ),
+                child: VersionRow(
+                  version: outline.versions[i],
+                  onMoveUp: i == 0
+                      ? null
+                      : () => controller.moveVersionBefore(
+                          outline.versions[i].id,
+                          outline.versions[i - 1].id,
+                        ),
+                  onMoveDown: i + 1 >= outline.versions.length
+                      ? null
+                      : () => controller.moveVersionBefore(
+                          outline.versions[i].id,
+                          i + 2 < outline.versions.length
+                              ? outline.versions[i + 2].id
+                              : null,
+                        ),
+                ),
+              ),
             Align(
               alignment: Alignment.centerLeft,
               child: RgButton(

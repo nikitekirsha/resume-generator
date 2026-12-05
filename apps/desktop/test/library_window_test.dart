@@ -249,6 +249,31 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('the card menu opens at the pointer and a right click on '
+      'another card replaces it', (tester) async {
+    await _pumpLibrary(tester);
+    Future<Offset> rightClick(String title) async {
+      final at = tester.getCenter(_card(title)) + const Offset(20, 10);
+      final mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      await mouse.down(at);
+      await mouse.up();
+      await settle(tester);
+      return at;
+    }
+
+    final first = await rightClick('Data engineer');
+    expect(find.byType(RgMenu), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(RgMenu)), first);
+
+    final second = await rightClick('Product designer');
+    expect(find.byType(RgMenu), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(RgMenu)), second);
+    await closeApp(tester);
+  });
+
   testWidgets('the menu exports, archives and shows the file', (tester) async {
     final revealed = <String>[];
     final (_, core) = await _pumpLibrary(tester, revealed: revealed);
@@ -453,12 +478,18 @@ void main() {
     await closeApp(tester);
   });
 
-  testWidgets(
-    'the library window has no settings gear and no agent status yet',
-    (tester) async {
-      await _pumpLibrary(tester);
-      expect(find.text('Agent server on'), findsNothing);
-      await closeApp(tester);
-    },
-  );
+  testWidgets('the sidebar ends with a Settings row that shows its shortcut '
+      'and no agent status while the server is off', (tester) async {
+    await _pumpLibrary(tester);
+    final row = find.widgetWithText(RgOutlineRow, 'Settings');
+    expect(row, findsOneWidget);
+    expect(tester.widget<RgOutlineRow>(row).meta, '⌘,');
+    expect(tester.widget<RgOutlineRow>(row).reorderable, isFalse);
+    expect(find.text('Agent server on'), findsNothing);
+    final all = tester.getRect(
+      find.widgetWithText(RgOutlineRow, 'All resumes'),
+    );
+    expect(tester.getRect(row).top, greaterThan(all.bottom));
+    await closeApp(tester);
+  });
 }

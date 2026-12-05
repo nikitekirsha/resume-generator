@@ -567,8 +567,34 @@ base class FakeCoreSession implements CoreSession {
   Future<ChangeView> duplicate(String nodeId) => _intent('duplicate $nodeId');
 
   @override
-  Future<ChangeView> moveBefore(String nodeId, String? before) =>
-      _intent('moveBefore $nodeId $before');
+  Future<ChangeView> moveBefore(String nodeId, String? before) {
+    if (sections.any((row) => row.id == nodeId)) {
+      sections = _reordered(sections, nodeId, before, (row) => row.id);
+      undoLabel = 'Move section';
+    }
+    return _intent('moveBefore $nodeId $before');
+  }
+
+  @override
+  Future<ChangeView> moveVersionBefore(String versionId, String? before) {
+    versions = _reordered(versions, versionId, before, (row) => row.id);
+    undoLabel = 'Move version';
+    return _intent('moveVersionBefore $versionId $before');
+  }
+
+  List<T> _reordered<T>(
+    List<T> rows,
+    String moved,
+    String? before,
+    String Function(T row) idOf,
+  ) {
+    final row = rows.firstWhere((candidate) => idOf(candidate) == moved);
+    final rest = [...rows]..remove(row);
+    final at = before == null
+        ? rest.length
+        : rest.indexWhere((candidate) => idOf(candidate) == before);
+    return rest..insert(at, row);
+  }
 
   @override
   Future<ChangeView> insertSection(SectionKindView kind, {String? after}) =>

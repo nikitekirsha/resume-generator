@@ -482,6 +482,9 @@ abstract interface class CoreSession {
   /// Deletes a version; fails for the last one.
   Future<ChangeView> removeVersion(String versionId);
 
+  /// Moves a version in front of [before], another version, or to the end of the list.
+  Future<ChangeView> moveVersionBefore(String versionId, String? before);
+
   /// Renames a version.
   Future<ChangeView> renameVersion(String versionId, String name);
 

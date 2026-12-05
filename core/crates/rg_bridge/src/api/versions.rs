@@ -176,6 +176,18 @@ impl ResumeSession {
         })
     }
 
+    /// Moves a version in front of `before`, another version, or to the end of the list.
+    pub fn move_version_before(
+        &self,
+        version_id: String,
+        before: Option<String>,
+    ) -> Result<ChangeView, BridgeError> {
+        self.apply(Intent::MoveVersion {
+            version: parse_id(&version_id)?,
+            before: before.as_deref().map(parse_id).transpose()?,
+        })
+    }
+
     /// Renames a version.
     pub fn rename_version(
         &self,

@@ -89,6 +89,14 @@ class EditorController extends AsyncNotifier<EditorState> {
   Future<void> moveDown(String nodeId) =>
       _edit((session) => session.moveDown(nodeId));
 
+  /// Moves the section [nodeId] in front of the section [before], or to the end.
+  Future<void> moveSectionBefore(String nodeId, String? before) =>
+      _edit((session) => session.moveBefore(nodeId, before));
+
+  /// Moves the version [versionId] in front of the version [before], or to the end.
+  Future<void> moveVersionBefore(String versionId, String? before) =>
+      _edit((session) => session.moveVersionBefore(versionId, before));
+
   /// Runs [intent] on the open resume, one undo step, and shows the page it leads to.
   ///
   /// [focusAfter] names the field the editor will be in once the intent is done (a bullet the

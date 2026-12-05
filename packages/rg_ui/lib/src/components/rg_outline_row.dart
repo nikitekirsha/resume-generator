@@ -12,8 +12,8 @@ import '../tokens/text_styles.dart';
 /// A row of the outline: an icon, a label, optional [meta] text and an
 /// optional visibility eye.
 ///
-/// Hovering or selecting the row shows the drag handle in front of the icon
-/// (reordering itself is up to the caller). The eye is shown when
+/// A [reorderable] row shows the drag grip in front of the icon while it is
+/// hovered, selected or focused; the dragging itself is `RgReorderable`'s. The eye is shown when
 /// [onToggleVisibility] is set, as on section rows; version rows have none.
 /// A [hidden] row is dimmed, shows the crossed eye and no meta. Selecting the
 /// row calls [onPressed]; the eye calls [onToggleVisibility].
@@ -27,6 +27,7 @@ class RgOutlineRow extends StatefulWidget {
     this.meta,
     this.selected = false,
     this.hidden = false,
+    this.reorderable = false,
     super.key,
   });
 
@@ -48,6 +49,9 @@ class RgOutlineRow extends StatefulWidget {
 
   /// Whether the section is hidden in the current version.
   final bool hidden;
+
+  /// Whether the row can be dragged to another place, which the grip announces.
+  final bool reorderable;
 
   /// Called when the row is chosen.
   final VoidCallback? onPressed;
@@ -87,7 +91,10 @@ class _RgOutlineRowState extends State<RgOutlineRow> {
   Widget build(BuildContext context) {
     final selected = widget.selected;
     final hidden = widget.hidden;
-    final showHandle = !hidden && (_hovered || selected || _focusVisible);
+    final showHandle =
+        widget.reorderable &&
+        !hidden &&
+        (_hovered || selected || _focusVisible);
     final showEye = widget.onToggleVisibility != null;
 
     final Color? background = selected
@@ -123,7 +130,10 @@ class _RgOutlineRowState extends State<RgOutlineRow> {
                 Radius.circular(RgOutlineRow.radius),
               ),
             ),
+            // The controls stretch to the full row height, so a click anywhere on the row,
+            // above and below the text as well, selects it.
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   child: RgPressable(
@@ -182,11 +192,13 @@ class _RgOutlineRowState extends State<RgOutlineRow> {
                     child: RgPressable(
                       onPressed: widget.onToggleVisibility,
                       semanticLabel: hidden ? 'Show section' : 'Hide section',
-                      builder: (context, interaction) => RgIcon(
-                        hidden ? RgIcons.eyeOff : RgIcons.eye,
-                        tone: hidden
-                            ? RgIconTone.disabled
-                            : RgIconTone.tertiary,
+                      builder: (context, interaction) => Center(
+                        child: RgIcon(
+                          hidden ? RgIcons.eyeOff : RgIcons.eye,
+                          tone: hidden
+                              ? RgIconTone.disabled
+                              : RgIconTone.tertiary,
+                        ),
                       ),
                     ),
                   )

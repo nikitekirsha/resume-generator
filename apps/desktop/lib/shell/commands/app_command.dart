@@ -31,8 +31,9 @@ final class CommandShortcut {
   /// Whether the physical Control key is used on every platform, not ⌘.
   final bool control;
 
-  /// The activator for the platform: ⌘ on Apple platforms, Ctrl elsewhere.
-  SingleActivator activator({required bool apple}) => SingleActivator(
+  /// The activator for the platform: ⌘ on Apple platforms, Ctrl elsewhere. It matches the key
+  /// on any keyboard layout.
+  RgKeyActivator activator({required bool apple}) => RgKeyActivator(
     key,
     meta: apple && !control,
     control: control || !apple,

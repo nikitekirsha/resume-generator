@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/features/agents/controller/agent_server_controller.dart';
@@ -8,8 +9,8 @@ import 'package:resume_generator/src/bridge/api/library.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// The sidebar of the library: "All resumes" and "Archived" with their counts and "Recent".
-/// The settings gear sits at the bottom right; while the agent server runs, its status is at the
-/// bottom left.
+/// At the bottom is the "Settings" row with its shortcut; while the agent server runs, its status
+/// line sits above it.
 class LibrarySidebar extends ConsumerWidget {
   /// The sidebar for [state]; [onFilter] opens another list.
   const LibrarySidebar({
@@ -57,22 +58,17 @@ class LibrarySidebar extends ConsumerWidget {
             LibraryFilterView.archived,
           ),
           const Spacer(),
-          Row(
-            children: [
-              if (ref.watch(agentServerProvider.select((s) => s.running)))
-                const _AgentStatus(),
-              const Spacer(),
-              RgTooltip(
-                message: 'Settings',
-                shortcut: ref.watch(shortcutMapProvider).combo('settings'),
-                child: RgIconButton(
-                  icon: RgIcons.gear,
-                  label: 'Settings',
-                  onPressed: () =>
-                      ref.read(settingsPanelProvider.notifier).show(),
-                ),
-              ),
-            ],
+          if (ref.watch(agentServerProvider.select((s) => s.running)))
+            const _AgentStatus(),
+          RgOutlineRow(
+            icon: RgIcons.gear,
+            label: 'Settings',
+            meta: ref
+                .watch(shortcutMapProvider)
+                .combo('settings')
+                ?.text(defaultTargetPlatform),
+            onPressed: () => ref.read(settingsPanelProvider.notifier).show(),
+            onToggleVisibility: null,
           ),
         ],
       ),
@@ -103,7 +99,7 @@ class _AgentStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: RgSpacing.x2),
+      padding: const EdgeInsets.all(RgSpacing.x2),
       child: Row(
         spacing: RgSpacing.x2,
         children: [

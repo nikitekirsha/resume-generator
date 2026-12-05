@@ -10,6 +10,7 @@ import 'package:resume_generator/features/editor/controller/editor_controller.da
 import 'package:resume_generator/src/bridge/api/editing.dart';
 import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:rg_page/rg_page.dart';
+import 'package:rg_ui/rg_ui.dart' show RgKeyActivator;
 
 import '../../page_controls/controller/page_controls_controller.dart';
 import '../model/page_editing_command.dart';
@@ -234,7 +235,7 @@ class PageEditingController extends Notifier<PageEditingState>
       return KeyEventResult.ignored;
     }
     final found = PageEditingKeymap.lookup(
-      event.logicalKey,
+      RgKeyActivator.keyOf(event),
       primary: apple ? keyboard.isMetaPressed : keyboard.isControlPressed,
       option: keyboard.isAltPressed,
       shift: keyboard.isShiftPressed,

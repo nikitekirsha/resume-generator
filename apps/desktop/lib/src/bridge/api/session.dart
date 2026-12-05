@@ -170,6 +170,12 @@ abstract class ResumeSession implements RustOpaqueInterface {
   /// Moves a node one place up.
   Future<ChangeView> moveUp({required String nodeId});
 
+  /// Moves a version in front of `before`, another version, or to the end of the list.
+  Future<ChangeView> moveVersionBefore({
+    required String versionId,
+    String? before,
+  });
+
   /// The outline: contacts, sections and versions with their scores.
   Future<OutlineView> outline();
 

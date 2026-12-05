@@ -37,28 +37,10 @@ class ResumeCard extends ConsumerStatefulWidget {
 }
 
 class _ResumeCardState extends ConsumerState<ResumeCard> {
-  final RgPopoverController _menu = RgPopoverController();
-
-  @override
-  void dispose() {
-    _menu.dispose();
-    super.dispose();
-  }
-
   LibraryEntry get _entry => widget.entry;
 
   void _select() =>
       ref.read(libraryControllerProvider.notifier).select(keyOf(_entry));
-
-  void _openMenu() {
-    _select();
-    _menu.show();
-  }
-
-  void _run(VoidCallback action) {
-    _menu.hide();
-    action();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,11 +79,9 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         child: picture,
       );
     }
-    return RgPopover(
-      controller: _menu,
-      framed: false,
-      gap: RgSelect.menuGap,
-      builder: _buildMenu,
+    return RgContextMenuRegion(
+      onOpen: _select,
+      menuBuilder: _buildMenu,
       child: RgThumbnailCard(
         thumbnail: picture,
         thumbnailWidth: ResumeThumbnail.width,
@@ -111,12 +91,16 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
         semanticLabel: '${_entry.name}. ${resumeMeta(_entry, now)}',
         onPressed: _select,
         onActivate: () => LibraryFlows.open(context, ref, _entry),
-        onSecondaryTap: _openMenu,
       ),
     );
   }
 
-  Widget _buildMenu(BuildContext context) {
+  Widget _buildMenu(BuildContext context, VoidCallback close) {
+    void run(VoidCallback action) {
+      close();
+      action();
+    }
+
     final entry = _entry;
     final owner = this.context;
     final archived = entry.archived;
@@ -127,35 +111,33 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
           label: kindOf(entry) == LibraryItemKind.resume ? 'Open' : 'Review',
           icon: RgIcons.pencil,
           shortcut: const RgKeyCombo.special(RgSpecialKey.enter),
-          onPressed: () => _run(() => LibraryFlows.open(owner, ref, entry)),
+          onPressed: () => run(() => LibraryFlows.open(owner, ref, entry)),
         ),
       if (kindOf(entry) == LibraryItemKind.resume) ...[
         RgMenuItem(
           label: 'Duplicate',
           icon: RgIcons.copy,
           shortcut: const RgKeyCombo('D', command: true),
-          onPressed: () =>
-              _run(() => LibraryFlows.duplicate(owner, ref, entry)),
+          onPressed: () => run(() => LibraryFlows.duplicate(owner, ref, entry)),
         ),
         RgMenuItem(
           label: 'Export PDF…',
           icon: RgIcons.download,
           shortcut: const RgKeyCombo('E', command: true),
-          onPressed: () =>
-              _run(() => LibraryFlows.exportPdf(owner, ref, entry)),
+          onPressed: () => run(() => LibraryFlows.exportPdf(owner, ref, entry)),
         ),
         RgMenuItem(
           label: 'Download JSON copy',
           icon: RgIcons.external,
           onPressed: () =>
-              _run(() => LibraryFlows.exportJson(owner, ref, entry)),
+              run(() => LibraryFlows.exportJson(owner, ref, entry)),
         ),
       ],
       if (entry.file.isNotEmpty)
         RgMenuItem(
           label: revealLabel,
           icon: RgIcons.folder,
-          onPressed: () => _run(() => LibraryFlows.reveal(ref, entry)),
+          onPressed: () => run(() => LibraryFlows.reveal(ref, entry)),
         ),
       if (kindOf(entry) == LibraryItemKind.resume ||
           (kindOf(entry) == LibraryItemKind.damaged && entry.id != null) ||
@@ -167,7 +149,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
           label: archived ? 'Unarchive' : 'Archive',
           icon: RgIcons.minusCircle,
           onPressed: () =>
-              _run(() => LibraryFlows.toggleArchived(owner, ref, entry)),
+              run(() => LibraryFlows.toggleArchived(owner, ref, entry)),
         ),
       if (entry.pendingImport)
         RgMenuItem(
@@ -175,7 +157,7 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
           icon: RgIcons.trash,
           kind: RgMenuItemKind.danger,
           onPressed: () =>
-              _run(() => LibraryFlows.discardImport(owner, ref, entry)),
+              run(() => LibraryFlows.discardImport(owner, ref, entry)),
         )
       else if (entry.id != null)
         RgMenuItem(
@@ -187,9 +169,9 @@ class _ResumeCardState extends ConsumerState<ResumeCard> {
             command: true,
           ),
           onPressed: () =>
-              _run(() => LibraryFlows.moveToTrash(owner, ref, entry)),
+              run(() => LibraryFlows.moveToTrash(owner, ref, entry)),
         ),
     ];
-    return RgMenu(onClose: _menu.hide, children: items);
+    return RgMenu(onClose: close, children: items);
   }
 }

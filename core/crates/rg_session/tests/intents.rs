@@ -963,6 +963,55 @@ fn a_version_can_be_duplicated_renamed_and_deleted_but_not_the_last_one() {
 }
 
 #[test]
+fn a_version_moves_in_front_of_another_or_to_the_end_as_one_undo_step() {
+    let env = env();
+    let mut session = env.open_sample();
+    let order = |session: &Session| -> Vec<_> {
+        session
+            .resume()
+            .versions
+            .iter()
+            .map(|v| v.id.clone())
+            .collect()
+    };
+    let original = order(&session);
+    assert!(original.len() >= 3);
+
+    let change = session
+        .apply(Intent::MoveVersion {
+            version: original[2].clone(),
+            before: Some(original[0].clone()),
+        })
+        .unwrap();
+    assert_eq!(change.label.as_deref(), Some("Move version"));
+    assert_eq!(order(&session)[0], original[2]);
+    assert_eq!(session.undo_label(), Some("Move version"));
+    session.undo().unwrap();
+    assert_eq!(order(&session), original);
+
+    session
+        .apply(Intent::MoveVersion {
+            version: original[0].clone(),
+            before: None,
+        })
+        .unwrap();
+    assert_eq!(order(&session).last(), Some(&original[0]));
+    session.undo().unwrap();
+
+    session
+        .apply(Intent::MoveVersion {
+            version: original[0].clone(),
+            before: Some(original[1].clone()),
+        })
+        .unwrap();
+    assert_eq!(
+        order(&session),
+        original,
+        "dropping in place changes nothing"
+    );
+}
+
+#[test]
 fn languages_are_added_removed_and_the_open_one_falls_back_to_the_main_language() {
     let env = env();
     let mut session = env.open_sample();

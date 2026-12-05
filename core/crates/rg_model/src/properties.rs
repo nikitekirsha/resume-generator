@@ -39,7 +39,7 @@ fn op_from(resume: &Resume, ids: &mut SeededIds, (kind, a, b, c): Pick) -> Optio
     };
     let languages: Vec<_> = resume.languages.all().cloned().collect();
     let texts = resume.texts();
-    Some(match kind % 14 {
+    Some(match kind % 15 {
         0 | 1 => {
             let (field, _) = choose(&texts, a)?;
             let language = choose(&languages, b)?.clone();
@@ -172,6 +172,13 @@ fn op_from(resume: &Resume, ids: &mut SeededIds, (kind, a, b, c): Pick) -> Optio
                 Op::SetPrimaryLanguage {
                     lang: choose(others, a)?.clone(),
                 }
+            }
+        }
+        13 => {
+            let versions = of_kind(NodeKind::Version);
+            Op::MoveVersion {
+                version: choose(&versions, a)?.clone(),
+                index: b as usize % resume.versions.len(),
             }
         }
         _ => {

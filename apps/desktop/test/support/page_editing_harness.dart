@@ -150,6 +150,7 @@ final class PageEditingHarness {
     bool shift = false,
     bool command = false,
     bool option = false,
+    PhysicalKeyboardKey physicalKey = PhysicalKeyboardKey.keyA,
   }) async {
     final modifiers = [
       if (shift) LogicalKeyboardKey.shiftLeft,
@@ -161,7 +162,7 @@ final class PageEditingHarness {
     }
     final result = editing.handleKey(
       KeyDownEvent(
-        physicalKey: PhysicalKeyboardKey.keyA,
+        physicalKey: physicalKey,
         logicalKey: key,
         timeStamp: Duration.zero,
       ),

@@ -203,6 +203,9 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
         } => versions::create(cx, &name, &start, job_text.as_deref()),
         Intent::DuplicateVersion { version } => versions::duplicate(cx, &version),
         Intent::RemoveVersion { version } => versions::remove(cx, version),
+        Intent::MoveVersion { version, before } => {
+            versions::move_before(cx, version, before.as_ref())
+        }
         Intent::RenameVersion { version, name } => versions::rename(cx, version, &name),
         Intent::AddLanguage { lang } => Ok(Prepared::of(Edit::new(
             "Add language",

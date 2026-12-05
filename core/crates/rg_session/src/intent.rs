@@ -342,6 +342,13 @@ pub enum Intent {
         /// The version.
         version: NodeId,
     },
+    /// Moves a version in front of `before`, another version, or to the end of the list.
+    MoveVersion {
+        /// The version.
+        version: NodeId,
+        /// The version it goes in front of; `None` puts it last.
+        before: Option<NodeId>,
+    },
     /// Renames a version.
     RenameVersion {
         /// The version.

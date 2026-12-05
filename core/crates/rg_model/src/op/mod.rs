@@ -138,6 +138,14 @@ pub enum Op {
         /// The version.
         version: NodeId,
     },
+    /// Moves a version to a position in the list of versions. `index` counts the list after the
+    /// version has been taken out.
+    MoveVersion {
+        /// The version.
+        version: NodeId,
+        /// Position in the list of versions.
+        index: usize,
+    },
     /// Adds a language.
     AddLanguage {
         /// The language.

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resume_generator/features/editor/controller/editor_ui.dart';
@@ -124,6 +125,57 @@ void main() {
       await closeApp(tester);
     },
   );
+
+  testWidgets('dragging a section row onto another moves the section and the '
+      'outline follows', (tester) async {
+    final core = FakeResumeCore();
+    await pumpApp(tester, core);
+    final summary = tester.getCenter(_inOutline(find.text('Summary')));
+    final projects = tester.getRect(_inOutline(find.text('Projects')));
+
+    final mouse = await tester.startGesture(
+      summary,
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.moveBy(const Offset(0, 10));
+    await tester.pump();
+    await mouse.moveTo(Offset(summary.dx, projects.center.dy + 10));
+    await tester.pump();
+    await mouse.up();
+    await settle(tester);
+
+    expect(core.session.calls, contains('moveBefore section0001 null'));
+    expect(core.session.undoLabel, 'Move section');
+    final labels = [
+      for (final row in tester.widgetList<RgOutlineRow>(
+        _inOutline(find.byType(RgOutlineRow)),
+      ))
+        row.label,
+    ];
+    expect(labels.indexOf('Summary'), greaterThan(labels.indexOf('Projects')));
+    await closeApp(tester);
+  });
+
+  testWidgets('the header and contacts rows have no grip and cannot be '
+      'dragged', (tester) async {
+    await pumpApp(tester, FakeResumeCore());
+    final rows = tester.widgetList<RgOutlineRow>(
+      _inOutline(find.byType(RgOutlineRow)),
+    );
+    expect(
+      rows.firstWhere((row) => row.label == 'Header').reorderable,
+      isFalse,
+    );
+    expect(
+      rows.firstWhere((row) => row.label == 'Contacts').reorderable,
+      isFalse,
+    );
+    expect(
+      rows.firstWhere((row) => row.label == 'Experience').reorderable,
+      isTrue,
+    );
+    await closeApp(tester);
+  });
 
   testWidgets('clicking a version opens it', (tester) async {
     final core = FakeResumeCore();

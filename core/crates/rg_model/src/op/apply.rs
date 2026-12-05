@@ -43,6 +43,7 @@ pub fn apply(resume: &mut Resume, op: Op) -> Result<Op, OpError> {
         Op::SetVersion { version, patch } => set_version(resume, &version, patch),
         Op::CreateVersion { version, index } => create_version(resume, version, index),
         Op::RemoveVersion { version } => remove_version(resume, &version),
+        Op::MoveVersion { version, index } => move_version(resume, &version, index),
         Op::AddLanguage { lang, index } => add_language(resume, lang, index),
         Op::RemoveLanguage { lang } => remove_language(resume, lang),
         Op::SetPrimaryLanguage { lang } => set_primary_language(resume, lang),
@@ -419,6 +420,20 @@ fn remove_version(resume: &mut Resume, id: &NodeId) -> Result<Op, OpError> {
     let index = version_index(resume, id)?;
     let version = resume.versions.remove(index);
     Ok(Op::CreateVersion { version, index })
+}
+
+fn move_version(resume: &mut Resume, id: &NodeId, index: usize) -> Result<Op, OpError> {
+    let old_index = version_index(resume, id)?;
+    let len = resume.versions.len() - 1;
+    if index > len {
+        return Err(OpError::IndexOutOfRange { index, len });
+    }
+    let version = resume.versions.remove(old_index);
+    resume.versions.insert(index, version);
+    Ok(Op::MoveVersion {
+        version: id.clone(),
+        index: old_index,
+    })
 }
 
 fn add_language(resume: &mut Resume, lang: LangTag, index: Option<usize>) -> Result<Op, OpError> {

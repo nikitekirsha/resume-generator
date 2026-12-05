@@ -21,6 +21,7 @@ void main() {
     String? meta = '2',
     bool enabled = true,
     bool withEye = true,
+    bool reorderable = true,
   }) {
     return Align(
       alignment: Alignment.topLeft,
@@ -32,6 +33,7 @@ void main() {
           meta: meta,
           selected: isSelected,
           hidden: hidden,
+          reorderable: reorderable,
           onPressed: enabled ? () => selected++ : null,
           onToggleVisibility: withEye ? () => toggled++ : null,
         ),
@@ -56,6 +58,37 @@ void main() {
     await tester.tap(find.text('Section'));
     expect(selected, 1);
     expect(toggled, 0);
+  });
+
+  testWidgets('a click on the top or bottom edge of the row selects it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(overlayApp(row()));
+    final rect = tester.getRect(find.byType(RgOutlineRow));
+    await tester.tapAt(rect.topLeft + const Offset(100, 1));
+    await tester.tapAt(rect.bottomLeft + const Offset(100, -1));
+    await tester.tapAt(rect.topLeft + const Offset(1, 14));
+    expect(selected, 3);
+  });
+
+  testWidgets('a click on the eye column above the icon toggles visibility', (
+    tester,
+  ) async {
+    await tester.pumpWidget(overlayApp(row()));
+    final rect = tester.getRect(find.byType(RgOutlineRow));
+    await tester.tapAt(Offset(rect.right - 16, rect.top + 1));
+    expect(toggled, 1);
+    expect(selected, 0);
+  });
+
+  testWidgets('a row that cannot be reordered shows no grip', (tester) async {
+    await tester.pumpWidget(overlayApp(row(reorderable: false)));
+    await hover(tester);
+    expect(iconOf(RgIcons.drag), findsNothing);
+    await tester.pumpWidget(
+      overlayApp(row(reorderable: false, isSelected: true)),
+    );
+    expect(iconOf(RgIcons.drag), findsNothing);
   });
 
   testWidgets('the resting row shows label, meta and eye but no handle', (
@@ -175,6 +208,7 @@ void main() {
           meta: '2',
           selected: selected,
           hidden: hidden,
+          reorderable: true,
           onPressed: () {},
           onToggleVisibility: () {},
         );

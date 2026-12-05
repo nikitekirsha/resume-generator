@@ -272,7 +272,7 @@ class _KeyCapture extends StatelessWidget {
         }
         final keyboard = HardwareKeyboard.instance;
         final shortcut = ShortcutCodec.fromKey(
-          event.logicalKey,
+          RgKeyActivator.keyOf(event),
           meta: keyboard.isMetaPressed,
           controlKey: keyboard.isControlPressed,
           alt: keyboard.isAltPressed,

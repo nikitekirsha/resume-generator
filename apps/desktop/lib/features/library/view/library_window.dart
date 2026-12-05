@@ -87,8 +87,8 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
 
   Map<ShortcutActivator, VoidCallback> _bindings() {
     final apple = usesCommandKey;
-    SingleActivator command(LogicalKeyboardKey key) =>
-        SingleActivator(key, meta: apple, control: !apple);
+    RgKeyActivator command(LogicalKeyboardKey key) =>
+        RgKeyActivator(key, meta: apple, control: !apple);
     void openSelected() => _withSelected(
       (context, ref, entry) => LibraryFlows.open(context, ref, entry),
     );
@@ -112,12 +112,12 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
       ),
       command(LogicalKeyboardKey.backspace): _trashSelected,
       command(LogicalKeyboardKey.delete): _trashSelected,
-      const SingleActivator(LogicalKeyboardKey.digit1): flow.showDrop,
-      const SingleActivator(LogicalKeyboardKey.digit2): flow.showPaste,
-      const SingleActivator(LogicalKeyboardKey.digit3): flow.showLinkedIn,
-      const SingleActivator(LogicalKeyboardKey.digit4): () =>
+      const RgKeyActivator(LogicalKeyboardKey.digit1): flow.showDrop,
+      const RgKeyActivator(LogicalKeyboardKey.digit2): flow.showPaste,
+      const RgKeyActivator(LogicalKeyboardKey.digit3): flow.showLinkedIn,
+      const RgKeyActivator(LogicalKeyboardKey.digit4): () =>
           ref.read(settingsPanelProvider.notifier).show(SettingsPane.agents),
-      const SingleActivator(LogicalKeyboardKey.digit5): () =>
+      const RgKeyActivator(LogicalKeyboardKey.digit5): () =>
           LibraryFlows.newResume(context, ref),
     };
   }
@@ -138,7 +138,7 @@ class _LibraryWindowState extends ConsumerState<LibraryWindow> {
     final state = library.value;
     return CallbackShortcuts(
       bindings: {
-        SingleActivator(
+        RgKeyActivator(
           LogicalKeyboardKey.keyF,
           meta: usesCommandKey,
           control: !usesCommandKey,

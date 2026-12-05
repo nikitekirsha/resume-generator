@@ -53,11 +53,11 @@ class OnboardingStartStep extends ConsumerWidget {
     final controller = ref.read(onboardingProvider.notifier);
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.digit1): () =>
+        const RgKeyActivator(LogicalKeyboardKey.digit1): () =>
             controller.choose(_choices[0].$1),
-        const SingleActivator(LogicalKeyboardKey.digit2): () =>
+        const RgKeyActivator(LogicalKeyboardKey.digit2): () =>
             controller.choose(_choices[1].$1),
-        const SingleActivator(LogicalKeyboardKey.digit3): () =>
+        const RgKeyActivator(LogicalKeyboardKey.digit3): () =>
             controller.choose(_choices[2].$1),
       },
       child: FocusScope(

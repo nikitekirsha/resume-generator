@@ -11,6 +11,7 @@ import 'package:resume_generator/features/page_controls/model/page_picker.dart';
 import 'package:resume_generator/features/page_editing/model/reading_order.dart';
 import 'package:rg_page/rg_page.dart';
 
+import 'support/key_events.dart';
 import 'support/page_editing_harness.dart';
 
 const _first = 'bullet01.bullet';
@@ -416,6 +417,22 @@ void main() {
       expect(editor.field, 'bullet04.bullet');
       expect(editor.value.selection, const TextSelection.collapsed(offset: 0));
       expect(editor.value.text, 'costs by half');
+    });
+
+    testWidgets('⌘Z undoes on a Russian layout, where the key prints я', (
+      tester,
+    ) async {
+      final editor = await PageEditingHarness.open(tester);
+      await editor.click(_first, 15);
+      await editor.press(LogicalKeyboardKey.enter);
+      await editor.type('Second');
+
+      await editor.press(
+        russianYa,
+        command: true,
+        physicalKey: PhysicalKeyboardKey.keyZ,
+      );
+      expect(editor.session.bulletTexts[1], '');
     });
 
     testWidgets(

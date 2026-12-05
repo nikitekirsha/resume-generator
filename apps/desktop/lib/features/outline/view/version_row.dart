@@ -9,13 +9,25 @@ import 'package:rg_ui/rg_ui.dart';
 
 /// A version in the outline: the row with its screening score, a "…" button while the pointer is
 /// over it and a context menu (right click or the button) with "Version settings…", "Fit to the
-/// job…", "Duplicate version" and "Delete version…". ⌘D on the focused row duplicates it.
+/// job…", "Duplicate version" and "Delete version…". ⌘D on the focused row duplicates it, ⌥⌘↑
+/// and ⌥⌘↓ move it up and down (the keyboard's way of dragging it).
 class VersionRow extends ConsumerStatefulWidget {
-  /// Shows [version].
-  const VersionRow({required this.version, super.key});
+  /// Shows [version]; [onMoveUp] and [onMoveDown] move it, and are null at the ends of the list.
+  const VersionRow({
+    required this.version,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    super.key,
+  });
 
   /// The version's row of the outline.
   final VersionRowView version;
+
+  /// Moves the version one place up; null for the first.
+  final VoidCallback? onMoveUp;
+
+  /// Moves the version one place down; null for the last.
+  final VoidCallback? onMoveDown;
 
   @override
   ConsumerState<VersionRow> createState() => _VersionRowState();
@@ -45,24 +57,37 @@ class _VersionRowState extends ConsumerState<VersionRow> {
     final showMore = _hovered || _menu.isOpen;
     return CallbackShortcuts(
       bindings: {
-        SingleActivator(
+        RgKeyActivator(
           LogicalKeyboardKey.keyD,
           meta: _isApple,
           control: !_isApple,
         ): () =>
             VersionFlows.duplicate(context, ref, versionId: _version.id),
+        RgKeyActivator(
+          LogicalKeyboardKey.arrowUp,
+          meta: _isApple,
+          control: !_isApple,
+          alt: true,
+        ): () =>
+            widget.onMoveUp?.call(),
+        RgKeyActivator(
+          LogicalKeyboardKey.arrowDown,
+          meta: _isApple,
+          control: !_isApple,
+          alt: true,
+        ): () =>
+            widget.onMoveDown?.call(),
       },
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onSecondaryTap: _menu.show,
+        child: RgContextMenuRegion(
+          menuBuilder: _buildMenu,
           child: RgPopover(
             controller: _menu,
             framed: false,
             gap: RgSelect.menuGap,
-            builder: _buildMenu,
+            builder: (context) => _buildMenu(context, _menu.hide),
             child: Stack(
               alignment: Alignment.centerRight,
               children: [
@@ -71,6 +96,7 @@ class _VersionRowState extends ConsumerState<VersionRow> {
                   label: _version.name,
                   meta: showMore ? null : '${_version.score}',
                   selected: _version.open,
+                  reorderable: true,
                   onPressed: () => controller.selectVersion(_version.id),
                   onToggleVisibility: null,
                 ),
@@ -98,14 +124,14 @@ class _VersionRowState extends ConsumerState<VersionRow> {
       defaultTargetPlatform == TargetPlatform.macOS ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
-  Widget _buildMenu(BuildContext context) {
+  Widget _buildMenu(BuildContext context, VoidCallback close) {
     void run(VoidCallback action) {
-      _menu.hide();
+      close();
       action();
     }
 
     return RgMenu(
-      onClose: _menu.hide,
+      onClose: close,
       children: [
         RgMenuItem(
           label: 'Version settings…',
