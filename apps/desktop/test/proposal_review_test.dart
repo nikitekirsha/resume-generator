@@ -362,6 +362,23 @@ void main() {
       await closeApp(tester);
     });
 
+    testWidgets('the interface tour waits until the review is over', (
+      tester,
+    ) async {
+      final core = _serverOn(proposalCore());
+      core.sceneAfterProposal = PageFixture.scene('classic');
+      core.settings = core.settings.copyWith(interfaceTourShown: false);
+      await pumpApp(tester, core);
+      expect(find.text('Reject all'), findsOneWidget);
+      expect(find.text('1 OF 6'), findsNothing);
+
+      await tester.tap(find.text('Reject all'));
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('1 OF 6'), findsOneWidget);
+      await closeApp(tester);
+    });
+
     testWidgets('deciding every change one by one ends the review with the '
         'counts in a toast', (tester) async {
       final (container, core) = await _open(tester);

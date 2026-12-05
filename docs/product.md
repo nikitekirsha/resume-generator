@@ -94,7 +94,8 @@ saved continuously and has history).
 ### Interface tour
 Six steps in the editor (outline, page, language, inspector, search, Export PDF), each with a
 popover over a dimmed window. It starts the first time the editor opens after the onboarding (the
-settings remember that it was shown) and on demand from the palette command "Take the interface
+settings remember that it was shown), after an agent's proposal on that page is reviewed, and on
+demand from the palette command "Take the interface
 tour". Esc skips, → and Return go on, ← goes back.
 
 ## Out of scope for v1
