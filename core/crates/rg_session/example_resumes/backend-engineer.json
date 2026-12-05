@@ -1,0 +1,552 @@
+{
+  "schema_version": 1,
+  "id": "uv8qh3kzq7",
+  "name": "Example: Backend engineer, German and English",
+  "languages": {
+    "primary": "de",
+    "others": [
+      "en"
+    ],
+    "exported": [
+      "de",
+      "en"
+    ]
+  },
+  "header": {
+    "name": {
+      "de": "Jonas Weber",
+      "en": "Jonas Weber"
+    },
+    "headline": {
+      "de": "Backend-Entwickler",
+      "en": "Backend Engineer"
+    }
+  },
+  "contacts": [
+    {
+      "type": "location",
+      "id": "upjcten86m",
+      "text": {
+        "de": "München, Deutschland",
+        "en": "Munich, Germany"
+      }
+    },
+    {
+      "type": "email",
+      "id": "gidswe4cf8",
+      "address": "jonas.weber@example.com"
+    },
+    {
+      "type": "phone",
+      "id": "p7us3diqv9",
+      "number": "+4917612345678",
+      "region": "DE"
+    },
+    {
+      "type": "link",
+      "id": "8zim7q6wpf",
+      "kind": "github",
+      "url": "github.com/jonasweber"
+    },
+    {
+      "type": "link",
+      "id": "e7dqhkcvj9",
+      "kind": "linkedin",
+      "url": "linkedin.com/in/jonas-weber"
+    }
+  ],
+  "sections": [
+    {
+      "id": "p2cvxy8npf",
+      "kind": "summary",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "prose",
+        "content": {
+          "de": "Backend-Entwickler mit sechs Jahren Erfahrung in Go und Java. Ich baue zuverlässige Schnittstellen für Zahlungen und Logistik, achte auf Messbarkeit und betreue meine Dienste bis in den Betrieb.",
+          "en": "Backend engineer with six years of experience in Go and Java. I build reliable APIs for payments and logistics, care about observability and look after my services all the way into production."
+        }
+      }
+    },
+    {
+      "id": "mb4ge4q9qg",
+      "kind": "experience",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "edmbffnzc5",
+            "title": {
+              "de": "Senior Backend-Entwickler",
+              "en": "Senior Backend Engineer"
+            },
+            "organization": {
+              "de": "Alpenpay GmbH",
+              "en": "Alpenpay GmbH"
+            },
+            "place": {
+              "de": "München",
+              "en": "Munich"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2022,
+                "month": 1
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "6bcxehw7tm",
+                "text": {
+                  "de": "Zahlungs-API nach Go migriert; die Antwortzeit im 99. Perzentil sank von 480 auf 120 ms.",
+                  "en": "Migrated the payments API to Go; 99th-percentile latency fell from 480 to 120 ms."
+                }
+              },
+              {
+                "id": "hizky8bdu7",
+                "text": {
+                  "de": "Idempotente Webhooks eingeführt und doppelte Abbuchungen damit vollständig beseitigt.",
+                  "en": "Introduced idempotent webhooks that eliminated duplicate charges."
+                }
+              },
+              {
+                "id": "i8kh9ynjef",
+                "text": {
+                  "de": "Rufbereitschaft für sechs Dienste aufgebaut und Runbooks geschrieben; die mittlere Wiederherstellungszeit halbiert.",
+                  "en": "Set up on-call for six services and wrote the runbooks; halved the mean time to recovery."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "bkgq6caad5",
+            "title": {
+              "de": "Backend-Entwickler",
+              "en": "Backend Engineer"
+            },
+            "organization": {
+              "de": "Frachtwerk AG",
+              "en": "Frachtwerk AG"
+            },
+            "place": {
+              "de": "Hamburg",
+              "en": "Hamburg"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2019,
+                "month": 3
+              },
+              "end": {
+                "type": "date",
+                "year": 2021,
+                "month": 12
+              }
+            },
+            "bullets": [
+              {
+                "id": "tzc7paicxi",
+                "text": {
+                  "de": "Sendungsverfolgung für 2 Mio. Pakete pro Tag mit Kafka und PostgreSQL entwickelt.",
+                  "en": "Built shipment tracking for 2 million parcels a day with Kafka and PostgreSQL."
+                }
+              },
+              {
+                "id": "9c5uczraa6",
+                "text": {
+                  "de": "Testabdeckung der Kernmodule von 35 % auf 85 % erhöht.",
+                  "en": "Raised test coverage of the core modules from 35% to 85%."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "56sgyzt6h2",
+            "title": {
+              "de": "Werkstudent Softwareentwicklung",
+              "en": "Working Student, Software Development"
+            },
+            "organization": {
+              "de": "Nordlicht Software GmbH",
+              "en": "Nordlicht Software GmbH"
+            },
+            "place": {
+              "de": "Hamburg",
+              "en": "Hamburg"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2017,
+                "month": 4
+              },
+              "end": {
+                "type": "date",
+                "year": 2019,
+                "month": 2
+              }
+            },
+            "bullets": [
+              {
+                "id": "6zwga4hiu3",
+                "text": {
+                  "de": "REST-Schnittstellen für ein Lagerverwaltungssystem in Java entwickelt.",
+                  "en": "Developed REST interfaces for a warehouse management system in Java."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "8jtknmwhd3",
+      "kind": "education",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "6f6zefxc97",
+            "title": {
+              "de": "M.Sc. Informatik",
+              "en": "MSc Computer Science"
+            },
+            "organization": {
+              "de": "Universität Hamburg",
+              "en": "University of Hamburg"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2017
+              },
+              "end": {
+                "type": "date",
+                "year": 2019
+              }
+            },
+            "bullets": [
+              {
+                "id": "73a4f8kjaq",
+                "text": {
+                  "de": "Masterarbeit über konsistente Ereignisverarbeitung in verteilten Systemen (Note 1,3).",
+                  "en": "Thesis on consistent event processing in distributed systems (grade 1.3)."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "6278q63asj",
+            "title": {
+              "de": "B.Sc. Informatik",
+              "en": "BSc Computer Science"
+            },
+            "organization": {
+              "de": "Universität Hamburg",
+              "en": "University of Hamburg"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2013
+              },
+              "end": {
+                "type": "date",
+                "year": 2017
+              }
+            },
+            "bullets": [],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "ktc95ikmpf",
+      "kind": "skills",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "skill_groups",
+        "content": [
+          {
+            "id": "c7dip9zfqg",
+            "label": {
+              "de": "Programmiersprachen",
+              "en": "Languages"
+            },
+            "skills": [
+              {
+                "id": "vu88tmapnz",
+                "name": {
+                  "de": "Go",
+                  "en": "Go"
+                }
+              },
+              {
+                "id": "68xat9uj3w",
+                "name": {
+                  "de": "Java",
+                  "en": "Java"
+                }
+              },
+              {
+                "id": "najsikic9c",
+                "name": {
+                  "de": "Kotlin",
+                  "en": "Kotlin"
+                }
+              },
+              {
+                "id": "3d9tjpi736",
+                "name": {
+                  "de": "SQL",
+                  "en": "SQL"
+                }
+              }
+            ]
+          },
+          {
+            "id": "55ek2cjvqc",
+            "label": {
+              "de": "Daten",
+              "en": "Data"
+            },
+            "skills": [
+              {
+                "id": "iecvgdpjpx",
+                "name": {
+                  "de": "PostgreSQL",
+                  "en": "PostgreSQL"
+                }
+              },
+              {
+                "id": "xdqx6pe6dv",
+                "name": {
+                  "de": "Kafka",
+                  "en": "Kafka"
+                }
+              },
+              {
+                "id": "qkuev59kmv",
+                "name": {
+                  "de": "Redis",
+                  "en": "Redis"
+                }
+              }
+            ]
+          },
+          {
+            "id": "757m578eaw",
+            "label": {
+              "de": "Betrieb",
+              "en": "Operations"
+            },
+            "skills": [
+              {
+                "id": "i7wzhskyn6",
+                "name": {
+                  "de": "Kubernetes",
+                  "en": "Kubernetes"
+                }
+              },
+              {
+                "id": "yt38d8r5ew",
+                "name": {
+                  "de": "Docker",
+                  "en": "Docker"
+                }
+              },
+              {
+                "id": "us8h7a5kg6",
+                "name": {
+                  "de": "Terraform",
+                  "en": "Terraform"
+                }
+              },
+              {
+                "id": "s2ytbga62h",
+                "name": {
+                  "de": "AWS",
+                  "en": "AWS"
+                }
+              },
+              {
+                "id": "y2s33quuuz",
+                "name": {
+                  "de": "Grafana",
+                  "en": "Grafana"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "gmfn6csz3g",
+      "kind": "languages",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "languages",
+        "content": [
+          {
+            "id": "93jjdpqz7e",
+            "language": {
+              "de": "Deutsch",
+              "en": "German"
+            },
+            "level": {
+              "de": "Muttersprache",
+              "en": "native"
+            }
+          },
+          {
+            "id": "ymj7m697td",
+            "language": {
+              "de": "Englisch",
+              "en": "English"
+            },
+            "level": {
+              "de": "verhandlungssicher (C1)",
+              "en": "fluent (C1)"
+            }
+          },
+          {
+            "id": "swu9g3qfxu",
+            "language": {
+              "de": "Spanisch",
+              "en": "Spanish"
+            },
+            "level": {
+              "de": "Grundkenntnisse (A2)",
+              "en": "basic (A2)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "q3szwbe37n",
+      "kind": "volunteering",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "k8baxbmeif",
+            "title": {
+              "de": "Mentor",
+              "en": "Mentor"
+            },
+            "organization": {
+              "de": "Code-Werkstatt Hamburg e. V.",
+              "en": "Code-Werkstatt Hamburg e. V."
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2020
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "if2d9jufic",
+                "text": {
+                  "de": "Unterrichte Jugendliche in Wochenendkursen im Programmieren.",
+                  "en": "Teach programming to teenagers in weekend courses."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    }
+  ],
+  "versions": [
+    {
+      "id": "tpu8dridef",
+      "name": "Backend",
+      "excluded": [],
+      "overrides": {},
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "classic"
+        },
+        "accent": {
+          "type": "theme_default"
+        },
+        "page": "a4",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": false,
+        "photo_visible": false
+      }
+    },
+    {
+      "id": "vzgdckev7f",
+      "name": "Platform team",
+      "excluded": [
+        "56sgyzt6h2",
+        "q3szwbe37n"
+      ],
+      "overrides": {
+        "header.headline": {
+          "de": "Platform Engineer",
+          "en": "Platform Engineer"
+        }
+      },
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "timeline"
+        },
+        "accent": {
+          "type": "named",
+          "value": "teal"
+        },
+        "page": "a4",
+        "density": "compact",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": false,
+        "photo_visible": false
+      }
+    }
+  ],
+  "created": "2026-12-01T09:00:00Z",
+  "modified": "2026-12-01T09:00:00Z"
+}

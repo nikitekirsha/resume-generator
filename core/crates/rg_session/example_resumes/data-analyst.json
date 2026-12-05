@@ -1,0 +1,579 @@
+{
+  "schema_version": 1,
+  "id": "6wrybwkpk3",
+  "name": "Example: Data analyst, Spanish",
+  "languages": {
+    "primary": "es",
+    "others": [],
+    "exported": [
+      "es"
+    ]
+  },
+  "header": {
+    "name": {
+      "es": "Lucía Romero Díaz"
+    },
+    "headline": {
+      "es": "Analista de datos"
+    }
+  },
+  "contacts": [
+    {
+      "type": "location",
+      "id": "ck9y6vq9fy",
+      "text": {
+        "es": "Madrid, España"
+      }
+    },
+    {
+      "type": "email",
+      "id": "isr6pdg5gm",
+      "address": "lucia.romero@example.com"
+    },
+    {
+      "type": "phone",
+      "id": "zgdu8wr26z",
+      "number": "+34612345678",
+      "region": "ES"
+    },
+    {
+      "type": "link",
+      "id": "ufrcmmnvqx",
+      "kind": "linkedin",
+      "url": "linkedin.com/in/luciaromerodiaz"
+    },
+    {
+      "type": "link",
+      "id": "kz9pgdfarj",
+      "kind": "github",
+      "url": "github.com/luciaromero"
+    }
+  ],
+  "sections": [
+    {
+      "id": "q57prxv4zk",
+      "kind": "summary",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "prose",
+        "content": {
+          "es": "Analista de datos con dos años de experiencia en turismo y distribución. Graduada en Estadística. Me gusta convertir datos desordenados en respuestas claras: limpieza, modelos sencillos y paneles que la gente usa de verdad."
+        }
+      }
+    },
+    {
+      "id": "64ysdbj3cb",
+      "kind": "experience",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "nhjzhgsx8c",
+            "title": {
+              "es": "Analista de datos"
+            },
+            "organization": {
+              "es": "Rutaviva Viajes"
+            },
+            "place": {
+              "es": "Madrid"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2024,
+                "month": 9
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "qcdgxssbpd",
+                "text": {
+                  "es": "Analizo la conversión del buscador de viajes y propongo pruebas A/B al equipo de producto; dos de ellas subieron las reservas un 6 %."
+                }
+              },
+              {
+                "id": "fubbkytx56",
+                "text": {
+                  "es": "Creé un modelo de previsión de reservas que redujo el error semanal del 18 % al 9 %."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "sd3ea7pmy9",
+            "title": {
+              "es": "Analista de datos en prácticas"
+            },
+            "organization": {
+              "es": "Mercaluz Supermercados"
+            },
+            "place": {
+              "es": "Madrid"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2024,
+                "month": 2
+              },
+              "end": {
+                "type": "date",
+                "year": 2024,
+                "month": 7
+              }
+            },
+            "bullets": [
+              {
+                "id": "inkcbcu4xj",
+                "text": {
+                  "es": "Automaticé el informe semanal de ventas con Python y SQL: pasó de 6 horas a 20 minutos."
+                }
+              },
+              {
+                "id": "4sbrnubijx",
+                "text": {
+                  "es": "Diseñé un panel de Power BI para 40 tiendas que los responsables de zona consultan cada lunes."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "cmnh9znn72",
+            "title": {
+              "es": "Becaria de investigación"
+            },
+            "organization": {
+              "es": "Facultad de Estudios Estadísticos"
+            },
+            "place": {
+              "es": "Madrid"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2023,
+                "month": 9
+              },
+              "end": {
+                "type": "date",
+                "year": 2024,
+                "month": 1
+              }
+            },
+            "bullets": [
+              {
+                "id": "yuibyycadn",
+                "text": {
+                  "es": "Limpié y documenté una encuesta de 12.000 hogares para un estudio sobre movilidad urbana."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "7pb45ev4ti",
+      "kind": "education",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "s3hmy75wgc",
+            "title": {
+              "es": "Grado en Estadística"
+            },
+            "organization": {
+              "es": "Universidad Complutense de Madrid"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2020
+              },
+              "end": {
+                "type": "date",
+                "year": 2024
+              }
+            },
+            "bullets": [
+              {
+                "id": "jcuricjyey",
+                "text": {
+                  "es": "Trabajo de fin de grado sobre la previsión de la demanda de bicicletas compartidas (matrícula de honor)."
+                }
+              },
+              {
+                "id": "qmkhteddpy",
+                "text": {
+                  "es": "Nota media: 8,6 sobre 10."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "qga83srz7s",
+      "kind": "projects",
+      "settings": {
+        "items": "in_row",
+        "keywords_label": {
+          "es": "Herramientas"
+        }
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "p4zid26pvd",
+            "title": {
+              "es": "Bicis de Madrid"
+            },
+            "organization": {
+              "es": "Proyecto personal"
+            },
+            "place": {},
+            "description": {
+              "es": "Análisis abierto del uso de la bicicleta pública con datos del Ayuntamiento."
+            },
+            "dates": {
+              "start": {
+                "year": 2023
+              }
+            },
+            "bullets": [
+              {
+                "id": "kinvdd66fi",
+                "text": {
+                  "es": "Cuaderno publicado en GitHub con más de 300 estrellas, citado por un periódico local."
+                }
+              }
+            ],
+            "keywords": [
+              {
+                "id": "gvj4eevyd2",
+                "text": {
+                  "es": "Python"
+                }
+              },
+              {
+                "id": "xtmgqzwerg",
+                "text": {
+                  "es": "pandas"
+                }
+              },
+              {
+                "id": "sgdh7qiuf9",
+                "text": {
+                  "es": "scikit-learn"
+                }
+              }
+            ],
+            "link": "github.com/luciaromero/bicis-madrid"
+          }
+        ]
+      }
+    },
+    {
+      "id": "f9behnj8zb",
+      "kind": "skills",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "skill_groups",
+        "content": [
+          {
+            "id": "gt985r9h3v",
+            "label": {
+              "es": "Análisis"
+            },
+            "skills": [
+              {
+                "id": "kavzr3m2xz",
+                "name": {
+                  "es": "Python"
+                }
+              },
+              {
+                "id": "7p3uj7rjrr",
+                "name": {
+                  "es": "pandas"
+                }
+              },
+              {
+                "id": "uhs6ufgart",
+                "name": {
+                  "es": "SQL"
+                }
+              },
+              {
+                "id": "8rqmuzai3a",
+                "name": {
+                  "es": "R"
+                }
+              },
+              {
+                "id": "r683hdtexg",
+                "name": {
+                  "es": "Pruebas A/B"
+                }
+              },
+              {
+                "id": "ev7nq52nmr",
+                "name": {
+                  "es": "Series temporales"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ckmmzfx27y",
+            "label": {
+              "es": "Visualización"
+            },
+            "skills": [
+              {
+                "id": "7imxvjgty6",
+                "name": {
+                  "es": "Power BI"
+                }
+              },
+              {
+                "id": "xhmid5384n",
+                "name": {
+                  "es": "Tableau"
+                }
+              },
+              {
+                "id": "appvfeu5x2",
+                "name": {
+                  "es": "matplotlib"
+                }
+              }
+            ]
+          },
+          {
+            "id": "zt6e5dkzx9",
+            "label": {
+              "es": "Herramientas"
+            },
+            "skills": [
+              {
+                "id": "aeyap5bdxw",
+                "name": {
+                  "es": "Git"
+                }
+              },
+              {
+                "id": "shtdvthkv9",
+                "name": {
+                  "es": "dbt"
+                }
+              },
+              {
+                "id": "694jdzh4g8",
+                "name": {
+                  "es": "BigQuery"
+                }
+              },
+              {
+                "id": "vtk49x927x",
+                "name": {
+                  "es": "Excel"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tyqdhix9s9",
+      "kind": "certifications",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "stbbrag67p",
+            "title": {
+              "es": "Microsoft Certified: Power BI Data Analyst Associate (PL-300)"
+            },
+            "organization": {
+              "es": "Microsoft"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "end": {
+                "type": "date",
+                "year": 2024
+              }
+            },
+            "bullets": [],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2pkgypujf",
+      "kind": "languages",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "languages",
+        "content": [
+          {
+            "id": "g6fssgxscr",
+            "language": {
+              "es": "Español"
+            },
+            "level": {
+              "es": "nativo"
+            }
+          },
+          {
+            "id": "yqx4rfxjts",
+            "language": {
+              "es": "Inglés"
+            },
+            "level": {
+              "es": "C1 (Cambridge Advanced)"
+            }
+          },
+          {
+            "id": "isxupvtt3v",
+            "language": {
+              "es": "Francés"
+            },
+            "level": {
+              "es": "B1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "zzkjurqrdy",
+      "kind": "volunteering",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "2z7y89qnp9",
+            "title": {
+              "es": "Voluntaria"
+            },
+            "organization": {
+              "es": "Banco de Alimentos de Madrid"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2021
+              },
+              "end": {
+                "type": "date",
+                "year": 2023
+              }
+            },
+            "bullets": [
+              {
+                "id": "mmf2c7p5j7",
+                "text": {
+                  "es": "Coordiné la logística de la gran recogida en mi barrio con 25 voluntarios."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    }
+  ],
+  "versions": [
+    {
+      "id": "36unjkf8c8",
+      "name": "Análisis de datos",
+      "excluded": [],
+      "overrides": {},
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "standard"
+        },
+        "accent": {
+          "type": "named",
+          "value": "violet"
+        },
+        "page": "a4",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": true,
+        "photo_visible": false
+      }
+    },
+    {
+      "id": "2ihk58yj96",
+      "name": "Business Intelligence",
+      "excluded": [
+        "cmnh9znn72",
+        "zzkjurqrdy"
+      ],
+      "overrides": {
+        "header.headline": {
+          "es": "Analista de Business Intelligence"
+        }
+      },
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "chips"
+        },
+        "accent": {
+          "type": "custom",
+          "value": "#B45309"
+        },
+        "page": "a4",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": true,
+        "photo_visible": false
+      }
+    }
+  ],
+  "created": "2026-12-01T09:00:00Z",
+  "modified": "2026-12-01T09:00:00Z"
+}

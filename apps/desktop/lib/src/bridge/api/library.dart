@@ -28,6 +28,10 @@ abstract class Library implements RustOpaqueInterface {
     required String resumeId,
   });
 
+  /// Adds the example resumes when the library holds no resume, as the onboarding finishes.
+  /// Returns their ids; none when the library has resumes already.
+  Future<List<String>> addExamplesIfEmpty();
+
   /// Whether the agent server runs, its port, the agents seen and the recent activity.
   Future<AgentServerView> agentServerStatus();
 

@@ -153,6 +153,9 @@ final class _NativeLibrary implements CoreLibrary {
   Future<String?> createSampleIfEmpty() => _library.createSampleIfEmpty();
 
   @override
+  Future<List<String>> addExamplesIfEmpty() => _library.addExamplesIfEmpty();
+
+  @override
   Future<LibraryListing> listView(LibraryFilterView filter, String query) =>
       _library.listView(filter: filter, query: query);
 

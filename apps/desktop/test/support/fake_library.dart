@@ -291,6 +291,26 @@ final class FakeLibrary extends Object
     return null;
   }
 
+  /// The names the fake gives the example resumes, as the core names them.
+  static const List<String> exampleNames = [
+    'Example: Product designer',
+    'Example: Backend engineer, German and English',
+    'Example: Data analyst, Spanish',
+  ];
+
+  @override
+  Future<List<String>> addExamplesIfEmpty() async {
+    calls.add('addExamplesIfEmpty');
+    if (entries.isNotEmpty) return const [];
+    final ids = [
+      for (var i = 0; i < exampleNames.length; i++) 'example00000$i',
+    ];
+    for (var i = 0; i < ids.length; i++) {
+      entries.add(fakeResume(ids[i], exampleNames[i], versions: 2));
+    }
+    return ids;
+  }
+
   @override
   Future<LibraryListing> listView(
     LibraryFilterView filter,

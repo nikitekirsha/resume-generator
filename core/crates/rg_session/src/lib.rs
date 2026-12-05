@@ -4,7 +4,8 @@
 //! own, so everything here is testable with plain Rust and a test clock.
 //!
 //! - [`Workspace`] is the data folder: the library of resumes with screening scores, creating,
-//!   duplicating, renaming, the trash, storage numbers, and opening a [`Session`].
+//!   duplicating, renaming, the trash, storage numbers, the example resumes of a new library, and
+//!   opening a [`Session`].
 //! - [`Session`] is one open resume. It owns the document, the undo [`History`](rg_model::History),
 //!   the open version and language, the autosave state and the derived views. Edits arrive as
 //!   [`Intent`]s; each is one undo step with a label and returns a [`Change`].
@@ -25,6 +26,7 @@ mod diff;
 mod edit;
 mod editing;
 mod error;
+mod examples;
 mod export;
 mod form;
 mod ids;

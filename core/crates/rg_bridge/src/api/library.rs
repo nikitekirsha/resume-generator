@@ -311,6 +311,17 @@ impl Library {
         Ok(None)
     }
 
+    /// Adds the example resumes when the library holds no resume, as the onboarding finishes.
+    /// Returns their ids; none when the library has resumes already.
+    pub fn add_examples_if_empty(&self) -> Result<Vec<String>, BridgeError> {
+        Ok(self
+            .workspace
+            .add_examples_if_empty()?
+            .iter()
+            .map(ToString::to_string)
+            .collect())
+    }
+
     /// Writes the PDF of a resume's open version into `folder`, like the session's export. Fails
     /// with kind `NotReady` while the screening check has errors.
     pub fn export_pdf(

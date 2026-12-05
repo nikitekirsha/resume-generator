@@ -9,6 +9,7 @@ import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/inspector.dart';
 import 'package:rg_ui/rg_ui.dart';
 
+import 'support/fake_library.dart';
 import 'support/fake_resume_core.dart';
 import 'support/pump_app.dart';
 import 'support/settings_support.dart';
@@ -108,6 +109,56 @@ void main() {
       expect(settingsOf(container).onboardingCompleted, isTrue);
       expect(core.savedSettings.last.onboardingCompleted, isTrue);
       expect(settingsOf(container).general.paperSize, PageSizeView.a4);
+      await closeApp(tester);
+    });
+  });
+
+  group('example resumes', () {
+    testWidgets('a new library opens with the example resumes', (tester) async {
+      final core = _fresh();
+      core.library.entries.clear();
+      await pumpApp(tester, core, start: null);
+
+      await tester.tap(find.text('Skip, open the library'));
+      await settle(tester);
+
+      for (final name in FakeLibrary.exampleNames) {
+        expect(find.text(name), findsOneWidget);
+      }
+      await closeApp(tester);
+    });
+
+    testWidgets('a library with resumes gets no examples', (tester) async {
+      final core = _fresh();
+      final before = core.library.entries.length;
+      await pumpApp(tester, core, start: null);
+
+      await tester.tap(find.text('Skip, open the library'));
+      await settle(tester);
+
+      expect(core.library.calls, contains('addExamplesIfEmpty'));
+      expect(core.library.entries.length, before);
+      expect(find.textContaining('Example:'), findsNothing);
+      await closeApp(tester);
+    });
+
+    testWidgets('the examples come before a blank resume started from the '
+        'onboarding', (tester) async {
+      final core = _fresh();
+      core.library.entries.clear();
+      await pumpApp(tester, core, start: null);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await _continue(tester);
+      await tester.tap(find.text('Open Resume Generator'));
+      await settle(tester);
+      await settle(tester);
+
+      final calls = core.library.calls;
+      expect(
+        calls.indexOf('addExamplesIfEmpty'),
+        lessThan(calls.indexOf('createBlank  en')),
+      );
+      expect(core.library.entries.length, FakeLibrary.exampleNames.length + 1);
       await closeApp(tester);
     });
   });

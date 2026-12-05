@@ -101,6 +101,10 @@ abstract interface class CoreLibrary {
   /// library has resumes already or the core was built without the sample.
   Future<String?> createSampleIfEmpty();
 
+  /// Adds the example resumes when the library holds no resume and returns their ids; none when
+  /// the library has resumes already.
+  Future<List<String>> addExamplesIfEmpty();
+
   /// A list of the sidebar narrowed by [query] (case and diacritics are ignored; every word
   /// must be found), with the numbers beside "All resumes" and "Archived".
   Future<LibraryListing> listView(LibraryFilterView filter, String query);

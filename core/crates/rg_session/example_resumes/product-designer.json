@@ -1,0 +1,553 @@
+{
+  "schema_version": 1,
+  "id": "djv7a5pt2d",
+  "name": "Example: Product designer",
+  "languages": {
+    "primary": "en",
+    "others": [],
+    "exported": [
+      "en"
+    ]
+  },
+  "header": {
+    "name": {
+      "en": "Jordan Ellis"
+    },
+    "headline": {
+      "en": "Senior Product Designer"
+    }
+  },
+  "contacts": [
+    {
+      "type": "location",
+      "id": "vf4hqgx5c2",
+      "text": {
+        "en": "Austin, TX"
+      }
+    },
+    {
+      "type": "email",
+      "id": "kzzda8d3b4",
+      "address": "jordan.ellis@example.com"
+    },
+    {
+      "type": "phone",
+      "id": "3ic53cbuwe",
+      "number": "+15125550147",
+      "region": "US"
+    },
+    {
+      "type": "link",
+      "id": "mt88g4vwbd",
+      "kind": "website",
+      "url": "jordanellis.design"
+    },
+    {
+      "type": "link",
+      "id": "s2jdb5cc9p",
+      "kind": "linkedin",
+      "url": "linkedin.com/in/jordanellis"
+    }
+  ],
+  "sections": [
+    {
+      "id": "a4bb36mges",
+      "kind": "summary",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "prose",
+        "content": {
+          "en": "Product designer with nine years in fintech and healthcare. I turn research into shipped flows, build design systems that teams actually adopt, and measure what changes after launch."
+        }
+      }
+    },
+    {
+      "id": "cwxncjib88",
+      "kind": "experience",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "jb3534xqxg",
+            "title": {
+              "en": "Senior Product Designer"
+            },
+            "organization": {
+              "en": "Fieldstone Health"
+            },
+            "place": {
+              "en": "Austin, TX"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2021,
+                "month": 4
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "cntwn2f85f",
+                "text": {
+                  "en": "Led the redesign of appointment booking on web and iOS; completed bookings rose 23% and support calls fell by a third."
+                }
+              },
+              {
+                "id": "aw7redy94d",
+                "text": {
+                  "en": "Built the Pulse design system, 60 components in Figma and React, adopted by nine product teams within a year."
+                }
+              },
+              {
+                "id": "nihgzpn5t6",
+                "text": {
+                  "en": "Ran 40 usability sessions with patients over 65 and turned the findings into accessibility guidelines (WCAG 2.2 AA)."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "qr7i8ngkqx",
+            "title": {
+              "en": "Product Designer"
+            },
+            "organization": {
+              "en": "Ledgerline"
+            },
+            "place": {
+              "en": "Remote"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2018,
+                "month": 2
+              },
+              "end": {
+                "type": "date",
+                "year": 2021,
+                "month": 3
+              }
+            },
+            "bullets": [
+              {
+                "id": "4paatwwufc",
+                "text": {
+                  "en": "Designed onboarding for small-business accounts; time to the first invoice dropped from three days to 40 minutes."
+                }
+              },
+              {
+                "id": "fqkk43vrr5",
+                "text": {
+                  "en": "Partnered with engineering on a shared component library that cut UI defects per release by 45%."
+                }
+              },
+              {
+                "id": "7acgkp7ukt",
+                "text": {
+                  "en": "Mentored two junior designers through their first shipped features."
+                }
+              }
+            ],
+            "keywords": []
+          },
+          {
+            "id": "r24vwfur53",
+            "title": {
+              "en": "UX Designer"
+            },
+            "organization": {
+              "en": "Brightwave Studio"
+            },
+            "place": {
+              "en": "Chicago, IL"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2016,
+                "month": 6
+              },
+              "end": {
+                "type": "date",
+                "year": 2018,
+                "month": 1
+              }
+            },
+            "bullets": [
+              {
+                "id": "jacqeh9g97",
+                "text": {
+                  "en": "Designed websites and mobile apps for 14 clients in retail and education."
+                }
+              },
+              {
+                "id": "zgr7bxx6ft",
+                "text": {
+                  "en": "Brought clickable prototypes into client reviews, halving the rounds of revisions."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "5cc835kbg4",
+      "kind": "projects",
+      "settings": {
+        "items": "in_row",
+        "keywords_label": {
+          "en": "Built with"
+        }
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "2q63ava5q5",
+            "title": {
+              "en": "Type Scale Lab"
+            },
+            "organization": {
+              "en": "Side project"
+            },
+            "place": {},
+            "description": {
+              "en": "A free web tool that checks type scales against contrast and size guidelines."
+            },
+            "dates": {
+              "start": {
+                "year": 2023
+              },
+              "end": {
+                "type": "present"
+              }
+            },
+            "bullets": [
+              {
+                "id": "h955iu88gc",
+                "text": {
+                  "en": "Used by 18,000 designers a month to build accessible type scales."
+                }
+              }
+            ],
+            "keywords": [
+              {
+                "id": "dhbux6nki5",
+                "text": {
+                  "en": "TypeScript"
+                }
+              },
+              {
+                "id": "t5s87r3nwf",
+                "text": {
+                  "en": "Figma API"
+                }
+              }
+            ],
+            "link": "github.com/jordanellis/type-scale-lab"
+          }
+        ]
+      }
+    },
+    {
+      "id": "2nxina2jhb",
+      "kind": "skills",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "skill_groups",
+        "content": [
+          {
+            "id": "8we9i5kycz",
+            "label": {
+              "en": "Design"
+            },
+            "skills": [
+              {
+                "id": "2nnqbwrdzw",
+                "name": {
+                  "en": "Product strategy"
+                }
+              },
+              {
+                "id": "m9rx8zg8ky",
+                "name": {
+                  "en": "Interaction design"
+                }
+              },
+              {
+                "id": "cuctuweg4h",
+                "name": {
+                  "en": "Prototyping"
+                }
+              },
+              {
+                "id": "9fa4b5h2nz",
+                "name": {
+                  "en": "Design systems"
+                }
+              },
+              {
+                "id": "msxptxauau",
+                "name": {
+                  "en": "Usability testing"
+                }
+              },
+              {
+                "id": "sx5m6r26su",
+                "name": {
+                  "en": "Accessibility"
+                }
+              }
+            ]
+          },
+          {
+            "id": "qtagu7fdt6",
+            "label": {
+              "en": "Tools"
+            },
+            "skills": [
+              {
+                "id": "mmr2zfpkhp",
+                "name": {
+                  "en": "Figma"
+                }
+              },
+              {
+                "id": "y3tgyp3ur6",
+                "name": {
+                  "en": "FigJam"
+                }
+              },
+              {
+                "id": "bmur2pqwgf",
+                "name": {
+                  "en": "Framer"
+                }
+              },
+              {
+                "id": "v22ip3ts46",
+                "name": {
+                  "en": "Maze"
+                }
+              },
+              {
+                "id": "g9874f9y2d",
+                "name": {
+                  "en": "Jira"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ikyj8p92nf",
+            "label": {
+              "en": "Code"
+            },
+            "skills": [
+              {
+                "id": "28kwbbexh9",
+                "name": {
+                  "en": "HTML"
+                }
+              },
+              {
+                "id": "6nff68vq9a",
+                "name": {
+                  "en": "CSS"
+                }
+              },
+              {
+                "id": "ky8z3havtg",
+                "name": {
+                  "en": "React"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "9xurz6zbzg",
+      "kind": "education",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "mu9frdh6dt",
+            "title": {
+              "en": "BFA Graphic Design"
+            },
+            "organization": {
+              "en": "Lakeshore College of Art and Design"
+            },
+            "place": {
+              "en": "Chicago, IL"
+            },
+            "description": {},
+            "dates": {
+              "start": {
+                "year": 2012
+              },
+              "end": {
+                "type": "date",
+                "year": 2016
+              }
+            },
+            "bullets": [
+              {
+                "id": "vfixfij77d",
+                "text": {
+                  "en": "Thesis: wayfinding for a public hospital, later adopted by the hospital."
+                }
+              }
+            ],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "6d8vip6grh",
+      "kind": "certifications",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "entries",
+        "content": [
+          {
+            "id": "3hfunidxxu",
+            "title": {
+              "en": "Certified Professional in Accessibility Core Competencies (CPACC)"
+            },
+            "organization": {
+              "en": "IAAP"
+            },
+            "place": {},
+            "description": {},
+            "dates": {
+              "end": {
+                "type": "date",
+                "year": 2022
+              }
+            },
+            "bullets": [],
+            "keywords": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "7bdh5zvpc8",
+      "kind": "languages",
+      "settings": {
+        "items": "in_row"
+      },
+      "body": {
+        "type": "languages",
+        "content": [
+          {
+            "id": "ia32ivgxz4",
+            "language": {
+              "en": "English"
+            },
+            "level": {
+              "en": "native"
+            }
+          },
+          {
+            "id": "k5vh55dsyx",
+            "language": {
+              "en": "Spanish"
+            },
+            "level": {
+              "en": "conversational (B1)"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "versions": [
+    {
+      "id": "2f5b8h8xgd",
+      "name": "Product design",
+      "excluded": [],
+      "overrides": {},
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "editorial"
+        },
+        "accent": {
+          "type": "named",
+          "value": "blue"
+        },
+        "page": "us_letter",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": true,
+        "photo_visible": false
+      }
+    },
+    {
+      "id": "qj9yua7qpm",
+      "name": "Design systems · Atlas Bank",
+      "excluded": [
+        "6d8vip6grh",
+        "r24vwfur53"
+      ],
+      "overrides": {
+        "header.headline": {
+          "en": "Design Systems Lead"
+        },
+        "a4bb36mges.prose": {
+          "en": "Designer who builds and runs design systems: components, tokens, documentation and the contribution model that keeps nine product teams shipping consistent, accessible interfaces."
+        }
+      },
+      "design": {
+        "theme": {
+          "type": "builtin",
+          "value": "minimal"
+        },
+        "accent": {
+          "type": "custom",
+          "value": "#0F766E"
+        },
+        "page": "us_letter",
+        "density": "regular",
+        "font": {
+          "type": "theme_default"
+        },
+        "fit_to_one_page": false,
+        "photo_visible": false
+      },
+      "job": {
+        "text": "Design Systems Lead, Atlas Bank. Own the component library, documentation and contribution model across web and mobile. Partner with engineering on design tokens, accessibility and release process. Experience with Figma, React and WCAG required.",
+        "ignored_keywords": []
+      }
+    }
+  ],
+  "created": "2026-12-01T09:00:00Z",
+  "modified": "2026-12-01T09:00:00Z"
+}

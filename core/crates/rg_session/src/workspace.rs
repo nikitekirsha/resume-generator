@@ -11,6 +11,7 @@ use rg_store::{
 };
 
 use crate::error::{Result, SessionError};
+use crate::examples::example_resumes;
 use crate::ids::SharedIds;
 use crate::library_state::ResumeState;
 use crate::pending::PendingItem;
@@ -229,6 +230,21 @@ impl Workspace {
         draft.modified = now;
         self.store.create(&draft)?;
         Ok(draft.id)
+    }
+
+    /// Adds the example resumes when the library holds no resume, so a new library shows what the
+    /// application does. Returns the ids of the examples, none when the library has resumes.
+    pub fn add_examples_if_empty(&self) -> Result<Vec<NodeId>> {
+        if !self.library()?.is_empty() {
+            return Ok(Vec::new());
+        }
+        example_resumes()?
+            .into_iter()
+            .map(|mut example| {
+                example.id = self.next_id();
+                self.create_from_draft(example)
+            })
+            .collect()
     }
 
     /// Copies a resume as "<title> copy", with its photo and kept original. Returns the id of

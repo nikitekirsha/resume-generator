@@ -117,6 +117,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   /// "Skip, open the library": the onboarding is done and the defaults stay as they are.
   Future<void> skip() async {
     _complete(saveDefaults: false);
+    await _addExamples();
     await ref.read(navigationProvider).showLibrary();
   }
 
@@ -125,6 +126,7 @@ class OnboardingController extends Notifier<OnboardingState> {
   Future<void> finish() async {
     final start = state.start;
     final settings = _complete(saveDefaults: true);
+    await _addExamples();
     switch (start) {
       case OnboardingStart.importResume:
         ref.read(importFlowProvider.notifier).showDrop();
@@ -161,6 +163,20 @@ class OnboardingController extends Notifier<OnboardingState> {
           ),
         );
     return ref.read(currentSettingsProvider);
+  }
+
+  /// A new library starts with the example resumes, before the person's own: a library that has
+  /// resumes already is left as it is. Without them the application still works, so a failure
+  /// is a notice.
+  Future<void> _addExamples() async {
+    try {
+      final library = await ref.read(libraryProvider.future);
+      if ((await library.addExamplesIfEmpty()).isNotEmpty) {
+        await ref.read(libraryControllerProvider.notifier).reload();
+      }
+    } on BridgeError catch (error) {
+      ref.read(appNoticesProvider.notifier).postError(error.message);
+    }
   }
 
   Future<void> _openBlank(SettingsView settings) async {
