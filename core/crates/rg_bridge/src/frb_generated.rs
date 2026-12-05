@@ -7357,6 +7357,7 @@ impl SseDecode for crate::api::agents::AgentEventKindView {
             7 => crate::api::agents::AgentEventKindView::ProposalResolved,
             8 => crate::api::agents::AgentEventKindView::ResumeChanged,
             9 => crate::api::agents::AgentEventKindView::ImportCreated,
+            10 => crate::api::agents::AgentEventKindView::ResumeCreated,
             _ => unreachable!("Invalid variant for AgentEventKindView: {}", inner),
         };
     }
@@ -11145,6 +11146,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::agents::AgentEventKindView {
             Self::ProposalResolved => 7.into_dart(),
             Self::ResumeChanged => 8.into_dart(),
             Self::ImportCreated => 9.into_dart(),
+            Self::ResumeCreated => 10.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -14169,6 +14171,7 @@ impl SseEncode for crate::api::agents::AgentEventKindView {
                 crate::api::agents::AgentEventKindView::ProposalResolved => 7,
                 crate::api::agents::AgentEventKindView::ResumeChanged => 8,
                 crate::api::agents::AgentEventKindView::ImportCreated => 9,
+                crate::api::agents::AgentEventKindView::ResumeCreated => 10,
                 _ => {
                     unimplemented!("");
                 }

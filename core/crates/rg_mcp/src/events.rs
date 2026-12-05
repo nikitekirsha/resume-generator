@@ -82,6 +82,13 @@ pub enum AgentEvent {
         /// Its document revision in the open session.
         revision: u64,
     },
+    /// An agent created a blank resume.
+    ResumeCreated {
+        /// The resume.
+        resume: NodeId,
+        /// The agent.
+        agent: String,
+    },
     /// An agent left a text as a pending import for the person to review.
     ImportCreated {
         /// The pending import.

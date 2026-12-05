@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:resume_generator/core/core_providers.dart';
 import 'package:resume_generator/features/import/controller/import_controller.dart';
+import 'package:resume_generator/features/library/controller/library_controller.dart';
 import 'package:resume_generator/shell/app_notices.dart';
 import 'package:resume_generator/shell/app_route.dart';
 import 'package:resume_generator/src/bridge/api/agents.dart';
@@ -8,7 +9,8 @@ import 'package:resume_generator/src/bridge/api/error.dart';
 import 'package:rg_ui/rg_ui.dart';
 
 /// Tells the person what agents did that needs them while they are somewhere else: a proposal
-/// for a resume that is not open ("Open"), a draft an agent left to review ("Review").
+/// for a resume that is not open ("Open"), a resume an agent created ("Open"), a draft an agent
+/// left to review ("Review").
 final agentNoticesProvider = Provider<AgentNotices>(AgentNotices.new);
 
 /// The toasts for agent events; see [agentNoticesProvider].
@@ -24,6 +26,8 @@ class AgentNotices {
     switch (event.kind) {
       case AgentEventKindView.proposalArrived:
         await _proposalArrived(event);
+      case AgentEventKindView.resumeCreated:
+        await _resumeCreated(event);
       case AgentEventKindView.importCreated:
         await _importCreated(event);
       default:
@@ -57,9 +61,28 @@ class AgentNotices {
     }
   }
 
+  Future<void> _resumeCreated(AgentEventView event) async {
+    final resumeId = event.resumeId;
+    if (resumeId == null) return;
+    await _ref.read(libraryControllerProvider.notifier).reload();
+    if (!_ref.mounted) return;
+    _ref
+        .read(appNoticesProvider.notifier)
+        .post(
+          RgToastData(
+            message: '${event.agent ?? 'An agent'} created a resume',
+            kind: RgToastKind.info,
+            actionLabel: 'Open',
+            onAction: () => _ref.read(navigationProvider).openResume(resumeId),
+          ),
+        );
+  }
+
   Future<void> _importCreated(AgentEventView event) async {
     final id = event.importId;
     if (id == null) return;
+    await _ref.read(libraryControllerProvider.notifier).reload();
+    if (!_ref.mounted) return;
     try {
       final library = await _ref.read(libraryProvider.future);
       final pending = await library.pendingImport(id);

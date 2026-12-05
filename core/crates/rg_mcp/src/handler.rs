@@ -13,8 +13,8 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router
 
 use crate::activity::Activity;
 use crate::args::{
-    CheckScreeningArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs, ProposeChangesArgs,
-    SearchVocabularyArgs,
+    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
+    ProposeChangesArgs, SearchVocabularyArgs,
 };
 use crate::events::{AgentEvent, EventSink};
 use crate::tools::{ToolResult, Tools};
@@ -26,7 +26,8 @@ const INSTRUCTIONS: &str = "Resume Generator keeps resumes on the person's compu
 list_resumes, then get_resume to read one: it lists every node with its id and the field names \
 to address. You never write directly: propose_changes sends typed changes (each with a title and \
 a reason the person reads) which wait for the person's review in the app, unless they chose to \
-apply changes automatically or to allow reading only. Use check_screening to see what an \
+apply changes automatically or to allow reading only. To write a new resume, create_resume makes \
+a blank one with the person's name, which propose_changes then fills. Use check_screening to see what an \
 applicant tracking system would flag and export_pdf to write a PDF.";
 
 /// One connection's tools. Cheap to clone; the state is shared.
@@ -151,6 +152,19 @@ impl AgentHandler {
     ) -> Result<CallToolResult, ErrorData> {
         self.run("export_pdf", move |tools, _| tools.export_pdf(&args))
             .await
+    }
+
+    #[tool(
+        description = "Creates a blank resume in the library: the person's name, one language and one version. Refused when agents may only read. Fill it with propose_changes, using the ids get_resume returns."
+    )]
+    async fn create_resume(
+        &self,
+        Parameters(args): Parameters<CreateResumeArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run("create_resume", move |tools, agent| {
+            tools.create_resume(agent, &args)
+        })
+        .await
     }
 
     #[tool(

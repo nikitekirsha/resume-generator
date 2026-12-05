@@ -92,6 +92,9 @@ enum AgentEventKindView {
 
   /// An agent left a pending import for review (`import_id`, `agent`).
   importCreated,
+
+  /// An agent created a blank resume (`resume_id`, `agent`).
+  resumeCreated,
 }
 
 /// One message of the agent event stream. `kind` says which of the other fields are set.

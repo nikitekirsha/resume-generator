@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 
 use crate::activity::Activity;
 use crate::args::{
-    CheckScreeningArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs, ProposeChangesArgs,
-    SearchVocabularyArgs,
+    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
+    ProposeChangesArgs, SearchVocabularyArgs,
 };
 use crate::describe::describe;
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
@@ -305,6 +305,41 @@ impl Tools {
                 "language": lang,
             }),
             summary: format!("export_pdf {}", version.name),
+        })
+    }
+
+    /// `create_resume`: a blank resume with the person's name, one language and one version;
+    /// refused in read-only mode. Its content comes with `propose_changes`, so the person's
+    /// mode decides whether it waits for review.
+    pub fn create_resume(&self, agent: &str, args: &CreateResumeArgs) -> ToolResult {
+        if self.workspace.settings().agents.mode == AgentMode::ReadOnly {
+            return Err(SessionError::AgentsReadOnly.into());
+        }
+        let name = args.name.trim();
+        if name.is_empty() {
+            return Err(ToolError("the name is empty".to_owned()));
+        }
+        let Some(language) = Self::language(Some(&args.language))? else {
+            return Err(ToolError("the language is missing".to_owned()));
+        };
+        let id = self.workspace.create_blank(name, &language)?;
+        let resume = self.workspace.resume_copy(&id)?;
+        (self.events)(AgentEvent::ResumeCreated {
+            resume: id.clone(),
+            agent: agent.to_owned(),
+        });
+        let version = resume
+            .versions
+            .first()
+            .map(|v| json!({ "id": v.id, "name": v.name }));
+        Ok(ToolOutput {
+            value: json!({
+                "resume_id": id,
+                "version": version,
+                "language": language,
+                "message": "The resume is in the library with the name and nothing else. Fill it with propose_changes (add_section, add_entry, add_bullet, set_field); call get_resume for the ids of its parts.",
+            }),
+            summary: format!("create_resume {name}"),
         })
     }
 

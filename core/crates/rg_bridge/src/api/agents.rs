@@ -120,6 +120,8 @@ pub enum AgentEventKindView {
     ResumeChanged,
     /// An agent left a pending import for review (`import_id`, `agent`).
     ImportCreated,
+    /// An agent created a blank resume (`resume_id`, `agent`).
+    ResumeCreated,
 }
 
 /// One message of the agent event stream. `kind` says which of the other fields are set.
@@ -230,6 +232,11 @@ impl From<AgentEvent> for AgentEventView {
                 resume_id: Some(resume.to_string()),
                 revision: Some(number(revision)),
                 ..Self::of(Kind::ResumeChanged)
+            },
+            AgentEvent::ResumeCreated { resume, agent } => Self {
+                resume_id: Some(resume.to_string()),
+                agent: Some(agent),
+                ..Self::of(Kind::ResumeCreated)
             },
             AgentEvent::ImportCreated { id, agent } => Self {
                 import_id: Some(id.to_string()),

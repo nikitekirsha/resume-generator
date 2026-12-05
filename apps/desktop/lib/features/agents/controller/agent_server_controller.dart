@@ -181,6 +181,7 @@ class AgentServerController extends Notifier<AgentServerState> {
           AgentEventKindView.proposalUpdated ||
           AgentEventKindView.proposalResolved ||
           AgentEventKindView.resumeChanged ||
+          AgentEventKindView.resumeCreated ||
           AgentEventKindView.importCreated:
         break;
     }

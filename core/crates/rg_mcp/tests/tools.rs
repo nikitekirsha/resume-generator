@@ -18,7 +18,7 @@ fn by_name<'a>(items: &'a Value, name: &str) -> &'a Value {
 }
 
 #[test]
-fn the_server_lists_the_seven_tools_with_generated_schemas() {
+fn the_server_lists_the_eight_tools_with_generated_schemas() {
     let mut env = env();
     env.start();
     let mut agent = env.agent("Test Agent");
@@ -35,6 +35,7 @@ fn the_server_lists_the_seven_tools_with_generated_schemas() {
         names,
         [
             "check_screening",
+            "create_resume",
             "export_pdf",
             "get_resume",
             "import_text",
@@ -263,6 +264,12 @@ fn write_tools_refuse_in_read_only_mode_and_read_tools_still_work() {
     let (failed, error) = agent.call("import_text", json!({ "text": "Jane Doe\nEngineer" }));
     assert!(failed);
     assert!(error.as_str().unwrap().contains("read-only"), "{error}");
+    let (failed, error) = agent.call(
+        "create_resume",
+        json!({ "name": "Jane Doe", "language": "en" }),
+    );
+    assert!(failed);
+    assert!(error.as_str().unwrap().contains("read-only"), "{error}");
     let (failed, _) = agent.call("list_resumes", json!({}));
     assert!(!failed);
 }
@@ -385,6 +392,61 @@ fn import_text_leaves_a_pending_import_shows_what_it_read_and_creates_no_resume(
             .iter()
             .any(|e| matches!(e, AgentEvent::ImportCreated { .. }))
     );
+}
+
+#[test]
+fn create_resume_makes_a_blank_resume_that_propose_changes_fills() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let (failed, result) = agent.call(
+        "create_resume",
+        json!({ "name": " Jane Doe ", "language": "de" }),
+    );
+    assert!(!failed, "{result}");
+    let id = rg_model::NodeId::parse(result["resume_id"].as_str().unwrap()).unwrap();
+    let resume = env.workspace.resume_copy(&id).unwrap();
+    assert_eq!(resume.name, "Jane Doe");
+    assert_eq!(resume.languages.primary.as_str(), "de");
+    assert_eq!(resume.sections.len(), 0);
+    assert!(
+        env.events()
+            .iter()
+            .any(|e| matches!(e, AgentEvent::ResumeCreated { resume, .. } if *resume == id))
+    );
+
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({
+            "resume_id": id,
+            "changes": [{
+                "kind": "add_section",
+                "title": "Add experience",
+                "reason": "The resume needs one.",
+                "section_type": "experience",
+            }],
+        }),
+    );
+    assert!(!failed, "{result}");
+    let resume = env.workspace.resume_copy(&id).unwrap();
+    assert_eq!(resume.sections.len(), 1);
+}
+
+#[test]
+fn create_resume_needs_a_name_and_a_language_tag() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (failed, error) = agent.call("create_resume", json!({ "name": " ", "language": "en" }));
+    assert!(failed);
+    assert!(error.as_str().unwrap().contains("name"), "{error}");
+    let (failed, error) = agent.call(
+        "create_resume",
+        json!({ "name": "Jane Doe", "language": "not a tag" }),
+    );
+    assert!(failed);
+    assert!(error.as_str().unwrap().contains("language tag"), "{error}");
 }
 
 #[test]

@@ -41,8 +41,8 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
   dates accept "mar 21", "3/2021", "now"; phone numbers are formatted while typing.
 
 ### Import
-- Sources: PDF, DOCX, pasted or dropped plain text, a LinkedIn data export ZIP
-  (Profile, Positions, Education, Skills), a JSON backup.
+- Sources: PDF, DOCX, pasted or dropped plain text, a JSON backup. The library offers three ways
+  to start: import a file (or paste text), ask an agent, a blank resume.
 - A review step lists what was found, marks uncertain items (dates, grouped skills, unmatched
   lines) and asks for confirmation before a resume is created.
 - PDF parsing is best effort: words with positions → lines and columns → headings, dates and
@@ -65,7 +65,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 ### Agents (MCP)
 - A local MCP server lets tools on the same computer read and edit resumes. Off by default,
   listens on 127.0.0.1 only. Modes: ask first (default), apply automatically, read-only.
-- Tools: `list_resumes`, `get_resume`, `search_vocabulary`, `propose_changes` (typed changes:
+- Tools: `list_resumes`, `get_resume`, `search_vocabulary`, `create_resume` (a blank resume with
+  the person's name and a language, refused in read-only mode), `propose_changes` (typed changes:
   `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`, `add_contact`,
   `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_theme`,
   `add_language`, `set_primary_language`, `rename_resume`; each with a title and a reason, and

@@ -598,6 +598,35 @@ void main() {
       await closeApp(tester);
     });
 
+    testWidgets('a resume an agent creates appears in the library with a '
+        'toast that opens it', (tester) async {
+      final core = _serverOn(sampleEditorCore());
+      final container = await pumpApp(
+        tester,
+        core,
+        start: const LibraryRoute(),
+      );
+      core.library.emitAgentEvent(
+        fakeEvent(
+          AgentEventKindView.resumeCreated,
+          agent: 'Claude Code',
+          resumeId: 'resume000001',
+        ),
+      );
+      await settle(tester);
+      await settle(tester);
+
+      expect(find.text('Claude Code created a resume'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      await settle(tester);
+      await settle(tester);
+      expect(
+        container.read(appRouteProvider),
+        const EditorRoute('resume000001'),
+      );
+      await closeApp(tester);
+    });
+
     testWidgets('a draft an agent leaves to review is a toast that opens '
         'the review', (tester) async {
       final core = _serverOn(sampleEditorCore());

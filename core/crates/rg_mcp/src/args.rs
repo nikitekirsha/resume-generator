@@ -72,3 +72,12 @@ pub struct ImportTextArgs {
     /// The text of a resume (a pasted CV, notes): headings, entries and bullets as plain text.
     pub text: String,
 }
+
+/// Input of `create_resume`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct CreateResumeArgs {
+    /// The person's name; it is the resume's name in the library too.
+    pub name: String,
+    /// The language the resume is written in, such as `en` or `pt-BR`.
+    pub language: String,
+}

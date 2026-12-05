@@ -14816,8 +14816,7 @@ class LibraryImpl extends RustOpaque implements Library {
       .crateApiLibraryLibraryProposalPage(that: this, resumeId: resumeId);
 
   /// Reads a file into a draft like [`Library::read_import_text`]; the kind of the file is
-  /// taken from its extension (`.pdf`, `.docx`, `.zip` for a `LinkedIn` archive, `.json`,
-  /// `.txt`).
+  /// taken from its extension (`.pdf`, `.docx`, `.json`, `.txt`).
   Stream<ImportEventView> readImportFile({required String path}) => RustLib
       .instance
       .api
