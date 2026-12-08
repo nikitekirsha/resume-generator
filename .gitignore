@@ -1,20 +1,8 @@
-# Development data of the desktop app in debug builds (see apps/desktop)
+# Development data of the app in debug builds
 /.devdata/
 
 # Rust
-/core/target/
-**/target/
-
-# Dart / Flutter
-.dart_tool/
-/build/
-/apps/*/build/
-/packages/*/build/
-.flutter-plugins
-.flutter-plugins-dependencies
-pubspec_overrides.yaml
-**/failures/
-coverage/
+/target/
 
 # Tooling
 .DS_Store
@@ -22,3 +10,4 @@ coverage/
 .vscode/
 *.iml
 .venv/
+**/failures/
