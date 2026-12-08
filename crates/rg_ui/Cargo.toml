@@ -1,0 +1,16 @@
+[package]
+name = "rg_ui"
+version = "0.1.0"
+description = "Interface kit setup: the dark theme, sizes and the shared layout helpers of every screen."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

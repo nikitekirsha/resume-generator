@@ -8,7 +8,7 @@
 
 use rg_i18n::{tr, trn};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use rg_import::{
@@ -21,6 +21,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Result, SessionError};
 use crate::workspace::Workspace;
+
+/// The extensions of the files that can be imported, in lower case.
+pub const IMPORT_EXTENSIONS: [&str; 5] = ["pdf", "docx", "json", "txt", "md"];
 
 /// The format version of `draft.json` this build writes.
 const PENDING_VERSION: u32 = 1;
@@ -161,6 +164,38 @@ impl Workspace {
         };
         self.save_pending(&pending)?;
         Ok(pending)
+    }
+
+    /// Reads the file at `path` like [`Workspace::read_import`], taking its kind from the
+    /// extension: `.pdf`, `.docx`, `.json`, or text (`.txt`, `.md`). Another extension is
+    /// [`SessionError::UnsupportedImport`].
+    pub fn read_import_file(
+        &self,
+        path: &Path,
+        progress: &mut dyn FnMut(ImportProgress),
+    ) -> Result<PendingImport> {
+        let file_name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        let extension = path
+            .extension()
+            .map_or_default(|extension| extension.to_string_lossy().to_lowercase());
+        if !IMPORT_EXTENSIONS.contains(&extension.as_str()) {
+            return Err(SessionError::UnsupportedImport(
+                file_name.unwrap_or_default(),
+            ));
+        }
+        let bytes = fs::read(path).map_err(|source| SessionError::Io {
+            path: path.to_owned(),
+            source,
+        })?;
+        let source = match extension.as_str() {
+            "pdf" => ImportSource::Pdf(bytes),
+            "docx" => ImportSource::Docx(bytes),
+            "json" => ImportSource::Json(bytes),
+            _ => ImportSource::Text(String::from_utf8_lossy(&bytes).into_owned()),
+        };
+        self.read_import(source, file_name.as_deref(), progress)
     }
 
     /// The pending imports, newest first. A draft whose files cannot be read is listed as

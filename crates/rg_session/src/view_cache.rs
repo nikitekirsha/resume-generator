@@ -224,8 +224,7 @@ impl Session {
             .views
             .scores
             .as_ref()
-            .map(|cached| cached.value.as_slice())
-            .unwrap_or_default();
+            .map_or_default(|cached| cached.value.as_slice());
         views::outline(&self.resume, &key.version, &key.lang, scores)
     }
 

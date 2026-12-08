@@ -382,6 +382,12 @@ impl Settings {
         }
     }
 
+    /// The interface language: the one chosen, else the system's (`system_locale`, a tag such
+    /// as `de-AT`) when the interface has it, else English.
+    pub fn interface_language(&self, system_locale: &str) -> &'static str {
+        rg_i18n::supported(self.interface_language.as_deref().unwrap_or(system_locale))
+    }
+
     /// The region phone numbers are read in: the one chosen, or `system_region` (the caller's
     /// region, for example `DE`) when the choice is "from the system".
     pub fn phone_region(&self, system_region: &str) -> String {
@@ -419,6 +425,45 @@ pub fn paper_size_for_region(region: Option<&str>) -> PageSize {
         }
         _ => PageSize::A4,
     }
+}
+
+/// A region phone numbers can be read in, named in the interface language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedRegion {
+    /// ISO 3166 code, for example `DE`.
+    pub code: &'static str,
+    /// Its name in the interface language.
+    pub name: String,
+    /// The name with the calling code, as a list of regions shows it: "Germany (+49)".
+    pub label: String,
+}
+
+/// Every region phone numbers can be read in, named and sorted in the interface language.
+pub fn phone_region_choices() -> Vec<NamedRegion> {
+    let mut regions: Vec<NamedRegion> = rg_model::phone_regions()
+        .into_iter()
+        .map(|region| {
+            let name = rg_i18n::region_name(region.code).unwrap_or(region.name);
+            NamedRegion {
+                code: region.code,
+                name: name.to_owned(),
+                label: format!("{name} (+{})", region.calling_code),
+            }
+        })
+        .collect();
+    regions.sort_by_cached_key(|region| region.name.to_lowercase());
+    regions
+}
+
+/// The region of a locale tag (`en-US` is `US`, `pt_BR.UTF-8` is `BR`); `None` without one.
+pub fn region_of_locale(locale: &str) -> Option<String> {
+    locale
+        .split(['.', '@'])
+        .next()?
+        .split(['-', '_'])
+        .skip(1)
+        .find(|part| part.len() == 2 && part.bytes().all(|b| b.is_ascii_alphabetic()))
+        .map(str::to_ascii_uppercase)
 }
 
 /// The scalar and array values of a JSON tree with the keys leading to them.
@@ -459,6 +504,37 @@ mod tests {
 
     fn clock() -> TestClock {
         TestClock::new("2026-11-21T14:36:05Z".parse().unwrap())
+    }
+
+    #[test]
+    fn the_interface_speaks_the_chosen_language_else_the_systems_else_english() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.interface_language("de-AT"), "de");
+        assert_eq!(settings.interface_language("pt_PT"), "pt-BR");
+        assert_eq!(settings.interface_language("ko-KR"), "en");
+        settings.interface_language = Some("ja".to_owned());
+        assert_eq!(settings.interface_language("de-AT"), "ja");
+    }
+
+    #[test]
+    fn a_locale_names_its_region_when_it_has_one() {
+        assert_eq!(region_of_locale("en-US").as_deref(), Some("US"));
+        assert_eq!(region_of_locale("pt_BR.UTF-8").as_deref(), Some("BR"));
+        assert_eq!(region_of_locale("zh-Hans-CN").as_deref(), Some("CN"));
+        assert_eq!(region_of_locale("de"), None);
+    }
+
+    #[test]
+    fn the_phone_regions_are_sorted_by_name() {
+        let regions = phone_region_choices();
+        assert!(regions.len() > 200);
+        assert!(
+            regions
+                .windows(2)
+                .all(|pair| pair[0].name.to_lowercase() <= pair[1].name.to_lowercase())
+        );
+        let germany = regions.iter().find(|region| region.code == "DE").unwrap();
+        assert_eq!(germany.label, "Germany (+49)");
     }
 
     #[test]

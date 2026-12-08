@@ -12,13 +12,32 @@ use crate::connection::{self, ReadError};
 pub const NOT_RUNNING: &str = "Resume Generator is not running or its agent server is off. Turn it on in Settings \u{2192} Agents.";
 
 /// Why the bridge could not connect; the message is the one line the person sees.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
 pub struct ConnectError(pub String);
 
-impl std::fmt::Display for ConnectError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
+/// Why the bridge ended without the agent closing it; the message is the one line the agent's
+/// log shows.
+#[derive(Debug, thiserror::Error)]
+pub enum BridgeError {
+    /// There is no app to connect to.
+    #[error(transparent)]
+    Connect(#[from] ConnectError),
+    /// The connection broke while it was in use.
+    #[error("The connection to Resume Generator was lost: {0}")]
+    Lost(#[from] io::Error),
+}
+
+/// The bridge: connects to the app whose connection file is in `folder`, then relays `input`
+/// and `output` until either side closes.
+pub fn run(
+    folder: &Path,
+    input: impl Read + Send + 'static,
+    output: impl Write,
+) -> Result<(), BridgeError> {
+    let stream = connect(folder)?;
+    relay(&stream, input, output)?;
+    Ok(())
 }
 
 /// Connects to the app whose connection file is in `folder` and sends the token.

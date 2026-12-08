@@ -55,8 +55,7 @@ impl Session {
         let design = self
             .resume()
             .version(self.version())
-            .map(|version| version.design.clone())
-            .unwrap_or_default();
+            .map_or_default(|version| version.design.clone());
         base_theme(&design)
     }
 }

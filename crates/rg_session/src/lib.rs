@@ -33,6 +33,8 @@ mod ids;
 mod intent;
 mod job_actions;
 mod languages;
+mod library_card;
+mod library_exports;
 mod library_state;
 mod library_view;
 mod names;
@@ -71,9 +73,13 @@ pub use intent::{
     TextTarget, VersionStart,
 };
 pub use languages::{LanguageStatus, UntranslatedText};
+pub use library_card::{CardAction, edited_when, source_name};
+pub use library_exports::EXPORTS_FOLDER;
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
-pub use pending::{PendingImport, PendingItem, PendingListing, review_summary, untitled_import};
+pub use pending::{
+    IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
+};
 pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
@@ -95,8 +101,8 @@ pub use session::Session;
 pub use settings::{
     AgentMode, AgentSettings, BackupFrequency, DEFAULT_KEEP_BACKUPS, DEFAULT_THEME_ID,
     EditingSettings, ExportSettings, GeneralSettings, ImportSettings, KEEP_BACKUP_CHOICES,
-    KeyboardSettings, LoadedSettings, SETTINGS_VERSION, Settings, StorageSettings, UpdateSettings,
-    paper_size_for_region,
+    KeyboardSettings, LoadedSettings, NamedRegion, SETTINGS_VERSION, Settings, StorageSettings,
+    UpdateSettings, paper_size_for_region, phone_region_choices, region_of_locale,
 };
 pub use states::StatePreview;
 pub use storage::{BackupReport, backup_due};

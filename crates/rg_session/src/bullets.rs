@@ -144,8 +144,7 @@ fn text_ops(cx: &Context<'_>, bullet: &NodeId, value: String, target: TextTarget
     Built {
         ops: set_text(cx, field, value, target)
             .edit
-            .map(|edit| edit.ops)
-            .unwrap_or_default(),
+            .map_or_default(|edit| edit.ops),
         created: Vec::new(),
     }
 }

@@ -441,3 +441,30 @@ fn creating_from_a_draft_that_is_gone_is_an_unknown_import() {
         Err(SessionError::UnknownImport(_))
     ));
 }
+
+#[test]
+fn a_file_is_read_by_its_extension_and_keeps_its_name() {
+    let env = env();
+    let path = env.workspace.root().join("Alex Morgan.TXT");
+    fs::write(&path, TEXT).unwrap();
+
+    let pending = env.workspace.read_import_file(&path, &mut |_| {}).unwrap();
+
+    assert_eq!(pending.file_name.as_deref(), Some("Alex Morgan.TXT"));
+    assert_eq!(pending.source, SourceKind::Text);
+}
+
+#[test]
+fn a_file_of_another_kind_is_not_imported() {
+    let env = env();
+    let path = env.workspace.root().join("photo.png");
+    fs::write(&path, [0u8; 4]).unwrap();
+
+    let error = env
+        .workspace
+        .read_import_file(&path, &mut |_| {})
+        .unwrap_err();
+
+    assert!(matches!(error, SessionError::UnsupportedImport(name) if name == "photo.png"));
+    assert_eq!(pending(&env), [] as [rg_session::PendingItem; 0]);
+}

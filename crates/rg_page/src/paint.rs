@@ -1,0 +1,179 @@
+//! Painting a scene page with the window's own primitives.
+
+use gpui_kit::{
+    App, BorderStyle, Bounds, Corners, Edges, GlyphId, Hsla, PathBuilder, Pixels, Point, Rgba,
+    Window, fill, point, px, quad, size, transparent_black,
+};
+use rg_scene::{Color, EllipseItem, Item, LineItem, Page, RectItem, Stroke, TextRun};
+
+use crate::fonts::PageFonts;
+
+/// How far a quarter of an ellipse's control points sit from its corner, as a share of a radius.
+const KAPPA: f32 = 0.552_284_8;
+
+/// Paints `page` with its top-left corner at `origin`, `zoom` pixels per point: a white sheet,
+/// then its items in order.
+pub fn paint_page(page: &Page, origin: Point<Pixels>, zoom: f32, window: &mut Window, cx: &App) {
+    let painter = Painter { origin, zoom };
+    window.paint_quad(fill(
+        Bounds::new(
+            origin,
+            size(px(page.size.width * zoom), px(page.size.height * zoom)),
+        ),
+        Hsla::white(),
+    ));
+    for item in &page.items {
+        match item {
+            Item::Text(run) => painter.text(run, window, cx),
+            Item::Rect(rect) => painter.rect(rect, window),
+            Item::Line(line) => painter.line(line, window),
+            Item::Ellipse(ellipse) => painter.ellipse(ellipse, window),
+            Item::Link(_) => {}
+        }
+    }
+}
+
+struct Painter {
+    origin: Point<Pixels>,
+    zoom: f32,
+}
+
+impl Painter {
+    fn at(&self, x: f32, y: f32) -> Point<Pixels> {
+        point(
+            self.origin.x + px(x * self.zoom),
+            self.origin.y + px(y * self.zoom),
+        )
+    }
+
+    fn bounds(&self, rect: &rg_scene::Rect) -> Bounds<Pixels> {
+        Bounds::new(
+            self.at(rect.x, rect.y),
+            size(px(rect.width * self.zoom), px(rect.height * self.zoom)),
+        )
+    }
+
+    fn text(&self, run: &TextRun, window: &mut Window, cx: &App) {
+        let Some(font) = cx
+            .try_global::<PageFonts>()
+            .and_then(|fonts| fonts.get(run.font))
+        else {
+            return;
+        };
+        let color = hsla(run.color);
+        let font_size = px(run.size * self.zoom);
+        for glyph in &run.glyphs {
+            let origin = self.at(glyph.x, run.origin.y + glyph.dy);
+            // A glyph the atlas cannot hold is left out rather than stopping the page.
+            let _ =
+                window.paint_glyph(origin, font, GlyphId(u32::from(glyph.id)), font_size, color);
+        }
+    }
+
+    fn rect(&self, rect: &RectItem, window: &mut Window) {
+        let bounds = self.bounds(&rect.rect);
+        // A radius past half the shorter side means a pill; the quad shader wants it clamped.
+        let r = &rect.rect;
+        let radius = px(rect.radius.min(r.width.min(r.height) / 2.0) * self.zoom);
+        let background = rect.fill.map_or_else(transparent_black, hsla);
+        match rect.stroke {
+            Some(stroke) if stroke.dash.is_some() => {
+                window.paint_quad(quad(
+                    bounds,
+                    radius,
+                    background,
+                    Edges::default(),
+                    transparent_black(),
+                    BorderStyle::Solid,
+                ));
+                let inset = stroke.width / 2.0;
+                let corners = [
+                    (r.x + inset, r.y + inset),
+                    (r.x + r.width - inset, r.y + inset),
+                    (r.x + r.width - inset, r.y + r.height - inset),
+                    (r.x + inset, r.y + r.height - inset),
+                    (r.x + inset, r.y + inset),
+                ];
+                self.stroke_polyline(&corners, stroke, window);
+            }
+            stroke => window.paint_quad(quad(
+                bounds,
+                Corners::all(radius),
+                background,
+                Edges::all(px(stroke.map_or(0.0, |s| s.width) * self.zoom)),
+                stroke.map_or_else(transparent_black, |s| hsla(s.color)),
+                BorderStyle::Solid,
+            )),
+        }
+    }
+
+    fn line(&self, line: &LineItem, window: &mut Window) {
+        self.stroke_polyline(
+            &[(line.from.x, line.from.y), (line.to.x, line.to.y)],
+            line.stroke,
+            window,
+        );
+    }
+
+    fn stroke_polyline(&self, points: &[(f32, f32)], stroke: Stroke, window: &mut Window) {
+        let mut builder = PathBuilder::stroke(px(stroke.width * self.zoom));
+        if let Some([dash, gap]) = stroke.dash {
+            builder = builder.dash_array(&[px(dash * self.zoom), px(gap * self.zoom)]);
+        }
+        for (index, (x, y)) in points.iter().enumerate() {
+            if index == 0 {
+                builder.move_to(self.at(*x, *y));
+            } else {
+                builder.line_to(self.at(*x, *y));
+            }
+        }
+        if let Ok(path) = builder.build() {
+            window.paint_path(path, hsla(stroke.color));
+        }
+    }
+
+    fn ellipse(&self, ellipse: &EllipseItem, window: &mut Window) {
+        if let Some(color) = ellipse.fill {
+            let mut builder = PathBuilder::fill();
+            self.ellipse_path(&ellipse.rect, &mut builder);
+            if let Ok(path) = builder.build() {
+                window.paint_path(path, hsla(color));
+            }
+        }
+        if let Some(stroke) = ellipse.stroke {
+            let mut builder = PathBuilder::stroke(px(stroke.width * self.zoom));
+            self.ellipse_path(&ellipse.rect, &mut builder);
+            if let Ok(path) = builder.build() {
+                window.paint_path(path, hsla(stroke.color));
+            }
+        }
+    }
+
+    fn ellipse_path(&self, rect: &rg_scene::Rect, builder: &mut PathBuilder) {
+        let (rx, ry) = (rect.width / 2.0, rect.height / 2.0);
+        let (cx, cy) = (rect.x + rx, rect.y + ry);
+        let (kx, ky) = (rx * KAPPA, ry * KAPPA);
+        builder.move_to(self.at(cx + rx, cy));
+        let quarters = [
+            ((cx + rx, cy + ky), (cx + kx, cy + ry), (cx, cy + ry)),
+            ((cx - kx, cy + ry), (cx - rx, cy + ky), (cx - rx, cy)),
+            ((cx - rx, cy - ky), (cx - kx, cy - ry), (cx, cy - ry)),
+            ((cx + kx, cy - ry), (cx + rx, cy - ky), (cx + rx, cy)),
+        ];
+        for (a, b, to) in quarters {
+            builder.cubic_bezier_to(self.at(to.0, to.1), self.at(a.0, a.1), self.at(b.0, b.1));
+        }
+        builder.close();
+    }
+}
+
+/// A scene color as the window's.
+fn hsla(color: Color) -> Hsla {
+    Rgba {
+        r: f32::from(color.r) / 255.0,
+        g: f32::from(color.g) / 255.0,
+        b: f32::from(color.b) / 255.0,
+        a: f32::from(color.a) / 255.0,
+    }
+    .into()
+}

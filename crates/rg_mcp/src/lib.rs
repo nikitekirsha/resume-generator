@@ -4,18 +4,18 @@
 //! - [`AgentServer`] runs in the app process while the agent server is on. It listens on
 //!   `127.0.0.1` on a free port, writes the [`connection`] file with the port and a secret
 //!   token, and serves the [`tools`] to every connection that starts with the token.
-//! - [`relay`] is the bridge (`resume-generator mcp`): it copies standard input and output to
-//!   that socket.
+//! - [`relay`] is the bridge, the app's `mcp` subcommand ([`command`]): it copies standard input
+//!   and output to that socket.
 //! - Agents never write directly: `propose_changes` hands the changes to `rg_session`, which
 //!   keeps them for the person's review or applies them by the mode in the settings.
 
 mod activity;
 mod args;
+pub mod command;
 pub mod connection;
 mod describe;
 mod events;
 mod handler;
-pub mod paths;
 pub mod relay;
 mod server;
 mod tools;

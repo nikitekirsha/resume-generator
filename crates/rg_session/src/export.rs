@@ -118,8 +118,7 @@ impl Session {
     fn open_version_name(&self) -> String {
         self.resume
             .version(&self.version)
-            .map(|v| v.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|v| v.name.clone())
     }
 
     /// The PDF of the open version in the open language. Fails with

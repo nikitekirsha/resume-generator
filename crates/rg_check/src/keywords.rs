@@ -154,16 +154,12 @@ pub fn match_job(
         }
     }
 
-    let ignored: HashSet<String> = version_data
-        .job
-        .as_ref()
-        .map(|job| {
-            job.ignored_keywords
-                .iter()
-                .map(|k| k.to_lowercase())
-                .collect()
-        })
-        .unwrap_or_default();
+    let ignored: HashSet<String> = version_data.job.as_ref().map_or_default(|job| {
+        job.ignored_keywords
+            .iter()
+            .map(|k| k.to_lowercase())
+            .collect()
+    });
 
     let mut result = KeywordMatch {
         lang: lang.clone(),

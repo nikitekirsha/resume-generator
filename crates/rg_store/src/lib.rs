@@ -19,8 +19,12 @@
 //! rename). A save carries the [`Revision`] the caller last saw; if the file changed since, the
 //! save is refused with [`StoreError::Conflict`] and nothing is written.
 //!
+//! [`AppFolders`] names the application's own folders: the default data folder, the settings file
+//! and the backups.
+//!
 //! Autosave timing, file watching and the save status belong to the session layer, not here.
 
+mod app_folders;
 mod assets;
 mod backup;
 mod clock;
@@ -39,6 +43,10 @@ mod store;
 mod timestamp;
 mod trash;
 
+pub use app_folders::{
+    APPLICATION_NAME, AppFolderError, AppFolders, Build, DEVELOPMENT_FOLDER, Environment,
+    ReadVariable, SETTINGS_FILE,
+};
 pub use backup::prune_backups;
 pub use clock::{Clock, SystemClock, TestClock};
 pub use error::{Result, StoreError};

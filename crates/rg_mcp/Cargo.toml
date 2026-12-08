@@ -1,17 +1,10 @@
 [package]
 name = "rg_mcp"
 version = "0.1.0"
-description = "The agent server: MCP tools over a local socket, and the `resume-generator mcp` stdio bridge."
+description = "The agent server: MCP tools over a local socket, and the stdio bridge an agent launches."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-
-[lib]
-name = "rg_mcp"
-
-[[bin]]
-name = "resume-generator"
-path = "src/main.rs"
 
 [dependencies]
 jiff.workspace = true

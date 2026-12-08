@@ -372,8 +372,7 @@ fn text_tags(doc: &Document) -> Vec<String> {
             "BDC" => open.push(
                 operation.operands[0]
                     .as_name()
-                    .map(|name| String::from_utf8_lossy(name).into_owned())
-                    .unwrap_or_default(),
+                    .map_or_default(|name| String::from_utf8_lossy(name).into_owned()),
             ),
             "EMC" => {
                 open.pop();

@@ -170,8 +170,7 @@ impl Tools {
             let languages: Vec<String> = self
                 .workspace
                 .resume_copy(&listing.id)
-                .map(|r| r.languages.all().map(|l| l.as_str().to_owned()).collect())
-                .unwrap_or_default();
+                .map_or_default(|r| r.languages.all().map(|l| l.as_str().to_owned()).collect());
             resumes.push(json!({
                 "id": listing.id,
                 "name": listing.name,
@@ -245,13 +244,9 @@ impl Tools {
                 replaced,
                 created,
             } => {
-                let replaced_note = replaced
-                    .map(|old| {
-                        format!(
-                            " This proposal replaced your proposal {old}, which no longer waits."
-                        )
-                    })
-                    .unwrap_or_default();
+                let replaced_note = replaced.map_or_default(|old| {
+                    format!(" This proposal replaced your proposal {old}, which no longer waits.")
+                });
                 let message = format!(
                     "{changes} {} waiting for review in the app. Nothing has changed in the \
                      resume yet; the ids in `created` exist once the person accepts. \

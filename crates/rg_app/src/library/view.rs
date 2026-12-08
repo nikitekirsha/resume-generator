@@ -1,0 +1,312 @@
+//! How the library looks: the title bar with the search, the sidebar and the cards.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Input;
+use gpui_kit::component::sidebar::{
+    Sidebar, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
+};
+use gpui_kit::component::tag::Tag;
+use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
+use rg_i18n::{tr, trf};
+use rg_session::LibraryFilter;
+
+use super::card::{start_card, tile};
+use super::{CONTEXT, Library, SIDEBAR_WIDTH, flows};
+use crate::agents::{self, AgentsHandle};
+
+/// The width of the search field in the title bar.
+const SEARCH_WIDTH: f32 = 320.;
+
+impl Render for Library {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let title_bar = TitleBar::new().child(
+            h_flex().w_full().pr_3().justify_center().child(
+                div().w(px(SEARCH_WIDTH)).child(
+                    Input::new(&self.search)
+                        .id("search")
+                        .small()
+                        .cleanable(true)
+                        .prefix(Icon::new(IconName::Search).small()),
+                ),
+            ),
+        );
+        v_flex()
+            .id("library")
+            .size_full()
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(Self::select_left))
+            .on_action(cx.listener(Self::select_right))
+            .on_action(cx.listener(Self::select_up))
+            .on_action(cx.listener(Self::select_down))
+            .on_action(cx.listener(Self::open_selected))
+            .on_action(cx.listener(Self::trash_selected))
+            .on_action(cx.listener(Self::duplicate_selected))
+            .on_action(cx.listener(Self::export_selected))
+            .on_action(cx.listener(Self::focus_search))
+            .child(title_bar)
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_start()
+                    .child(self.sidebar(window, cx))
+                    .child(div().flex_1().h_full().min_w_0().child(self.body(cx))),
+            )
+    }
+}
+
+impl Library {
+    fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let list = |id: &'static str, label, icon, filter, count: Option<usize>| {
+            let entity = entity.clone();
+            SidebarMenuItem::new(label)
+                .id(id)
+                .icon(icon)
+                .active(self.filter == filter)
+                .when_some(count, |item, count| {
+                    item.suffix(move |_, cx| rg_ui::caption(count.to_string(), cx))
+                })
+                .on_click(move |_, _, cx| entity.update(cx, |library, cx| library.show(filter, cx)))
+        };
+        let lists = SidebarMenu::new()
+            .child(list(
+                "list-all",
+                tr("All resumes"),
+                IconName::LibraryBig,
+                LibraryFilter::All,
+                Some(self.counts.all),
+            ))
+            .child(list(
+                "list-recent",
+                tr("Recent"),
+                IconName::Clock,
+                LibraryFilter::Recent,
+                None,
+            ))
+            .child(list(
+                "list-archived",
+                tr("Archived"),
+                IconName::Archive,
+                LibraryFilter::Archived,
+                Some(self.counts.archived),
+            ));
+        let server_on = cx.global::<AgentsHandle>().0.read(cx).is_on();
+        let footer = SidebarMenu::new().child(
+            SidebarMenuItem::new(tr("Agents"))
+                .id("agents")
+                .icon(IconName::Bot)
+                .when(server_on, |item| {
+                    item.suffix(|_, _| Tag::success().small().child(tr("On")))
+                })
+                .on_click(|_, window, cx| agents::open_dialog(window, cx)),
+        );
+        Sidebar::<SidebarGroup<SidebarMenu>>::new("library-lists")
+            .w(px(SIDEBAR_WIDTH))
+            .child(SidebarGroup::new(tr("Resumes")).child(lists))
+            .footer(
+                div()
+                    .w_full()
+                    .child(footer.render("library-footer", window, cx)),
+            )
+    }
+
+    fn body(&self, cx: &mut Context<Self>) -> AnyElement {
+        let query = self.search.read(cx).value();
+        if let Some(problem) = &self.problem {
+            return v_flex()
+                .p_6()
+                .child(rg_ui::problem(problem.clone(), cx))
+                .into_any_element();
+        }
+        if self.items.is_empty() && query.is_empty() && self.filter == LibraryFilter::All {
+            return rg_ui::empty_state(
+                IconName::FilePlus,
+                tr("No resumes yet"),
+                tr("Start with a blank resume, import a PDF, DOCX or text, or ask an agent to write one."),
+                vec![
+                    Self::new_resume_button("empty-new-resume", cx).into_any_element(),
+                    Self::import_button("empty-import", cx).into_any_element(),
+                    Button::new("empty-ask-agent")
+                        .outline()
+                        .icon(IconName::Bot)
+                        .label(tr("Ask an agent"))
+                        .on_click(|_, window, cx| agents::open_dialog(window, cx))
+                        .into_any_element(),
+                ],
+            )
+            .into_any_element();
+        }
+        let header = h_flex()
+            .justify_between()
+            .items_center()
+            .child(
+                div()
+                    .text_lg()
+                    .font_semibold()
+                    .child(filter_title(self.filter)),
+            )
+            .child(
+                rg_ui::buttons()
+                    .child(Self::import_button("import", cx))
+                    .child(Self::new_resume_button("new-resume", cx)),
+            );
+        let content = if self.items.is_empty() {
+            self.empty_list(&query, cx)
+        } else {
+            let now = jiff::Timestamp::now();
+            let zone = jiff::tz::TimeZone::system();
+            let entity = cx.entity();
+            let tiles = self.items.iter().map(|item| {
+                let selected = self.selected.as_deref() == Some(item.key().as_str());
+                tile(
+                    item,
+                    selected,
+                    self.thumbnails.get(item),
+                    item.meta(now, &zone),
+                    entity.clone(),
+                    cx,
+                )
+            });
+            let cards = h_flex().flex_wrap().gap_6().items_start().children(tiles);
+            if self.filter == LibraryFilter::All {
+                rg_ui::section(tr("Your resumes"), cx)
+                    .child(cards)
+                    .into_any_element()
+            } else {
+                cards.into_any_element()
+            }
+        };
+        let starts = self.filter == LibraryFilter::All && query.is_empty();
+        v_flex()
+            .id("library-scroll")
+            .size_full()
+            .overflow_y_scroll()
+            .p_6()
+            .gap_6()
+            .child(header)
+            .when(starts, |body| body.child(Self::start_cards(cx)))
+            .child(content)
+            .into_any_element()
+    }
+
+    fn start_cards(cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        let import = entity.clone();
+        let blank = entity;
+        rg_ui::section(tr("Start from"), cx).child(
+            h_flex()
+                .w_full()
+                .gap_4()
+                .child(
+                    start_card(
+                        "start-import",
+                        IconName::FileDown,
+                        tr("Import a file"),
+                        tr("PDF, DOCX or text"),
+                        cx,
+                    )
+                    .on_click(move |_, window, cx| {
+                        import.update(cx, |library, cx| flows::import(library, window, cx));
+                    }),
+                )
+                .child(
+                    start_card(
+                        "start-agent",
+                        IconName::Bot,
+                        tr("Ask an agent"),
+                        tr("Claude Code, Cursor and others"),
+                        cx,
+                    )
+                    .on_click(|_, window, cx| agents::open_dialog(window, cx)),
+                )
+                .child(
+                    start_card(
+                        "start-blank",
+                        IconName::Plus,
+                        tr("Blank resume"),
+                        tr("Start from an empty page"),
+                        cx,
+                    )
+                    .on_click(move |_, window, cx| {
+                        blank.update(cx, |library, cx| flows::new_resume(library, window, cx));
+                    }),
+                ),
+        )
+    }
+
+    fn empty_list(&self, query: &str, cx: &mut Context<Self>) -> AnyElement {
+        if !query.is_empty() {
+            let entity = cx.entity();
+            return rg_ui::empty_state(
+                IconName::SearchX,
+                trf("Nothing matches \"{query}\"", &[("query", &query)]),
+                tr("Search looks at resume names, version names, job titles and employers."),
+                vec![
+                    Button::new("clear-search")
+                        .outline()
+                        .label(tr("Clear search"))
+                        .on_click(move |_, window, cx| {
+                            entity.update(cx, |library, cx| library.clear_search(window, cx));
+                        })
+                        .into_any_element(),
+                ],
+            )
+            .into_any_element();
+        }
+        let (icon, title, text) = match self.filter {
+            LibraryFilter::Recent => (
+                IconName::Clock,
+                tr("Nothing opened lately"),
+                tr("Resumes you opened in the last 14 days are listed here."),
+            ),
+            _ => (
+                IconName::Archive,
+                tr("Nothing archived"),
+                tr(
+                    "Archive a resume from its menu to keep it out of the way. It stays here until you bring it back.",
+                ),
+            ),
+        };
+        rg_ui::empty_state(icon, title, text, Vec::new()).into_any_element()
+    }
+
+    fn new_resume_button(id: &'static str, cx: &mut Context<Self>) -> Button {
+        let entity = cx.entity();
+        Button::new(id)
+            .primary()
+            .icon(IconName::Plus)
+            .label(tr("New resume"))
+            .on_click(move |_, window, cx| {
+                entity.update(cx, |library, cx| flows::new_resume(library, window, cx));
+            })
+    }
+
+    fn import_button(id: &'static str, cx: &mut Context<Self>) -> Button {
+        let entity = cx.entity();
+        Button::new(id)
+            .outline()
+            .icon(IconName::FileDown)
+            .label(tr("Import"))
+            .on_click(move |_, window, cx| {
+                entity.update(cx, |library, cx| flows::import(library, window, cx));
+            })
+    }
+}
+
+/// The title of a list of the sidebar.
+fn filter_title(filter: LibraryFilter) -> String {
+    match filter {
+        LibraryFilter::All => tr("All resumes"),
+        LibraryFilter::Recent => tr("Recent"),
+        LibraryFilter::Archived => tr("Archived"),
+    }
+    .into_owned()
+}

@@ -295,9 +295,8 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Vec<Line>, ImportError> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(invalid)?;
     let document = read_part(&mut archive, "word/document.xml")?
         .ok_or_else(|| invalid("word/document.xml is missing"))?;
-    let styles = read_part(&mut archive, "word/styles.xml")?
-        .map(|xml| read_styles(&xml))
-        .unwrap_or_default();
+    let styles =
+        read_part(&mut archive, "word/styles.xml")?.map_or_default(|xml| read_styles(&xml));
     let paragraphs = read_paragraphs(&document, &styles)?;
     let level = section_level(&paragraphs);
     let mut lines = Vec::new();

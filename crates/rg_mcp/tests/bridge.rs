@@ -1,33 +1,23 @@
-//! The `resume-generator mcp` bridge as a child process.
+//! The stdio bridge between an agent and the running app.
 
 mod common;
 
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Command, Stdio};
 
 use common::{env, initialize_params};
+use rg_mcp::relay::{self, BridgeError};
 use serde_json::{Value, json};
-
-fn bridge(folder: &std::path::Path) -> std::process::Child {
-    Command::new(env!("CARGO_BIN_EXE_resume-generator"))
-        .arg("mcp")
-        .arg("--folder")
-        .arg(folder)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap()
-}
 
 #[test]
 fn the_bridge_carries_initialize_and_tools_list_to_the_running_server() {
     let mut env = env();
     env.start();
-    let mut child = bridge(&env.folder());
-    let mut stdin = child.stdin.take().unwrap();
-    let mut stdout = BufReader::new(child.stdout.take().unwrap());
-    let mut ask = |stdin: &mut std::process::ChildStdin, message: Value| -> Value {
+    let folder = env.folder();
+    let (input, mut stdin) = std::io::pipe().unwrap();
+    let (stdout, output) = std::io::pipe().unwrap();
+    let bridge = std::thread::spawn(move || relay::run(&folder, input, output));
+    let mut stdout = BufReader::new(stdout);
+    let mut ask = |stdin: &mut std::io::PipeWriter, message: Value| -> Value {
         writeln!(stdin, "{message}").unwrap();
         let mut line = String::new();
         stdout.read_line(&mut line).unwrap();
@@ -76,28 +66,20 @@ fn the_bridge_carries_initialize_and_tools_list_to_the_running_server() {
     // Closing standard input ends the session and the bridge.
     drop(stdin);
     drop(ask);
-    let mut rest = String::new();
-    stdout.read_to_string(&mut rest).unwrap();
-    assert_eq!(rest, "", "nothing but MCP messages on stdout");
-    assert!(child.wait().unwrap().success());
+    assert!(bridge.join().unwrap().is_ok());
 }
 
 #[test]
-fn without_a_running_server_the_bridge_says_so_on_stderr_and_fails() {
+fn without_a_running_server_the_bridge_says_so() {
     let dir = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_resume-generator"))
-        .arg("mcp")
-        .arg("--folder")
-        .arg(dir.path())
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert_eq!(output.stdout, b"");
+    let mut output = Vec::new();
+    let error = relay::run(dir.path(), std::io::empty(), &mut output).unwrap_err();
+    assert!(matches!(error, BridgeError::Connect(_)));
     assert_eq!(
-        String::from_utf8(output.stderr).unwrap(),
-        "Resume Generator is not running or its agent server is off. Turn it on in Settings \u{2192} Agents.\n"
+        error.to_string(),
+        "Resume Generator is not running or its agent server is off. Turn it on in Settings \u{2192} Agents."
     );
+    assert_eq!(output, b"");
 }
 
 #[test]
@@ -109,28 +91,14 @@ fn a_stale_connection_file_whose_port_refuses_gets_the_same_message() {
     let file = std::fs::read(rg_mcp::connection::path_in(&folder)).unwrap();
     env.server.take().unwrap().stop();
     std::fs::write(rg_mcp::connection::path_in(&folder), file).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_resume-generator"))
-        .arg("mcp")
-        .arg("--folder")
-        .arg(&folder)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
+    let mut output = Vec::new();
+    let error = relay::run(&folder, std::io::empty(), &mut output).unwrap_err();
     assert!(
-        String::from_utf8(output.stderr)
-            .unwrap()
+        error
+            .to_string()
             .starts_with("Resume Generator is not running")
     );
-    assert_eq!(output.stdout, b"");
-}
-
-#[test]
-fn unknown_arguments_print_the_usage_and_fail() {
-    let output = Command::new(env!("CARGO_BIN_EXE_resume-generator"))
-        .arg("serve")
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(2));
-    assert_eq!(output.stdout, b"");
+    let mut rest = String::new();
+    output.as_slice().read_to_string(&mut rest).unwrap();
+    assert_eq!(rest, "");
 }

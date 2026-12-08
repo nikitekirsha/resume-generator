@@ -722,8 +722,7 @@ impl Workspace {
             version: stored.version.clone(),
             version_name: current
                 .version(&stored.version)
-                .map(|v| v.name.clone())
-                .unwrap_or_default(),
+                .map_or_default(|v| v.name.clone()),
             language: stored.lang.clone(),
             note: stored.note.clone(),
             created: stored.created,
@@ -973,13 +972,12 @@ impl Workspace {
                     .target
                     .as_ref()
                     .filter(|_| shows)
-                    .map(|node| {
+                    .map_or_default(|node| {
                         map.rects_of(node, edited_field(&change.ops))
                             .into_iter()
                             .map(|(page, rect)| MarkRect { page, rect })
                             .collect()
-                    })
-                    .unwrap_or_default();
+                    });
                 ChangeMark {
                     index: shown.index,
                     mark,

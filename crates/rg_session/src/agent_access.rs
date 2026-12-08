@@ -169,10 +169,7 @@ impl Workspace {
                 report.errors.iter().map(|f| f.title.clone()).collect(),
             ));
         }
-        let version_name = resume
-            .version(version)
-            .map(|v| v.name.clone())
-            .unwrap_or_default();
+        let version_name = resume.version(version).map_or_default(|v| v.name.clone());
         self.store.snapshot(
             resume,
             SnapshotReason::BeforeExport,

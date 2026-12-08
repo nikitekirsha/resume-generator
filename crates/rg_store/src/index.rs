@@ -26,8 +26,7 @@ impl Index {
         fs::read(root.join(INDEX_FILE))
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .map(Self)
-            .unwrap_or_default()
+            .map_or_default(Self)
     }
 
     pub(crate) fn write(&self, root: &Path) -> Result<()> {

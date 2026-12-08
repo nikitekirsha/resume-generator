@@ -1,0 +1,38 @@
+[package]
+name = "rg_app"
+version = "0.4.0"
+description = "Resume Generator: the desktop application and the `mcp` bridge it starts for agents."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "resume-generator"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+image.workspace = true
+jiff.workspace = true
+rg_i18n = { path = "../rg_i18n" }
+rg_mcp = { path = "../rg_mcp" }
+rg_model = { path = "../rg_model" }
+rg_page = { path = "../rg_page" }
+rg_scene = { path = "../rg_scene" }
+rg_session = { path = "../rg_session" }
+rg_store = { path = "../rg_store" }
+rg_ui = { path = "../rg_ui" }
+sys-locale.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[[test]]
+name = "screens"
+harness = false
+
+[lints]
+workspace = true

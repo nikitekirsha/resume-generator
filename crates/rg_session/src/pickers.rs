@@ -175,8 +175,7 @@ impl Session {
             .texts()
             .into_iter()
             .find(|text| text.field == field)
-            .map(|text| text.text.clone())
-            .unwrap_or_default();
+            .map_or_default(|text| text.text.clone());
         Some(SectionInfo {
             kind: found.kind,
             body: found.kind.body_kind(),

@@ -104,26 +104,24 @@ impl<'a> Scope<'a> {
             .get(b"Font")
             .ok()
             .and_then(|o| deref_dict(doc, o))
-            .map(|dict| {
+            .map_or_default(|dict| {
                 dict.iter()
                     .filter_map(|(name, font)| {
                         deref_dict(doc, font).map(|d| (name.clone(), Font::new(doc, d)))
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let forms = resources
             .get(b"XObject")
             .ok()
             .and_then(|o| deref_dict(doc, o))
-            .map(|dict| {
+            .map_or_default(|dict| {
                 dict.iter()
                     .filter_map(|(name, object)| {
                         object.as_reference().ok().map(|id| (name.clone(), id))
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         Self { fonts, forms }
     }
 

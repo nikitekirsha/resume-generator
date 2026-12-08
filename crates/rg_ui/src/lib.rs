@@ -1,0 +1,16 @@
+//! The interface kit as every screen uses it: the dark theme with its sizes ([`init`]) and the
+//! layout helpers that hold the spacing and text roles, so screens compose kit components inside
+//! them instead of choosing their own.
+//!
+//! Text has four roles. Title is `text_base` semibold; Body is `text_sm`, which the window root
+//! sets; Caption is `text_xs` in the muted color; Section is Caption in semibold. Spacing uses 4,
+//! 8, 12, 16 and 24 pixels only.
+
+mod layout;
+mod theme;
+
+pub use layout::{
+    buttons, caption, card, code, dialog_body, empty_state, heading, hover_border, problem,
+    section, stack, title,
+};
+pub use theme::{FONT_SIZE, init};

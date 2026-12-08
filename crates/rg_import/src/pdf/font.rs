@@ -38,8 +38,7 @@ impl<'a> Font<'a> {
         let base_name = dict
             .get(b"BaseFont")
             .and_then(Object::as_name)
-            .map(|n| String::from_utf8_lossy(n).to_lowercase())
-            .unwrap_or_default();
+            .map_or_default(|n| String::from_utf8_lossy(n).to_lowercase());
         let encoding = dict.get_font_encoding(doc).ok();
         let (widths, default_width, descriptor_bold) = if composite {
             composite_widths(doc, dict)

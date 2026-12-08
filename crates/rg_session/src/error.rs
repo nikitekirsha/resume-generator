@@ -106,6 +106,9 @@ pub enum SessionError {
     /// The document changed so that a change of a proposal no longer applies.
     #[error("{0}")]
     StaleChange(String),
+    /// A file of a kind the importer does not read, named by its file name.
+    #[error("{0}: this kind of file cannot be imported")]
+    UnsupportedImport(String),
     /// The files of a pending import cannot be read; it can still be discarded.
     #[error("the pending import {id} is damaged: {reason}")]
     DamagedImport {

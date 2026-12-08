@@ -129,13 +129,12 @@ impl Store {
         }
 
         let drafts_before: BTreeSet<String> = fs::read_dir(self.root().join(IMPORTS_DIR))
-            .map(|entries| {
+            .map_or_default(|entries| {
                 entries
                     .flatten()
                     .map(|e| e.file_name().to_string_lossy().into_owned())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let mut report = BackupRestore::default();
         let mut touched: BTreeMap<NodeId, bool> = BTreeMap::new();
         for (index, entry) in &entries {
