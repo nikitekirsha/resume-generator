@@ -158,6 +158,9 @@ The screenshots below are the app itself with the example resumes it ships with.
       Every change is saved as you type. The version history keeps a state every few minutes while you edit, before exports and before agent edits, for 90 days, so you can always go back.
     </td>
     <td width="50%" valign="top">
+      <img src="docs/screenshots/outline.png" alt="The outline with Experience expanded: one of its three jobs is hidden in this version and greyed out, and a Talks and mentoring section shows as a bulleted list on the page" width="100%">
+      <br>
+      <sub>One job hidden in this version, and a section that is a bulleted list.</sub>
       <h3>Small things that add up</h3>
       Hide any section or single entry in one version from the outline and bring it back there. Turn a text section into a bulleted list. Phone numbers are read for the country you pick, which starts from the resume's language. The check counts any profile link, LinkedIn or hh.ru or XING, not one site.
     </td>
