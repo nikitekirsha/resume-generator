@@ -47,7 +47,8 @@ impl Store {
     /// Moves a resume (its file and its assets) to the trash. Works for a damaged file too. An
     /// older trash entry of the same resume (one brought back by a backup, say) is replaced.
     /// When a step fails, the steps before it are undone: the resume stays in the library with
-    /// its assets, and an older entry stays in the trash.
+    /// its assets, and an older entry stays in the trash. A step that cannot be undone leaves
+    /// the resume in the trash, never nowhere.
     pub fn trash(&self, id: &NodeId) -> Result<()> {
         let file = self.locate(id)?;
         let bytes = self.read_file(&file)?;
@@ -57,8 +58,7 @@ impl Store {
             .unwrap_or_else(|| file.trim_end_matches(".json").to_owned());
 
         let dir = self.trash_dir(id);
-        // Hidden, so the trash does not list it while it waits.
-        let older = self.root().join(TRASH_DIR).join(format!(".{id}.older"));
+        let older = self.older_entry(id);
         remove_dir_all_if_exists(&older).map_err(StoreError::io(&older))?;
         let had_older = dir.exists();
         if had_older {
@@ -70,9 +70,12 @@ impl Store {
             name,
         };
         if let Err(error) = self.move_into_trash(id, &file, &meta) {
-            let _ = remove_dir_all_if_exists(&dir);
-            if had_older {
-                let _ = fs::rename(&older, &dir);
+            // Only an entry that holds nothing of the resume any more is thrown away.
+            if !dir.join(&file).exists() && !dir.join(ASSETS_DIR).exists() {
+                let _ = remove_dir_all_if_exists(&dir);
+                if had_older {
+                    let _ = fs::rename(&older, &dir);
+                }
             }
             return Err(error);
         }
@@ -80,13 +83,22 @@ impl Store {
             // The new entry is complete; an older one left behind is only taking space.
             let _ = remove_dir_all_if_exists(&older);
         }
+        // The resume is in the trash: an index that still names its file is only stale, and the
+        // next scan corrects it.
         let mut index = Index::read(self.root());
         index.remove(id);
-        index.write(self.root())
+        let _ = index.write(self.root());
+        Ok(())
+    }
+
+    /// Where [`Store::trash`] keeps the older trash entry of `id` while it makes a new one:
+    /// hidden, so the trash does not list it while it waits.
+    fn older_entry(&self, id: &NodeId) -> PathBuf {
+        self.root().join(TRASH_DIR).join(format!(".{id}.older"))
     }
 
     /// Makes the trash entry of `id` and moves the resume's assets and then its file into it.
-    /// When moving the file fails, the assets go back.
+    /// When moving the file or making the move durable fails, what moved goes back.
     fn move_into_trash(&self, id: &NodeId, file: &str, meta: &Meta) -> Result<()> {
         let dir = self.trash_dir(id);
         fs::create_dir_all(&dir).map_err(StoreError::io(&dir))?;
@@ -99,13 +111,20 @@ impl Store {
             fs::rename(&assets, &trashed_assets).map_err(StoreError::io(&assets))?;
         }
         let source = self.path(file);
-        if let Err(error) = fs::rename(&source, dir.join(file)) {
+        let trashed = dir.join(file);
+        let moved = fs::rename(&source, &trashed)
+            .map_err(StoreError::io(&source))
+            .and_then(|()| sync_dir(self.root()).map_err(StoreError::io(self.root())));
+        if let Err(error) = moved {
+            if trashed.exists() {
+                let _ = fs::rename(&trashed, &source);
+            }
             if moved_assets {
                 let _ = fs::rename(&trashed_assets, &assets);
             }
-            return Err(StoreError::io(&source)(error));
+            return Err(error);
         }
-        sync_dir(self.root()).map_err(StoreError::io(self.root()))
+        Ok(())
     }
 
     /// Whether the trash holds a resume with `id`.
@@ -130,7 +149,8 @@ impl Store {
     }
 
     /// Puts a resume back into the library. If its old file name is taken by now, a free name
-    /// derived from its title is used. Returns the file name.
+    /// derived from its title is used. Returns the file name. When a step fails, the steps
+    /// before it are undone and the resume stays in the trash.
     pub fn restore_from_trash(&self, id: &NodeId) -> Result<String> {
         let dir = self.trash_dir(id);
         let meta: Meta = fs::read(dir.join(META_FILE))
@@ -148,15 +168,31 @@ impl Store {
             self.free_file(&meta.name, id, &index)
         };
         let from = dir.join(&meta.file);
-        fs::rename(&from, self.path(&file)).map_err(StoreError::io(&from))?;
+        let to = self.path(&file);
+        fs::rename(&from, &to).map_err(StoreError::io(&from))?;
         let assets = dir.join(ASSETS_DIR);
-        if assets.exists() {
-            fs::rename(&assets, &assets_back).map_err(StoreError::io(&assets))?;
+        let moved_assets = assets.exists();
+        if moved_assets && let Err(error) = fs::rename(&assets, &assets_back) {
+            let _ = fs::rename(&to, &from);
+            return Err(StoreError::io(&assets)(error));
         }
-        remove_dir_all_if_exists(&dir).map_err(StoreError::io(&dir))?;
-        sync_dir(self.root()).map_err(StoreError::io(self.root()))?;
+        // Without its meta file the entry is no longer in the trash; what is left of the folder
+        // is only taking space.
+        let meta_file = dir.join(META_FILE);
+        let finished = sync_dir(self.root())
+            .map_err(StoreError::io(self.root()))
+            .and_then(|()| fs::remove_file(&meta_file).map_err(StoreError::io(&meta_file)));
+        if let Err(error) = finished {
+            if moved_assets {
+                let _ = fs::rename(&assets_back, &assets);
+            }
+            let _ = fs::rename(&to, &from);
+            return Err(error);
+        }
+        let _ = remove_dir_all_if_exists(&dir);
+        // An index without the resume is only stale: the next lookup scans and finds it.
         index.set(id.clone(), file.clone());
-        index.write(self.root())?;
+        let _ = index.write(self.root());
         Ok(file)
     }
 
@@ -171,9 +207,10 @@ impl Store {
     }
 
     /// Deletes for good the resumes that have been in the trash longer than `older_than_days`
-    /// days (see [`TRASH_RETENTION_DAYS`](crate::TRASH_RETENTION_DAYS)), with their history.
-    /// Returns how many.
+    /// days (see [`TRASH_RETENTION_DAYS`](crate::TRASH_RETENTION_DAYS)), with their history, and
+    /// what an interrupted move to the trash left behind. Returns how many resumes.
     pub fn purge_trash(&self, older_than_days: u32) -> Result<usize> {
+        self.remove_older_entries()?;
         let cutoff = self
             .clock
             .now()
@@ -189,6 +226,25 @@ impl Store {
             }
         }
         Ok(purged)
+    }
+
+    /// Removes the older entries [`Store::trash`] set aside and an interruption left behind.
+    fn remove_older_entries(&self) -> Result<()> {
+        let Ok(entries) = fs::read_dir(self.root().join(TRASH_DIR)) else {
+            return Ok(());
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let left_behind = name
+                .strip_prefix('.')
+                .and_then(|rest| rest.strip_suffix(".older"))
+                .is_some_and(|id| NodeId::parse(id).is_ok());
+            if left_behind {
+                let path = entry.path();
+                remove_dir_all_if_exists(&path).map_err(StoreError::io(&path))?;
+            }
+        }
+        Ok(())
     }
 
     fn trash_entries(&self) -> Result<Vec<(NodeId, Meta)>> {
@@ -216,5 +272,67 @@ impl Store {
             }
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use rg_model::fixtures::alex_morgan;
+
+    use super::*;
+    use crate::fsutil::FAILING_SYNC;
+
+    /// A store with the sample resume and a photo of it.
+    fn library() -> (tempfile::TempDir, Store, NodeId) {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().join("library"), crate::SystemClock).unwrap();
+        let resume = alex_morgan();
+        store.create(&resume).unwrap();
+        store.put_asset(&resume.id, "photo.jpg", b"jpeg").unwrap();
+        (dir, store, resume.id)
+    }
+
+    fn failing_sync_of(folder: Option<&Path>) {
+        FAILING_SYNC.set(folder.map(Path::to_path_buf));
+    }
+
+    #[test]
+    fn a_move_to_the_trash_that_cannot_be_made_durable_leaves_the_resume_in_the_library() {
+        let (_dir, store, id) = library();
+        failing_sync_of(Some(store.root()));
+        let trashed = store.trash(&id);
+        failing_sync_of(None);
+
+        assert!(trashed.is_err());
+        assert!(store.load(&id).is_ok());
+        assert!(store.asset_path(&id, "photo.jpg").is_ok());
+        assert_eq!(store.trashed().unwrap(), []);
+        assert!(!store.trash_dir(&id).exists());
+    }
+
+    #[test]
+    fn putting_back_that_cannot_be_made_durable_leaves_the_resume_in_the_trash() {
+        let (_dir, store, id) = library();
+        store.trash(&id).unwrap();
+        failing_sync_of(Some(store.root()));
+        let restored = store.restore_from_trash(&id);
+        failing_sync_of(None);
+
+        assert!(restored.is_err());
+        assert_eq!(store.trashed().unwrap().len(), 1);
+        assert_eq!(store.list().unwrap(), []);
+        assert_eq!(store.restore_from_trash(&id).unwrap(), "data-engineer.json");
+        assert!(store.asset_path(&id, "photo.jpg").is_ok());
+    }
+
+    #[test]
+    fn an_older_entry_an_interruption_left_is_removed_with_the_expired_trash() {
+        let (_dir, store, id) = library();
+        let left = store.older_entry(&id);
+        fs::create_dir_all(left.join(ASSETS_DIR)).unwrap();
+        store.purge_trash(crate::TRASH_RETENTION_DAYS).unwrap();
+        assert!(!left.exists());
     }
 }

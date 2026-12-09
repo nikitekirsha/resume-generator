@@ -27,15 +27,26 @@ fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     file.sync_all()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A folder whose sync fails on this thread, so tests can see what a failed sync undoes.
+    pub(crate) static FAILING_SYNC: std::cell::RefCell<Option<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// Makes renames and removals in `dir` durable. Folders cannot be fsynced on Windows.
 #[cfg_attr(
-    not(unix),
+    all(not(unix), not(test)),
     expect(
         clippy::unnecessary_wraps,
         reason = "only Unix can fail to sync a folder"
     )
 )]
 pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
+    #[cfg(test)]
+    if FAILING_SYNC.with_borrow(|failing| failing.as_deref() == Some(dir)) {
+        return Err(io::Error::other("the folder could not be synced"));
+    }
     #[cfg(unix)]
     {
         fs::File::open(dir)?.sync_all()
