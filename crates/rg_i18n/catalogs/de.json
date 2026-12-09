@@ -77,6 +77,10 @@
   "Also used by {name}": "Wird auch von {name} verwendet",
   "An agent": "Ein Agent",
   "Any client that starts an MCP server over stdio can use this entry. The app must be open for agents to edit.": "Jeder Client, der einen MCP-Server über stdio startet, kann diesen Eintrag nutzen. Die App muss geöffnet sein, damit Agenten bearbeiten können.",
+  "Applied {count} changes": {
+    "one": "{count} Änderung übernommen",
+    "other": "{count} Änderungen übernommen"
+  },
   "Apr": "Apr.",
   "April": "April",
   "Arabic": "Arabisch",
@@ -138,6 +142,10 @@
   "Changed in another window": "In einem anderen Fenster geändert",
   "Check": "Prüfung",
   "Check now": "Jetzt prüfen",
+  "Checked {count} changes": {
+    "one": "{count} Änderung geprüft",
+    "other": "{count} Änderungen geprüft"
+  },
   "Checking for updates...": "Updates werden geprüft...",
   "Chinese": "Chinesisch",
   "Chip": "Chip",
@@ -556,6 +564,10 @@
   "Projects": "Projekte",
   "Proposed": "Vorgeschlagen",
   "Proposed design": "Vorgeschlagene Gestaltung",
+  "Proposed {count} changes": {
+    "one": "{count} Änderung vorgeschlagen",
+    "other": "{count} Änderungen vorgeschlagen"
+  },
   "Proposed: {groups}.": "Vorgeschlagen: {groups}.",
   "Proposed: {value}": "Vorgeschlagen: {value}",
   "Publications": "Veröffentlichungen",
@@ -695,6 +707,7 @@
   "Teal": "Petrol",
   "Text": "Text",
   "Text block": "Textblock",
+  "Text from {agent}": "Text von {agent}",
   "Text is selectable, single column": "Text ist markierbar, einspaltig",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "Das PDF als Klartext in Lesereihenfolge. Sie können ihn in ein Bewerbungsformular oder einen KI-Assistenten einfügen.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "Das PDF entspricht der Seite genau. Nur echte Fehler, etwa ein fehlender Name, stoppen den Export.",
@@ -796,6 +809,7 @@
   "When an agent wants to edit": "Wenn ein Agent bearbeiten möchte",
   "Where your resumes are saved": "Wo Ihre Lebensläufe gespeichert werden",
   "Window": "Fenster",
+  "Withdrew proposal {id}": "Vorschlag {id} zurückgezogen",
   "Write a short summary": "Schreiben Sie eine kurze Zusammenfassung",
   "Write here": "Hier schreiben",
   "Write in {language}": "Schreiben in {language}",
@@ -1078,7 +1092,9 @@
   "{step} of {count}": "{step} von {count}",
   "{title}  ·  {index} of {total}": "{title}  ·  {index} von {total}",
   "{title} {index} of {count}": "{title} {index} von {count}",
+  "{tool} failed: {error}": "{tool} fehlgeschlagen: {error}",
   "{value} pt": "{value} pt",
+  "{version}, page {page}": "{version}, Seite {page}",
   "{words} · nothing recognized yet": "{words} · noch nichts erkannt",
   "{words} · {parts} recognized so far": "{words} · bisher erkannt: {parts}",
   "– Dash": "– Strich",

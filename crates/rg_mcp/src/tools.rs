@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jiff::Timestamp;
+use rg_i18n::{trf, trn};
 use rg_model::{LangTag, NodeId};
 use rg_session::{
     AgentMode, ChangeStatus, CreatedNode, Decision, ImportSource, LibraryItem, ProposalRequest,
@@ -26,7 +27,8 @@ use crate::events::{ActivityEntry, AgentEvent, EventSink};
 pub struct ToolOutput {
     /// The result.
     pub value: Value,
-    /// "`get_resume` Senior", "propose 6 changes".
+    /// The line of the activity log, for the person: "`get_resume` Senior", "Proposed 6
+    /// changes".
     pub summary: String,
     /// A PNG the agent looks at, sent beside the result.
     pub image: Option<Vec<u8>>,
@@ -85,6 +87,37 @@ fn change_statuses_json(changes: &[ChangeStatus]) -> Value {
             value
         })
         .collect()
+}
+
+/// The activity line of a proposal for the person: what came of it, with how many changes.
+fn proposal_line(submission: &Submission) -> String {
+    let (count, line): (usize, fn(u64) -> String) = match submission {
+        Submission::Pending { changes, .. } => (*changes, |count| {
+            trn(
+                count,
+                "Proposed {count} change",
+                "Proposed {count} changes",
+                &[],
+            )
+        }),
+        Submission::Applied { applied, .. } => (applied.accepted, |count| {
+            trn(
+                count,
+                "Applied {count} change",
+                "Applied {count} changes",
+                &[],
+            )
+        }),
+        Submission::Checked { changes, .. } => (*changes, |count| {
+            trn(
+                count,
+                "Checked {count} change",
+                "Checked {count} changes",
+                &[],
+            )
+        }),
+    };
+    line(count as u64)
 }
 
 /// Reads the changes an agent sent. A change that cannot be read refuses them all, with its
@@ -187,7 +220,10 @@ impl Tools {
     pub fn finish(&self, agent: &str, tool: &str, result: ToolResult) -> ToolResult {
         let summary = match &result {
             Ok(output) => output.summary.clone(),
-            Err(error) => format!("{tool} failed: {error}"),
+            Err(error) => trf(
+                "{tool} failed: {error}",
+                &[("tool", &tool), ("error", error)],
+            ),
         };
         let entry = ActivityEntry {
             time: Timestamp::now(),
@@ -363,8 +399,9 @@ impl Tools {
             dry_run: args.dry_run,
             append: args.append,
         })?;
+        let summary = proposal_line(&submission);
         let plural = |n: usize| if n == 1 { "change" } else { "changes" };
-        let (value, summary) = match submission {
+        let value = match submission {
             Submission::Pending {
                 id,
                 changes,
@@ -391,44 +428,35 @@ impl Tools {
                      would leave it. get_proposal tells how the review went.{replaced_note}",
                     plural(changes)
                 );
-                (
-                    json!({
-                        "status": "waiting_for_review",
-                        "proposal_id": id,
-                        "changes": changes,
-                        "replaced_proposal": replaced,
-                        "created": created_json(&created),
-                        "message": message,
-                    }),
-                    format!("propose {changes} {}", plural(changes)),
-                )
-            }
-            Submission::Applied { applied, created } => (
                 json!({
-                    "status": "applied",
-                    "changes": applied.accepted,
-                    "created": created_json(&created),
-                    "message": format!(
-                        "Applied {} {} as one undo step.",
-                        applied.accepted,
-                        plural(applied.accepted)
-                    ),
-                }),
-                format!("propose {count} {}", plural(count)),
-            ),
-            Submission::Checked { changes, created } => (
-                json!({
-                    "status": "checked",
+                    "status": "waiting_for_review",
+                    "proposal_id": id,
                     "changes": changes,
+                    "replaced_proposal": replaced,
                     "created": created_json(&created),
-                    "message": format!(
-                        "All {changes} {} apply. Nothing was kept: send them again without \
-                         dry_run to propose them. The ids in `created` will differ then.",
-                        plural(changes)
-                    ),
-                }),
-                format!("check {changes} {}", plural(changes)),
-            ),
+                    "message": message,
+                })
+            }
+            Submission::Applied { applied, created } => json!({
+                "status": "applied",
+                "changes": applied.accepted,
+                "created": created_json(&created),
+                "message": format!(
+                    "Applied {} {} as one undo step.",
+                    applied.accepted,
+                    plural(applied.accepted)
+                ),
+            }),
+            Submission::Checked { changes, created } => json!({
+                "status": "checked",
+                "changes": changes,
+                "created": created_json(&created),
+                "message": format!(
+                    "All {changes} {} apply. Nothing was kept: send them again without \
+                     dry_run to propose them. The ids in `created` will differ then.",
+                    plural(changes)
+                ),
+            }),
         };
         Ok(ToolOutput {
             value,
@@ -492,7 +520,7 @@ impl Tools {
                 "status": "withdrawn",
                 "message": "The proposal left the review. Nothing of it was applied.",
             }),
-            summary: format!("withdraw proposal {id}"),
+            summary: trf("Withdrew proposal {id}", &[("id", &id)]),
         })
     }
 
@@ -572,7 +600,7 @@ impl Tools {
         let options = design_options();
         Ok(ToolOutput {
             image: None,
-            summary: format!("list_designs ({} themes)", options.themes.len()),
+            summary: format!("list_designs ({})", options.themes.len()),
             value: json!(options),
         })
     }
@@ -607,7 +635,13 @@ impl Tools {
         }
         Ok(ToolOutput {
             value,
-            summary: format!("render_page {} page {page}", version.name),
+            summary: format!(
+                "render_page {}",
+                trf(
+                    "{version}, page {page}",
+                    &[("version", &version.name), ("page", &page)]
+                )
+            ),
             image: Some(picture.png),
         })
     }
@@ -683,7 +717,10 @@ impl Tools {
         }
         let pending = self.workspace.read_import(
             ImportSource::Text(args.text),
-            Some(&format!("Text from {}", rg_session::agent_name(agent))),
+            Some(&trf(
+                "Text from {agent}",
+                &[("agent", &rg_session::agent_name(agent))],
+            )),
             &mut |_| {},
         )?;
         let summary = review_summary(pending.draft.stats.sections, pending.draft.rows_to_check());

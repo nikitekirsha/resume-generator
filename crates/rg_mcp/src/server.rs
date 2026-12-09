@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use rg_i18n::trf;
 use rg_session::{ProposalEvent, Subscription, Workspace};
 use rmcp::ServiceExt;
 use tokio::io::AsyncReadExt;
@@ -188,7 +189,10 @@ fn proposal_listener(activity: Arc<Activity>, events: EventSink) -> rg_session::
                 time: jiff::Timestamp::now(),
                 agent: agent.clone(),
                 tool: "propose_changes".to_owned(),
-                summary: format!("accepted {accepted}, rejected {rejected}"),
+                summary: trf(
+                    "Accepted {accepted}, rejected {rejected}",
+                    &[("accepted", &accepted), ("rejected", &rejected)],
+                ),
             };
             activity.record(entry.clone());
             events(AgentEvent::Activity(entry));

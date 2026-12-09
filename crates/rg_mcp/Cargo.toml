@@ -11,6 +11,7 @@ base64.workspace = true
 jiff.workspace = true
 rand.workspace = true
 rg_check = { path = "../rg_check" }
+rg_i18n = { path = "../rg_i18n" }
 rg_model = { path = "../rg_model" }
 rg_session = { path = "../rg_session" }
 rmcp.workspace = true

@@ -78,6 +78,11 @@
   "Also used by {name}": "Также используется в {name}",
   "An agent": "Агент",
   "Any client that starts an MCP server over stdio can use this entry. The app must be open for agents to edit.": "Любой клиент, который запускает MCP-сервер через stdio, может использовать эту запись. Чтобы агенты могли вносить правки, приложение должно быть открыто.",
+  "Applied {count} changes": {
+    "few": "Применено {count} изменения",
+    "many": "Применено {count} изменений",
+    "one": "Применено {count} изменение"
+  },
   "Apr": "Апр",
   "April": "Апрель",
   "Arabic": "Арабский",
@@ -139,6 +144,11 @@
   "Changed in another window": "Изменено в другом окне",
   "Check": "Проверка",
   "Check now": "Проверить сейчас",
+  "Checked {count} changes": {
+    "few": "Проверено {count} изменения",
+    "many": "Проверено {count} изменений",
+    "one": "Проверено {count} изменение"
+  },
   "Checking for updates...": "Проверяем обновления...",
   "Chinese": "Китайский",
   "Chip": "Плашка",
@@ -561,6 +571,11 @@
   "Projects": "Проекты",
   "Proposed": "Предложено",
   "Proposed design": "Предложенный дизайн",
+  "Proposed {count} changes": {
+    "few": "Предложено {count} изменения",
+    "many": "Предложено {count} изменений",
+    "one": "Предложено {count} изменение"
+  },
   "Proposed: {groups}.": "Предложено: {groups}.",
   "Proposed: {value}": "Предложено: {value}",
   "Publications": "Публикации",
@@ -701,6 +716,7 @@
   "Teal": "Бирюзовый",
   "Text": "Текст",
   "Text block": "Текстовый блок",
+  "Text from {agent}": "Текст от {agent}",
   "Text is selectable, single column": "Текст выделяемый, одна колонка",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "PDF как обычный текст в порядке чтения. Его можно вставить в форму заявки или в ИИ-ассистент.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF точно совпадает со страницей. Экспорт останавливают только настоящие ошибки, например отсутствие имени.",
@@ -805,6 +821,7 @@
   "When an agent wants to edit": "Когда агент хочет вносить правки",
   "Where your resumes are saved": "Где сохраняются ваши резюме",
   "Window": "Окно",
+  "Withdrew proposal {id}": "Предложение {id} отозвано",
   "Write a short summary": "Кратко расскажите о себе",
   "Write here": "Пишите здесь",
   "Write in {language}": "Писать на языке: {language}",
@@ -1136,7 +1153,9 @@
   "{step} of {count}": "{step} из {count}",
   "{title}  ·  {index} of {total}": "{title}  ·  {index} из {total}",
   "{title} {index} of {count}": "{title} {index} из {count}",
+  "{tool} failed: {error}": "{tool}: ошибка: {error}",
   "{value} pt": "{value} пт",
+  "{version}, page {page}": "{version}, страница {page}",
   "{words} · nothing recognized yet": "{words} · пока ничего не распознано",
   "{words} · {parts} recognized so far": "{words} · распознано: {parts}",
   "– Dash": "– Тире",

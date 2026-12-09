@@ -705,8 +705,8 @@ fn calls_and_decisions_are_logged_with_the_agent_name() {
     assert_eq!(
         summaries,
         [
-            "accepted 1, rejected 0",
-            "propose 1 change",
+            "Accepted 1, rejected 0",
+            "Proposed 1 change",
             "list_resumes (1)"
         ]
     );

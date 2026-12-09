@@ -76,6 +76,9 @@
   "Also used by {name}": "{name} 也在使用",
   "An agent": "一个智能体",
   "Any client that starts an MCP server over stdio can use this entry. The app must be open for agents to edit.": "任何通过 stdio 启动 MCP 服务器的客户端都可以使用此条目。代理要编辑内容，应用必须处于打开状态。",
+  "Applied {count} changes": {
+    "other": "应用了 {count} 项更改"
+  },
   "Apr": "4月",
   "April": "四月",
   "Arabic": "阿拉伯语",
@@ -137,6 +140,9 @@
   "Changed in another window": "在另一个窗口中已更改",
   "Check": "检查",
   "Check now": "立即检查",
+  "Checked {count} changes": {
+    "other": "检查了 {count} 项更改"
+  },
   "Checking for updates...": "正在检查更新...",
   "Chinese": "中文",
   "Chip": "标签",
@@ -551,6 +557,9 @@
   "Projects": "项目",
   "Proposed": "建议",
   "Proposed design": "建议的设计",
+  "Proposed {count} changes": {
+    "other": "提出了 {count} 项更改"
+  },
   "Proposed: {groups}.": "建议：{groups}。",
   "Proposed: {value}": "建议：{value}",
   "Publications": "出版物",
@@ -689,6 +698,7 @@
   "Teal": "青绿",
   "Text": "文本",
   "Text block": "文本块",
+  "Text from {agent}": "来自 {agent} 的文本",
   "Text is selectable, single column": "文本可选，单栏",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "按阅读顺序排列的纯文本版 PDF。你可以将其粘贴到申请表或 AI 助手中。",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF 与页面完全一致。只有真正的错误（例如缺少姓名）才会阻止导出。",
@@ -787,6 +797,7 @@
   "When an agent wants to edit": "代理想要编辑时",
   "Where your resumes are saved": "简历的保存位置",
   "Window": "窗口",
+  "Withdrew proposal {id}": "撤回了提案 {id}",
   "Write a short summary": "写一段简短的概述",
   "Write here": "在此输入",
   "Write in {language}": "以{language}撰写",
@@ -1022,7 +1033,9 @@
   "{step} of {count}": "第 {step} 步，共 {count} 步",
   "{title}  ·  {index} of {total}": "{title}  ·  第 {index} 个，共 {total} 个",
   "{title} {index} of {count}": "{title} 第 {index} 个，共 {count} 个",
+  "{tool} failed: {error}": "{tool} 失败：{error}",
   "{value} pt": "{value} pt",
+  "{version}, page {page}": "{version}，第 {page} 页",
   "{words} · nothing recognized yet": "{words} · 尚未识别到内容",
   "{words} · {parts} recognized so far": "{words} · 已识别：{parts}",
   "– Dash": "– 短横线",

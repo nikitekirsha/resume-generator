@@ -14,7 +14,8 @@ pub struct ActivityEntry {
     pub agent: String,
     /// The tool: `get_resume`.
     pub tool: String,
-    /// A short line: "`get_resume` Senior", "propose 6 changes", "accepted 5, rejected 1".
+    /// A short line in the interface language: "`get_resume` Senior", "Proposed 6 changes",
+    /// "Accepted 5, rejected 1".
     pub summary: String,
 }
 

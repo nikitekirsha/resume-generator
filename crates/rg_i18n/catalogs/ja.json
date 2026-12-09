@@ -76,6 +76,9 @@
   "Also used by {name}": "{name}でも使用されています",
   "An agent": "エージェント",
   "Any client that starts an MCP server over stdio can use this entry. The app must be open for agents to edit.": "stdio で MCP サーバーを起動するクライアントであれば、この項目を使用できます。エージェントが編集するには、アプリを開いておく必要があります。",
+  "Applied {count} changes": {
+    "other": "{count}件の変更を適用"
+  },
   "Apr": "4月",
   "April": "4月",
   "Arabic": "アラビア語",
@@ -137,6 +140,9 @@
   "Changed in another window": "別のウィンドウで変更されました",
   "Check": "チェック",
   "Check now": "今すぐ確認",
+  "Checked {count} changes": {
+    "other": "{count}件の変更を確認"
+  },
   "Checking for updates...": "アップデートを確認しています...",
   "Chinese": "中国語",
   "Chip": "チップ",
@@ -551,6 +557,9 @@
   "Projects": "プロジェクト",
   "Proposed": "提案",
   "Proposed design": "提案されたデザイン",
+  "Proposed {count} changes": {
+    "other": "{count}件の変更を提案"
+  },
   "Proposed: {groups}.": "提案：{groups}。",
   "Proposed: {value}": "提案: {value}",
   "Publications": "出版物",
@@ -689,6 +698,7 @@
   "Teal": "ティール",
   "Text": "テキスト",
   "Text block": "テキストブロック",
+  "Text from {agent}": "{agent} からのテキスト",
   "Text is selectable, single column": "テキストは選択可能、1段組み",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "PDF を読み順のプレーンテキストで表示したものです。応募フォームや AI アシスタントに貼り付けられます。",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF はページと正確に一致します。名前が抜けているなど、本当のエラーのみが書き出しを止めます。",
@@ -787,6 +797,7 @@
   "When an agent wants to edit": "エージェントが編集しようとしたとき",
   "Where your resumes are saved": "履歴書の保存先",
   "Window": "ウインドウ",
+  "Withdrew proposal {id}": "提案 {id} を取り下げ",
   "Write a short summary": "短い要約を書いてください",
   "Write here": "ここに入力",
   "Write in {language}": "{language}で書く",
@@ -1022,7 +1033,9 @@
   "{step} of {count}": "{count}件中{step}",
   "{title}  ·  {index} of {total}": "{title}  ·  {total}件中{index}件目",
   "{title} {index} of {count}": "{title} {index}／{count}",
+  "{tool} failed: {error}": "{tool} に失敗: {error}",
   "{value} pt": "{value} pt",
+  "{version}, page {page}": "{version}、{page}ページ",
   "{words} · nothing recognized yet": "{words} · まだ認識されていません",
   "{words} · {parts} recognized so far": "{words} · ここまでの認識結果：{parts}",
   "– Dash": "– ダッシュ",

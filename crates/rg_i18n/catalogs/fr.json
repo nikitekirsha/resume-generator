@@ -77,6 +77,10 @@
   "Also used by {name}": "Aussi utilisé par {name}",
   "An agent": "Un agent",
   "Any client that starts an MCP server over stdio can use this entry. The app must be open for agents to edit.": "Tout client qui lance un serveur MCP via stdio peut utiliser cette entrée. L’app doit être ouverte pour que les agents puissent modifier.",
+  "Applied {count} changes": {
+    "one": "{count} modification appliquée",
+    "other": "{count} modifications appliquées"
+  },
   "Apr": "avr.",
   "April": "avril",
   "Arabic": "Arabe",
@@ -138,6 +142,10 @@
   "Changed in another window": "Modifié dans une autre fenêtre",
   "Check": "Contrôle",
   "Check now": "Vérifier maintenant",
+  "Checked {count} changes": {
+    "one": "{count} modification vérifiée",
+    "other": "{count} modifications vérifiées"
+  },
   "Checking for updates...": "Recherche de mises à jour...",
   "Chinese": "Chinois",
   "Chip": "Pastille",
@@ -556,6 +564,10 @@
   "Projects": "Projets",
   "Proposed": "Proposé",
   "Proposed design": "Design proposé",
+  "Proposed {count} changes": {
+    "one": "{count} modification proposée",
+    "other": "{count} modifications proposées"
+  },
   "Proposed: {groups}.": "Proposé : {groups}.",
   "Proposed: {value}": "Proposé : {value}",
   "Publications": "Publications",
@@ -695,6 +707,7 @@
   "Teal": "Sarcelle",
   "Text": "Texte",
   "Text block": "Bloc de texte",
+  "Text from {agent}": "Texte de {agent}",
   "Text is selectable, single column": "Texte sélectionnable, une seule colonne",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "Le PDF en texte brut, dans l’ordre de lecture. Vous pouvez le coller dans un formulaire de candidature ou dans un assistant IA.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "Le PDF correspond exactement à la page. Seules les vraies erreurs, comme un nom manquant, bloquent l’export.",
@@ -796,6 +809,7 @@
   "When an agent wants to edit": "Quand un agent veut modifier",
   "Where your resumes are saved": "Où vos CV sont enregistrés",
   "Window": "Fenêtre",
+  "Withdrew proposal {id}": "Proposition {id} retirée",
   "Write a short summary": "Rédigez un court résumé",
   "Write here": "Écrivez ici",
   "Write in {language}": "Rédiger en {language}",
@@ -1078,7 +1092,9 @@
   "{step} of {count}": "{step} sur {count}",
   "{title}  ·  {index} of {total}": "{title}  ·  {index} sur {total}",
   "{title} {index} of {count}": "{title} {index} sur {count}",
+  "{tool} failed: {error}": "{tool} a échoué : {error}",
   "{value} pt": "{value} pt",
+  "{version}, page {page}": "{version}, page {page}",
   "{words} · nothing recognized yet": "{words} · rien n’est encore reconnu",
   "{words} · {parts} recognized so far": "{words} · reconnu jusqu’ici : {parts}",
   "– Dash": "– Tiret",
