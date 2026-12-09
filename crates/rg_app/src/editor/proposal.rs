@@ -692,7 +692,9 @@ fn change_card(
         )
         .children(change.details.iter().map(|line| {
             div()
-                .when(beside, |detail| detail.line_clamp(DETAIL_LINES))
+                .when(beside, |detail| {
+                    detail.line_clamp(DETAIL_LINES).text_ellipsis()
+                })
                 .child(SharedString::from(line.clone()))
         }))
         .children(

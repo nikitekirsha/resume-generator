@@ -402,7 +402,12 @@ impl FillFormWindow {
                     .min_w_0()
                     .gap_0p5()
                     .child(rg_ui::caption(field.label.clone(), cx))
-                    .child(div().line_clamp(2).child(field.display.clone())),
+                    .child(
+                        div()
+                            .line_clamp(2)
+                            .text_ellipsis()
+                            .child(field.display.clone()),
+                    ),
             )
             .child(state)
             .test_support()

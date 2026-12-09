@@ -259,12 +259,11 @@ fn change_row(
                         .child(change.title.clone()),
                 ),
         )
-        .children(
-            change
-                .details
-                .iter()
-                .map(|line| rg_ui::caption(line.clone(), cx).line_clamp(2)),
-        )
+        .children(change.details.iter().map(|line| {
+            rg_ui::caption(line.clone(), cx)
+                .line_clamp(2)
+                .text_ellipsis()
+        }))
         .children((!change.reason.is_empty()).then(|| rg_ui::caption(change.reason.clone(), cx)))
         .children(
             (change.version_name != open).then(|| {
