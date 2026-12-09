@@ -41,7 +41,7 @@ pub struct Shaping {
 }
 
 pub fn shape(font_id: FontId, size: f32, x: f32, text: &str, shaping: Shaping) -> Vec<Glyph> {
-    let data = rg_fonts::font(font_id).bytes;
+    let data = rg_fonts::bundled(font_id).unwrap().bytes;
     let face = FontRef::new(data).expect("font parses");
     let charmap = face.charmap();
     let metrics = face.glyph_metrics(FontSize::unscaled(), LocationRef::default());

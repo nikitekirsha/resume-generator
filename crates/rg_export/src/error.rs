@@ -18,9 +18,13 @@ pub enum ExportError {
     /// An item has geometry the PDF writer cannot express.
     #[error("page {} item {} has geometry the PDF cannot express", .0.page, .0.item)]
     Geometry(ItemRef),
-    /// A bundled font file could not be read for embedding.
+    /// A font file could not be read for embedding.
     #[error("the font {0:?} could not be embedded")]
     Font(FontId),
+    /// The text has characters no font draws (an emoji, a script no installed font has): they
+    /// would be the missing-glyph box, which the PDF may not hold. Each character once.
+    #[error("these characters cannot be printed: {}", .0.iter().collect::<String>())]
+    Unprintable(Vec<char>),
     /// The PDF writer refused the document.
     #[error("the PDF writer failed: {0}")]
     Pdf(String),

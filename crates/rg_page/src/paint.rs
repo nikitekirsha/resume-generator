@@ -1,12 +1,13 @@
 //! Painting a scene page with the window's own primitives.
 
 use gpui_kit::{
-    App, BorderStyle, Bounds, Corners, Edges, GlyphId, Hsla, PathBuilder, Pixels, Point, Rgba,
-    Window, fill, point, px, quad, size, transparent_black,
+    App, BorderStyle, Bounds, Corners, Edges, FillOptions, FillRule, GlyphId, Hsla, PathBuilder,
+    PathStyle, Pixels, Point, Rgba, Window, fill, point, px, quad, size, transparent_black,
 };
+use rg_fonts::PathCommand;
 use rg_scene::{Color, EllipseItem, Item, LineItem, Page, RectItem, Stroke, TextRun};
 
-use crate::fonts::PageFonts;
+use crate::fonts::{PageFont, PageFonts};
 
 /// The color of a hint standing in an empty field: readable on the white sheet, clearly not
 /// the field's text.
@@ -63,20 +64,40 @@ impl Painter {
     }
 
     fn text(&self, run: &TextRun, window: &mut Window, cx: &App) {
-        let Some(font) = cx
-            .try_global::<PageFonts>()
-            .and_then(|fonts| fonts.get(run.font))
-        else {
+        let Some(fonts) = cx.try_global::<PageFonts>() else {
             return;
         };
         let hint = run.source.as_ref().is_some_and(|source| source.placeholder);
         let color = if hint { HINT.into() } else { hsla(run.color) };
-        let font_size = px(run.size * self.zoom);
-        for glyph in &run.glyphs {
-            let origin = self.at(glyph.x, run.origin.y + glyph.dy);
-            // A glyph the atlas cannot hold is left out rather than stopping the page.
-            let _ =
-                window.paint_glyph(origin, font, GlyphId(u32::from(glyph.id)), font_size, color);
+        match fonts.get(run.font, cx) {
+            PageFont::Glyphs(font) => {
+                let font_size = px(run.size * self.zoom);
+                for glyph in &run.glyphs {
+                    let origin = self.at(glyph.x, run.origin.y + glyph.dy);
+                    // A glyph the atlas cannot hold is left out rather than stopping the page.
+                    let _ = window.paint_glyph(
+                        origin,
+                        font,
+                        GlyphId(u32::from(glyph.id)),
+                        font_size,
+                        color,
+                    );
+                }
+            }
+            PageFont::Outlines => {
+                let units = f32::from(rg_fonts::units_per_em(run.font));
+                if units == 0.0 {
+                    return;
+                }
+                let scale = run.size / units;
+                for glyph in &run.glyphs {
+                    let commands = fonts.outline(run.font, glyph.id);
+                    let baseline = run.origin.y + glyph.dy;
+                    let to_page =
+                        |x: f32, y: f32| self.at(glyph.x + x * scale, baseline - y * scale);
+                    fill_outline(&commands, to_page, color, window);
+                }
+            }
         }
     }
 
@@ -174,6 +195,38 @@ impl Painter {
             builder.cubic_bezier_to(self.at(to.0, to.1), self.at(a.0, a.1), self.at(b.0, b.1));
         }
         builder.close();
+    }
+}
+
+/// Fills a glyph outline; `to_page` takes a point in font units to the window.
+fn fill_outline(
+    commands: &[PathCommand],
+    to_page: impl Fn(f32, f32) -> Point<Pixels>,
+    color: Hsla,
+    window: &mut Window,
+) {
+    if commands.is_empty() {
+        return;
+    }
+    // Glyph contours may overlap; the font's winding decides what is inside.
+    let mut builder = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
+        fill_rule: FillRule::NonZero,
+    }));
+    for command in commands {
+        match *command {
+            PathCommand::MoveTo(x, y) => builder.move_to(to_page(x, y)),
+            PathCommand::LineTo(x, y) => builder.line_to(to_page(x, y)),
+            PathCommand::QuadTo(cx, cy, x, y) => builder.curve_to(to_page(x, y), to_page(cx, cy)),
+            PathCommand::CubicTo(c1x, c1y, c2x, c2y, x, y) => {
+                builder.cubic_bezier_to(to_page(x, y), to_page(c1x, c1y), to_page(c2x, c2y));
+            }
+            PathCommand::Close => {
+                builder.close();
+            }
+        }
+    }
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, color);
     }
 }
 

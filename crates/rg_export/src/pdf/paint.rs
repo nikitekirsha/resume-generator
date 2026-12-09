@@ -113,7 +113,7 @@ impl Painter {
             return Ok(font.clone());
         }
         let font =
-            Font::new(rg_fonts::font(id).bytes.into(), 0).ok_or_else(|| super::font_error(id))?;
+            Font::new(rg_fonts::font_bytes(id).into(), 0).ok_or_else(|| super::font_error(id))?;
         self.fonts.insert(id, font.clone());
         Ok(font)
     }

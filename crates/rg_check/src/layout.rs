@@ -10,21 +10,59 @@ use crate::report::CheckReport;
 /// Pages beyond this many are reported.
 const MAX_PAGES: usize = 2;
 
-/// The facts of a layout the check needs. `rg_layout::LayoutReport` has both: build this from its
-/// `pages` and `overflowing_fields`. The check does not depend on the layout crate, so it can run
-/// (and be tested) without fonts, and the layout can be skipped when only the content is checked.
+/// Characters listed in the title of the unprintable-characters error; more are counted only.
+const LISTED_CHARACTERS: usize = 8;
+
+/// The facts of a layout the check needs. `rg_layout::LayoutReport` has them all: build this
+/// from its `pages`, `overflowing_fields` and unprintable characters and texts. The check does
+/// not depend on the layout crate, so it can run (and be tested) without fonts, and the layout
+/// can be skipped when only the content is checked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LayoutFacts {
     /// Number of pages.
     pub pages: usize,
     /// Fields with a word or a contact wider than its line.
     pub overflowing_fields: Vec<FieldRef>,
+    /// Characters no font can print, each once, in reading order.
+    pub unprintable_characters: Vec<char>,
+    /// The texts that hold them, in reading order.
+    pub unprintable_targets: Vec<Target>,
 }
 
-/// Adds the page-count and overflow hints for `layout` to `report` and recomputes its score.
-/// Hints from an earlier call are replaced, so it can be called after every layout.
+/// Adds the findings that need the laid-out pages to `report` (characters no font prints, too
+/// many pages, text wider than the page) and recomputes its score. Findings from an earlier call
+/// are replaced, so it can be called after every layout.
 pub fn check_layout(report: &mut CheckReport, layout: &LayoutFacts) {
-    report.remove_rules(&[Rule::TooManyPages, Rule::OverflowingText]);
+    report.remove_rules(&[
+        Rule::UnprintableCharacters,
+        Rule::TooManyPages,
+        Rule::OverflowingText,
+    ]);
+    if !layout.unprintable_characters.is_empty() {
+        let n = layout.unprintable_characters.len();
+        let mut listed: Vec<String> = layout
+            .unprintable_characters
+            .iter()
+            .take(LISTED_CHARACTERS)
+            .map(char::to_string)
+            .collect();
+        if n > LISTED_CHARACTERS {
+            listed.push("\u{2026}".to_owned());
+        }
+        report.errors.push(
+            Finding::new(
+                Rule::UnprintableCharacters,
+                trn(
+                    n as u64,
+                    "{count} character can't be printed: {characters}",
+                    "{count} characters can't be printed: {characters}",
+                    &[("characters", &listed.join(" "))],
+                ),
+                tr("Emoji, and characters no font on this computer has, can't go into the PDF. Remove or replace them."),
+            )
+            .with_targets(layout.unprintable_targets.clone()),
+        );
+    }
     if layout.pages > MAX_PAGES {
         report.hints.push(Finding::new(
             Rule::TooManyPages,

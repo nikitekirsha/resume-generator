@@ -284,6 +284,7 @@
   "Education": "Ausbildung",
   "Email": "E-Mail",
   "Embed structured data": "Strukturierte Daten einbetten",
+  "Emoji, and characters no font on this computer has, can't go into the PDF. Remove or replace them.": "Emojis und Zeichen, die keine Schrift auf diesem Computer enthält, können nicht ins PDF. Entfernen oder ersetzen Sie sie.",
   "End": "Ende",
   "End date": "Ende",
   "English": "Englisch",
@@ -742,6 +743,7 @@
   "Text from {agent}": "Text von {agent}",
   "Text is selectable, single column": "Text ist markierbar, einspaltig",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "Das PDF als Klartext in Lesereihenfolge. Sie können ihn in ein Bewerbungsformular oder einen KI-Assistenten einfügen.",
+  "The PDF can't hold these characters: {characters}. Remove or replace them.": "Diese Zeichen können nicht ins PDF: {characters}. Entfernen oder ersetzen Sie sie.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "Das PDF entspricht der Seite genau. Nur echte Fehler, etwa ein fehlender Name, stoppen den Export.",
   "The Trash is empty": "Der Papierkorb ist leer",
   "The address is always printed as text too.": "Die Adresse wird immer zusätzlich als Text gedruckt.",
@@ -965,6 +967,10 @@
   "{count} certifications": {
     "one": "{count} Zertifikat",
     "other": "{count} Zertifikate"
+  },
+  "{count} characters can't be printed: {characters}": {
+    "one": "{count} Zeichen kann nicht gedruckt werden: {characters}",
+    "other": "{count} Zeichen können nicht gedruckt werden: {characters}"
   },
   "{count} days ago": {
     "one": "vor {count} Tag",

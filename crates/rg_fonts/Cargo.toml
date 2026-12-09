@@ -1,12 +1,13 @@
 [package]
 name = "rg_fonts"
 version = "0.1.0"
-description = "Bundled resume fonts: registry, face matching, fallback, glyph outlines and metrics."
+description = "Resume fonts: the bundled files, fallback to fonts installed on the system, face matching, glyph outlines and metrics."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
+fontique.workspace = true
 serde.workspace = true
 skrifa.workspace = true
 thiserror.workspace = true

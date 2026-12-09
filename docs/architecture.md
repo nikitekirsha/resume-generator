@@ -27,7 +27,7 @@ writes it to PDF, both with the same font files, glyph ids and positions.
 │ rg_model   schema, ids, localized text, versions, ops, validation, undo│
 │ rg_store   files, history snapshots, trash, backups, app folders       │
 │ rg_theme   resume theme tokens and layout switches                     │
-│ rg_fonts   bundled fonts: registry, matching, fallback, outlines       │
+│ rg_fonts   fonts: registry, matching, system fallback, outlines        │
 │ rg_layout  text shaping, line breaking, pagination → Scene + HitMap    │
 │ rg_scene   laid-out pages, structure tree, hit testing                 │
 │ rg_raster  page to image for library thumbnails                        │
@@ -48,7 +48,8 @@ domain, never the reverse. `rg_ui` and `rg_page` know nothing about resumes beyo
 1. **Resolve.** `rg_model` turns (document, version, language) into a `ResolvedResume`: included
    sections and entries in order, version overrides applied, every text tagged with the field it
    comes from and whether its translation is missing.
-2. **Lay out.** `rg_layout` shapes text with `parley` over the bundled fonts only and paginates:
+2. **Lay out.** `rg_layout` shapes text with `parley` over the bundled fonts, and the installed
+   fonts `rg_fonts` finds for characters they lack, and paginates:
    a heading never ends a page, an entry's head stays with its first line, a paragraph keeps two
    lines on each side of a break. "Fit to one page" searches the spacing and font scale within
    the theme's bounds. The result is an `rg_scene::Document`: per page a display list (text runs
@@ -58,7 +59,10 @@ domain, never the reverse. `rg_ui` and `rg_page` know nothing about resumes beyo
 3. **Paint.** `rg_page` paints a scene page with GPUI's own primitives: glyphs with
    `paint_glyph` from the bundled font files, registered with the text system at start (a check
    that each face resolves to its own file guards that glyph ids match); rectangles as quads;
-   rules and ellipses as paths. GPUI caches the glyphs, so a page is sharp at every zoom.
+   rules and ellipses as paths. GPUI caches the glyphs, so a page is sharp at every zoom. A font
+   found on the system is looked up in the text system by its family, weight and slant when a
+   page first shows it and passes the same check; if the text system resolves another face, its
+   glyphs are filled from their outlines instead.
 4. **Export.** `rg_export` writes the same scene with `krilla`: identical glyphs and positions,
    embedded font subsets, `ToUnicode` maps from the source ranges, link annotations, and tagged
    PDF from the structure tree (PDF/UA-1 when structured data is on). Plain text walks the
@@ -94,6 +98,22 @@ which can also be saved and imported.
 Resume fonts are bundled and embedded: Arimo, Gelasio, PT Sans, PT Serif, Cousine and Inter.
 `rg_fonts` matches faces, falls back per glyph (serif → PT Serif, sans → Arimo, mono → Cousine)
 and serves outlines and metrics.
+
+Characters none of them has are taken from fonts installed on the system. `rg_fonts` lists the
+system's fonts with `fontique` the first time a character needs one (a fraction of a second, once
+per run), asks the system which family it uses for the character's script in the resume's
+language, then tries well-known families (Hiragino Sans, PingFang, Apple SD Gothic Neo, Geeza
+Pro, Kohinoor Devanagari; Yu Gothic, Microsoft YaHei, Malgun Gothic, Segoe UI, Nirmala UI; Noto).
+A face is used only when the character has an outline in it that the PDF can embed: colour fonts,
+outline formats `skrifa` cannot read and fonts whose license forbids embedding are skipped. The
+chosen face is copied out of its file into a font of its own and gets the next `FontId` after the
+bundled ones, so layout, the page painter, the rasterizer and the PDF all use the same glyphs;
+these ids hold for the running process only. Emoji never print: colour glyphs do not go into a
+tagged PDF reliably. A character nothing prints keeps the requested font's missing-glyph box; the
+layout lists it with the texts that hold it, the check turns that into an error that blocks the
+PDF, and the PDF writer refuses such a glyph with an `ExportError::Unprintable` naming the
+characters. Chinese, Japanese, Thai and the other scripts without spaces break lines with
+dictionaries compiled into the binary (parley's `complex-scripts`).
 
 ## Screening check
 

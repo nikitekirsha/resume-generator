@@ -71,6 +71,36 @@ mod comparison {
         Arc::new(layout.document.pages[0].clone())
     }
 
+    /// Texts in scripts the bundled fonts lack, by language: a name and a headline.
+    const SCRIPTS: &[(&str, &str, &str)] = &[
+        ("ja", "山田 太郎", "ソフトウェアエンジニア・決済サービス"),
+        ("zh", "王小明", "软件工程师"),
+        ("ko", "김민준", "소프트웨어 엔지니어"),
+        ("hi", "राहुल शर्मा", "सॉफ्टवेयर इंजीनियर"),
+    ];
+
+    /// The first page of the sample in `lang` with the name and headline replaced; `None` when
+    /// no installed font prints them.
+    fn page_in_script(lang: &str, name: &str, headline: &str) -> Option<Arc<Page>> {
+        let resume = alex_morgan();
+        let tag = LangTag::parse(lang).unwrap();
+        let mut resolved = resolve(&resume, &resume.versions[0].id, &tag);
+        name.clone_into(&mut resolved.header.name.text);
+        headline.clone_into(&mut resolved.header.headline.text);
+        let theme = rg_theme::builtin_by_id("standard").unwrap();
+        let layout = Layouter::new().layout(
+            &resolved,
+            theme,
+            PageSize::A4,
+            &LayoutOptions::for_resume(&resolved),
+        );
+        layout
+            .report
+            .unprintable_characters
+            .is_empty()
+            .then(|| Arc::new(layout.document.pages[0].clone()))
+    }
+
     fn painted(cx: &mut HeadlessAppContext, page: &Arc<Page>) -> RgbaImage {
         let bounds = Bounds {
             origin: point(px(0.), px(0.)),
@@ -142,8 +172,18 @@ mod comparison {
         cx.update(register_fonts).expect("the resume fonts load");
         let save = std::env::var_os("RG_PAGE_SAVE").map(std::path::PathBuf::from);
         let mut failures = Vec::new();
-        for theme in rg_theme::builtin() {
-            let page = first_page(theme);
+        let mut pages: Vec<(String, Arc<Page>)> = rg_theme::builtin()
+            .iter()
+            .map(|theme| (theme.id.clone(), first_page(theme)))
+            .collect();
+        // Fonts found on the system are painted too, with the text system or as outlines.
+        for (lang, name, headline) in SCRIPTS {
+            match page_in_script(lang, name, headline) {
+                Some(page) => pages.push((format!("standard-{lang}"), page)),
+                None => println!("no installed font prints {lang}; skipped"),
+            }
+        }
+        for (id, page) in pages {
             let image = painted(&mut cx, &page);
             #[allow(clippy::cast_precision_loss)] // image widths are small
             let scale = image.width() as f32 / page.size.width.ceil();
@@ -151,7 +191,7 @@ mod comparison {
             let found = difference(&image, &rasterized);
             println!(
                 "{:<12} {}x{} mean {:.3} visible {:.3}% max {}",
-                theme.id,
+                id,
                 image.width(),
                 image.height(),
                 found.mean,
@@ -160,15 +200,13 @@ mod comparison {
             );
             if let Some(folder) = &save {
                 std::fs::create_dir_all(folder).unwrap();
-                image
-                    .save(folder.join(format!("{}-window.png", theme.id)))
-                    .unwrap();
+                image.save(folder.join(format!("{id}-window.png"))).unwrap();
                 rasterized
-                    .save_png(folder.join(format!("{}-raster.png", theme.id)))
+                    .save_png(folder.join(format!("{id}-raster.png")))
                     .unwrap();
             }
             if found.mean > MAX_MEAN || found.visible_share > MAX_VISIBLE_SHARE {
-                failures.push(theme.id.clone());
+                failures.push(id);
             }
         }
         assert!(

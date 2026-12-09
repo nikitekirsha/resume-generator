@@ -89,6 +89,34 @@ fn a_pdf_is_refused_while_the_check_has_errors_and_no_snapshot_is_written() {
 }
 
 #[test]
+fn an_emoji_is_a_check_error_that_opens_its_field_and_blocks_the_pdf() {
+    let env = env();
+    let mut session = env.open_sample();
+    let name = FieldRef::new(NodeId::header(), FieldKind::Name);
+    session
+        .apply(Intent::SetText {
+            field: name.clone(),
+            value: "Alex \u{1F600} Morgan".into(),
+            target: TextTarget::Shared,
+        })
+        .unwrap();
+    let check = session.check().clone();
+    let finding = check
+        .errors
+        .iter()
+        .find(|f| f.rule == rg_check::Rule::UnprintableCharacters)
+        .expect("the emoji is an error");
+    assert_eq!(finding.title, "1 character can't be printed: \u{1F600}");
+    assert_eq!(finding.targets, [rg_check::Target::Field(name)]);
+    assert!(!check.ready);
+    let error = session.export_pdf(&ExportOptions::default()).unwrap_err();
+    let SessionError::NotReady(reasons) = error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(reasons, ["1 character can't be printed: \u{1F600}"]);
+}
+
+#[test]
 fn the_template_fills_in_language_and_date_and_is_made_safe() {
     let env = env();
     let mut session = env.open_sample();

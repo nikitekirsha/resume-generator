@@ -22,7 +22,10 @@ or the person's own data folder: tests make their folders in a temporary directo
   in every theme, page size and language (regenerate with `RG_UPDATE_SNAPSHOTS=1`); pagination,
   fit to one page, hit testing.
 - `rg_export`: the PDF has the scene's glyph positions and text, `ToUnicode` maps, tags, links
-  and metadata; plain text follows reading order.
+  and metadata; plain text follows reading order. Resumes in Japanese, Chinese, Korean, Arabic
+  and Hindi export with fonts installed on the machine (`rg_fonts/tests/system.rs` and
+  `rg_export/tests/scripts.rs`; a script no installed font has is skipped with a note), and an
+  emoji is named by the layout and refused by the PDF writer.
 - `rg_import`: fixture files with their expected drafts and doubts.
 - `rg_store`: atomic writes, migrations, history retention, conflicts, backups and the
   application's folders, in temporary folders.
@@ -39,8 +42,9 @@ or the person's own data folder: tests make their folders in a temporary directo
 ## Interface
 
 - `rg_page`: caret, selection and word moves; `tests/paint_matches_raster.rs` paints every
-  built-in theme in an offscreen window and compares it with `rg_raster`'s picture of the same
-  page, so the glyphs the window draws are the ones the PDF has (macOS and Linux).
+  built-in theme, and pages with Japanese, Chinese, Korean and Hindi text set in installed fonts,
+  in an offscreen window and compares them with `rg_raster`'s picture of the same page, so the
+  glyphs the window draws are the ones the PDF has (macOS and Linux).
 - `rg_app/tests/behavior.rs`: the window as a person uses it, with GPUI's `TestAppContext` on a
   temporary data folder: the onboarding, the library's cards and keys, editing on the page,
   pickers, block controls, hover surfaces that stay open on the way to them, every dialog and

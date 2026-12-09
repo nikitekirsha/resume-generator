@@ -42,6 +42,10 @@ pub enum Rule {
     InvalidPhone,
     /// Error: a contact link or an entry link that is not a web address.
     InvalidLink,
+    /// Error: characters no font can print, an emoji or a script no installed font has. The
+    /// page shows them as boxes and the PDF cannot hold them. Added by
+    /// [`check_layout`](crate::check_layout).
+    UnprintableCharacters,
 
     /// Hint: no email among the contacts. Parsers file contacts by email first.
     NoEmail,

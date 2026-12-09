@@ -288,6 +288,7 @@
   "Education": "Wykształcenie",
   "Email": "E-mail",
   "Embed structured data": "Osadzaj dane strukturalne",
+  "Emoji, and characters no font on this computer has, can't go into the PDF. Remove or replace them.": "Emoji i znaków, których nie ma żadna czcionka na tym komputerze, nie da się umieścić w PDF. Usuń je lub zastąp.",
   "End": "Koniec",
   "End date": "Data zakończenia",
   "English": "Angielski",
@@ -752,6 +753,7 @@
   "Text from {agent}": "Tekst od {agent}",
   "Text is selectable, single column": "Tekst jest zaznaczalny, jedna kolumna",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "PDF jako zwykły tekst w kolejności czytania. Możesz wkleić go do formularza aplikacyjnego lub do asystenta AI.",
+  "The PDF can't hold these characters: {characters}. Remove or replace them.": "PDF nie może zawierać tych znaków: {characters}. Usuń je lub zastąp.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF dokładnie odpowiada stronie. Eksport zatrzymują tylko prawdziwe błędy, np. brak imienia i nazwiska.",
   "The Trash is empty": "Kosz jest pusty",
   "The address is always printed as text too.": "Adres jest zawsze drukowany także jako tekst.",
@@ -988,6 +990,11 @@
     "few": "{count} certyfikaty",
     "many": "{count} certyfikatów",
     "one": "{count} certyfikat"
+  },
+  "{count} characters can't be printed: {characters}": {
+    "few": "Nie można wydrukować {count} znaków: {characters}",
+    "many": "Nie można wydrukować {count} znaków: {characters}",
+    "one": "Nie można wydrukować {count} znaku: {characters}"
   },
   "{count} days ago": {
     "few": "{count} dni temu",

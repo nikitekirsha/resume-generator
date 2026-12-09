@@ -398,7 +398,7 @@ fn cyrillic_text_in_the_classic_theme_is_set_in_pt_serif_and_latin_text_stays_in
         .find(|(_, run)| run.text.starts_with("Старший"))
         .unwrap()
         .1;
-    let family = |run: &TextRun| rg_fonts::font(run.font).family;
+    let family = |run: &TextRun| rg_fonts::bundled(run.font).unwrap().family;
     assert_eq!(family(headline), rg_fonts::Family::PtSerif);
     assert!(headline.glyphs.iter().all(|g| g.id != 0));
     let name = runs

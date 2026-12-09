@@ -1,7 +1,8 @@
 //! Page layout: a resolved resume and a theme become the pages of an `rg_scene::Document`.
 //!
-//! Text is shaped and broken into lines with `parley` over the bundled fonts only; ligatures are
-//! off and there is no hyphenation. Blocks (header, headings, entries, skills, languages) follow
+//! Text is shaped and broken into lines with `parley` over the bundled fonts, and fonts installed
+//! on the system for characters the bundled ones lack; ligatures are off and there is no
+//! hyphenation. Blocks (header, headings, entries, skills, languages) follow
 //! the theme's tokens and switches; every distance is a theme token, scaled only by "fit to one
 //! page". Pagination keeps headings with what follows and splits paragraphs with at least two
 //! lines on each side where possible. The result is deterministic: the same input gives the same
@@ -25,13 +26,13 @@ mod shaper;
 use std::collections::HashMap;
 
 use rg_model::{DateStyle, FieldRef, PageSize, ResolvedResume};
-use rg_scene::{Document, Item, Role, Size};
+use rg_scene::{Document, Item, Role, Size, SourceTarget};
 use rg_theme::Theme;
 
 pub use build::field_hint;
 pub use locale::Language;
 
-use build::{Builder, scene_color};
+use build::{BuildFacts, Builder, scene_color};
 use flow::{Frame, assemble};
 use shaper::Shaper;
 
@@ -82,6 +83,11 @@ pub struct LayoutReport {
     pub fit: Option<bool>,
     /// Fields with a word or an unbreakable contact wider than its line.
     pub overflowing_fields: Vec<FieldRef>,
+    /// Characters no font can print (an emoji, a script no installed font has), each once, in
+    /// reading order. They show as the font's missing-glyph box, and the PDF cannot hold them.
+    pub unprintable_characters: Vec<char>,
+    /// The texts that hold them, each once, in reading order.
+    pub unprintable_targets: Vec<SourceTarget>,
     /// The left and right edge of the text column, in points: the same on every page, also
     /// where a page holds little text.
     pub text_column: (f32, f32),
@@ -125,7 +131,8 @@ impl Default for Layouter {
 const FIT_STEPS: u32 = 8;
 
 impl Layouter {
-    /// A layouter with the bundled fonts registered.
+    /// A layouter with the bundled fonts registered; fonts found on the system are added when
+    /// first needed.
     pub fn new() -> Self {
         Self {
             shaper: Shaper::new(),
@@ -142,17 +149,32 @@ impl Layouter {
         options: &LayoutOptions,
     ) -> Layout {
         let size = page_size(page);
-        let (document, overflowing, fit) = if options.fit_to_one_page {
+        self.shaper.set_language(resume.lang.as_str());
+        let (document, facts, fit) = if options.fit_to_one_page {
             self.fit(resume, theme, size, options)
         } else {
-            let (document, overflowing) = self.build(resume, theme, size, options, 1.0, 1.0);
-            (document, overflowing, None)
+            let (document, facts) = self.build(resume, theme, size, options, 1.0, 1.0);
+            (document, facts, None)
         };
+        let mut unprintable_characters = Vec::new();
+        let mut unprintable_targets = Vec::new();
+        for (ch, target) in facts.unprintable {
+            if !unprintable_characters.contains(&ch) {
+                unprintable_characters.push(ch);
+            }
+            if let Some(target) = target
+                && !unprintable_targets.contains(&target)
+            {
+                unprintable_targets.push(target);
+            }
+        }
         let report = LayoutReport {
             pages: document.pages.len(),
             words: count_words(&document),
             fit,
-            overflowing_fields: overflowing,
+            overflowing_fields: facts.overflowing,
+            unprintable_characters,
+            unprintable_targets,
             text_column: (
                 theme.tokens.spacing.page_x,
                 size.width - theme.tokens.spacing.page_x,
@@ -169,7 +191,7 @@ impl Layouter {
         theme: &Theme,
         size: Size,
         options: &LayoutOptions,
-    ) -> (Document, Vec<FieldRef>, Option<bool>) {
+    ) -> (Document, BuildFacts, Option<bool>) {
         let bounds = theme.fit;
         let attempt = |layouter: &mut Self, spacing: f32, font: f32| {
             layouter.build(resume, theme, size, options, spacing, font)
@@ -222,7 +244,7 @@ impl Layouter {
         options: &LayoutOptions,
         spacing: f32,
         font: f32,
-    ) -> (Document, Vec<FieldRef>) {
+    ) -> (Document, BuildFacts) {
         let scaled = fit::scaled(theme, spacing, font);
         let mut builder = Builder::new(
             &scaled,
@@ -234,7 +256,7 @@ impl Layouter {
             options.editing.clone(),
         );
         builder.placeholders = options.placeholders;
-        let (flow, overflowing) = builder.build(resume);
+        let (flow, facts) = builder.build(resume);
         let t = &scaled.tokens;
         let frame = Frame {
             size,
@@ -250,7 +272,7 @@ impl Layouter {
             format!("{name} \u{2013} {headline}")
         };
         let document = assemble(flow, &frame, resume.lang.as_str(), title, name.clone());
-        (document, overflowing)
+        (document, facts)
     }
 }
 

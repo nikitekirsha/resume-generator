@@ -13,12 +13,13 @@ base64 = "0.22"
 blake3 = "1.8"
 deunicode = "1.6"
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+fontique = { version = "0.13", default-features = false, features = ["system"] }
 gpui-kit = "0.13"
 image = { version = "0.25", default-features = false, features = ["png"] }
 jiff = { version = "1.0", features = ["serde"] }
 krilla = { version = "0.8", default-features = false }
 lopdf = "0.47"
-parley = { version = "0.13", default-features = false, features = ["std"] }
+parley = { version = "0.13", default-features = false, features = ["std", "complex-scripts"] }
 phonenumber = "0.3"
 quick-xml = "0.41"
 rand = "0.10"

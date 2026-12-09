@@ -49,10 +49,10 @@ pub fn match_face(family: Family, weight: u16, italic: bool) -> FontId {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::font;
+    use crate::registry::bundled;
 
     fn pick(family: Family, weight: u16, italic: bool) -> (u16, bool) {
-        let data = font(match_face(family, weight, italic));
+        let data = bundled(match_face(family, weight, italic)).unwrap();
         assert_eq!(data.family, family);
         (data.weight, data.italic)
     }

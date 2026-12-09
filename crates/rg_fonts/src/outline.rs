@@ -4,7 +4,8 @@ use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 
-use crate::registry::{FontId, font};
+use crate::registry::{FontId, bundled};
+use crate::system;
 
 /// Glyph index inside a font file.
 pub type GlyphId = u32;
@@ -45,8 +46,16 @@ pub struct FontMetrics {
     pub underline_thickness: f32,
 }
 
-fn parse(id: FontId) -> Option<FontRef<'static>> {
-    FontRef::new(font(id).bytes).ok()
+/// Runs `read` on the parsed font file with this id: a bundled file or a font found on the
+/// system.
+pub(crate) fn with_font<R>(id: FontId, read: impl FnOnce(&FontRef<'_>) -> Option<R>) -> Option<R> {
+    if let Some(data) = bundled(id) {
+        read(&FontRef::new(data.bytes).ok()?)
+    } else {
+        let bytes = system::bytes(id)?;
+        let font = FontRef::new((*bytes).as_ref()).ok()?;
+        read(&font)
+    }
 }
 
 /// Font units per em of the file.
@@ -54,21 +63,22 @@ pub fn units_per_em(id: FontId) -> u16 {
     metrics(id).units_per_em
 }
 
-/// The vertical metrics of the file. The bundled files are valid; if one were not, the result is
-/// all zeros rather than a failure.
+/// The vertical metrics of the file. The files are valid; if one were not, the result is all
+/// zeros rather than a failure.
 pub fn metrics(id: FontId) -> FontMetrics {
-    let Some(face) = parse(id) else {
-        return FontMetrics {
-            units_per_em: 0,
-            ascent: 0.0,
-            descent: 0.0,
-            line_gap: 0.0,
-            cap_height: None,
-            x_height: None,
-            underline_position: 0.0,
-            underline_thickness: 0.0,
-        };
-    };
+    with_font(id, |face| Some(face_metrics(face))).unwrap_or(FontMetrics {
+        units_per_em: 0,
+        ascent: 0.0,
+        descent: 0.0,
+        line_gap: 0.0,
+        cap_height: None,
+        x_height: None,
+        underline_position: 0.0,
+        underline_thickness: 0.0,
+    })
+}
+
+fn face_metrics(face: &FontRef<'_>) -> FontMetrics {
     let m = face.metrics(Size::unscaled(), LocationRef::default());
     let underline = m.underline.unwrap_or(skrifa::metrics::Decoration {
         offset: -f32::from(m.units_per_em) * 0.1,
@@ -88,16 +98,22 @@ pub fn metrics(id: FontId) -> FontMetrics {
 
 /// The glyph the font's character map assigns to `ch`; `None` when the font lacks it.
 pub fn glyph_id(id: FontId, ch: char) -> Option<GlyphId> {
-    let glyph = parse(id)?.charmap().map(ch)?;
+    with_font(id, |face| mapped_glyph(face, ch))
+}
+
+/// The glyph `face` maps `ch` to, not counting `.notdef`.
+pub(crate) fn mapped_glyph(face: &FontRef<'_>, ch: char) -> Option<GlyphId> {
+    let glyph = face.charmap().map(ch)?;
     // Glyph 0 is .notdef: some fonts map unknown characters to it explicitly.
     (glyph.to_u32() != 0).then(|| glyph.to_u32())
 }
 
 /// The horizontal advance of a glyph in font units; `None` for a glyph id the font does not have.
 pub fn advance(id: FontId, glyph: GlyphId) -> Option<f32> {
-    parse(id)?
-        .glyph_metrics(Size::unscaled(), LocationRef::default())
-        .advance_width(skrifa::GlyphId::new(glyph))
+    with_font(id, |face| {
+        face.glyph_metrics(Size::unscaled(), LocationRef::default())
+            .advance_width(skrifa::GlyphId::new(glyph))
+    })
 }
 
 struct Commands(Vec<PathCommand>);
@@ -123,16 +139,15 @@ impl OutlinePen for Commands {
 /// The outline of a glyph in font units, y up. Empty for glyphs without contours (space) and for
 /// glyph ids the font does not have.
 pub fn outline(id: FontId, glyph: GlyphId) -> Vec<PathCommand> {
-    let Some(face) = parse(id) else {
-        return Vec::new();
-    };
-    let Some(shape) = face.outline_glyphs().get(skrifa::GlyphId::new(glyph)) else {
-        return Vec::new();
-    };
+    with_font(id, |face| face_outline(face, glyph)).unwrap_or_default()
+}
+
+/// The outline of a glyph of `face`; `None` when the font has no outline for it in a format
+/// that can be read (an empty outline, a space, is `Some`).
+pub(crate) fn face_outline(face: &FontRef<'_>, glyph: GlyphId) -> Option<Vec<PathCommand>> {
+    let shape = face.outline_glyphs().get(skrifa::GlyphId::new(glyph))?;
     let mut commands = Commands(Vec::new());
     let settings = DrawSettings::unhinted(Size::unscaled(), LocationRef::default());
-    if shape.draw(settings, &mut commands).is_err() {
-        return Vec::new();
-    }
-    commands.0
+    shape.draw(settings, &mut commands).ok()?;
+    Some(commands.0)
 }

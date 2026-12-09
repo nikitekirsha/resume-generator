@@ -1,20 +1,20 @@
-//! Shaping and line breaking of styled text with `parley` over the bundled fonts.
+//! Shaping and line breaking of styled text with `parley`.
 //!
-//! Every bundled font file is registered under its own family name (`rg-<number>`), so a style
-//! names an exact file and parley never matches weights or falls back to system fonts. Fallback
-//! for characters a file lacks is decided here per character with `rg_fonts` and expressed as a
-//! style range. Ligatures are off, kerning stays on, there is no hyphenation.
+//! Every font file is registered under its own family name (`rg-<number>`), so a style names an
+//! exact file and parley never matches weights or falls back by itself: the bundled files at the
+//! start, a font found on the system when a character first needs it. Fallback for characters a
+//! file lacks is decided here per character with `rg_fonts::font_for` and expressed as a style
+//! range. Ligatures are off, kerning stays on, there is no hyphenation.
 
 use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::Arc;
 
 use parley::fontique::{Blob, Collection, CollectionOptions, FontInfoOverride, SourceCache};
 use parley::style::{
     FontFamily, FontFeatures, FontStyle, FontWeight, LineHeight as ParleyLineHeight, TextStyle,
 };
 use parley::{FontContext, Layout, LayoutContext, PositionedLayoutItem};
-use rg_fonts::{FontId, advance, fallback_for, fonts, glyph_id, match_face, units_per_em};
+use rg_fonts::{FontId, advance, font_bytes, font_for, fonts, glyph_id, units_per_em};
 use rg_scene::{Color, SourceTarget};
 
 /// How tall the lines of a text are.
@@ -114,6 +114,9 @@ pub(crate) struct ShapedLine {
 #[derive(Debug, Clone)]
 pub(crate) struct Shaped {
     pub lines: Vec<ShapedLine>,
+    /// Characters no font can print, with the segment they are in, in text order: they show
+    /// as the missing-glyph box of the segment's font.
+    pub unprintable: Vec<(usize, char)>,
 }
 
 impl Shaped {
@@ -128,9 +131,13 @@ pub(crate) struct Shaper {
     fonts: FontContext,
     context: LayoutContext<u32>,
     layout: Layout<u32>,
-    family_names: Vec<String>,
+    family_names: HashMap<FontId, String>,
     font_by_blob: HashMap<u64, FontId>,
-    fallbacks: HashMap<(FontId, char), FontId>,
+    /// The font that shows a character requested in a font; `None` when nothing prints it.
+    fallbacks: HashMap<(FontId, char), Option<FontId>>,
+    /// The language of the text (a BCP 47 tag): it chooses between the regional styles of
+    /// Chinese characters and how Chinese and Japanese lines break.
+    lang: String,
 }
 
 /// The common, contextual, discretionary and historic ligatures, off. Parley reads the CSS
@@ -140,54 +147,66 @@ const NO_LIGATURES: &str = r#""liga" 0, "clig" 0, "dlig" 0, "hlig" 0"#;
 
 impl Shaper {
     pub fn new() -> Self {
-        let mut fonts_cx = FontContext {
+        let fonts_cx = FontContext {
             collection: Collection::new(CollectionOptions {
                 shared: false,
                 system_fonts: false,
             }),
             source_cache: SourceCache::default(),
         };
-        let mut family_names = Vec::new();
-        let mut font_by_blob = HashMap::new();
-        for font in fonts() {
-            let name = format!("rg-{}", font.id.raw());
-            let blob = Blob::new(Arc::new(font.bytes));
-            let blob_id = blob.id();
-            fonts_cx.collection.register_fonts(
-                blob,
-                Some(FontInfoOverride {
-                    family_name: Some(&name),
-                    weight: Some(FontWeight::NORMAL),
-                    style: Some(FontStyle::Normal),
-                    ..FontInfoOverride::default()
-                }),
-            );
-            font_by_blob.insert(blob_id, font.id);
-            family_names.push(name);
-        }
-        Self {
+        let mut shaper = Self {
             fonts: fonts_cx,
             context: LayoutContext::new(),
             layout: Layout::new(),
-            family_names,
-            font_by_blob,
+            family_names: HashMap::new(),
+            font_by_blob: HashMap::new(),
             fallbacks: HashMap::new(),
+            lang: String::new(),
+        };
+        for font in fonts() {
+            shaper.register(font.id);
+        }
+        shaper
+    }
+
+    /// Makes `font` known to parley under its own family name.
+    fn register(&mut self, font: FontId) {
+        if self.family_names.contains_key(&font) {
+            return;
+        }
+        let name = format!("rg-{}", font.raw());
+        let blob = Blob::new(font_bytes(font));
+        let blob_id = blob.id();
+        self.fonts.collection.register_fonts(
+            blob,
+            Some(FontInfoOverride {
+                family_name: Some(&name),
+                weight: Some(FontWeight::NORMAL),
+                style: Some(FontStyle::Normal),
+                ..FontInfoOverride::default()
+            }),
+        );
+        self.font_by_blob.insert(blob_id, font);
+        self.family_names.insert(font, name);
+    }
+
+    /// Sets the language of the text that follows (a BCP 47 tag).
+    pub fn set_language(&mut self, lang: &str) {
+        if self.lang != lang {
+            lang.clone_into(&mut self.lang);
+            // Which installed font shows a character can depend on the language.
+            self.fallbacks.clear();
         }
     }
 
-    /// The font file that shows `ch` for text requested in `font`: the file itself, or the same
-    /// face of the fallback family.
-    fn font_for(&mut self, font: FontId, ch: char) -> FontId {
+    /// The font file that shows `ch` for text requested in `font`: the file itself, the same
+    /// face of the fallback family, or a font installed on the system; `None` when nothing can
+    /// print it.
+    fn font_for(&mut self, font: FontId, ch: char) -> Option<FontId> {
         if let Some(found) = self.fallbacks.get(&(font, ch)) {
             return *found;
         }
-        let data = rg_fonts::font(font);
-        let chosen = if glyph_id(font, ch).is_some() {
-            font
-        } else {
-            fallback_for(data.family, ch)
-                .map_or(font, |family| match_face(family, data.weight, data.italic))
-        };
+        let chosen = font_for(font, ch, &self.lang);
         self.fallbacks.insert((font, ch), chosen);
         chosen
     }
@@ -197,9 +216,9 @@ impl Shaper {
         glyph_id(font, ch).is_some()
     }
 
-    /// Whether text requested in `font` shows `ch` as a glyph, from the font or its fallback.
-    pub fn can_show(font: FontId, ch: char) -> bool {
-        Self::has_glyph(font, ch) || fallback_for(rg_fonts::font(font).family, ch).is_some()
+    /// Whether text requested in `font` shows `ch` as a glyph, from the font or a fallback.
+    pub fn can_show(&self, font: FontId, ch: char) -> bool {
+        font_for(font, ch, &self.lang).is_some()
     }
 
     /// Shapes `segments` as one paragraph. With a `width` the paragraph breaks into lines that
@@ -207,9 +226,12 @@ impl Shaper {
     pub fn shape(&mut self, segments: &[Seg], width: Option<f32>) -> Shaped {
         let text: String = segments.iter().map(|s| s.text.as_str()).collect();
         if text.is_empty() {
-            return Shaped { lines: Vec::new() };
+            return Shaped {
+                lines: Vec::new(),
+                unprintable: Vec::new(),
+            };
         }
-        let ranges = self.font_ranges(segments);
+        let (ranges, unprintable) = self.font_ranges(segments);
 
         // The root style is the strut every line box is at least as tall as: make it empty so
         // only the segments' own metrics count.
@@ -217,6 +239,7 @@ impl Shaper {
             font_size: 1.0,
             line_height: ParleyLineHeight::Absolute(0.0),
             font_features: FontFeatures::from(NO_LIGATURES),
+            locale: parley::Language::parse(&self.lang).ok(),
             ..TextStyle::default()
         };
         let mut builder = self
@@ -224,11 +247,12 @@ impl Shaper {
             .tree_builder(&mut self.fonts, 1.0, false, &root);
         for (range, index, font) in &ranges {
             let seg = &segments[*index];
-            let name = self.family_names[usize::from(font.raw())].as_str();
+            let name = self.family_names.get(font).map_or("", String::as_str);
             builder.push_style_span(TextStyle {
                 font_family: FontFamily::named(name),
                 font_size: seg.size,
                 font_features: FontFeatures::from(NO_LIGATURES),
+                locale: parley::Language::parse(&self.lang).ok(),
                 letter_spacing: seg.letter_spacing,
                 line_height: match seg.line_height {
                     LineHeight::Font => ParleyLineHeight::MetricsRelative(1.0),
@@ -245,19 +269,30 @@ impl Shaper {
 
         Shaped {
             lines: self.read_lines(segments),
+            unprintable,
         }
     }
 
     /// The font of every run of characters: a segment's text split where the font changes
-    /// because of fallback. Needs `&mut self` for the fallback cache.
-    fn font_ranges(&mut self, segments: &[Seg]) -> Vec<(Range<usize>, usize, FontId)> {
+    /// because of fallback; and the characters no font prints, with their segment. Needs
+    /// `&mut self` for the fallback cache and the fonts it registers.
+    #[allow(clippy::type_complexity)] // two lists built in one pass
+    fn font_ranges(
+        &mut self,
+        segments: &[Seg],
+    ) -> (Vec<(Range<usize>, usize, FontId)>, Vec<(usize, char)>) {
         let mut ranges: Vec<(Range<usize>, usize, FontId)> = Vec::new();
+        let mut unprintable = Vec::new();
         let mut start = 0;
         for (index, seg) in segments.iter().enumerate() {
             let mut run_start = start;
             let mut run_font = None;
             for (offset, ch) in seg.text.char_indices() {
-                let font = self.font_for(seg.font, ch);
+                let font = self.font_for(seg.font, ch).unwrap_or_else(|| {
+                    unprintable.push((index, ch));
+                    seg.font
+                });
+                self.register(font);
                 match run_font {
                     Some(current) if current == font => {}
                     Some(current) => {
@@ -273,7 +308,7 @@ impl Shaper {
             }
             start += seg.text.len();
         }
-        ranges
+        (ranges, unprintable)
     }
 
     /// The lines of the laid-out paragraph as runs of glyphs with positions and clusters.

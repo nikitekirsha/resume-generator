@@ -2,13 +2,14 @@
 
 use pretty_assertions::assert_eq;
 use rg_fonts::{
-    Face, Family, FontId, PathCommand, find, font, fonts, glyph_id, metrics, outline, units_per_em,
+    Face, Family, FontId, PathCommand, bundled, find, fonts, glyph_id, metrics, outline,
+    units_per_em,
 };
 use skrifa::string::StringId;
 use skrifa::{FontRef, MetadataProvider};
 
 fn parsed(id: FontId) -> FontRef<'static> {
-    FontRef::new(font(id).bytes).expect("a bundled file is a valid font")
+    FontRef::new(bundled(id).unwrap().bytes).expect("a bundled file is a valid font")
 }
 
 #[test]
@@ -21,7 +22,7 @@ fn every_bundled_file_loads_and_parses() {
             data.id
         );
         assert_eq!(units_per_em(data.id) > 0, true);
-        assert_eq!(font(data.id).id, data.id);
+        assert_eq!(bundled(data.id).unwrap().id, data.id);
     }
 }
 

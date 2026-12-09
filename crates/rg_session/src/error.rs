@@ -179,11 +179,24 @@ impl SessionError {
             Self::DamagedImport { .. } => {
                 tr("This import is damaged. You can only discard it.").into_owned()
             }
+            Self::Export(rg_export::ExportError::Unprintable(characters)) => trf(
+                "The PDF can't hold these characters: {characters}. Remove or replace them.",
+                &[("characters", &characters_list(characters))],
+            ),
             // Dates and theme files are worded for the person already; the rest only a defect
             // causes.
             _ => self.to_string(),
         }
     }
+}
+
+/// Characters for a message, separated by spaces.
+fn characters_list(characters: &[char]) -> String {
+    characters
+        .iter()
+        .map(char::to_string)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn store_message(error: &StoreError) -> String {
@@ -264,6 +277,18 @@ mod tests {
         assert_eq!(
             SessionError::Import(ImportError::EncryptedPdf).message(),
             "This PDF is protected with a password. Remove the password and try again."
+        );
+    }
+
+    #[test]
+    fn characters_the_pdf_cannot_hold_are_named_in_words() {
+        let error = SessionError::Export(rg_export::ExportError::Unprintable(vec![
+            '\u{1F600}',
+            '\u{1F680}',
+        ]));
+        assert_eq!(
+            error.message(),
+            "The PDF can't hold these characters: \u{1F600} \u{1F680}. Remove or replace them."
         );
     }
 

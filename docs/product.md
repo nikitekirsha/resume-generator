@@ -29,6 +29,10 @@ elsewhere ⌘ is Ctrl.
 ## Exports
 
 - PDF of a version (A4 or US Letter), single column, selectable text, working links, tagged.
+- Text in a script the bundled fonts lack (Japanese, Chinese, Korean, Arabic, Hindi and others)
+  is set in a font installed on the computer that has it, on the page and in the PDF alike, and
+  that font is embedded too. Emoji, and characters no installed font has, cannot go into the PDF:
+  the page shows them as boxes and the check lists them as an error.
 - ZIP with every version in every language of the resume (File menu, command palette).
 - Plain text in reading order ("What a parser receives").
 - JSON copy for moving or backup.
@@ -69,7 +73,8 @@ elsewhere ⌘ is Ctrl.
   optional job post. "What's included" is a tree of sections and entries. "Fit to the job" unticks
   bullets without the job's keywords.
 - The screening check scores a version 0–100 from content, keyword, date and structure rules,
-  lists hints, and blocks export only for real errors (no name, no sections, invalid links).
+  lists hints, and blocks export only for real errors (no name, no sections, invalid links,
+  characters that can't be printed).
 - A pasted job post shows which of its keywords the version lacks, which exist in other versions,
   and whether the title matches.
 

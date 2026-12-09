@@ -3,13 +3,14 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use jiff::Timestamp;
-use rg_check::{CheckReport, LayoutFacts, check_at, check_layout};
+use rg_check::{CheckReport, LayoutFacts, Target, check_at, check_layout};
 use rg_fonts::Family;
 use rg_layout::{Layout, LayoutOptions, Layouter};
 use rg_model::{
     Accent, AccentName, Density, FieldRef, FontChoice, LangTag, NodeId, Resume, ThemeRef,
     VersionDesign, resolve,
 };
+use rg_scene::SourceTarget;
 use rg_theme::{Color, Theme, builtin, builtin_by_id};
 
 use crate::time::today;
@@ -124,6 +125,15 @@ pub(crate) fn check_version(
         &LayoutFacts {
             pages: layout.pages,
             overflowing_fields: layout.overflowing_fields.clone(),
+            unprintable_characters: layout.unprintable_characters.clone(),
+            unprintable_targets: layout
+                .unprintable_targets
+                .iter()
+                .map(|target| match target {
+                    SourceTarget::Field { field } => Target::Field(field.clone()),
+                    SourceTarget::Value { node, .. } => Target::Node(node.clone()),
+                })
+                .collect(),
         },
     );
     report

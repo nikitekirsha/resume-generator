@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometry::{Color, Point, Rect};
 
-/// A bundled font, by the number `rg_fonts` gives it. The numbering is stable and part of the
-/// scene format; a scene naming an unknown font fails to load.
+/// A font, by the number `rg_fonts` gives it: a bundled file (numbered for good, part of the
+/// scene format) or a font found on the system (numbered for the running process). A scene
+/// naming an unknown font fails to load.
 pub use rg_fonts::FontId;
 
 /// One thing painted on a page.

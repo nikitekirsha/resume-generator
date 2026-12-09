@@ -35,8 +35,15 @@ fn name_hint(language: &str) -> Option<String> {
 }
 
 #[test]
-fn hints_follow_the_interface_language_and_are_english_where_the_font_lacks_its_script() {
+fn hints_follow_the_interface_language_and_are_english_where_no_font_has_its_script() {
     assert_eq!(name_hint("ru").as_deref(), Some("Ваше имя"));
-    assert_eq!(name_hint("ja").as_deref(), Some("Your name"));
+    // Japanese comes from a font installed on the system, when there is one.
+    let arimo = rg_fonts::match_face(rg_fonts::Family::Arimo, 400, false);
+    let japanese = "氏名";
+    let printable = japanese
+        .chars()
+        .all(|ch| rg_fonts::font_for(arimo, ch, "en").is_some());
+    let expected = if printable { japanese } else { "Your name" };
+    assert_eq!(name_hint("ja").as_deref(), Some(expected));
     rg_i18n::set_language("en");
 }

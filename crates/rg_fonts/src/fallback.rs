@@ -1,9 +1,12 @@
-//! Per-glyph font fallback.
+//! Per-glyph font fallback: the requested file, its bundled fallback family, then a font
+//! installed on the system.
 
-use crate::family::Face;
-use crate::family::{Family, FamilyClass};
+use crate::family::{Face, Family, FamilyClass};
+use crate::matching::match_face;
 use crate::outline::glyph_id;
-use crate::registry::find;
+use crate::registry::{FontId, bundled, find};
+use crate::script::{is_emoji, needs_glyph};
+use crate::system::{self, system_face};
 
 /// The family whose regular face covers every glyph of the class: serif text falls back to
 /// PT Serif, sans to Arimo, monospace to Cousine.
@@ -24,40 +27,92 @@ fn covers(family: Family, ch: char) -> bool {
     .is_some_and(|id| glyph_id(id, ch).is_some())
 }
 
-/// The family to set `ch` in when `family` has no glyph for it.
+/// The font file that draws `ch` in text requested in `font`, for a resume in `lang` (a BCP 47
+/// tag): `font` itself when it has the glyph; the same face of the bundled fallback family
+/// (Gelasio has no Cyrillic, so Cyrillic in Gelasio is set in PT Serif); otherwise the closest
+/// face of a font installed on the system that has it.
 ///
-/// `None` means no change: either `family` covers the character, or its fallback does not either
-/// (the text shows the missing-glyph box of the requested family). Coverage is read from the
-/// regular face's character map. Gelasio has no Cyrillic, so Cyrillic in Gelasio is set in
-/// PT Serif.
-pub fn fallback_for(family: Family, ch: char) -> Option<Family> {
-    if covers(family, ch) {
+/// `None` means nothing can print the character: no installed font has it, or it is an emoji
+/// (colour glyphs do not go into the PDF). Spaces and invisible marks are always `font`.
+/// Coverage of the bundled families is read from the regular face's character map.
+pub fn font_for(font: FontId, ch: char, lang: &str) -> Option<FontId> {
+    if !needs_glyph(ch) || glyph_id(font, ch).is_some() {
+        return Some(font);
+    }
+    if is_emoji(ch) {
         return None;
     }
-    let fallback = fallback_family(family.class());
-    (fallback != family && covers(fallback, ch)).then_some(fallback)
+    let (weight, italic, class) = match bundled(font) {
+        Some(data) => (data.weight, data.italic, data.family.class()),
+        None => system_face(font).map_or((400, false, FamilyClass::Sans), |face| {
+            (face.weight, face.italic, FamilyClass::Sans)
+        }),
+    };
+    let fallback = fallback_family(class);
+    if covers(fallback, ch) {
+        let id = match_face(fallback, weight, italic);
+        if glyph_id(id, ch).is_some() {
+            return Some(id);
+        }
+    }
+    system::find(ch, lang, weight, italic)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn regular(family: Family) -> FontId {
+        find(Face {
+            family,
+            weight: 400,
+            italic: false,
+        })
+        .unwrap()
+    }
+
     #[test]
     fn cyrillic_in_gelasio_is_set_in_pt_serif() {
-        assert_eq!(fallback_for(Family::Gelasio, 'Ж'), Some(Family::PtSerif));
-        assert_eq!(fallback_for(Family::Gelasio, 'я'), Some(Family::PtSerif));
+        let gelasio = regular(Family::Gelasio);
+        assert_eq!(font_for(gelasio, 'Ж', "ru"), Some(regular(Family::PtSerif)));
+        assert_eq!(font_for(gelasio, 'я', "ru"), Some(regular(Family::PtSerif)));
     }
 
     #[test]
-    fn covered_characters_need_no_fallback() {
-        assert_eq!(fallback_for(Family::Gelasio, 'A'), None);
-        assert_eq!(fallback_for(Family::PtSerif, 'Ж'), None);
-        assert_eq!(fallback_for(Family::Arimo, 'Ж'), None);
+    fn covered_characters_stay_in_the_requested_file() {
+        for family in [Family::Gelasio, Family::PtSerif, Family::Arimo] {
+            assert_eq!(font_for(regular(family), 'A', "en"), Some(regular(family)));
+        }
+        let pt_serif = regular(Family::PtSerif);
+        assert_eq!(font_for(pt_serif, 'Ж', "ru"), Some(pt_serif));
     }
 
     #[test]
-    fn a_character_no_bundled_family_has_stays_in_the_requested_family() {
-        assert_eq!(fallback_for(Family::Gelasio, '\u{1F600}'), None);
+    fn the_fallback_keeps_the_weight_and_slant() {
+        let bold_italic = find(Face {
+            family: Family::Gelasio,
+            weight: 700,
+            italic: true,
+        })
+        .unwrap();
+        let pt_serif = find(Face {
+            family: Family::PtSerif,
+            weight: 700,
+            italic: true,
+        });
+        assert_eq!(font_for(bold_italic, 'Ж', "ru"), pt_serif);
+    }
+
+    #[test]
+    fn an_emoji_never_prints() {
+        assert_eq!(font_for(regular(Family::Arimo), '\u{1F600}', "en"), None);
+    }
+
+    #[test]
+    fn spaces_and_invisible_marks_stay_in_the_requested_file() {
+        let arimo = regular(Family::Arimo);
+        assert_eq!(font_for(arimo, '\u{200B}', "en"), Some(arimo));
+        assert_eq!(font_for(arimo, '\u{FE0F}', "en"), Some(arimo));
     }
 
     #[test]

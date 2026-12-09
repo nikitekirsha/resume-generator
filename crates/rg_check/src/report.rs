@@ -67,6 +67,7 @@ impl CheckReport {
     }
 
     pub(crate) fn remove_rules(&mut self, rules: &[Rule]) {
+        self.errors.retain(|f| !rules.contains(&f.rule));
         self.hints.retain(|f| !rules.contains(&f.rule));
     }
 }

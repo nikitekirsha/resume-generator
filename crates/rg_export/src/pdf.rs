@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use krilla::Document as PdfDocument;
 use krilla::SerializeSettings;
-use krilla::configure::{Accessibility, ConfigurationBuilder};
+use krilla::configure::{Accessibility, ConfigurationBuilder, ValidationError, Validators};
 use krilla::error::KrillaError;
 use krilla::metadata::Metadata;
 use krilla::page::PageSettings;
@@ -85,10 +85,33 @@ pub fn pdf(document: &Document, options: &PdfOptions) -> Result<Vec<u8>, ExportE
 
     output.set_outline(outline::outline(document));
     output.set_tag_tree(tags::tag_tree(document, painter.identifiers()));
-    output.finish().map_err(|error| match error {
-        KrillaError::Validation(errors) => ExportError::Pdf(format!("validation: {errors:?}")),
-        other => ExportError::Pdf(other.to_string()),
+    output.finish().map_err(|error| {
+        let unprintable = match &error {
+            KrillaError::Validation(errors) => missing_glyphs(errors),
+            _ => Vec::new(),
+        };
+        if unprintable.is_empty() {
+            ExportError::Pdf(error.to_string())
+        } else {
+            ExportError::Unprintable(unprintable)
+        }
     })
+}
+
+/// The characters drawn with a font's missing-glyph box, each once, in the order the writer
+/// met them.
+fn missing_glyphs(errors: &[(ValidationError, Validators)]) -> Vec<char> {
+    let mut characters = Vec::new();
+    for (error, _) in errors {
+        if let ValidationError::ContainsNotDefGlyph(_, _, text) = error {
+            for ch in text.chars() {
+                if !characters.contains(&ch) {
+                    characters.push(ch);
+                }
+            }
+        }
+    }
+    characters
 }
 
 /// Structured data means XMP metadata, and krilla only writes the PDF/UA identification (and

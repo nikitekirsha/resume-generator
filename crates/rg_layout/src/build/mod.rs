@@ -96,6 +96,15 @@ pub(crate) struct LineDraft {
     pub drafts: Vec<DraftId>,
 }
 
+/// What building found out about the text besides the flow.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct BuildFacts {
+    /// Fields with a word wider than its line.
+    pub overflowing: Vec<FieldRef>,
+    /// Characters no font can print, with the text they are in.
+    pub unprintable: Vec<(char, Option<SourceTarget>)>,
+}
+
 /// How the lines of a paragraph become pieces.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Stacking {
@@ -117,6 +126,9 @@ pub(crate) struct Builder<'a> {
     /// Width between the page margins.
     pub width: f32,
     pub overflowing: Vec<FieldRef>,
+    /// Characters no font can print, each with the text it is in (`None` for text the layout
+    /// adds itself), once per pair, in reading order.
+    pub unprintable: Vec<(char, Option<SourceTarget>)>,
     /// The field being edited: it keeps a line and an empty run while it has no text.
     pub editing: Option<FieldRef>,
     /// Empty fields show a hint (see `LayoutOptions::placeholders`).
@@ -144,6 +156,7 @@ impl<'a> Builder<'a> {
             flow: Flow::default(),
             width: page_width - 2.0 * theme.tokens.spacing.page_x,
             overflowing: Vec::new(),
+            unprintable: Vec::new(),
             editing,
             placeholders: false,
             section_kind: None,
@@ -167,8 +180,8 @@ impl<'a> Builder<'a> {
     }
 
     /// A hint in the style of `face`, standing for the empty `target`; `hint` makes its text.
-    /// A translation the style's font cannot draw (the bundled fonts have no Chinese or Japanese)
-    /// is shown in English.
+    /// A translation no font can draw (no installed font has Chinese or Japanese) is shown in
+    /// English.
     pub fn hint_seg(
         &self,
         face: Face,
@@ -180,7 +193,7 @@ impl<'a> Builder<'a> {
         let translated = hint();
         let text = if translated
             .chars()
-            .all(|ch| ch.is_whitespace() || Shaper::can_show(font, ch))
+            .all(|ch| ch.is_whitespace() || self.shaper.can_show(font, ch))
         {
             translated
         } else {
@@ -209,14 +222,18 @@ impl<'a> Builder<'a> {
     }
 
     /// Builds the whole flow for `resume`.
-    pub fn build(mut self, resume: &ResolvedResume) -> (Flow, Vec<FieldRef>) {
+    pub fn build(mut self, resume: &ResolvedResume) -> (Flow, BuildFacts) {
         let root = self.flow.node(Role::Document, None);
         self.section_kind = None;
         self.header(root, resume);
         for section in &resume.sections {
             self.section(root, section);
         }
-        (self.flow, self.overflowing)
+        let facts = BuildFacts {
+            overflowing: self.overflowing,
+            unprintable: self.unprintable,
+        };
+        (self.flow, facts)
     }
 
     pub fn left(&self) -> f32 {
@@ -423,6 +440,7 @@ impl<'a> Builder<'a> {
         align: Align,
     ) -> Vec<LineDraft> {
         let mut out = Vec::with_capacity(shaped.lines.len());
+        self.note_unprintable(rich, shaped);
         let missing = self.missing_placeholder(rich, shaped);
         for (line_index, line) in shaped.lines.iter().enumerate() {
             let available = width.unwrap_or(line.width);
@@ -513,6 +531,22 @@ impl<'a> Builder<'a> {
             });
         }
         out
+    }
+
+    /// Remembers the characters of `shaped` that no font prints, with the text they are in.
+    /// Hints are left out: a hint that cannot be drawn is shown in English.
+    fn note_unprintable(&mut self, rich: &Rich, shaped: &Shaped) {
+        for &(seg, ch) in &shaped.unprintable {
+            let target = match &rich.segs[seg].origin {
+                Origin::Source { target, .. } => Some(target.clone()),
+                Origin::Placeholder { .. } => continue,
+                Origin::Plain => None,
+            };
+            let entry = (ch, target);
+            if !self.unprintable.contains(&entry) {
+                self.unprintable.push(entry);
+            }
+        }
     }
 
     /// The empty run of a line that a line break left blank, at byte `at` of the paragraph:
@@ -679,6 +713,7 @@ impl<'a> Builder<'a> {
             return Vec::new();
         }
         let mut combined = Rich::default();
+        let mut unprintable = Vec::new();
         let mut shaped_lines: Vec<crate::shaper::ShapedLine> = Vec::new();
         let mut current: Option<crate::shaper::ShapedLine> = None;
         let widths: Vec<f32> = units
@@ -689,7 +724,12 @@ impl<'a> Builder<'a> {
         for (index, unit) in units.iter().enumerate() {
             let mut line = current.take().unwrap_or_else(empty_line);
             let offset = line.width;
-            append(&mut combined, &mut line, unit, self.shaper, offset, None);
+            let mut into = Appended {
+                combined: &mut combined,
+                line: &mut line,
+                unprintable: &mut unprintable,
+            };
+            into.append(unit, self.shaper, offset, None);
             if index + 1 == units.len() {
                 shaped_lines.push(line);
                 break;
@@ -702,7 +742,12 @@ impl<'a> Builder<'a> {
             };
             let offset = line.width;
             let node = Some(separator_nodes[index]);
-            append(&mut combined, &mut line, sep, self.shaper, offset, node);
+            let mut into = Appended {
+                combined: &mut combined,
+                line: &mut line,
+                unprintable: &mut unprintable,
+            };
+            into.append(sep, self.shaper, offset, node);
             if next_fits {
                 current = Some(line);
             } else {
@@ -718,6 +763,7 @@ impl<'a> Builder<'a> {
         }
         let shaped = Shaped {
             lines: shaped_lines,
+            unprintable,
         };
         self.emit(&combined, &shaped, x, Some(width), align)
     }
@@ -775,17 +821,41 @@ fn empty_line() -> crate::shaper::ShapedLine {
     }
 }
 
-/// Appends the single line of `unit` to `line` at `offset`, adding its segments to `combined`,
-/// under `node` when given and under the unit's own nodes otherwise.
+/// A line put together from separately shaped units, with the paragraph it belongs to.
+struct Appended<'a> {
+    combined: &'a mut Rich,
+    line: &'a mut crate::shaper::ShapedLine,
+    unprintable: &'a mut Vec<(usize, char)>,
+}
+
+impl Appended<'_> {
+    /// Appends the single line of `unit` to the line at `offset`, adding its segments to the
+    /// paragraph, under `node` when given and under the unit's own nodes otherwise.
+    fn append(
+        &mut self,
+        unit: &Rich,
+        text_engine: &mut Shaper,
+        offset: f32,
+        node: Option<NodeIdx>,
+    ) {
+        let base = self.combined.segs.len();
+        let shaped = text_engine.shape(&unit.segs, None);
+        self.unprintable
+            .extend(shaped.unprintable.iter().map(|&(seg, ch)| (base + seg, ch)));
+        append(self.combined, self.line, unit, shaped, offset, node);
+    }
+}
+
+/// Appends the single line of the shaped `unit` to `line` at `offset`, adding its segments to
+/// `combined`, under `node` when given and under the unit's own nodes otherwise.
 fn append(
     combined: &mut Rich,
     line: &mut crate::shaper::ShapedLine,
     unit: &Rich,
-    text_engine: &mut Shaper,
+    shaped: Shaped,
     offset: f32,
     node: Option<NodeIdx>,
 ) {
-    let shaped = text_engine.shape(&unit.segs, None);
     let base = combined.segs.len();
     for (index, seg) in unit.segs.iter().enumerate() {
         combined.segs.push(seg.clone());

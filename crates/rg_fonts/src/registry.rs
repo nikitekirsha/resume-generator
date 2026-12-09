@@ -1,24 +1,29 @@
-//! The static table of bundled font files.
+//! The static table of bundled font files and the ids of every font a scene can name.
+
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::family::{Face, Family};
+use crate::system;
 
-/// Identifier of a bundled font file.
+/// Identifier of a font file: a bundled one or one found on the system.
 ///
-/// The numbering is part of the scene format and never changes: families in the order Arimo,
-/// Gelasio, Inter, PT Sans, PT Serif, Cousine; inside a family by weight, upright before italic
-/// (Regular, Italic, Bold, Bold Italic; Inter: Light, Regular, Italic, Medium, Bold, Bold
-/// Italic). New files are appended at the end. A `FontId` can only name a font that exists.
+/// The numbering of the bundled files is part of the scene format and never changes: families in
+/// the order Arimo, Gelasio, Inter, PT Sans, PT Serif, Cousine; inside a family by weight,
+/// upright before italic (Regular, Italic, Bold, Bold Italic; Inter: Light, Regular, Italic,
+/// Medium, Bold, Bold Italic). New files are appended at the end. Fonts found on the system
+/// follow the bundled ones in the order they were first needed; their numbers hold for the
+/// running process only. A `FontId` can only name a font that exists.
 ///
 /// In serialized scenes it is the bare number; reading a number no font has is an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(into = "u16", try_from = "u16")]
 pub struct FontId(u16);
 
-/// A font number that no bundled font has.
+/// A font number that no font has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("no bundled font has number {0}")]
+#[error("no font has number {0}")]
 pub struct UnknownFontId(pub u16);
 
 impl From<FontId> for u16 {
@@ -43,9 +48,29 @@ impl FontId {
 
     /// Reads an id from a scene; `None` when no font has this number.
     pub fn from_raw(raw: u16) -> Option<Self> {
-        (usize::from(raw) < FONTS.len()).then_some(Self(raw))
+        let index = usize::from(raw);
+        (index < FONTS.len() + system::count()).then_some(Self(raw))
+    }
+
+    /// The id of the `index`th font found on the system.
+    pub(crate) fn system(index: usize) -> Option<Self> {
+        u16::try_from(FONTS.len() + index).ok().map(Self)
+    }
+
+    /// The position among the fonts found on the system; `None` for a bundled file.
+    pub(crate) fn system_index(self) -> Option<usize> {
+        usize::from(self.0).checked_sub(FONTS.len())
+    }
+
+    /// Whether the id names a bundled file.
+    pub fn is_bundled(self) -> bool {
+        usize::from(self.0) < FONTS.len()
     }
 }
+
+/// The bytes of a font file, shared: a bundled file or a font found on the system, ready to be
+/// handed to a PDF writer or a shaper.
+pub type FontBytes = Arc<dyn AsRef<[u8]> + Send + Sync>;
 
 /// One bundled font file.
 #[derive(Debug)]
@@ -107,9 +132,19 @@ font_table![
     (25, Cousine, 700, true, "Cousine/Cousine-BoldItalic.ttf"),
 ];
 
-/// The font file with this id.
-pub fn font(id: FontId) -> &'static FontData {
-    &FONTS[usize::from(id.0)]
+/// The bundled file with this id; `None` for a font found on the system.
+pub fn bundled(id: FontId) -> Option<&'static FontData> {
+    FONTS.get(usize::from(id.0))
+}
+
+/// The bytes of the font file with this id. A font found on the system is a single font, also
+/// when it came from a collection (an id always names a font that exists, so the bytes are
+/// never empty).
+pub fn font_bytes(id: FontId) -> FontBytes {
+    match bundled(id) {
+        Some(data) => Arc::new(data.bytes),
+        None => system::bytes(id).unwrap_or_else(|| Arc::new(&[][..])),
+    }
 }
 
 /// Every bundled font file, in id order.

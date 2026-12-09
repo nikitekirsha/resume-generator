@@ -2134,9 +2134,17 @@ dependencies = [
  "hashbrown 0.17.1",
  "linebender_resource_handle",
  "memmap2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-text",
+ "objc2-foundation 0.3.2",
  "parlance",
  "read-fonts 0.46.0",
+ "roxmltree",
  "smallvec",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "yeslogic-fontconfig-sys",
 ]
 
 [[package]]
@@ -6721,6 +6729,7 @@ dependencies = [
 name = "rg_fonts"
 version = "0.1.0"
 dependencies = [
+ "fontique",
  "pretty_assertions",
  "serde",
  "serde_json",

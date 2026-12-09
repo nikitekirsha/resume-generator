@@ -2,7 +2,7 @@
 
 use std::ops::RangeInclusive;
 
-use rg_fonts::{Family, font, match_face};
+use rg_fonts::{Family, bundled, match_face};
 
 use crate::builtin::builtin_by_id;
 use crate::color::Color;
@@ -161,10 +161,12 @@ impl Theme {
     pub fn with_font_family(&self, family: Family) -> Self {
         let mut theme = self.clone();
         for face in theme.tokens.fonts.faces_mut() {
-            let data = font(match_face(family, face.weight, face.italic));
-            face.family = data.family;
-            face.weight = data.weight;
-            face.italic = data.italic;
+            // `match_face` always names a bundled file.
+            if let Some(data) = bundled(match_face(family, face.weight, face.italic)) {
+                face.family = data.family;
+                face.weight = data.weight;
+                face.italic = data.italic;
+            }
         }
         theme
     }

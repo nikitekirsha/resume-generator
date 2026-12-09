@@ -288,6 +288,7 @@
   "Education": "Освіта",
   "Email": "Пошта",
   "Embed structured data": "Вбудувати структуровані дані",
+  "Emoji, and characters no font on this computer has, can't go into the PDF. Remove or replace them.": "Емодзі та символи, яких немає в жодному шрифті на цьому комп’ютері, не потраплять у PDF. Видаліть або замініть їх.",
   "End": "Кінець",
   "End date": "Дата закінчення",
   "English": "Англійська",
@@ -752,6 +753,7 @@
   "Text from {agent}": "Текст від {agent}",
   "Text is selectable, single column": "Текст можна виділяти, одна колонка",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "PDF як простий текст у порядку читання. Його можна вставити у форму заявки або в ШІ-асистент.",
+  "The PDF can't hold these characters: {characters}. Remove or replace them.": "Ці символи не потраплять у PDF: {characters}. Видаліть або замініть їх.",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF точно збігається зі сторінкою. Експорт зупиняють лише справжні помилки, наприклад відсутнє ім’я.",
   "The Trash is empty": "Кошик порожній",
   "The address is always printed as text too.": "Адреса завжди друкується і текстом.",
@@ -988,6 +990,11 @@
     "few": "{count} сертифікати",
     "many": "{count} сертифікатів",
     "one": "{count} сертифікат"
+  },
+  "{count} characters can't be printed: {characters}": {
+    "few": "{count} символи не можна надрукувати: {characters}",
+    "many": "{count} символів не можна надрукувати: {characters}",
+    "one": "{count} символ не можна надрукувати: {characters}"
   },
   "{count} days ago": {
     "few": "{count} дні тому",

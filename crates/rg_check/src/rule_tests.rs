@@ -867,6 +867,7 @@ fn more_than_two_pages_is_a_hint_added_from_the_layout() {
         &LayoutFacts {
             pages: 2,
             overflowing_fields: vec![],
+            ..LayoutFacts::default()
         },
     );
     assert!(hint(&report, Rule::TooManyPages).is_none());
@@ -875,6 +876,7 @@ fn more_than_two_pages_is_a_hint_added_from_the_layout() {
         &LayoutFacts {
             pages: 3,
             overflowing_fields: vec![],
+            ..LayoutFacts::default()
         },
     );
     assert_eq!(
@@ -893,6 +895,7 @@ fn layout_hints_are_replaced_on_every_call_and_overflowing_fields_are_targets() 
         &LayoutFacts {
             pages: 4,
             overflowing_fields: vec![field.clone()],
+            ..LayoutFacts::default()
         },
     );
     assert_eq!(report.hints.len(), 4);
@@ -901,6 +904,51 @@ fn layout_hints_are_replaced_on_every_call_and_overflowing_fields_are_targets() 
     assert_eq!(overflow.targets, [Target::Field(field)]);
     check_layout(&mut report, &LayoutFacts::default());
     assert_eq!(report, senior_report());
+}
+
+#[test]
+fn characters_no_font_prints_are_an_error_that_names_them_and_opens_their_texts() {
+    let mut report = senior_report();
+    let field = FieldRef::new(NodeId::header(), FieldKind::Name);
+    check_layout(
+        &mut report,
+        &LayoutFacts {
+            pages: 1,
+            unprintable_characters: vec!['\u{1F600}', '\u{1F680}'],
+            unprintable_targets: vec![Target::Field(field.clone())],
+            ..LayoutFacts::default()
+        },
+    );
+    let finding = error(&report, Rule::UnprintableCharacters).unwrap();
+    assert_eq!(
+        finding.title,
+        "2 characters can't be printed: \u{1F600} \u{1F680}"
+    );
+    assert_eq!(finding.targets, [Target::Field(field)]);
+    assert!(!report.ready);
+    check_layout(&mut report, &LayoutFacts::default());
+    assert_eq!(report, senior_report());
+}
+
+#[test]
+fn a_long_list_of_unprintable_characters_is_cut_short() {
+    let mut report = senior_report();
+    let characters: Vec<char> = ('\u{1F600}'..='\u{1F609}').collect();
+    check_layout(
+        &mut report,
+        &LayoutFacts {
+            pages: 1,
+            unprintable_characters: characters,
+            ..LayoutFacts::default()
+        },
+    );
+    let title = &error(&report, Rule::UnprintableCharacters).unwrap().title;
+    let listed = title
+        .strip_prefix("10 characters can't be printed: ")
+        .unwrap();
+    // Eight characters, then an ellipsis.
+    assert_eq!(listed.split(' ').count(), 9);
+    assert!(listed.ends_with('\u{2026}'));
 }
 
 // Score
