@@ -69,7 +69,7 @@ The screenshots below are the app itself with the example resumes it ships with.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/job.png" alt="The Content tab with a pasted job post for a senior product designer: 8 of 16 keywords are in this version, the missing ones are listed as chips, and a Fit to the job button sits below" width="100%">
+      <img src="docs/screenshots/job.png" alt="The Content tab with a pasted job post for a senior product designer: 7 of 12 keywords are in this version, the five missing ones are listed as chips, and a Fit to the job button sits below" width="100%">
       <br>
       <sub>A job post pasted into the Content tab, matched against the open version.</sub>
       <h3>Tailor it to the job</h3>
@@ -98,20 +98,29 @@ The screenshots below are the app itself with the example resumes it ships with.
       The same text is handy for application forms and chat assistants, and one click copies it.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/agent.png" alt="A banner saying Claude Code proposed 2 changes, with Reject all, Next change and Accept all; two bullets are marked on the page and a popover explains the first change" width="100%">
+      <img src="docs/screenshots/agent.png" alt="A strip saying Claude Code proposed 3 changes, with Reject all, Next change and Accept all; two rewritten bullets are marked on the page and a card under one of them shows the current and the proposed text with the agent's reason" width="100%">
       <br>
-      <sub>Claude Code proposed two changes. Each one is marked on the page with the agent's reason.</sub>
+      <sub>Claude Code proposed three changes. Each one is marked on the page, with a card that says what changes and why.</sub>
       <h3>AI agents that ask first</h3>
-      Claude Code, Cursor, Codex and other MCP clients can read your resumes and suggest edits over a local connection. Suggestions show up on the page, and you accept or reject each one.
+      Claude Code, Cursor, Codex and other MCP clients can read your resumes and suggest edits over a local connection. Suggestions show up where they happen, and you accept or reject each one.
       <br><br>
       The server is off until you turn it on, listens on your computer only, and can also run in read-only mode. <a href="#ai-agents">How to connect one</a>.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/import.png" alt="The import review: the pasted text on the left; on the right the name, headline, contacts, summary, two jobs, education and skills that were found, with date fields for a job without dates and a proposal to group the skills" width="100%">
+      <img src="docs/screenshots/design.png" alt="An agent's design change under review: the page is drawn in the proposed Classic theme with a teal accent, a card at the top lists Theme: Editorial to Classic and Accent: Blue to Teal with Current and Proposed buttons, and the Design tab marks the proposed values" width="100%">
       <br>
-      <sub>Importing pasted text. The app asks about the two things it wasn't sure of.</sub>
+      <sub>An agent proposes a new look. The page shows it before you decide.</sub>
+      <h3>Design changes you can see</h3>
+      Agents can change the design of a version too: theme, accent, density, paper, font, fit to one page and the Customize settings. They read a short description of every theme, and can render a page to look at the result.
+      <br><br>
+      While you review such a change the page is drawn in the proposed design. Switch between Current and Proposed to compare, then accept or reject it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/import.png" alt="The import review of a pasted CV: on the left the name, headline, contacts, summary, two jobs, education and skills that were found; on the right a preview of the resume it will create" width="100%">
+      <br>
+      <sub>Importing a pasted CV: what was found, and the resume it becomes.</sub>
       <h3>Bring what you already have</h3>
       Import a PDF, a Word file or plain text, or drop it anywhere in the window. The app reads it on your computer, shows what it found and asks about anything it is unsure of before it creates the resume.
       <br><br>
@@ -137,6 +146,8 @@ The screenshots below are the app itself with the example resumes it ships with.
       <br><br>
       A resume itself can hold several languages too. Switch the language in the title bar to translate it, and the app lists what is still untranslated. Dates and section titles follow the language of the resume.
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: import a file, ask an agent, or a blank resume" width="100%">
       <br>
@@ -144,7 +155,11 @@ The screenshots below are the app itself with the example resumes it ships with.
       <h3>Everything in one library</h3>
       All your resumes are in one place, with search, recent and archived ones. Start from a file, from an agent, or from a blank page.
       <br><br>
-      Every change is saved as you type. Snapshots are taken before exports and agent edits and kept for 90 days, so you can always go back.
+      Every change is saved as you type. The version history keeps a state every few minutes while you edit, before exports and before agent edits, for 90 days, so you can always go back.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Small things that add up</h3>
+      Hide any section or single entry in one version from the outline and bring it back there. Turn a text section into a bulleted list. Phone numbers are read for the country you pick, which starts from the resume's language. The check counts any profile link, LinkedIn or hh.ru or XING, not one site.
     </td>
   </tr>
 </table>
@@ -157,7 +172,7 @@ The screenshots below are the app itself with the example resumes it ships with.
   <tr>
     <td width="33%" valign="top">
       <h4>Editing</h4>
-      Bullets behave like a list. Return adds one, Backspace removes an empty one, ⌥↑ and ⌥↓ move it. Pasting several lines makes several bullets. Skills, tools and places get suggestions as you type. Dates accept "mar 21", "3/2021" or "now". Phone numbers are formatted while you type them.
+      Bullets behave like a list. Return adds one, Backspace removes an empty one, ⌥↑ and ⌥↓ move it. Pasting several lines makes several bullets. Skills, tools and places get suggestions as you type. Dates are picked from month and year lists, with Present for the current job. Phone numbers are formatted while you type them.
     </td>
     <td width="33%" valign="top">
       <h4>Exports</h4>
@@ -178,7 +193,7 @@ Turn on the agent server in Settings, Agents. The pane shows the exact command f
 claude mcp add resume-generator -- "/Applications/Resume Generator.app/Contents/MacOS/resume-generator" mcp
 ```
 
-An agent can list and read your resumes, search your skills and wording, run the screening check, export a PDF, import text and propose changes. It never writes to a resume directly. By default every proposal waits for your review on the page, and accepting it is one undo step. The server listens on `127.0.0.1` only and needs a token that only programs running as you can read.
+An agent can list and read your resumes, search your skills and wording, run the screening check, look at a rendered page, export a PDF, import text and propose changes to the content and the design. It never writes to a resume directly. By default every proposal waits for your review on the page, and accepting it is one undo step. The server listens on `127.0.0.1` only and needs a token that only programs running as you can read.
 
 ## Install
 
