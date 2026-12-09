@@ -1462,30 +1462,31 @@ fn ticking_an_entry_in_whats_included_shows_it_on_the_page(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
-    cx: &mut TestAppContext,
-) {
+fn the_check_adds_a_profile_link_to_a_resume_without_any_link(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
-    let linkedin = app.read(|editor, _| {
-        editor
-            .session()
-            .resume()
-            .contacts
-            .iter()
-            .find(
-                |contact| matches!(contact, Contact::Link { url, .. } if url.contains("linkedin")),
-            )
-            .map(|contact| contact.id().clone())
-            .expect("the example has a LinkedIn profile")
-    });
-    app.click_value(&linkedin, ValueKind::Link);
-    app.act(|window, cx| window.click("contact-remove", cx));
+    let first_link = |app: &mut App| {
+        app.read(|editor, _| {
+            editor
+                .session()
+                .resume()
+                .contacts
+                .iter()
+                .find(|contact| matches!(contact, Contact::Link { .. }))
+                .map(|contact| contact.id().clone())
+        })
+    };
+    while let Some(link) = first_link(&mut app) {
+        app.click_value(&link, ValueKind::Link);
+        app.act(|window, cx| window.click("contact-remove", cx));
+    }
     app.act(|window, cx| window.click("screening", cx));
     let index = app
         .read(|editor, _| {
             let hints = editor.session().check().hints.clone();
-            hints.iter().position(|hint| hint.rule == Rule::NoLinkedIn)
+            hints
+                .iter()
+                .position(|hint| hint.rule == Rule::NoProfileLink)
         })
         .expect("the check misses the profile");
 
@@ -1500,7 +1501,7 @@ fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
         ),
         "a new contact opens on the page"
     );
-    app.act(|window, cx| window.input("jane", cx));
+    app.act(|window, cx| window.input("hh.ru/resume/jane", cx));
     app.act(|window, cx| window.press("enter", cx));
 
     let profiles = app.read(|editor, _| {
@@ -1513,13 +1514,10 @@ fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
                 Contact::Link { url, .. } => Some(url.clone()),
                 _ => None,
             })
-            .filter(|url| url.contains("linkedin.com/in/jane"))
+            .filter(|url| url.contains("hh.ru/resume/jane"))
             .count()
     });
-    assert_eq!(
-        profiles, 1,
-        "the profile typed after the address's start is kept"
-    );
+    assert_eq!(profiles, 1, "the typed profile is kept");
 }
 
 #[gpui_kit::test]
@@ -1587,11 +1585,11 @@ fn a_new_contacts_draft_alone_is_not_kept(cx: &mut TestAppContext) {
     app.open_product_designer();
     let before = app.read(|editor, _| editor.session().resume().contacts.len());
     let finding = rg_session::Finding {
-        rule: Rule::NoLinkedIn,
+        rule: Rule::NoProfileLink,
         title: String::new(),
         detail: String::new(),
         targets: vec![rg_session::Target::NewContact(
-            rg_session::MissingContact::LinkedIn,
+            rg_session::MissingContact::ProfileLink,
         )],
     };
     let editor = app.editor().unwrap();

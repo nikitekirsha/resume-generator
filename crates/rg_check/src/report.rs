@@ -144,7 +144,7 @@ mod tests {
         let finding = |rule| Finding::new(rule, "", "");
         let ready = CheckReport::new(
             vec![],
-            vec![finding(Rule::NoEmail), finding(Rule::NoLinkedIn)],
+            vec![finding(Rule::NoEmail), finding(Rule::NoProfileLink)],
             vec![],
         );
         assert_eq!(ready.status_title(), "Ready to send");
@@ -156,7 +156,7 @@ mod tests {
             vec![finding(Rule::NoName), finding(Rule::NoSections)],
             vec![
                 finding(Rule::NoEmail),
-                finding(Rule::NoLinkedIn),
+                finding(Rule::NoProfileLink),
                 finding(Rule::NoHeadline),
             ],
             vec![],

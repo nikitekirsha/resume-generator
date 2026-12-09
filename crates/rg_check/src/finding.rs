@@ -22,9 +22,8 @@ pub enum Target {
 pub enum MissingContact {
     /// An email address.
     Email,
-    /// A `LinkedIn` profile.
-    #[serde(rename = "linkedin")]
-    LinkedIn,
+    /// A link to a profile or a portfolio.
+    ProfileLink,
 }
 
 /// Every rule of the screening check, in the order findings are listed. Each rule's reason is
@@ -48,8 +47,9 @@ pub enum Rule {
     NoEmail,
     /// Hint: a phone number without a country code. A number without one is ambiguous to a recruiter abroad and to form validators.
     PhoneWithoutCountryCode,
-    /// Hint: no `LinkedIn` link. Recruiters look for it; it is soft because it is not required.
-    NoLinkedIn,
+    /// Hint: no link at all among the contacts. Recruiters look a candidate up; which profile they
+    /// use differs by country (`LinkedIn`, hh.ru, XING), so any profile, code or portfolio link counts.
+    NoProfileLink,
     /// Hint: no headline under the name. Parsers and readers take the headline as the target job
     /// title, and keyword matching compares the job's title with it.
     NoHeadline,
@@ -115,7 +115,7 @@ impl Rule {
             | Self::EmptySection
             | Self::OverflowingText
             | Self::PhotoShown => 3,
-            Self::NoLinkedIn | Self::LongBullets => 2,
+            Self::NoProfileLink | Self::LongBullets => 2,
             _ => 0,
         }
     }
@@ -130,7 +130,7 @@ impl Rule {
             Self::NoName
                 | Self::NoHeadline
                 | Self::NoEmail
-                | Self::NoLinkedIn
+                | Self::NoProfileLink
                 | Self::MissingDates
                 | Self::EmptySection
         )

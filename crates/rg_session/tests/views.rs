@@ -535,12 +535,12 @@ fn a_finding_about_something_missing_adds_it_and_one_about_something_there_opens
 
     assert_eq!(
         step(
-            Rule::NoLinkedIn,
-            Target::NewContact(MissingContact::LinkedIn)
+            Rule::NoProfileLink,
+            Target::NewContact(MissingContact::ProfileLink)
         ),
         Some(FindingStep::AddContact(ContactInput {
             kind: ContactKind::Link,
-            value: "linkedin.com/in/".to_owned(),
+            value: String::new(),
             region: None,
         }))
     );
@@ -582,7 +582,7 @@ fn a_finding_about_something_missing_adds_it_and_one_about_something_there_opens
         session.finding_step(&finding(Rule::TooManyPages, Vec::new())),
         None
     );
-    assert!(Rule::NoLinkedIn.adds_missing() && Rule::EmptySection.adds_missing());
+    assert!(Rule::NoProfileLink.adds_missing() && Rule::EmptySection.adds_missing());
     assert!(!Rule::InvalidEmail.adds_missing() && !Rule::NotNewestFirst.adds_missing());
 }
 

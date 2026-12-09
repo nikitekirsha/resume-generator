@@ -27,12 +27,11 @@ pub enum FindingStep {
 }
 
 impl ContactInput {
-    /// What the popover of a new `missing` contact starts with: nothing for an email address,
-    /// the start of a profile's address for `LinkedIn`.
+    /// What the popover of a new `missing` contact starts with: an empty email address or link.
     pub fn draft(missing: MissingContact) -> Self {
         let (kind, value) = match missing {
             MissingContact::Email => (ContactKind::Email, ""),
-            MissingContact::LinkedIn => (ContactKind::Link, "linkedin.com/in/"),
+            MissingContact::ProfileLink => (ContactKind::Link, ""),
         };
         Self {
             kind,

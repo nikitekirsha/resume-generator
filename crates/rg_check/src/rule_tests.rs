@@ -41,6 +41,10 @@ fn is_phone(c: &rg_model::Contact) -> bool {
     matches!(c, rg_model::Contact::Phone { .. })
 }
 
+fn is_link(c: &rg_model::Contact) -> bool {
+    matches!(c, rg_model::Contact::Link { .. })
+}
+
 fn is_linkedin(c: &rg_model::Contact) -> bool {
     matches!(
         c,
@@ -335,7 +339,7 @@ fn hiding_the_contact_block_reads_as_no_contacts() {
     );
     let report = check_at_today(&resume, &version, &en());
     assert!(hint(&report, Rule::NoEmail).is_some());
-    assert!(hint(&report, Rule::NoLinkedIn).is_some());
+    assert!(hint(&report, Rule::NoProfileLink).is_some());
     assert!(!report.passes.iter().any(|f| f.rule == Rule::ContactsFound));
 }
 
@@ -361,18 +365,31 @@ fn a_phone_without_a_country_code_is_a_hint() {
 }
 
 #[test]
-fn a_missing_linkedin_link_is_a_soft_hint() {
+fn any_profile_or_portfolio_link_satisfies_the_profile_hint() {
     let (mut resume, version) = senior();
     remove_contact(&mut resume, is_linkedin);
     let report = check_at_today(&resume, &version, &en());
-    let finding = hint(&report, Rule::NoLinkedIn).unwrap();
-    assert_eq!(finding.title, "No LinkedIn link");
+    assert!(
+        hint(&report, Rule::NoProfileLink).is_none(),
+        "another link stands in for LinkedIn"
+    );
+}
+
+#[test]
+fn a_resume_without_any_link_gets_a_soft_profile_hint() {
+    let (mut resume, version) = senior();
+    while resume.contacts.iter().any(is_link) {
+        remove_contact(&mut resume, is_link);
+    }
+    let report = check_at_today(&resume, &version, &en());
+    let finding = hint(&report, Rule::NoProfileLink).unwrap();
+    assert_eq!(finding.title, "No link to a profile or portfolio");
     assert_eq!(
         finding.targets,
-        [Target::NewContact(MissingContact::LinkedIn)]
+        [Target::NewContact(MissingContact::ProfileLink)]
     );
-    assert_eq!(Rule::NoLinkedIn.weight(), 2);
-    assert!(hint(&senior_report(), Rule::NoLinkedIn).is_none());
+    assert_eq!(Rule::NoProfileLink.weight(), 2);
+    assert!(hint(&senior_report(), Rule::NoProfileLink).is_none());
 }
 
 #[test]

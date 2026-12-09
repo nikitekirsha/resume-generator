@@ -1,6 +1,6 @@
-//! Contact rules: an email, a phone with a country code, a `LinkedIn` link, valid addresses.
+//! Contact rules: an email, a phone with a country code, a profile or portfolio link, valid
+//! addresses.
 
-use rg_model::LinkKind;
 use rg_model::resolve::{ResolvedBody, ResolvedContactValue, ResolvedResume};
 
 use crate::address::{PhoneState, is_valid_email, is_valid_url, phone_state};
@@ -11,7 +11,7 @@ use crate::finding::{Finding, MissingContact, Rule, Target};
 
 pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
     let mut has_email = false;
-    let mut has_linkedin = false;
+    let mut has_profile = false;
     let mut emails = 0;
     let mut phones = 0;
     let mut links = 0;
@@ -56,8 +56,8 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
                     ),
                 }
             }
-            ResolvedContactValue::Link { kind, url } => {
-                has_linkedin |= *kind == LinkKind::LinkedIn;
+            ResolvedContactValue::Link { url, .. } => {
+                has_profile = true;
                 if is_valid_url(url) {
                     links += 1;
                 } else {
@@ -79,7 +79,7 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
         }
     }
 
-    contact_hints(has_email, has_linkedin, phones_without_code, out);
+    contact_hints(has_email, has_profile, phones_without_code, out);
     if let Some(pass) = contacts_found(emails, phones, links) {
         out.passes.push(pass);
     }
@@ -87,7 +87,7 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
 
 fn contact_hints(
     has_email: bool,
-    has_linkedin: bool,
+    has_profile: bool,
     phones_without_code: Vec<Target>,
     out: &mut Findings,
 ) {
@@ -111,14 +111,14 @@ fn contact_hints(
             .with_targets(phones_without_code),
         );
     }
-    if !has_linkedin {
+    if !has_profile {
         out.hints.push(
             Finding::new(
-                Rule::NoLinkedIn,
-                tr("No LinkedIn link"),
-                tr("Recruiters look for a profile. Add one if you have it."),
+                Rule::NoProfileLink,
+                tr("No link to a profile or portfolio"),
+                tr("Recruiters look you up. Add the profile used where you apply (LinkedIn, hh.ru, XING), GitHub or a portfolio."),
             )
-            .with_targets(vec![Target::NewContact(MissingContact::LinkedIn)]),
+            .with_targets(vec![Target::NewContact(MissingContact::ProfileLink)]),
         );
     }
 }
