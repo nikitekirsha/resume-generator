@@ -37,10 +37,10 @@ impl BridgeCommand {
     }
 
     /// The command line as one string for the shell of this system: POSIX quoting on macOS and
-    /// Linux, the quoting of the Windows command line on Windows.
+    /// Linux, PowerShell's on Windows.
     pub fn line(&self) -> String {
         let shell = if cfg!(windows) {
-            Shell::Windows
+            Shell::PowerShell
         } else {
             Shell::Posix
         };
@@ -50,7 +50,7 @@ impl BridgeCommand {
     fn line_for(&self, shell: Shell) -> String {
         let quote = |text: &str| match shell {
             Shell::Posix => posix_quoted(text),
-            Shell::Windows => windows_quoted(text),
+            Shell::PowerShell => powershell_quoted(text),
         };
         std::iter::once(quote(&self.program.display().to_string()))
             .chain(self.args.iter().map(|arg| quote(arg)))
@@ -69,8 +69,9 @@ impl BridgeCommand {
 enum Shell {
     /// sh, bash, zsh: single quotes keep every character as it is.
     Posix,
-    /// The Windows command line, split into arguments as `CommandLineToArgvW` does.
-    Windows,
+    /// PowerShell, the shell of the Windows terminal: `$` and backticks expand outside single
+    /// quotes.
+    PowerShell,
 }
 
 /// `text` as one POSIX shell word: as it is when every character is plain, else in single
@@ -83,33 +84,20 @@ fn posix_quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-/// `text` as one argument of a Windows command line: as it is without spaces, tabs or quotes,
-/// else in double quotes, where a quote is escaped with a backslash and the backslashes before
-/// a quote, or before the closing one, are doubled.
-fn windows_quoted(text: &str) -> String {
-    if !text.is_empty() && !text.contains([' ', '\t', '"']) {
+/// `text` as one PowerShell word: as it is when every character is plain, else in single
+/// quotes, where nothing (`$`, a backtick) is expanded and a single quote, which PowerShell
+/// also reads in its curly forms, is written twice.
+fn powershell_quoted(text: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || r"\:./_-".contains(c);
+    if !text.is_empty() && text.chars().all(plain) {
         return text.to_owned();
     }
-    let mut quoted = String::from('"');
-    let mut backslashes = 0;
-    for c in text.chars() {
-        match c {
-            '\\' => backslashes += 1,
-            '"' => {
-                quoted.push_str(&"\\".repeat(backslashes * 2 + 1));
-                quoted.push('"');
-                backslashes = 0;
-            }
-            other => {
-                quoted.push_str(&"\\".repeat(backslashes));
-                quoted.push(other);
-                backslashes = 0;
-            }
-        }
-    }
-    quoted.push_str(&"\\".repeat(backslashes * 2));
-    quoted.push('"');
-    quoted
+    let quote = |c: char| matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201a}' | '\u{201b}');
+    let inner: String = text
+        .chars()
+        .flat_map(|c| std::iter::repeat_n(c, if quote(c) { 2 } else { 1 }))
+        .collect();
+    format!("'{inner}'")
 }
 
 /// The agents whose setup the app explains, in the order of its tabs.
@@ -222,18 +210,22 @@ mod tests {
     }
 
     #[test]
-    fn a_windows_command_line_double_quotes_as_the_argument_splitter_reads_it() {
-        let line = |path: &str| BridgeCommand::new(Path::new(path), None).line_for(Shell::Windows);
+    fn a_powershell_command_line_single_quotes_what_powershell_would_expand() {
+        let line =
+            |path: &str| BridgeCommand::new(Path::new(path), None).line_for(Shell::PowerShell);
         assert_eq!(line(r"C:\rg\rg.exe"), r"C:\rg\rg.exe mcp");
         assert_eq!(
             line(r"C:\Program Files\Resume Generator\rg.exe"),
-            r#""C:\Program Files\Resume Generator\rg.exe" mcp"#
+            r"'C:\Program Files\Resume Generator\rg.exe' mcp"
         );
-        assert_eq!(line(r"C:\$x\`y`\o'b\rg.exe"), r"C:\$x\`y`\o'b\rg.exe mcp");
-        assert_eq!(windows_quoted(r#"a "b" c"#), r#""a \"b\" c""#);
-        assert_eq!(windows_quoted(r#"a\"b"#), r#""a\\\"b""#);
-        assert_eq!(windows_quoted(r"C:\My Folder\"), r#""C:\My Folder\\""#);
-        assert_eq!(windows_quoted(""), r#""""#);
+        assert_eq!(line(r"C:\$x\rg.exe"), r"'C:\$x\rg.exe' mcp");
+        assert_eq!(line(r"C:\`y`\rg.exe"), r"'C:\`y`\rg.exe' mcp");
+        assert_eq!(line(r"C:\o'b\rg.exe"), r"'C:\o''b\rg.exe' mcp");
+        assert_eq!(
+            line("C:\\o\u{2019}b\\rg.exe"),
+            "'C:\\o\u{2019}\u{2019}b\\rg.exe' mcp"
+        );
+        assert_eq!(powershell_quoted(""), "''");
     }
 
     #[test]

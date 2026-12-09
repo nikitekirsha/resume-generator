@@ -310,8 +310,17 @@ fn client_name(client: AgentClient) -> String {
     }
 }
 
-/// A sentence about where a client's setup goes.
+/// A sentence about where a client's setup goes. On Windows a command is quoted for
+/// PowerShell, so the sentence says to run it there.
 fn client_hint(client: AgentClient) -> String {
+    let hint = client_place(client);
+    if cfg!(windows) && client.is_command() {
+        return format!("{} {hint}", tr("Run the command in PowerShell."));
+    }
+    hint
+}
+
+fn client_place(client: AgentClient) -> String {
     match client {
         AgentClient::ClaudeCode => tr(
             "The command starts a small bridge that talks to this app. The app must be open for agents to edit.",
