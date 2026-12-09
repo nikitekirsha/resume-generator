@@ -32,7 +32,7 @@ impl Editor {
         let change = match self.session().apply(Intent::FitToJob) {
             Ok(change) => change,
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 return;
             }
         };

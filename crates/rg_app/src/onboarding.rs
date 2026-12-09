@@ -125,7 +125,7 @@ impl Onboarding {
         // Without the examples or the saved choice the application still works: say so and go on.
         let added = cx.global::<AppData>().workspace().add_examples_if_empty();
         for problem in [saved.err(), added.err()].into_iter().flatten() {
-            show_failure(&problem.to_string(), window, cx);
+            show_failure(&problem.message(), window, cx);
         }
         cx.emit(OnboardingEvent::Done(start));
     }

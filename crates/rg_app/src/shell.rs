@@ -101,7 +101,7 @@ impl Shell {
         let session = match cx.global::<AppData>().workspace().open_shared_session(id) {
             Ok(session) => session,
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 return;
             }
         };

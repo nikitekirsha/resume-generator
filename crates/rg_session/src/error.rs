@@ -1,9 +1,12 @@
-//! Errors of the session layer, as values.
+//! Errors of the session layer, as values. Their `Display` is English and plain, for agents and
+//! logs; [`SessionError::message`] words a failure for the person, in the interface language.
 
 use std::path::PathBuf;
 
+use rg_i18n::{tr, trf};
+use rg_import::ImportError;
 use rg_model::{LangTag, NodeId, OpError, ParseError, SectionKind};
-use rg_store::StoreError;
+use rg_store::{FolderProblem, MigrateError, StoreError};
 
 /// Why an operation of the workspace or a session failed. User input never panics: a bad value
 /// comes back as one of these and the document is unchanged.
@@ -40,7 +43,10 @@ pub enum SessionError {
     #[error("{0}")]
     NotApplicable(String),
     /// A second section of a kind that appears once; only the free text and list repeat.
-    #[error("the resume already has a {0:?} section; only text and list sections repeat")]
+    #[error(
+        "the resume already has a {} section; only text and list sections repeat",
+        kind_tag(*.0)
+    )]
     SectionExists(SectionKind),
     /// The resume handed in (an import draft) is not a valid document.
     #[error("the resume is not valid: {0}")]
@@ -131,3 +137,142 @@ pub enum SessionError {
 
 /// Result of the session layer.
 pub type Result<T, E = SessionError> = std::result::Result<T, E>;
+
+/// The kind as files and agents name it: `experience`, `text_block`.
+fn kind_tag(kind: SectionKind) -> String {
+    serde_json::to_value(kind)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+impl SessionError {
+    /// The failure as the person reads it, in the interface language: what happened and, where
+    /// they can do something about it, what. Failures that only a defect causes keep their
+    /// English description.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Store(error) => store_message(error),
+            Self::Import(error) => import_message(error),
+            Self::Io { path, source } => trf(
+                "Couldn't write {path}: {reason}",
+                &[("path", &path.display()), ("reason", source)],
+            ),
+            Self::LastVersion => tr("A resume keeps at least one version.").into_owned(),
+            Self::NoJobText => tr("Paste a job post for this version first.").into_owned(),
+            Self::SectionExists(_) => tr(
+                "The resume already has this section. Only text and list sections can be added more than once.",
+            )
+            .into_owned(),
+            Self::NotReady(errors) => trf(
+                "Fix what blocks the PDF first: {errors}",
+                &[("errors", &errors.join("; "))],
+            ),
+            Self::RestoreMismatch => {
+                tr("The saved state could not be restored exactly, so nothing changed.")
+                    .into_owned()
+            }
+            Self::UnsupportedImport(name) => trf(
+                "{name} cannot be imported. Use a PDF, DOCX, text or JSON file.",
+                &[("name", name)],
+            ),
+            Self::DamagedImport { .. } => {
+                tr("This import is damaged. You can only discard it.").into_owned()
+            }
+            // Dates and theme files are worded for the person already; the rest only a defect
+            // causes.
+            _ => self.to_string(),
+        }
+    }
+}
+
+fn store_message(error: &StoreError) -> String {
+    match error {
+        StoreError::Io { path, source } => trf(
+            "Couldn't use {path}: {reason}",
+            &[("path", &path.display()), ("reason", source)],
+        ),
+        StoreError::NotFound { file } => trf(
+            "{file} is no longer in the data folder. It was moved or deleted outside the app.",
+            &[("file", file)],
+        ),
+        StoreError::Damaged { file, .. } => {
+            trf("{file} is damaged and cannot be opened.", &[("file", file)])
+        }
+        StoreError::UnsupportedVersion { file, .. } => trf(
+            "{file} was written by a newer version of Resume Generator. Update the app to open it.",
+            &[("file", file)],
+        ),
+        StoreError::Conflict { .. } => {
+            tr("The file was changed outside the app. Open the resume again to see it.")
+                .into_owned()
+        }
+        StoreError::UnusableFolder { reason, .. } => match reason {
+            FolderProblem::Current => tr("This is the data folder already.").into_owned(),
+            FolderProblem::Nested => {
+                tr("Choose a folder that is not inside the data folder and does not contain it.")
+                    .into_owned()
+            }
+            FolderProblem::NotEmpty => {
+                tr("This folder holds other files. Choose an empty folder.").into_owned()
+            }
+        },
+        StoreError::VerificationFailed { file } => trf(
+            "The copy of {file} did not match the original, so nothing was moved.",
+            &[("file", file)],
+        ),
+        _ => error.to_string(),
+    }
+}
+
+fn import_message(error: &ImportError) -> String {
+    match error {
+        ImportError::NoTextLayer => {
+            tr("This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.").into_owned()
+        }
+        ImportError::InvalidPdf(_) => tr("This PDF cannot be read.").into_owned(),
+        ImportError::EncryptedPdf => {
+            tr("This PDF is protected with a password. Remove the password and try again.")
+                .into_owned()
+        }
+        ImportError::InvalidDocx(_) => tr("This DOCX file cannot be read.").into_owned(),
+        ImportError::InvalidBackup(MigrateError::UnsupportedVersion { .. }) => tr(
+            "This backup was written by a newer version of Resume Generator. Update the app to import it.",
+        )
+        .into_owned(),
+        ImportError::InvalidBackup(_) | ImportError::InvalidJson(_) => {
+            tr("This file is not a resume backup.").into_owned()
+        }
+        ImportError::EmptyText => tr("There is no text to read.").into_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failure_the_person_can_act_on_says_what_to_do() {
+        let folder = SessionError::Store(StoreError::UnusableFolder {
+            path: PathBuf::from("/tmp/x"),
+            reason: FolderProblem::NotEmpty,
+        });
+        assert_eq!(
+            folder.message(),
+            "This folder holds other files. Choose an empty folder."
+        );
+        assert_eq!(
+            SessionError::Import(ImportError::EncryptedPdf).message(),
+            "This PDF is protected with a password. Remove the password and try again."
+        );
+    }
+
+    #[test]
+    fn agents_read_a_section_kind_as_files_name_it() {
+        let exists = SessionError::SectionExists(SectionKind::TextBlock);
+        assert_eq!(
+            exists.to_string(),
+            "the resume already has a text_block section; only text and list sections repeat"
+        );
+    }
+}

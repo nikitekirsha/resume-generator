@@ -92,8 +92,8 @@ pub enum StoreError {
     UnusableFolder {
         /// The folder.
         path: PathBuf,
-        /// Why it cannot be used, for display.
-        reason: String,
+        /// Why it cannot be used.
+        reason: FolderProblem,
     },
     /// A copy does not match its original; nothing was removed.
     #[error("the copy of {file} does not match the original")]
@@ -112,4 +112,18 @@ impl StoreError {
         let path = path.to_owned();
         move |source| Self::Io { path, source }
     }
+}
+
+/// Why a folder cannot become the data folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FolderProblem {
+    /// It is the data folder already.
+    #[error("this is the current data folder")]
+    Current,
+    /// One of the two folders is inside the other.
+    #[error("one folder is inside the other")]
+    Nested,
+    /// It holds files that are not a library.
+    #[error("the folder is not empty")]
+    NotEmpty,
 }

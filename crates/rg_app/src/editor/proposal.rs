@@ -221,7 +221,7 @@ impl Editor {
         let review = match workspace.proposal_review(&self.id) {
             Ok(review) => review,
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 None
             }
         };
@@ -257,7 +257,7 @@ impl Editor {
         let page = match workspace.proposal_page(&self.id, &open, design) {
             Ok(page) => page,
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 None
             }
         };
@@ -325,7 +325,7 @@ impl Editor {
                 self.follow_review(focus, window, cx);
             }
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 self.read_proposal(focus, window, cx);
             }
         }

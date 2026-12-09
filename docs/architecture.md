@@ -218,8 +218,13 @@ a resume, whose headings, months and "Present" come from `rg_layout`.
 - Catalogs are JSON, one per language, in `crates/rg_i18n/catalogs/<tag>.json`, compiled in.
 - Texts are looked up when a view renders, so a change of language redraws the windows and the
   menu bar and needs no restart. A text the catalog lacks stays English.
-- Texts for agents (MCP tool descriptions, errors and answers) and error messages that only
-  describe a failure stay English.
+- Texts for agents (MCP tool descriptions, errors and answers) stay English, and so does the
+  `Display` of an error. A failure shown to the person is worded by `SessionError::message` in
+  the interface language, saying what they can do where they can do something; only failures a
+  defect causes keep their English description.
+- Texts that name a shortcut take its keys from the keymap in force and write them the way the
+  platform does ("⌘Z" on a Mac, "Ctrl+Z" elsewhere). A state kept by hand is stored with its
+  reason only; the history words it, with the keys in force, when it shows it.
 
 ## Distribution
 

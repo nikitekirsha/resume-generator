@@ -204,7 +204,10 @@ impl Session {
         ))?;
         let bytes = zip_files(pdfs)?;
         Ok(ExportedFile {
-            file_name: sanitize(&format!("{} - all versions.zip", self.resume.name)),
+            file_name: sanitize(&trf(
+                "{name} - all versions.zip",
+                &[("name", &self.resume.name)],
+            )),
             bytes,
         })
     }

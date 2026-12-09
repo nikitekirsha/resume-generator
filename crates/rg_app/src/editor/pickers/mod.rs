@@ -357,7 +357,7 @@ impl Editor {
         match found {
             Ok(Some(_)) => self.refresh(window, cx),
             Ok(None) => {}
-            Err(error) => crate::notices::show_failure(&error.to_string(), window, cx),
+            Err(error) => crate::notices::show_failure(&error.message(), window, cx),
         }
     }
 

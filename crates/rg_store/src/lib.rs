@@ -50,7 +50,7 @@ pub use app_folders::{
 };
 pub use backup::{EXPORTS_DIR, prune_backups};
 pub use clock::{Clock, SystemClock, TestClock};
-pub use error::{Result, StoreError};
+pub use error::{FolderProblem, Result, StoreError};
 pub use fsutil::write_atomic;
 pub use history::{SnapshotId, SnapshotInfo, SnapshotReason};
 pub use migrate::{MigrateError, migrate};

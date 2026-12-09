@@ -31,7 +31,7 @@ pub fn export_pdf(editor: &mut Editor, window: &mut Window, cx: &mut Context<Edi
             show_downloaded(path, window, cx);
         }
         Err(SessionError::NotReady(problems)) => editor.export_blocked = Some(problems),
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
     cx.notify();
 }
@@ -47,7 +47,7 @@ pub fn export_all_versions(editor: &mut Editor, window: &mut Window, cx: &mut Co
             show_downloaded(path, window, cx);
         }
         Err(SessionError::NotReady(problems)) => editor.export_blocked = Some(problems),
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
     cx.notify();
 }
@@ -153,7 +153,7 @@ pub fn duplicate_resume(editor: &mut Editor, window: &mut Window, cx: &mut Conte
     editor.save_before_closing();
     match cx.global::<AppData>().workspace().duplicate(&editor.id) {
         Ok(copy) => cx.emit(EditorEvent::Open(copy)),
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 
@@ -166,7 +166,7 @@ pub fn new_resume(editor: &mut Editor, window: &mut Window, cx: &mut Context<Edi
         .and_then(|language| data.workspace().create_blank("", &language));
     match created {
         Ok(id) => cx.emit(EditorEvent::Open(id)),
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 
@@ -185,7 +185,7 @@ pub fn trash_resume(editor: &mut Editor, window: &mut Window, cx: &mut Context<E
             editor.save_before_closing();
             match cx.global::<AppData>().workspace().move_to_trash(&editor.id) {
                 Ok(()) => cx.emit(EditorEvent::Back),
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         },
         window,
@@ -215,7 +215,7 @@ pub fn save_theme(editor: &mut Editor, window: &mut Window, cx: &mut Context<Edi
                             cx,
                         );
                     }
-                    Err(error) => show_failure(&error.to_string(), window, cx),
+                    Err(error) => show_failure(&error.message(), window, cx),
                 }
             })
             .ok();

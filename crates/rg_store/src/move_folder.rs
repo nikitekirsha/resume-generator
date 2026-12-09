@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Result, StoreError};
+use crate::error::{FolderProblem, Result, StoreError};
 use crate::index::INDEX_FILE;
 use crate::store::{ASSETS_DIR, HISTORY_DIR, IMPORTS_DIR, LIBRARY_STATE_FILE, Store, TRASH_DIR};
 use crate::{LibraryEntry, SystemClock};
@@ -44,22 +44,22 @@ pub fn move_data_folder(from: &Path, to: &Path) -> Result<MoveOutcome> {
     fs::create_dir_all(to).map_err(StoreError::io(to))?;
     let source = fs::canonicalize(from).map_err(StoreError::io(from))?;
     let target = fs::canonicalize(to).map_err(StoreError::io(to))?;
-    let refuse = |reason: &str| StoreError::UnusableFolder {
+    let refuse = |reason| StoreError::UnusableFolder {
         path: target.clone(),
-        reason: reason.to_owned(),
+        reason,
     };
     if source == target {
-        return Err(refuse("this is the current data folder"));
+        return Err(refuse(FolderProblem::Current));
     }
     if target.starts_with(&source) || source.starts_with(&target) {
-        return Err(refuse("one folder is inside the other"));
+        return Err(refuse(FolderProblem::Nested));
     }
     let resumes = count_resume_files(&target)?;
     if resumes > 0 {
         return Ok(MoveOutcome::TargetHoldsLibrary { resumes });
     }
     if has_files(&target)? {
-        return Err(refuse("the folder is not empty"));
+        return Err(refuse(FolderProblem::NotEmpty));
     }
 
     let files = store_files(&source)?;

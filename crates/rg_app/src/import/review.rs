@@ -91,7 +91,7 @@ pub fn open_review(
     let pending = match cx.global::<AppData>().workspace().pending_import(id) {
         Ok(pending) => pending,
         Err(error) => {
-            show_failure(&error.to_string(), window, cx);
+            show_failure(&error.message(), window, cx);
             return;
         }
     };
@@ -298,7 +298,7 @@ impl ImportReview {
                 self.problems.insert(id, problem.to_string());
                 cx.notify();
             }
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 
@@ -313,7 +313,7 @@ impl ImportReview {
         let workspace = cx.global::<AppData>().workspace().clone();
         match workspace.remove_proposed_group(&self.id, id, index) {
             Ok(pending) => self.show(pending, window, cx),
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 
@@ -332,7 +332,7 @@ impl ImportReview {
                     cx.emit(LibraryEvent::Open(resume));
                 });
             }
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 
@@ -344,7 +344,7 @@ impl ImportReview {
         self.fresh = false;
         let workspace = cx.global::<AppData>().workspace().clone();
         if let Err(error) = workspace.discard_import(&self.id) {
-            show_failure(&error.to_string(), window, cx);
+            show_failure(&error.message(), window, cx);
         }
         self.library.update(cx, Library::reload);
     }

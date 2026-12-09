@@ -272,7 +272,7 @@ impl Editor {
                 window,
                 cx,
             ),
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 }
@@ -307,7 +307,7 @@ fn ask_to_restore(
                         cx,
                     );
                 }
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         },
         window,

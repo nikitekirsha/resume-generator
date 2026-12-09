@@ -218,11 +218,11 @@ impl Workspace {
     pub fn create_blank(&self, name: &str, language: &LangTag) -> Result<NodeId> {
         let name = name.trim();
         let title = if name.is_empty() {
-            "Untitled resume"
+            rg_i18n::tr("Untitled resume").into_owned()
         } else {
-            name
+            name.to_owned()
         };
-        let mut resume = Resume::new(self.next_id(), title, language.clone(), self.clock.now());
+        let mut resume = Resume::new(self.next_id(), &title, language.clone(), self.clock.now());
         if !name.is_empty() {
             resume.header.name = Text::of(language, name);
         }
@@ -273,7 +273,7 @@ impl Workspace {
         let source = self.store.load(id)?.resume;
         let mut copy = source.clone();
         copy.id = self.next_id();
-        copy.name = format!("{} copy", source.name);
+        copy.name = rg_i18n::trf("{name} copy", &[("name", &source.name)]);
         copy.created = self.clock.now();
         copy.modified = copy.created;
         let files = copy

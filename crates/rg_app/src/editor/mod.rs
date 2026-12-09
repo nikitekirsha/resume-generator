@@ -349,7 +349,7 @@ impl Editor {
         let found = self.session().apply(intent);
         match found {
             Ok(_) => self.refresh(window, cx),
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 
@@ -428,7 +428,7 @@ impl Editor {
     ) {
         match done {
             Ok(_) => self.refresh(window, cx),
-            Err(error) => show_failure(&error.to_string(), window, cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         }
     }
 

@@ -173,7 +173,7 @@ impl Library {
             }
             Err(error) => {
                 self.items.clear();
-                self.problem = Some(error.to_string());
+                self.problem = Some(error.message());
             }
         }
         let keys: Vec<String> = self.items.iter().map(LibraryItem::key).collect();

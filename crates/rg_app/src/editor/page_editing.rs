@@ -285,7 +285,7 @@ impl Editor {
         };
         let found = self.session().apply(intent);
         if let Err(error) = found {
-            show_failure(&error.to_string(), window, cx);
+            show_failure(&error.message(), window, cx);
             self.follow_session(window, cx);
         }
         self.desk.pages_stale = true;
@@ -341,7 +341,7 @@ impl Editor {
                 }
             }
             Err(error) => {
-                show_failure(&error.to_string(), window, cx);
+                show_failure(&error.message(), window, cx);
                 self.refresh(window, cx);
             }
         }

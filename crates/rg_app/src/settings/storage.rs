@@ -249,7 +249,7 @@ fn back_up(settings: &mut SettingsWindow, window: &mut Window, cx: &mut Context<
             );
             settings.count(cx);
         }
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 
@@ -281,7 +281,7 @@ fn choose_backup(window: &mut Window, cx: &mut Context<SettingsWindow>) {
                     settings.count(cx);
                     MainWindow::with_shell(cx, Shell::reload);
                 }
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         });
     })
@@ -310,7 +310,7 @@ fn ask_to_clear_history(
                     toast(&Topic::Storage, Notification::success(text), None, window, cx);
                     settings.count(cx);
                 }
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         },
         window,
@@ -408,7 +408,7 @@ fn move_to(
                 cx,
             );
         }
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 

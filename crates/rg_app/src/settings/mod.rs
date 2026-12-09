@@ -241,7 +241,7 @@ fn report(result: Result<(), SessionError>, cx: &mut App) {
     };
     if let Some((handle, _)) = window(cx) {
         let _ = handle.update(cx, |_, window, cx| {
-            show_failure(&error.to_string(), window, cx);
+            show_failure(&error.message(), window, cx);
         });
     }
 }

@@ -69,7 +69,7 @@ pub fn run(
         CardAction::ShowFile => Ok(()),
     };
     if let Err(error) = done {
-        show_failure(&error.to_string(), window, cx);
+        show_failure(&error.message(), window, cx);
     }
 }
 
@@ -98,7 +98,7 @@ pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<L
             library.select(id.as_str(), cx);
             cx.emit(LibraryEvent::OpenBlank(id));
         }
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 
@@ -144,7 +144,7 @@ fn save_name(
 ) {
     match cx.global::<AppData>().workspace().rename(id, name) {
         Ok(()) => library.reload(cx),
-        Err(error) => show_failure(&error.to_string(), window, cx),
+        Err(error) => show_failure(&error.message(), window, cx),
     }
 }
 
@@ -169,7 +169,7 @@ fn discard(
                 .discard_import(&id)
             {
                 Ok(()) => library.reload(cx),
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         },
         window,
@@ -202,7 +202,7 @@ fn trash(
                 .move_to_trash(&id)
             {
                 Ok(()) => library.reload(cx),
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             }
         },
         window,
@@ -222,7 +222,7 @@ fn write_file(
         library
             .update_in(cx, |_, window, cx| match written {
                 Ok(file) => show_downloaded(file, window, cx),
-                Err(error) => show_failure(&error.to_string(), window, cx),
+                Err(error) => show_failure(&error.message(), window, cx),
             })
             .ok();
     })

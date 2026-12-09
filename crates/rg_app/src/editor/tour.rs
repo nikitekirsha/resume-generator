@@ -92,7 +92,7 @@ impl Editor {
             .global::<AppData>()
             .change_settings(|settings| settings.interface_tour_shown = true);
         if let Err(error) = kept {
-            crate::notices::show_failure(&error.to_string(), window, cx);
+            crate::notices::show_failure(&error.message(), window, cx);
         }
         self.focus.focus(window, cx);
         cx.notify();

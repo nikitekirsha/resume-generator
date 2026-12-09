@@ -33,7 +33,7 @@ pub fn back_up_if_due(cx: &mut App) {
     if let Err(error) = back_up_now(cx) {
         let message = trf(
             "The automatic backup failed. {message}",
-            &[("message", &error)],
+            &[("message", &error.message())],
         );
         MainWindow::with_shell(cx, move |_, window, cx| show_failure(&message, window, cx));
     }
