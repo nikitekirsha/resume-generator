@@ -80,7 +80,7 @@ impl SectionSettings {
         self.editor
             .update(cx, |editor, cx| {
                 let target = editor
-                    .session
+                    .session()
                     .editable_field(&field)
                     .map_or(TextTarget::Shared, |shown| shown.target());
                 editor.apply(

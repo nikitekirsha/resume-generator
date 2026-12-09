@@ -19,6 +19,7 @@ mod page_editing;
 mod palette;
 mod parser_view;
 mod pickers;
+mod proposal;
 mod status_bar;
 mod title_bar;
 mod untranslated_banner;
@@ -26,7 +27,7 @@ mod value_hints;
 mod versions;
 mod zoom;
 
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
@@ -44,8 +45,9 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::{FieldRef, LangTag, NodeId};
 use rg_scene::{Page, Rect};
-use rg_session::{Flush, Intent, Outline, SaveStatus, Session, StatusBar};
+use rg_session::{Flush, Intent, Outline, SaveStatus, Session, SharedSession, StatusBar};
 
+use crate::agents::{AgentNews, Agents};
 use crate::commands::{self, CONTEXT};
 use crate::notices::show_failure;
 use desk::Desk;
@@ -56,9 +58,11 @@ use pickers::OpenPicker;
 use page_editing::CaretState;
 
 pub use history::HistoryBrowser;
-pub use inspector::InspectorTab;
+pub use inspector::{Choice, InspectorTab};
+pub use outline::{section_icon, section_kind_name};
 pub use page_editing::Editing;
 pub use pickers::PickerKind;
+pub use proposal::{ProposalView, Verdict};
 pub use zoom::Zoom;
 
 /// How often the autosave looks whether a save is due.
@@ -87,7 +91,8 @@ pub enum EditorEvent {
 /// An open resume.
 pub struct Editor {
     id: NodeId,
-    session: Session,
+    /// The open resume, which the agent server reaches too.
+    session: SharedSession,
     focus: FocusHandle,
     /// The focus while a field of the page is edited; text input goes there.
     text_focus: FocusHandle,
@@ -116,6 +121,8 @@ pub struct Editor {
     picker: Option<OpenPicker>,
     /// Counts the pickers opened, to tell one from the next.
     picker_serial: usize,
+    /// An agent's proposal for the resume, while it waits for review.
+    proposal: Option<ProposalView>,
     /// What the banner says about the texts the open language lacks.
     untranslated: Option<String>,
     /// The language whose banner of untranslated texts was closed.
@@ -135,15 +142,16 @@ impl Focusable for Editor {
 }
 
 impl Editor {
-    /// The editor of the resume `id` open in `session`, saving on its own while it is open and
+    /// The editor of the resume `id` open in `shared`, saving on its own while it is open and
     /// when the application quits.
     pub fn new(
         id: NodeId,
-        mut session: Session,
+        shared: &SharedSession,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let panels = cx.new(|_| ResizableState::default());
+        let mut session = shared.lock().unwrap_or_else(PoisonError::into_inner);
         let (controls, mut subscriptions) = DesignControls::new(&session, window, cx);
         let (content, job_post) = ContentControls::new(&session, window, cx);
         subscriptions.push(job_post);
@@ -153,6 +161,14 @@ impl Editor {
                 editor.snap_outline(window, cx);
             }),
         );
+        subscriptions.push(cx.subscribe_in(
+            &Agents::of(cx),
+            window,
+            |editor, _, news, window, cx| editor.hear(news, window, cx),
+        ));
+        cx.defer_in(window, |editor, window, cx| {
+            editor.read_proposal(None, window, cx);
+        });
         subscriptions.push(cx.on_app_quit(|editor, _| {
             editor.save_now();
             async {}
@@ -181,13 +197,14 @@ impl Editor {
             picker_serial: 0,
             untranslated: session.untranslated_message(),
             untranslated_closed: None,
+            proposal: None,
             editing: None,
             caret: CaretState::default(),
             text_focus,
             status: session.status_bar(now),
             save_status: session.save_status(now),
             export_blocked: None,
-            session,
+            session: Arc::clone(shared),
             focus,
             zoom: Zoom::FitWidth,
             desk: Desk::default(),
@@ -205,8 +222,14 @@ impl Editor {
             views_later: Task::ready(()),
             _subscriptions: subscriptions,
         };
-        editor.controls.sync(&editor.session, window, cx);
+        editor.controls.sync(&session, window, cx);
+        drop(session);
         editor
+    }
+
+    /// The resume open in the editor.
+    pub fn id(&self) -> &NodeId {
+        &self.id
     }
 
     /// The resume's name and the open version's, as the breadcrumb shows them.
@@ -220,9 +243,10 @@ impl Editor {
         (&self.outline.resume_name, version)
     }
 
-    /// The open resume.
-    pub fn session(&self) -> &Session {
-        &self.session
+    /// The open resume, locked until the guard goes: the agent server may change it between
+    /// two calls.
+    pub fn session(&self) -> MutexGuard<'_, Session> {
+        lock(&self.session)
     }
 
     /// The outline as it shows.
@@ -267,14 +291,16 @@ impl Editor {
 
     /// Saves now whatever the timing says, as when the editor closes.
     pub fn save_now(&mut self) {
-        let now = self.session.now();
-        self.session.save_now(now);
-        self.save_status = self.session.save_status(now);
+        let now = self.session().now();
+        self.session().save_now(now);
+        let read = self.session().save_status(now);
+        self.save_status = read;
     }
 
     /// Sends `intent` to the session and shows what it changed, or why it could not.
     fn apply(&mut self, intent: Intent, window: &mut Window, cx: &mut Context<Self>) {
-        match self.session.apply(intent) {
+        let found = self.session().apply(intent);
+        match found {
             Ok(_) => self.refresh(window, cx),
             Err(error) => show_failure(&error.to_string(), window, cx),
         }
@@ -284,7 +310,7 @@ impl Editor {
     /// takes the session's text for the field being edited.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.follow_session(window, cx);
-        self.pages = pages_of(&mut self.session);
+        self.pages = pages_of(&mut lock(&self.session));
         self.read_blocks();
         self.desk.pages_stale = false;
         self.refresh_views(window, cx);
@@ -292,20 +318,22 @@ impl Editor {
 
     /// Reads the outline, the status bar and the inspector back from the session.
     fn refresh_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.outline = self.session.outline();
-        self.untranslated = self.session.untranslated_message();
-        let now = self.session.now();
-        self.status = self.session.status_bar(now);
-        self.save_status = self.session.save_status(now);
-        self.controls.sync(&self.session, window, cx);
-        self.content.sync(&self.session, window, cx);
+        let mut session = lock(&self.session);
+        self.outline = session.outline();
+        self.untranslated = session.untranslated_message();
+        let now = session.now();
+        self.status = session.status_bar(now);
+        self.save_status = session.save_status(now);
+        self.controls.sync(&session, window, cx);
+        self.content.sync(&session, window, cx);
+        drop(session);
         cx.notify();
     }
 
     /// Lays the pages out again when something asked for it since the last frame.
     fn lay_out(&mut self) {
         if self.desk.pages_stale {
-            self.pages = pages_of(&mut self.session);
+            self.pages = pages_of(&mut lock(&self.session));
             self.read_blocks();
             self.desk.pages_stale = false;
         }
@@ -313,9 +341,9 @@ impl Editor {
 
     /// Saves when a save is due and shows the new status.
     fn autosave(&mut self, cx: &mut Context<Self>) {
-        let now = self.session.now();
-        let flushed = self.session.flush_if_due(now);
-        let status = self.session.save_status(now);
+        let now = self.session().now();
+        let flushed = self.session().flush_if_due(now);
+        let status = self.session().save_status(now);
         if flushed != Flush::NotDue || status != self.save_status {
             self.save_status = status;
             cx.notify();
@@ -323,15 +351,15 @@ impl Editor {
     }
 
     fn undo(&mut self, _: &commands::Undo, window: &mut Window, cx: &mut Context<Self>) {
-        if self.session.can_undo() {
-            let undone = self.session.undo();
+        if self.session().can_undo() {
+            let undone = self.session().undo();
             self.after(undone, window, cx);
         }
     }
 
     fn redo(&mut self, _: &commands::Redo, window: &mut Window, cx: &mut Context<Self>) {
-        if self.session.can_redo() {
-            let redone = self.session.redo();
+        if self.session().can_redo() {
+            let redone = self.session().redo();
             self.after(redone, window, cx);
         }
     }
@@ -351,14 +379,14 @@ impl Editor {
 
     /// Opens the version `id`.
     fn open_version(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        let opened = self.session.select_version(id);
+        let opened = self.session().select_version(id);
         self.after(opened, window, cx);
     }
 
     /// Switches to the language `lang`.
     fn open_language(&mut self, lang: &LangTag, window: &mut Window, cx: &mut Context<Self>) {
         self.reviewed = None;
-        let opened = self.session.select_language(lang);
+        let opened = self.session().select_language(lang);
         self.after(opened, window, cx);
     }
 
@@ -368,7 +396,8 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(id) = self.session.neighbour_version(-1) {
+        let found = self.session().neighbour_version(-1);
+        if let Some(id) = found {
             self.open_version(&id, window, cx);
         }
     }
@@ -379,7 +408,8 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(id) = self.session.neighbour_version(1) {
+        let found = self.session().neighbour_version(1);
+        if let Some(id) = found {
             self.open_version(&id, window, cx);
         }
     }
@@ -390,8 +420,35 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(lang) = self.session.neighbour_language(1) {
+        let found = self.session().neighbour_language(1);
+        if let Some(lang) = found {
             self.open_language(&lang, window, cx);
+        }
+    }
+
+    fn fill_form(&mut self, _: &commands::FillForm, window: &mut Window, cx: &mut Context<Self>) {
+        self.fill_form_now(window, cx);
+    }
+
+    /// Opens the Fill a form window on the open version and language.
+    pub(super) fn fill_form_now(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        let (version, language) = {
+            let session = self.session();
+            (session.version().clone(), session.language().clone())
+        };
+        crate::fill_form::open(&self.id, Some(version), Some(language), cx);
+    }
+
+    /// Follows what agents did: their changes to this resume and its proposal.
+    fn hear(&mut self, news: &AgentNews, window: &mut Window, cx: &mut Context<Self>) {
+        match news {
+            AgentNews::ResumeChanged { resume } if *resume == self.id => {
+                self.refresh(window, cx);
+            }
+            AgentNews::ProposalChanged { resume } if *resume == self.id => {
+                self.read_proposal(None, window, cx);
+            }
+            _ => {}
         }
     }
 
@@ -429,19 +486,23 @@ impl Editor {
     fn preview(&mut self, _: &commands::Preview, window: &mut Window, cx: &mut Context<Self>) {
         self.stop_editing(window, cx);
         self.previewing = true;
-        self.session.set_placeholders(false);
+        self.session().set_placeholders(false);
         self.desk.pages_stale = true;
         cx.notify();
     }
 
+    /// Esc in the editor: closes the popover of a proposed change, else ends the preview.
     fn close_preview(
         &mut self,
         _: &commands::ClosePreview,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.close_change_popover(cx) || !self.previewing {
+            return;
+        }
         self.previewing = false;
-        self.session.set_placeholders(true);
+        self.session().set_placeholders(true);
         self.desk.pages_stale = true;
         cx.notify();
     }
@@ -505,6 +566,11 @@ fn export_banner(problems: &[String], cx: &mut Context<Editor>) -> impl IntoElem
         )
 }
 
+/// Locks the open resume. Only one guard at a time: the lock does not nest.
+pub(super) fn lock(session: &SharedSession) -> MutexGuard<'_, Session> {
+    session.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /// Every page of the open version.
 fn pages_of(session: &mut Session) -> Vec<Arc<Page>> {
     session
@@ -551,6 +617,8 @@ impl Render for Editor {
             .on_action(cx.listener(Self::open_design_tab))
             .on_action(cx.listener(Self::open_content_tab))
             .on_action(cx.listener(Self::open_check_tab))
+            .on_action(cx.listener(Self::open_agent_tab))
+            .on_action(cx.listener(Self::fill_form))
             .on_action(cx.listener(Self::match_keywords))
             .on_action(cx.listener(Self::fit_to_job))
             .on_action(cx.listener(Self::view_as_parser))
@@ -594,6 +662,7 @@ impl Render for Editor {
                         .as_ref()
                         .map(|problems| export_banner(problems, cx)),
                 )
+                .children(self.proposal_strip(cx))
                 .children(self.untranslated_banner(cx))
                 .child(div().flex_1().min_h_0().child(panels))
                 .child(status_bar::render(self, cx)),

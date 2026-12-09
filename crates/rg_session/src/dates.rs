@@ -2,7 +2,7 @@
 //! and why a text is not stored.
 
 use rg_i18n::tr;
-use rg_model::{DateInput, ParseError, PartialDate, parse_date};
+use rg_model::{DateEnd, DateError, DateInput, DateRange, ParseError, PartialDate, parse_date};
 
 use crate::intent::DateField;
 
@@ -43,6 +43,41 @@ pub fn read_date(
         }
         Err(_) => Err(DateProblem::NotADate),
     }
+}
+
+/// Reads a start and an end typed side by side into the dates of an entry, as [`read_date`]
+/// reads each: an empty text leaves that date out, "now" only ends a range, and the end cannot
+/// come before the start.
+pub fn read_dates(start: &str, end: &str, today: PartialDate) -> Result<DateRange, DateProblem> {
+    let start = match read_date(DateField::Start, start, today)? {
+        Some(DateInput::Date(date)) => Some(date),
+        Some(DateInput::Present) => return Err(DateProblem::StartsNow),
+        None => None,
+    };
+    let end = match read_date(DateField::End, end, today)? {
+        Some(DateInput::Date(date)) => DateEnd::Date(date),
+        Some(DateInput::Present) => DateEnd::Present,
+        None => DateEnd::None,
+    };
+    let range = DateRange { start, end };
+    range.validate().map_err(|error| match error {
+        DateError::EndBeforeStart => DateProblem::EndBeforeStart,
+        DateError::InvalidMonth => DateProblem::NotADate,
+    })?;
+    Ok(range)
+}
+
+/// The texts that [`read_dates`] reads back into `dates`: "3/2021" or "2021" for a date, "now"
+/// for an end that has not come.
+pub fn dates_text(dates: &DateRange) -> (String, String) {
+    let text = |date: &PartialDate| date_text(date.month, &date.year.to_string());
+    let start = dates.start.as_ref().map_or_else(String::new, text);
+    let end = match &dates.end {
+        DateEnd::None => String::new(),
+        DateEnd::Date(date) => text(date),
+        DateEnd::Present => "now".to_owned(),
+    };
+    (start, end)
 }
 
 /// The text a month picked from a list and the year field make together: a four-digit year
@@ -145,6 +180,34 @@ mod tests {
             read_date(DateField::Start, "soon", TODAY),
             Err(DateProblem::NotADate)
         );
+    }
+
+    #[test]
+    fn a_start_and_an_end_are_read_together_and_kept_in_order() {
+        let range = read_dates("mar 2021", "now", TODAY).unwrap();
+        assert_eq!(
+            range.start,
+            Some(PartialDate {
+                year: 2021,
+                month: Some(3)
+            })
+        );
+        assert_eq!(range.end, DateEnd::Present);
+        assert_eq!(read_dates("now", "", TODAY), Err(DateProblem::StartsNow));
+        assert_eq!(
+            read_dates("2021", "2019", TODAY),
+            Err(DateProblem::EndBeforeStart)
+        );
+        assert_eq!(read_dates("2021", "98", TODAY), Err(DateProblem::Year));
+        assert_eq!(read_dates("", "", TODAY).unwrap(), DateRange::default());
+    }
+
+    #[test]
+    fn dates_read_back_from_their_text() {
+        let range = read_dates("3/2021", "now", TODAY).unwrap();
+        let (start, end) = dates_text(&range);
+        assert_eq!((start.as_str(), end.as_str()), ("3/2021", "now"));
+        assert_eq!(read_dates(&start, &end, TODAY), Ok(range));
     }
 
     #[test]

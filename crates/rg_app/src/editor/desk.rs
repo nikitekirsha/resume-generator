@@ -122,7 +122,7 @@ impl Editor {
     pub(super) fn go_to(&mut self, node: Option<&NodeId>, cx: &mut Context<Self>) {
         let (page, y) = node
             .and_then(|node| {
-                let blocks = self.session.page_blocks().blocks;
+                let blocks = self.session().page_blocks().blocks;
                 blocks
                     .into_iter()
                     .find(|block| &block.node == node)
@@ -269,10 +269,14 @@ impl Editor {
             window.request_animation_frame();
         }
         self.page_controls.surfaces.borrow_mut().clear();
-        let marks = if previewing { None } else { self.text_marks() };
+        let quiet = previewing || self.proposal.is_some();
+        let marks = if quiet { None } else { self.text_marks() };
         self.reveal_caret(marks.as_ref());
-        self.desk.pages.borrow_mut().truncate(self.pages.len());
-        let pages = self.render_pages(previewing, marks.as_ref(), cx);
+        self.desk
+            .pages
+            .borrow_mut()
+            .truncate(self.shown_pages().len());
+        let pages = self.render_pages(quiet, marks.as_ref(), cx);
         let panning = self.desk.space_held || self.desk.pan_from.is_some();
         let desk = div()
             .id("desk")
@@ -304,6 +308,9 @@ impl Editor {
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::end_pan))
             .child(pages)
             .test_support();
+        if self.proposal.is_some() && !previewing {
+            return div().size_full().relative().child(desk).into_any_element();
+        }
         if !previewing {
             return div()
                 .size_full()
@@ -332,22 +339,23 @@ impl Editor {
 
 impl Editor {
     /// The pages one under the other, each with the marks and the hints of the field being
-    /// edited.
+    /// edited, or with the marks of the proposal under review. `quiet` pages take no editing.
     fn render_pages(
         &self,
-        previewing: bool,
+        quiet: bool,
         marks: Option<&TextMarks>,
         cx: &Context<Self>,
     ) -> AnyElement {
+        let previewing = quiet;
         let pixels = self.scale() * PIXELS_PER_POINT;
         let widest = self
-            .pages
+            .shown_pages()
             .iter()
             .map(|page| page.size.width * pixels)
             .fold(0., f32::max);
         let pages = self
-            .pages
-            .clone()
+            .shown_pages()
+            .to_vec()
             .into_iter()
             .enumerate()
             .map(|(index, page)| {
@@ -374,6 +382,7 @@ impl Editor {
                             .children(self.block_controls_on(index, pixels, cx))
                             .children(self.picker_on(index, pixels, cx))
                     })
+                    .children(self.proposal_marks_on(index, pixels, width.as_f32(), cx))
                     .test_support()
             });
         v_flex()

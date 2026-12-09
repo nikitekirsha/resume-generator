@@ -187,7 +187,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.session.version() != id {
+        if self.session().version() != id {
             self.open_version(id, window, cx);
         }
         self.match_keywords_now(window, cx);

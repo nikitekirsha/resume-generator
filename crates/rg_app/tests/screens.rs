@@ -2,6 +2,8 @@
 //! PNG files of the onboarding, the library, a card's menu, the dialogs, the editor, the controls
 //! and pickers of the page, its palette, menus and Customize panel to `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
 
+mod agent;
+
 fn main() {
     let wanted = std::env::args().any(|arg| arg == "--ignored" || arg == "--include-ignored");
     if !wanted {
@@ -251,7 +253,175 @@ mod screens {
         editor_screens(&mut pictures);
         inspector_screens(&mut pictures);
         version_screens(&mut pictures);
+        agent_screens(&mut pictures);
+        fill_form_screen(&mut pictures);
+        import_screens(&mut pictures);
     }
+
+    /// The Agent tab with the server off, with an agent connected and with its proposal, which
+    /// the page shows too.
+    fn agent_screens(pictures: &mut Pictures) {
+        pictures.run("Open the Agent tab");
+        pictures.take("editor-agent-off");
+        pictures.click("agent-server-switch");
+        pictures.settle();
+        let home = pictures
+            .cx
+            .update(|cx| cx.global::<AppData>().home().to_path_buf());
+        let mut agent = super::agent::Agent::connect(&home, "Claude Code");
+        agent.call("list_resumes", &serde_json::json!({}));
+        pictures.take("editor-agent-connected");
+        let editor = editor(pictures);
+        let (resume, bullets) = pictures.cx.update(|cx| {
+            let editor = editor.read(cx);
+            let session = editor.session();
+            let lang = session.language().clone();
+            let bullets: Vec<(String, String)> = session
+                .resume()
+                .sections
+                .iter()
+                .filter_map(|section| match &section.body {
+                    SectionBody::Entries(entries) => entries.first(),
+                    _ => None,
+                })
+                .flat_map(|entry| entry.bullets.iter().take(2))
+                .map(|bullet| {
+                    (
+                        bullet.id.as_str().to_owned(),
+                        bullet.text.get(&lang).unwrap_or_default().to_owned(),
+                    )
+                })
+                .collect();
+            (editor.id().as_str().to_owned(), bullets)
+        });
+        agent.propose_bullets(
+            &resume,
+            &[
+                (
+                    bullets[0].0.as_str(),
+                    "Cut onboarding time by 30% with a guided setup.",
+                ),
+                (
+                    bullets[1].0.as_str(),
+                    "Led the redesign of the billing flow across web and mobile.",
+                ),
+            ],
+        );
+        pictures.take("editor-agent-proposal");
+        pictures.click("toggle-inspector");
+        pictures.take("editor-proposal-page");
+        pictures.click("toggle-inspector");
+        pictures.click("proposal-reject-all");
+        pictures.settle();
+    }
+
+    /// The Fill a form window of the open resume.
+    fn fill_form_screen(pictures: &mut Pictures) {
+        pictures.run("Fill a form");
+        pictures.settle();
+        let (window, _) = pictures
+            .cx
+            .update(rg_app::fill_form::open_windows)
+            .into_iter()
+            .next()
+            .expect("the Fill a form window opens");
+        pictures.settle();
+        let image = pictures
+            .cx
+            .capture_screenshot(window)
+            .expect("offscreen rendering is available");
+        let path = pictures.folder.join("fill-form.png");
+        image.save(&path).unwrap();
+        println!("{}", path.display());
+    }
+
+    /// The import dialog's tabs, a file it cannot read, and the review with a date to fix.
+    fn import_screens(pictures: &mut Pictures) {
+        pictures.press(&format!("{}-shift-l", modifier()));
+        pictures.settle();
+        let library = pictures
+            .cx
+            .update(|cx| pictures.shell.read(cx).library().clone());
+        let import = |pictures: &mut Pictures, tab: rg_app::import::ImportTab| {
+            let library = library.clone();
+            pictures
+                .cx
+                .update_window(pictures.window, |_, window, cx| {
+                    rg_app::import::open(library, tab, window, cx);
+                })
+                .unwrap();
+        };
+        import(pictures, rg_app::import::ImportTab::File);
+        pictures.take("import-file");
+        pictures.press("escape");
+        import(pictures, rg_app::import::ImportTab::Paste);
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.input(RESUME_TEXT, cx);
+            })
+            .unwrap();
+        pictures.take("import-paste");
+        pictures.press("escape");
+
+        let folder = tempfile::tempdir().unwrap();
+        let empty = folder.path().join("scan-2019.txt");
+        std::fs::write(&empty, "  ").unwrap();
+        let file = folder.path().join("Alex Morgan.txt");
+        std::fs::write(&file, RESUME_TEXT).unwrap();
+        let drop = |pictures: &mut Pictures, path: &Path| {
+            let (library, paths) = (library.clone(), vec![path.to_path_buf()]);
+            pictures
+                .cx
+                .update_window(pictures.window, |_, window, cx| {
+                    rg_app::import::read_dropped(library, &paths, window, cx);
+                })
+                .unwrap();
+        };
+        drop(pictures, &empty);
+        pictures.take("import-failed");
+        pictures.press("escape");
+        drop(pictures, &file);
+        pictures.settle();
+        let end = (0..20)
+            .map(|n| format!("doubt-end-{n}"))
+            .find(|id| pictures.shows(id))
+            .expect("the review asks about a date");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(end.clone(), cx);
+                window.press(&format!("{}-a", modifier()), cx);
+                window.input("soon", cx);
+            })
+            .unwrap();
+        pictures.take("import-review");
+        pictures.press("escape");
+    }
+
+    fn modifier() -> &'static str {
+        if cfg!(target_os = "macos") {
+            "cmd"
+        } else {
+            "ctrl"
+        }
+    }
+
+    /// A resume as a text file might hold it, with an end date that reads two ways.
+    const RESUME_TEXT: &str = "Alex Morgan
+Senior Data Engineer
+alex.morgan@example.com
+
+EXPERIENCE
+Senior Data Engineer, Northwind Logistics    Mar 2021 \u{2013} Present
+- Designed the shipment-tracking warehouse
+
+Data Engineer, Clinic Labs    Jun 2018 \u{2013} 02/21
+- Built a streaming ingest
+
+EDUCATION
+BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
 
     /// The open editor's editor.
     fn editor(pictures: &mut Pictures) -> Entity<Editor> {
@@ -318,7 +488,8 @@ mod screens {
     fn page_control_screens(pictures: &mut Pictures) {
         let editor = editor(pictures);
         let (entry, bullet, skill, phone, sections) = pictures.cx.update(|cx| {
-            let resume = editor.read(cx).session().resume();
+            let session = editor.read(cx).session();
+            let resume = session.resume();
             let entry = resume
                 .sections
                 .iter()
@@ -378,7 +549,8 @@ mod screens {
 
         let skills = pictures.cx.update(|cx| {
             let outline = editor.read(cx).outline();
-            let resume = editor.read(cx).session().resume();
+            let session = editor.read(cx).session();
+            let resume = session.resume();
             let id = resume
                 .sections
                 .iter()

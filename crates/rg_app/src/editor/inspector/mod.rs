@@ -1,5 +1,6 @@
 //! The inspector: tabs for the open version's design, its content and its screening check.
 
+mod agent;
 mod check;
 mod content;
 mod design;
@@ -27,11 +28,13 @@ pub enum InspectorTab {
     Content,
     /// The screening check of the open version.
     Check,
+    /// The agent server, the agents and the proposal waiting for review.
+    Agent,
 }
 
 impl InspectorTab {
     /// The tabs in the order the bar shows them.
-    const ALL: [Self; 3] = [Self::Design, Self::Content, Self::Check];
+    const ALL: [Self; 4] = [Self::Design, Self::Content, Self::Check, Self::Agent];
 
     /// The tab's name on the bar.
     fn label(self) -> String {
@@ -39,6 +42,7 @@ impl InspectorTab {
             Self::Design => tr("Design"),
             Self::Content => tr("Content"),
             Self::Check => tr("Check"),
+            Self::Agent => tr("Agent"),
         }
         .into_owned()
     }
@@ -75,6 +79,15 @@ impl Editor {
         self.show_tab(InspectorTab::Content, cx);
     }
 
+    pub(super) fn open_agent_tab(
+        &mut self,
+        _: &commands::OpenAgentTab,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_tab(InspectorTab::Agent, cx);
+    }
+
     pub(super) fn open_check_tab(
         &mut self,
         _: &commands::OpenCheckTab,
@@ -99,6 +112,7 @@ pub(super) fn render(
         InspectorTab::Design => design::render(editor, cx).into_any_element(),
         InspectorTab::Content => content::render(editor, window, cx).into_any_element(),
         InspectorTab::Check => check::render(editor, cx).into_any_element(),
+        InspectorTab::Agent => agent::render(editor, cx).into_any_element(),
     };
     v_flex()
         .size_full()

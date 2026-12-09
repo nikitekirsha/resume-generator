@@ -25,7 +25,8 @@ const ONLY_VERSION_WIDTH: f32 = 440.;
 /// block the PDF stay on screen until the next export.
 pub fn export_pdf(editor: &mut Editor, window: &mut Window, cx: &mut Context<Editor>) {
     let workspace = cx.global::<AppData>().workspace().clone();
-    match workspace.export_open_pdf(&mut editor.session) {
+    let exported = workspace.export_open_pdf(&mut editor.session());
+    match exported {
         Ok(path) => {
             editor.export_blocked = None;
             show_downloaded(path, window, cx);
@@ -171,7 +172,7 @@ pub fn trash_resume(editor: &mut Editor, window: &mut Window, cx: &mut Context<E
 /// Asks where to save the open version's theme and writes it there, named after the file.
 pub fn save_theme(editor: &mut Editor, window: &mut Window, cx: &mut Context<Editor>) {
     let folder = cx.global::<AppData>().workspace().exports_folder();
-    let suggested = format!("{}.json", editor.session.theme_name());
+    let suggested = format!("{}.json", editor.session().theme_name());
     let chosen = cx.prompt_for_new_path(&folder, Some(&suggested));
     cx.spawn_in(window, async move |editor, cx| {
         let Ok(Ok(Some(path))) = chosen.await else {
@@ -180,7 +181,7 @@ pub fn save_theme(editor: &mut Editor, window: &mut Window, cx: &mut Context<Edi
         editor
             .update_in(cx, |editor, window, cx| {
                 let name = theme_name_of(&path);
-                match editor.session.save_theme_file(&path, &name) {
+                match editor.session().save_theme_file(&path, &name) {
                     Ok(()) => {
                         window.push_notification(Notification::success(tr("Theme saved")), cx);
                     }
@@ -209,7 +210,7 @@ pub fn import_theme(_: &mut Editor, window: &mut Window, cx: &mut Context<Editor
         };
         editor
             .update_in(cx, |editor, window, cx| {
-                let imported = editor.session.import_theme_file(&path);
+                let imported = editor.session().import_theme_file(&path);
                 editor.after(imported, window, cx);
             })
             .ok();

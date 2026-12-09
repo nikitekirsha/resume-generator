@@ -140,6 +140,11 @@ impl Workspace {
         self
     }
 
+    /// The time on the workspace's clock, which tests move by hand.
+    pub fn now(&self) -> Timestamp {
+        self.clock.now()
+    }
+
     /// The data folder.
     pub fn root(&self) -> &Path {
         self.store.root()

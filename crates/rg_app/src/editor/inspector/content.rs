@@ -58,7 +58,7 @@ impl ContentControls {
                     return;
                 }
                 let text = field.read(cx).value().to_string();
-                if text == editor.session.job_text() {
+                if text == editor.session().job_text() {
                     return;
                 }
                 editor.content.job_sent.clone_from(&text);
@@ -119,7 +119,7 @@ pub(super) fn render(
             ),
         )
         .when(shown, |job| {
-            let found = editor.session.keyword_match().cloned();
+            let found = editor.session().keyword_match().cloned();
             job.child(match found {
                 Some(found) => keyword_match(&found, matches_open, cx).into_any_element(),
                 None => rg_ui::caption(tr("Paste a job post to see its keywords."), cx)
@@ -311,7 +311,7 @@ fn matched_keywords(
 /// "Included in": every section, entry, bullet and skill group with its box for the open
 /// version, and how many show.
 fn included(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let tree = editor.session.included_tree();
+    let tree = editor.session().included_tree();
     let mut rows = Vec::new();
     for node in &tree.sections {
         flatten(node, 0, &mut rows);

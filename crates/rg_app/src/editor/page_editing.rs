@@ -19,8 +19,8 @@ use rg_scene::SourceTarget;
 use rg_scene::hit::{TextPosition, hit_test_on_line};
 use rg_session::{BulletEnd, EditableField, Intent, TextTarget, pastes_as_bullets};
 
-use super::Editor;
 use super::zoom::PIXELS_PER_POINT;
+use super::{Editor, lock};
 use crate::commands::{
     LineBreak, MoveBlockDown, MoveBlockUp, NextField, PreviousField, Return, StopEditing,
     ToggleOwnText,
@@ -128,7 +128,8 @@ impl Editor {
             field: field.clone(),
         };
         let pixels = self.scale() * PIXELS_PER_POINT;
-        let document = &self.session.page().document;
+        let mut session = lock(&self.session);
+        let document = &session.page().document;
         let (page, rect) = FieldOnPage {
             document,
             target: &target,
@@ -150,7 +151,7 @@ impl Editor {
             value,
         };
         let pixels = self.scale() * PIXELS_PER_POINT;
-        let (page, rect) = rg_scene::hit::lines(&self.session.page().document, &target)
+        let (page, rect) = rg_scene::hit::lines(&lock(&self.session).page().document, &target)
             .into_iter()
             .next()?;
         let middle = point(
@@ -165,7 +166,8 @@ impl Editor {
         let editing = self.editing.as_ref()?;
         let target = editing.target();
         let wide = editing.is_bullet() || editing.field.multiline;
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let field = FieldOnPage {
             document: &layout.document,
             target: &target,
@@ -196,7 +198,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(shown) = self.session.editable_field(field) else {
+        let Some(shown) = self.session().editable_field(field) else {
             return;
         };
         let length = shown.text.len();
@@ -209,7 +211,7 @@ impl Editor {
                 at..at
             }
         };
-        self.session.set_editing(Some(field.clone()));
+        self.session().set_editing(Some(field.clone()));
         self.editing = Some(Editing {
             text: FieldText::new(shown.text.clone(), selection),
             field: shown,
@@ -225,7 +227,7 @@ impl Editor {
         if self.editing.take().is_none() {
             return;
         }
-        self.session.set_editing(None);
+        self.session().set_editing(None);
         self.desk.pages_stale = true;
         self.caret.blink = Task::ready(());
         if self.text_focus.is_focused(window) {
@@ -243,7 +245,8 @@ impl Editor {
         };
         let field = editing.field.field.clone();
         let previous = editing.field.previous_bullet.clone();
-        match self.session.editable_field(&field) {
+        let found = self.session().editable_field(&field);
+        match found {
             Some(shown) => {
                 let Some(editing) = &mut self.editing else {
                     return;
@@ -273,7 +276,8 @@ impl Editor {
             value: editing.text.text().to_owned(),
             target: editing.field.target(),
         };
-        if let Err(error) = self.session.apply(intent) {
+        let found = self.session().apply(intent);
+        if let Err(error) = found {
             show_failure(&error.to_string(), window, cx);
             self.follow_session(window, cx);
         }
@@ -351,7 +355,7 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.close_picker(window, cx);
-        let hit = hit_test_on_line(&self.session.page().document, page, at);
+        let hit = hit_test_on_line(&self.session().page().document, page, at);
         let (field, offset) = match hit {
             Some(TextPosition {
                 target: SourceTarget::Field { field },
@@ -387,7 +391,8 @@ impl Editor {
             }
             _ => {
                 let mut text = FieldText::default();
-                if let Some(shown) = self.session.editable_field(&field) {
+                let found = self.session().editable_field(&field);
+                if let Some(shown) = found {
                     text = FieldText::new(shown.text, 0..0);
                     text.click(offset, clicks);
                 }
@@ -414,7 +419,7 @@ impl Editor {
             .as_ref()
             .is_some_and(|editing| editing.dragging);
         if !dragging {
-            let hit = hit_test_on_line(&self.session.page().document, page, at);
+            let hit = hit_test_on_line(&self.session().page().document, page, at);
             let over = matches!(
                 hit,
                 Some(TextPosition {
@@ -432,7 +437,8 @@ impl Editor {
             return;
         };
         let target = editing.target();
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let near = FieldOnPage {
             document: &layout.document,
             target: &target,
@@ -480,7 +486,8 @@ impl Editor {
             return;
         };
         let target = editing.target();
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let field = FieldOnPage {
             document: &layout.document,
             target: &target,
@@ -490,6 +497,7 @@ impl Editor {
                 .text
                 .move_caret(action.to, action.select, Some(field));
         }
+        drop(session);
         window.invalidate_character_coordinates();
         self.caret_moved(window, cx);
     }
@@ -503,7 +511,7 @@ impl Editor {
         if action.0 == Deletion::Backward && at_start {
             if let Some(bullet) = editing.field.bullet().filter(|_| text.text().is_empty()) {
                 let bullet = bullet.clone();
-                let done = self.session.remove_empty_bullet(&bullet).map(|next| {
+                let done = self.session().remove_empty_bullet(&bullet).map(|next| {
                     next.map(|(bullet, end)| {
                         let caret = match end {
                             BulletEnd::Start => Caret::Start,
@@ -517,7 +525,8 @@ impl Editor {
             return;
         }
         let target = editing.target();
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let field = FieldOnPage {
             document: &layout.document,
             target: &target,
@@ -526,6 +535,7 @@ impl Editor {
             .editing
             .as_mut()
             .is_some_and(|editing| editing.text.delete(action.0, Some(field)));
+        drop(session);
         if changed {
             self.text_changed(window, cx);
         }
@@ -595,7 +605,7 @@ impl Editor {
                 target: editing.field.target(),
             };
             let bullet = bullet.clone();
-            let done = self.session.apply(intent).map(|change| {
+            let done = self.session().apply(intent).map(|change| {
                 let last = change.created.last().cloned().unwrap_or(bullet);
                 Some((
                     FieldRef::new(last, FieldKind::Bullet),
@@ -632,7 +642,7 @@ impl Editor {
         let selection = editing.text.selection();
         let target = editing.field.target();
         let done = self
-            .session
+            .session()
             .return_in_bullet(&bullet, &text, selection, target)
             .map(|next| Some((FieldRef::new(next, FieldKind::Bullet), Caret::Start)));
         self.structural(done, window, cx);
@@ -676,7 +686,10 @@ impl Editor {
         let Some(editing) = &self.editing else {
             return;
         };
-        if let Some(field) = self.session.neighbour_field(&editing.field.field, forward) {
+        let found = self
+            .session()
+            .neighbour_field(&editing.field.field, forward);
+        if let Some(field) = found {
             self.start_editing(&field, Caret::Start, window, cx);
         }
     }
@@ -718,7 +731,7 @@ impl Editor {
         let Some(block) = self.editing.as_ref().and_then(|e| e.field.block.clone()) else {
             return;
         };
-        let moved = self.session.apply(intent(block));
+        let moved = self.session().apply(intent(block));
         self.after(moved, window, cx);
         self.caret_moved(window, cx);
     }
@@ -746,7 +759,7 @@ impl Editor {
             value: editing.text.text().to_owned(),
             target: TextTarget::OwnToVersion,
         };
-        let done = self.session.apply(intent);
+        let done = self.session().apply(intent);
         self.after(done, window, cx);
     }
 
@@ -755,7 +768,8 @@ impl Editor {
         let editing = self.editing.as_ref()?;
         let target = editing.target();
         let pixels = self.scale() * PIXELS_PER_POINT;
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let field = FieldOnPage {
             document: &layout.document,
             target: &target,
@@ -858,7 +872,8 @@ impl EntityInputHandler for Editor {
         let target = self.editing.as_ref()?.target();
         let pixels = self.scale() * PIXELS_PER_POINT;
         let (page, local) = self.desk.on_page(at)?;
-        let layout = self.session.page();
+        let mut session = lock(&self.session);
+        let layout = session.page();
         let offset = FieldOnPage {
             document: &layout.document,
             target: &target,

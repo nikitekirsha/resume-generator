@@ -101,9 +101,10 @@ impl PageControls {
 impl Editor {
     /// Reads where the blocks are after the pages were laid out again.
     pub(super) fn read_blocks(&mut self) {
-        let blocks = self.session.page_blocks();
+        let blocks = self.session().page_blocks();
         self.page_controls.read(blocks);
-        self.page_controls.own = self.session.own_text_marks();
+        let read = self.session().own_text_marks();
+        self.page_controls.own = read;
     }
 
     /// The pointer moved to `at` on page `page` (`window_at` in the window): a dragged block
@@ -282,7 +283,7 @@ impl Editor {
             return;
         }
         let node = block.node.clone();
-        let done = self.session.apply(Intent::Duplicate { node });
+        let done = self.session().apply(Intent::Duplicate { node });
         self.edit_created(done, window, cx);
     }
 
@@ -298,7 +299,7 @@ impl Editor {
             BlockKind::Section => false,
             BlockKind::Bullet | BlockKind::Contacts => return,
         };
-        let name = self.session.block_name(&block.node);
+        let name = self.session().block_name(&block.node);
         let message = if name.is_empty() {
             tr("It disappears from every version. You can undo this with ⌘Z.").into_owned()
         } else {
@@ -337,7 +338,7 @@ impl Editor {
     ) {
         match block.kind {
             BlockKind::Bullet => {
-                let done = self.session.add_bullet_below(&block.node);
+                let done = self.session().add_bullet_below(&block.node);
                 self.edit_created(done, window, cx);
             }
             BlockKind::Entry => self.add_to(&block.section, Some(&block.node), window, cx),
@@ -382,7 +383,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let done = self.session.add_to_section(section, after);
+        let done = self.session().add_to_section(section, after);
         self.edit_created(done, window, cx);
     }
 
@@ -397,7 +398,7 @@ impl Editor {
             Ok(change) => change
                 .created
                 .first()
-                .and_then(|node| self.session.first_field(node)),
+                .and_then(|node| self.session().first_field(node)),
             Err(_) => None,
         };
         self.after(done, window, cx);

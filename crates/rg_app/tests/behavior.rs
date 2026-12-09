@@ -1,8 +1,11 @@
 //! The window as a person uses it: the onboarding, the library's cards and keys, and the editor.
 
+mod agent;
+
 use std::ops::Range;
 use std::time::Duration;
 
+use agent::Agent;
 use gpui_kit::test::{
     ClickOptions, TestEventExt as _, TestInput, TestQueryExt as _, TestWindowExt as _,
 };
@@ -10,6 +13,7 @@ use gpui_kit::{
     AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext, WindowHandle,
     base::Root, point, px, size,
 };
+use rg_app::agents::Agents;
 use rg_app::data::AppData;
 use rg_app::editor::{Editor, InspectorTab, Zoom};
 use rg_app::library::Library;
@@ -1461,4 +1465,283 @@ fn deleting_the_only_version_explains_why_it_stays(cx: &mut TestAppContext) {
     assert!(explained, "a dialog says why, with one OK");
     app.act(|window, cx| window.press("enter", cx));
     assert_eq!(versions(&mut app), 1, "the only version stays");
+}
+
+/// A resume as a text file might hold it, with an end date that reads two ways.
+const RESUME_TEXT: &str = "Alex Morgan
+Senior Data Engineer
+alex.morgan@example.com
+
+EXPERIENCE
+Senior Data Engineer, Northwind Logistics    Mar 2021 \u{2013} Present
+- Designed the shipment-tracking warehouse
+
+Data Engineer, Clinic Labs    Jun 2018 \u{2013} 02/21
+- Built a streaming ingest
+
+EDUCATION
+BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
+
+/// Writes `text` into a file called `name` in a folder of its own.
+fn text_file(name: &str, text: &str) -> (TempDir, std::path::PathBuf) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join(name);
+    std::fs::write(&path, text).unwrap();
+    (folder, path)
+}
+
+impl App {
+    /// Turns the agent server on and connects an agent called `name`.
+    fn connect_agent(&mut self, name: &str) -> Agent {
+        // The server answers on its own threads.
+        self.cx.executor().allow_parking();
+        self.act(|_, cx| Agents::of(cx).update(cx, |agents, cx| agents.set_on(true, cx)));
+        let home = self
+            .cx
+            .update(|cx| cx.global::<AppData>().home().to_path_buf());
+        let agent = Agent::connect(&home, name);
+        self.settle();
+        agent
+    }
+
+    fn resume_id(&mut self) -> String {
+        self.read(|editor, _| editor.id().as_str().to_owned())
+    }
+
+    fn pending_changes(&mut self) -> Option<usize> {
+        self.read(|editor, _| editor.proposal().map(rg_app::editor::ProposalView::pending))
+    }
+
+    /// Reads `path` as if it was dropped on the window.
+    fn import_file(&mut self, path: &std::path::Path) {
+        let library = self.library();
+        let paths = vec![path.to_path_buf()];
+        self.act(|window, cx| rg_app::import::read_dropped(library, &paths, window, cx));
+    }
+
+    fn pending_imports(&mut self) -> usize {
+        self.cx.update(|cx| {
+            cx.global::<AppData>()
+                .workspace()
+                .pending_imports()
+                .unwrap()
+                .len()
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn a_proposal_from_an_agent_shows_in_the_agent_tab_and_on_the_page(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let resume = app.resume_id();
+    let bullets = app.bullets();
+
+    let (failed, _) =
+        agent.propose_bullets(&resume, &[(bullets[0].0.as_str(), "Cut churn by 12%")]);
+    app.settle();
+
+    assert!(!failed);
+    assert_eq!(app.pending_changes(), Some(1));
+    assert!(app.shows("proposal-strip"), "the strip names the proposal");
+    assert!(
+        app.shows("change-popover"),
+        "the current change has its popover"
+    );
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenAgentTab), cx));
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Agent
+    );
+    assert!(app.shows("tab-accept-all"));
+    let agents = app.cx.update(|cx| {
+        Agents::of(cx).read(cx).status().map(|status| {
+            status
+                .agents
+                .iter()
+                .map(|a| a.name.clone())
+                .collect::<Vec<_>>()
+        })
+    });
+    assert_eq!(agents, Some(vec!["Claude Code".to_owned()]));
+}
+
+#[gpui_kit::test]
+fn accepting_a_proposed_change_applies_it_and_one_undo_takes_it_back(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let resume = app.resume_id();
+    let bullets = app.bullets();
+    agent.propose_bullets(&resume, &[(bullets[0].0.as_str(), "Cut churn by 12%")]);
+    app.settle();
+
+    app.act(|window, cx| window.click("change-accept", cx));
+
+    assert_eq!(app.pending_changes(), None, "the review is over");
+    assert_eq!(app.bullets()[0].1, "Cut churn by 12%");
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert_eq!(app.bullets()[0].1, bullets[0].1);
+}
+
+#[gpui_kit::test]
+fn reject_all_ends_the_review_and_changes_nothing(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Codex");
+    let resume = app.resume_id();
+    let bullets = app.bullets();
+    agent.propose_bullets(
+        &resume,
+        &[
+            (bullets[0].0.as_str(), "Cut churn by 12%"),
+            (bullets[1].0.as_str(), "Led a team of five"),
+        ],
+    );
+    app.settle();
+    assert_eq!(app.pending_changes(), Some(2));
+
+    app.act(|window, cx| window.click("proposal-reject-all", cx));
+
+    assert_eq!(app.pending_changes(), None);
+    assert_eq!(app.bullets(), bullets);
+}
+
+#[gpui_kit::test]
+fn in_view_only_mode_an_agent_cannot_propose_changes(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Cursor");
+    app.act(|_, cx| {
+        Agents::of(cx).update(cx, |agents, cx| {
+            agents.set_mode(rg_session::AgentMode::ReadOnly, cx);
+        });
+    });
+    let resume = app.resume_id();
+    let bullets = app.bullets();
+
+    let (failed, said) = agent.propose_bullets(&resume, &[(bullets[0].0.as_str(), "Cut churn")]);
+    app.settle();
+
+    assert!(failed, "{said}");
+    assert_eq!(app.pending_changes(), None);
+    assert_eq!(app.bullets(), bullets);
+}
+
+#[gpui_kit::test]
+fn a_text_file_is_reviewed_and_creates_a_resume_that_opens(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let (_folder, path) = text_file("Alex Morgan.txt", RESUME_TEXT);
+
+    let before = app.keys().len();
+    app.import_file(&path);
+    assert!(app.shows("review-create"), "the review opens");
+    assert_eq!(app.pending_imports(), 1);
+    app.act(|window, cx| window.click("review-create", cx));
+
+    assert!(app.editor().is_some(), "the new resume opens");
+    assert_eq!(app.pending_imports(), 0);
+    assert_eq!(app.keys().len(), before + 1);
+}
+
+#[gpui_kit::test]
+fn a_date_that_cannot_be_read_blocks_creating_until_it_is_fixed(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let (_folder, path) = text_file("Alex Morgan.txt", RESUME_TEXT);
+    app.import_file(&path);
+    let end = {
+        let mut found = None;
+        app.act(|window, _| {
+            found = (0..20)
+                .map(|n| format!("doubt-end-{n}"))
+                .find(|id| window.try_find(id.clone()).is_some());
+        });
+        found.expect("the date doubt has an end field")
+    };
+
+    app.act(|window, cx| window.click(end.clone(), cx));
+    app.act(|window, cx| window.press(&command("a"), cx));
+    app.act(|window, cx| window.input("soon", cx));
+    app.act(|window, cx| window.click("review-create", cx));
+    assert!(app.editor().is_none(), "nothing is created");
+    assert!(app.shows("review-create"), "the review stays open");
+
+    app.act(|window, cx| window.press(&command("a"), cx));
+    app.act(|window, cx| window.input("Feb 2021", cx));
+    app.act(|window, cx| window.click("review-create", cx));
+    assert!(app.editor().is_some(), "the resume is created and opens");
+}
+
+#[gpui_kit::test]
+fn pasted_text_is_read_and_reviewed_like_a_file(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let library = app.library();
+    app.act(|window, cx| {
+        rg_app::import::open(library, rg_app::import::ImportTab::Paste, window, cx);
+    });
+
+    app.act(|window, cx| window.input(RESUME_TEXT, cx));
+    app.act(|window, cx| window.click("import-read-text", cx));
+
+    assert!(app.shows("review-create"), "the review opens");
+    assert_eq!(app.pending_imports(), 1);
+    app.act(|window, cx| window.click("review-cancel", cx));
+    assert_eq!(
+        app.pending_imports(),
+        0,
+        "a fresh read is discarded on Cancel"
+    );
+}
+
+#[gpui_kit::test]
+fn dropping_a_file_on_the_library_starts_an_import(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let (_folder, path) = text_file("resume.txt", RESUME_TEXT);
+    let position = point(px(700.), px(450.));
+    let paths = gpui_kit::ExternalPaths(vec![path].into());
+
+    app.act(|window, cx| {
+        window.dispatch_event(
+            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Entered { position, paths }),
+            cx,
+        );
+    });
+    app.act(|window, cx| {
+        window.dispatch_event(
+            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Submit { position }),
+            cx,
+        );
+    });
+
+    assert!(app.shows("review-create"), "the review of the file opens");
+}
+
+#[gpui_kit::test]
+fn fill_a_form_lists_the_fields_and_a_click_copies_the_value(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+
+    app.act(|window, cx| window.press(&format!("alt-{}", command("f")), cx));
+
+    let (window, form) = app
+        .cx
+        .update(rg_app::fill_form::open_windows)
+        .into_iter()
+        .next()
+        .expect("the Fill a form window opens");
+    let first = app.cx.update(|cx| {
+        let fields = form.read(cx).fields().cloned().expect("the resume is read");
+        assert!(!fields.jobs.is_empty(), "the jobs are listed");
+        fields.contact[0].clone()
+    });
+    app.cx
+        .update_window(window, |_, window, cx| window.click("row-contact-0", cx))
+        .unwrap();
+    app.settle();
+
+    let copied = app
+        .cx
+        .update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied, Some(first.value));
 }

@@ -147,7 +147,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let done = self.session.back_to_shared(field);
+        let done = self.session().back_to_shared(field);
         self.after(done, window, cx);
     }
 }

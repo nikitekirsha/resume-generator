@@ -21,7 +21,7 @@ const TEXT_HEIGHT: f32 = 280.;
 impl Editor {
     /// Shows "What a parser receives" with the open version's plain text.
     pub(super) fn view_as_parser_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.session.plain_text();
+        let text = self.session().plain_text();
         let words = trn(
             self.status.words as u64,
             "Single column, selectable text, {count} word",
@@ -86,7 +86,7 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = self.session.plain_text();
+        let text = self.session().plain_text();
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         window.push_notification(Notification::success(tr("Copied")), cx);
     }

@@ -15,7 +15,7 @@ use rg_i18n::tr;
 use rg_model::NodeId;
 use rg_session::{CardAction, LibraryCounts, LibraryFilter, LibraryItem};
 
-use crate::agents::{AgentsHandle, LibraryChanged};
+use crate::agents::{AgentNews, Agents};
 use crate::data::AppData;
 use thumbnails::Thumbnails;
 
@@ -114,14 +114,18 @@ impl Library {
     /// The library with every resume listed.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search resumes")));
-        let agents = cx.global::<AgentsHandle>().0.clone();
+        let agents = Agents::of(cx);
         let subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.reload(cx);
                 }
             }),
-            cx.subscribe(&agents, |this, _, _: &LibraryChanged, cx| this.reload(cx)),
+            cx.subscribe(&agents, |this, _, news: &AgentNews, cx| {
+                if *news == AgentNews::LibraryChanged {
+                    this.reload(cx);
+                }
+            }),
             cx.observe(&agents, |_, _, cx| cx.notify()),
         ];
         let mut library = Self {

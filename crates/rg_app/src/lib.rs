@@ -6,9 +6,12 @@ pub mod commands;
 pub mod data;
 pub mod dialogs;
 pub mod editor;
+pub mod fill_form;
+pub mod import;
 pub mod library;
 pub mod notices;
 pub mod onboarding;
+pub mod platform;
 pub mod shell;
 
 // The kit's action derive names its paths through `gpui`.
@@ -58,13 +61,22 @@ pub fn run() -> ExitCode {
         .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             init(data, cx);
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
+            let main = open_main_window(cx);
+            // The application ends with its main window, even while a Fill a form window
+            // stays open.
+            cx.spawn(async move |cx| {
+                if let Ok((main, _)) = main.await {
+                    cx.update(|cx| {
+                        cx.on_window_closed(move |cx, closed| {
+                            if closed == main.window_id() || cx.windows().is_empty() {
+                                cx.quit();
+                            }
+                        })
+                        .detach();
+                    });
                 }
             })
             .detach();
-            open_main_window(cx).detach();
             cx.activate(true);
         });
     ExitCode::SUCCESS

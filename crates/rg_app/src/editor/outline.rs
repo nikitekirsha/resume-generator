@@ -404,7 +404,7 @@ fn section_row(
 
 fn add_section_row(this: &Entity<Editor>, editor: &Editor) -> Row {
     // The kinds open inline under the row, like any other group of the outline.
-    let kinds = editor.session.addable_sections().into_iter().map(|kind| {
+    let kinds = editor.session().addable_sections().into_iter().map(|kind| {
         let this = this.clone();
         SidebarMenuItem::new(section_kind_name(kind))
             .icon(section_icon(kind))

@@ -345,7 +345,7 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
 
 /// The theme, the page, the font and the accent.
 fn design(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let design = editor.session.design();
+    let design = editor.session().design();
     let controls = &editor.controls;
     rg_ui::panel()
         .child(
@@ -526,7 +526,7 @@ fn swatches(
 
 /// The theme's customization: headings, bullets, spacing, and the theme as a file.
 fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let customization = editor.session.customization();
+    let customization = editor.session().customization();
     let choices = customization.choices;
     let controls = &editor.controls;
     let gap = controls.section_gap.read(cx).value().start();

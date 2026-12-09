@@ -33,7 +33,7 @@ impl Editor {
                     ValueKind::Dates => {
                         tr("Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too")
                     }
-                    _ if self.session.contact(node).is_some() => {
+                    _ if self.session().contact(node).is_some() => {
                         tr("Click to edit. Phone numbers are formatted as you type")
                     }
                     _ => return None,

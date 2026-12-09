@@ -1,17 +1,17 @@
 //! What the library does with a card, and the ways to start a resume: open, rename, copy,
-//! export, archive, discard, trash; import a file and a new blank resume.
+//! export, archive, discard, trash; import and a new blank resume.
 
 use std::path::PathBuf;
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::{AppContext as _, Context, PathPromptOptions, Window};
+use gpui_kit::{AppContext as _, Context, Window};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
-use rg_session::{CardAction, LibraryItem, PendingItem, SessionError, review_summary};
+use rg_session::{CardAction, LibraryItem, PendingItem, SessionError};
 
 use super::{Library, LibraryEvent};
 use crate::data::AppData;
 use crate::dialogs;
+use crate::import::ImportTab;
 use crate::notices::{show_downloaded, show_failure};
 
 /// Does `action` with the card of `item`.
@@ -102,69 +102,18 @@ pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<L
     }
 }
 
-/// Asks for a file and reads it into an import waiting for review, which gets its own card.
+/// Opens the import dialog: a file to choose or drop, or text to paste.
 pub fn import(_: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
-    let chosen = cx.prompt_for_paths(PathPromptOptions {
-        files: true,
-        directories: false,
-        multiple: false,
-        prompt: None,
-    });
-    let workspace = cx.global::<AppData>().workspace().clone();
-    cx.spawn_in(window, async move |library, cx| {
-        let Ok(Ok(Some(paths))) = chosen.await else {
-            return;
-        };
-        let Some(path) = paths.into_iter().next() else {
-            return;
-        };
-        let read = cx
-            .background_spawn(async move { workspace.read_import_file(&path, &mut |_| {}) })
-            .await;
-        library
-            .update_in(cx, |library, window, cx| match read {
-                Ok(pending) => {
-                    library.show(rg_session::LibraryFilter::All, cx);
-                    library.select(pending.id.as_str(), cx);
-                }
-                Err(error) => show_failure(&error.to_string(), window, cx),
-            })
-            .ok();
-    })
-    .detach();
+    crate::import::open(cx.entity(), ImportTab::File, window, cx);
 }
 
-/// The review of an import: what was found, then the resume made from it with the importer's
-/// suggestions for what it was unsure about.
+/// The review of an import waiting in the library.
 fn review(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
     let LibraryItem::Pending(PendingItem::Ready(listing)) = item else {
         explain_unopenable(item, window, cx);
         return;
     };
-    let (id, name) = (listing.id.clone(), listing.name.clone());
-    let summary = review_summary(listing.sections, listing.to_check);
-    let library = cx.entity();
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let (id, library) = (id.clone(), library.clone());
-        alert
-            .confirm()
-            .title(name.clone())
-            .description(summary.clone())
-            .ok_text(tr("Create resume"))
-            .cancel_text(tr("Cancel"))
-            .on_ok(move |_, window, cx| {
-                library.update(cx, |library, cx| {
-                    match cx.global::<AppData>().workspace().create_from_import(&id) {
-                        Ok(resume) => {
-                            cx.emit(LibraryEvent::Open(resume));
-                            library.reload(cx);
-                        }
-                        Err(error) => show_failure(&error.to_string(), window, cx),
-                    }
-                });
-                true
-            })
-    });
+    crate::import::open_review(&listing.id, false, cx.entity(), window, cx);
 }
 
 fn rename(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Library>) {

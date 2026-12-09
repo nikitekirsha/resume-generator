@@ -117,6 +117,9 @@ pub enum SessionError {
         /// What is wrong, for display and logs.
         reason: String,
     },
+    /// Dates typed for an entry cannot be read.
+    #[error(transparent)]
+    Dates(#[from] crate::dates::DateProblem),
 }
 
 /// Result of the session layer.

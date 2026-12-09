@@ -152,32 +152,32 @@ impl Editor {
         let editor = cx.entity().downgrade();
         let view = match &kind {
             PickerKind::Dates { entry } => PickerView::Dates(
-                cx.new(|cx| DatesPicker::new(editor, entry.clone(), &self.session, window, cx)),
+                cx.new(|cx| DatesPicker::new(editor, entry.clone(), &self.session(), window, cx)),
             ),
             PickerKind::Tags { owner } => {
-                let Some(line) = self.session.tag_line(owner) else {
+                let Some(line) = self.session().tag_line(owner) else {
                     return;
                 };
                 PickerView::Tags(cx.new(|cx| TagsPicker::new(editor, &line, window, cx)))
             }
             PickerKind::Contact { contact } => {
                 let region = Self::phone_region(cx);
-                let stored = contact.as_ref().and_then(|id| self.session.contact(id));
+                let stored = contact.as_ref().and_then(|id| self.session().contact(id));
                 PickerView::Contact(cx.new(|cx| {
                     ContactPicker::new(editor, contact.clone(), stored.as_ref(), region, window, cx)
                 }))
             }
             PickerKind::SectionSettings { section } => {
-                let Some(info) = self.session.section_info(section) else {
+                let Some(info) = self.session().section_info(section) else {
                     return;
                 };
-                let name = self.session.block_name(section);
+                let name = self.session().block_name(section);
                 PickerView::SectionSettings(cx.new(|cx| {
                     SectionSettings::new(editor, section.clone(), name, info, window, cx)
                 }))
             }
             PickerKind::AddSection { after } => {
-                let kinds = self.session.addable_sections();
+                let kinds = self.session().addable_sections();
                 PickerView::AddSection(
                     cx.new(|cx| AddSectionMenu::new(editor, after.clone(), kinds, window, cx)),
                 )
@@ -230,7 +230,8 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match self.session.save_contact(contact, input) {
+        let found = self.session().save_contact(contact, input);
+        match found {
             Ok(Some(_)) => self.refresh(window, cx),
             Ok(None) => {}
             Err(error) => crate::notices::show_failure(&error.to_string(), window, cx),
@@ -277,7 +278,7 @@ impl Editor {
         let kind = match value {
             ValueKind::Dates => PickerKind::Dates { entry: node },
             ValueKind::Email | ValueKind::Phone | ValueKind::Link
-                if self.session.contact(&node).is_some() =>
+                if self.session().contact(&node).is_some() =>
             {
                 PickerKind::Contact {
                     contact: Some(node),
@@ -295,13 +296,13 @@ impl Editor {
     pub(super) fn opens_tags(&self, field: &FieldRef) -> Option<NodeId> {
         let line = match field.field {
             FieldKind::Skill | FieldKind::Keyword | FieldKind::Item => {
-                self.session.tag_line(&field.node)?
+                self.session().tag_line(&field.node)?
             }
             _ => return None,
         };
         let in_row = line.kind != TagKind::Items
             || self
-                .session
+                .session()
                 .section_info(&line.owner)
                 .is_some_and(|info| info.items == ItemsDisplay::InRow);
         in_row.then_some(line.owner)
@@ -334,7 +335,7 @@ impl Editor {
         let target = SourceTarget::Field {
             field: label.clone(),
         };
-        let shown = lines(&self.session.page().document, &target);
+        let shown = lines(&self.session().page().document, &target);
         if let Some((page, _)) = shown.first() {
             let page = *page;
             self.open_tags(label.node.clone(), label, page, window, cx);
@@ -343,7 +344,7 @@ impl Editor {
 
     /// Where `target` shows on page `page`: the bounds of its lines there.
     fn anchor_of(&mut self, target: &SourceTarget, page: usize) -> Option<Rect> {
-        lines(&self.session.page().document, target)
+        lines(&self.session().page().document, target)
             .into_iter()
             .filter(|(on, _)| *on == page)
             .map(|(_, rect)| rect)

@@ -60,7 +60,7 @@ impl HistoryBrowser {
 
     /// Selects `state` and lays out its first page.
     fn select(&mut self, state: HistoryState, cx: &mut Context<Self>) {
-        self.preview = preview_of(&self.editor.read(cx).session, &state.id);
+        self.preview = preview_of(&self.editor.read(cx).session(), &state.id);
         self.selected = Some(state);
         cx.notify();
     }
@@ -152,7 +152,7 @@ impl Editor {
     /// Opens "Version history" with the saved states of the resume.
     pub(super) fn version_history_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editor = cx.entity();
-        let browser = cx.new(|_| HistoryBrowser::new(editor.clone(), &self.session));
+        let browser = cx.new(|_| HistoryBrowser::new(editor.clone(), &self.session()));
         let name = self.outline.resume_name.clone();
         window.open_dialog(cx, move |dialog, _, cx| {
             let (shown, editor) = (browser.read(cx), editor.clone());
@@ -217,7 +217,8 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match self.session.mark_state() {
+        let found = self.session().mark_state();
+        match found {
             Ok(_) => window.push_notification(
                 Notification::success(tr("Saved to the version history")),
                 cx,
@@ -238,7 +239,8 @@ fn ask_to_restore(state: HistoryState, window: &mut Window, cx: &mut Context<Edi
         tr("Restore").into_owned(),
         move |editor: &mut Editor, window, cx| {
             window.close_all_dialogs(cx);
-            match editor.session.restore(&state.id) {
+            let restored = editor.session().restore(&state.id);
+            match restored {
                 Ok(_) => {
                     editor.refresh(window, cx);
                     let message = trf("Restored {state}", &[("state", &state.quoted)]);

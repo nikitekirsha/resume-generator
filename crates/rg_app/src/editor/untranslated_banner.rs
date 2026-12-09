@@ -14,8 +14,8 @@ impl Editor {
     /// The banner, unless every text is translated or it was closed for the open language.
     pub(super) fn untranslated_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let message = self.untranslated.clone()?;
-        let language = self.session.language();
-        if self.untranslated_closed.as_ref() == Some(language) {
+        let language = self.session().language().clone();
+        if self.untranslated_closed.as_ref() == Some(&language) {
             return None;
         }
         Some(
@@ -48,8 +48,8 @@ impl Editor {
                                 .icon(IconName::X)
                                 .tooltip(tr("Close"))
                                 .on_click(cx.listener(|editor, _, _, cx| {
-                                    editor.untranslated_closed =
-                                        Some(editor.session.language().clone());
+                                    let language = editor.session().language().clone();
+                                    editor.untranslated_closed = Some(language);
                                     cx.notify();
                                 })),
                         ),

@@ -15,7 +15,7 @@ use crate::editor::Editor;
 
 /// The Check tab of `editor`.
 pub(super) fn render(editor: &mut Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let report = editor.session.check().clone();
+    let report = editor.session().check().clone();
     let color = score_color(report.score, cx);
     let (errors, hints) = (report.errors.len(), report.hints.len());
     let (status, detail) = if report.ready {
@@ -107,14 +107,30 @@ pub(super) fn render(editor: &mut Editor, cx: &mut Context<Editor>) -> impl Into
             cx,
         )));
     }
-    panel.child(
-        Button::new("parser-view")
-            .outline()
-            .w_full()
-            .icon(IconName::ScanText)
-            .label(tr("View as a parser sees it"))
-            .on_click(cx.listener(|editor, _, window, cx| editor.view_as_parser_now(window, cx))),
-    )
+    panel.child(tools(cx))
+}
+
+/// Other ways to look at the resume: as a parser reads it, and as fields for a form.
+fn tools(cx: &mut Context<Editor>) -> impl IntoElement {
+    rg_ui::stack()
+        .child(
+            Button::new("parser-view")
+                .outline()
+                .w_full()
+                .icon(IconName::ScanText)
+                .label(tr("View as a parser sees it"))
+                .on_click(
+                    cx.listener(|editor, _, window, cx| editor.view_as_parser_now(window, cx)),
+                ),
+        )
+        .child(
+            Button::new("fill-form")
+                .outline()
+                .w_full()
+                .icon(IconName::ClipboardList)
+                .label(tr("Fill a form..."))
+                .on_click(cx.listener(|editor, _, window, cx| editor.fill_form_now(window, cx))),
+        )
 }
 
 /// The color of a score: good, fair or poor.

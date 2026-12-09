@@ -46,15 +46,16 @@ impl Editor {
     /// Opens "Resume languages": each language with how complete it is, removing one, and
     /// adding one.
     pub(super) fn edit_languages_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let add = cx
-            .new(|cx| SelectState::new(addable(&self.session), None, window, cx).searchable(true));
+        let add = cx.new(|cx| {
+            SelectState::new(addable(&self.session()), None, window, cx).searchable(true)
+        });
         cx.subscribe_in(&add, window, |editor, select, event, window, cx| {
             let SelectEvent::Confirm(Some(lang)) = event else {
                 return;
             };
             let lang = lang.clone();
             editor.apply(Intent::AddLanguage { lang }, window, cx);
-            let choices = addable(&editor.session);
+            let choices = addable(&editor.session());
             select.update(cx, |select, cx| {
                 select.set_items(choices, window, cx);
                 select.set_selected_index(None, window, cx);
@@ -63,7 +64,7 @@ impl Editor {
         .detach();
         let editor = cx.entity();
         window.open_dialog(cx, move |dialog, _, cx| {
-            let statuses = editor.read(cx).session.language_statuses();
+            let statuses = editor.read(cx).session().language_statuses();
             let rows = statuses
                 .iter()
                 .enumerate()
@@ -95,7 +96,7 @@ impl Editor {
 
     /// Goes to the next text the open language lacks, with the caret in it.
     pub fn review_untranslated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(field) = self.session.next_untranslated(self.reviewed.as_ref()) else {
+        let Some(field) = self.session().next_untranslated(self.reviewed.as_ref()) else {
             return;
         };
         self.reviewed = Some(field.clone());

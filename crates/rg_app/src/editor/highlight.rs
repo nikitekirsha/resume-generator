@@ -27,12 +27,13 @@ impl Editor {
             Target::Field(field) => field.node.clone(),
             Target::Node(node) => node.clone(),
         };
-        if self.session.resume().version(&node).is_some() {
+        if self.session().resume().version(&node).is_some() {
             self.show_tab(InspectorTab::Content, cx);
             return;
         }
-        let place = self.session.place_on_page(&node);
-        if let Some(field) = self.session.field_to_open(target) {
+        let place = self.session().place_on_page(&node);
+        let found = self.session().field_to_open(target);
+        if let Some(field) = found {
             self.edit_field(&field, window, cx);
         } else {
             self.stop_editing(window, cx);

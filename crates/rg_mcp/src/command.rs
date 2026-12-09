@@ -57,6 +57,75 @@ impl BridgeCommand {
     }
 }
 
+/// The agents whose setup the app explains, in the order of its tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentClient {
+    /// Anthropic's coding agent in the terminal.
+    ClaudeCode,
+    /// The Claude desktop app.
+    ClaudeDesktop,
+    /// Codex: the terminal agent, the IDE extension and the app share one setup.
+    Codex,
+    /// The Cursor editor.
+    Cursor,
+    /// The open-source agent in the terminal that reads `opencode.json`.
+    OpenCode,
+    /// Any other client that starts an MCP server over standard input and output.
+    Other,
+}
+
+impl AgentClient {
+    /// Every client, in the order of the tabs.
+    pub const ALL: [Self; 6] = [
+        Self::ClaudeCode,
+        Self::ClaudeDesktop,
+        Self::Codex,
+        Self::Cursor,
+        Self::OpenCode,
+        Self::Other,
+    ];
+
+    /// What to run, or to paste into the client's configuration, to reach the app through
+    /// `command`: a shell command for the clients that have one, else JSON.
+    pub fn setup(self, command: &BridgeCommand) -> String {
+        let entry = || {
+            serde_json::json!({
+                "command": command.program.display().to_string(),
+                "args": command.args,
+            })
+        };
+        let json = match self {
+            Self::ClaudeCode => return command.claude_code_setup(),
+            Self::Codex => return format!("codex mcp add {SERVER_NAME} -- {}", command.line()),
+            Self::ClaudeDesktop | Self::Cursor => {
+                serde_json::json!({ "mcpServers": { SERVER_NAME: entry() } })
+            }
+            Self::OpenCode => {
+                let mut run = vec![command.program.display().to_string()];
+                run.extend(command.args.iter().cloned());
+                serde_json::json!({
+                    "mcp": { SERVER_NAME: { "type": "local", "command": run, "enabled": true } }
+                })
+            }
+            Self::Other => {
+                let mut stdio = serde_json::json!({ "type": "stdio" });
+                if let (Some(fields), serde_json::Value::Object(entry)) =
+                    (stdio.as_object_mut(), entry())
+                {
+                    fields.extend(entry);
+                }
+                stdio
+            }
+        };
+        serde_json::to_string_pretty(&json).unwrap_or_default()
+    }
+
+    /// Whether [`AgentClient::setup`] is a shell command rather than JSON.
+    pub fn is_command(self) -> bool {
+        matches!(self, Self::ClaudeCode | Self::Codex)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,5 +164,30 @@ mod tests {
             command.claude_code_setup(),
             "claude mcp add resume-generator -- /usr/bin/resume-generator mcp"
         );
+    }
+
+    #[test]
+    fn each_client_gets_its_own_setup_for_the_same_bridge() {
+        let command = BridgeCommand::new(Path::new("/usr/bin/resume-generator"), None);
+        assert_eq!(
+            AgentClient::Codex.setup(&command),
+            "codex mcp add resume-generator -- /usr/bin/resume-generator mcp"
+        );
+        let cursor: serde_json::Value =
+            serde_json::from_str(&AgentClient::Cursor.setup(&command)).unwrap();
+        assert_eq!(
+            cursor["mcpServers"]["resume-generator"]["command"],
+            "/usr/bin/resume-generator"
+        );
+        let opencode: serde_json::Value =
+            serde_json::from_str(&AgentClient::OpenCode.setup(&command)).unwrap();
+        assert_eq!(
+            opencode["mcp"]["resume-generator"]["command"],
+            serde_json::json!(["/usr/bin/resume-generator", "mcp"])
+        );
+        let other: serde_json::Value =
+            serde_json::from_str(&AgentClient::Other.setup(&command)).unwrap();
+        assert_eq!(other["type"], "stdio");
+        assert_eq!(other["args"], serde_json::json!(["mcp"]));
     }
 }

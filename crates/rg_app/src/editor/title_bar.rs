@@ -78,24 +78,8 @@ pub(super) fn render(
                     .children(Kbd::binding_for_action(&OpenPalette, Some(CONTEXT), window)),
             )
             .child(div().flex_1())
-            .child(
-                Button::new("undo")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Undo2)
-                    .disabled(!editor.session.can_undo())
-                    .tooltip_with_action(editor.session.undo_tooltip(), &Undo, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, window, cx| editor.undo(&Undo, window, cx))),
-            )
-            .child(
-                Button::new("redo")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Redo2)
-                    .disabled(!editor.session.can_redo())
-                    .tooltip_with_action(editor.session.redo_tooltip(), &Redo, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, window, cx| editor.redo(&Redo, window, cx))),
-            )
+            .child(undo_button(editor, cx))
+            .child(redo_button(editor, cx))
             .child(
                 Button::new("toggle-inspector")
                     .ghost()
@@ -120,10 +104,40 @@ pub(super) fn render(
     )
 }
 
+/// Undo, named after what it would undo.
+fn undo_button(editor: &Editor, cx: &mut Context<Editor>) -> Button {
+    let (can_undo, tip) = {
+        let session = editor.session();
+        (session.can_undo(), session.undo_tooltip())
+    };
+    Button::new("undo")
+        .ghost()
+        .small()
+        .icon(IconName::Undo2)
+        .disabled(!can_undo)
+        .tooltip_with_action(tip, &Undo, Some(CONTEXT))
+        .on_click(cx.listener(|editor, _, window, cx| editor.undo(&Undo, window, cx)))
+}
+
+/// Redo, named after what it would redo.
+fn redo_button(editor: &Editor, cx: &mut Context<Editor>) -> Button {
+    let (can_redo, tip) = {
+        let session = editor.session();
+        (session.can_redo(), session.redo_tooltip())
+    };
+    Button::new("redo")
+        .ghost()
+        .small()
+        .icon(IconName::Redo2)
+        .disabled(!can_redo)
+        .tooltip_with_action(tip, &Redo, Some(CONTEXT))
+        .on_click(cx.listener(|editor, _, window, cx| editor.redo(&Redo, window, cx)))
+}
+
 /// The language being written, with a menu of the resume's languages and a way to edit them.
 fn language_chip(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let open = editor.session.language().clone();
-    let statuses = editor.session.language_statuses();
+    let open = editor.session().language().clone();
+    let statuses = editor.session().language_statuses();
     let this = cx.entity();
     Button::new("language")
         .outline()
@@ -176,7 +190,7 @@ fn language_label(status: &LanguageStatus) -> String {
     )
 }
 
-/// The resume's own menu: its history, a new one, its name, a copy, the trash.
+/// The resume's own menu: its history, the Fill a form window, a new one, its name, a copy, the trash.
 fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
     let this = cx.entity();
     Button::new("more")
@@ -195,6 +209,11 @@ fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
                 PopupMenuItem::new(tr("Version history..."))
                     .icon(IconName::RotateCcwClock)
                     .on_click(run(Editor::version_history_now)),
+            )
+            .item(
+                PopupMenuItem::new(tr("Fill a form..."))
+                    .icon(IconName::ClipboardList)
+                    .on_click(run(Editor::fill_form_now)),
             )
             .separator()
             .item(

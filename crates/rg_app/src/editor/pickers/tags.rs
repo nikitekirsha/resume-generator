@@ -152,7 +152,7 @@ impl TagsPicker {
         };
         self.editor
             .update(cx, |editor, cx| {
-                let added = editor.session.add_tag(&line, text);
+                let added = editor.session().add_tag(&line, text);
                 editor.after(added, window, cx);
             })
             .ok();

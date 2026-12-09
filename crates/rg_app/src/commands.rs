@@ -79,6 +79,10 @@ actions!(
         OpenContentTab,
         /// Shows the screening check of the open version in the inspector.
         OpenCheckTab,
+        /// Shows the agent server and the proposal waiting for review in the inspector.
+        OpenAgentTab,
+        /// Opens the Fill a form window for the open resume.
+        FillForm,
         /// Shows how the job post's keywords match the open version.
         MatchKeywords,
         /// Unticks the bullets without a keyword of the job post, as one undo step.
@@ -361,6 +365,20 @@ fn inspector_commands() -> Vec<Command> {
             IconName::CircleCheck,
             &[],
             OpenCheckTab,
+        ),
+        Command::new(
+            "open-agent-tab",
+            tab(tr("Agent")),
+            IconName::SquareTerminal,
+            &[],
+            OpenAgentTab,
+        ),
+        Command::new(
+            "fill-form",
+            tr("Fill a form..."),
+            IconName::ClipboardList,
+            &["alt-secondary-f"],
+            FillForm,
         ),
         Command::new(
             "match-keywords",

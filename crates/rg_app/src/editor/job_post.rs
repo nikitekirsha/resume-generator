@@ -18,7 +18,7 @@ impl Editor {
     pub(super) fn match_keywords_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show_tab(InspectorTab::Content, cx);
         self.content.keywords_shown = true;
-        if self.session.job_text().trim().is_empty() {
+        if self.session().job_text().trim().is_empty() {
             self.content.focus_job_post(window, cx);
         }
     }
@@ -26,11 +26,11 @@ impl Editor {
     /// Unticks the bullets that have no keyword of the job post and says how many, with an
     /// Undo; without a job post, asks for one in the Content tab.
     pub(super) fn fit_to_job_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.session.job_text().trim().is_empty() {
+        if self.session().job_text().trim().is_empty() {
             self.match_keywords_now(window, cx);
             return;
         }
-        let change = match self.session.apply(Intent::FitToJob) {
+        let change = match self.session().apply(Intent::FitToJob) {
             Ok(change) => change,
             Err(error) => {
                 show_failure(&error.to_string(), window, cx);

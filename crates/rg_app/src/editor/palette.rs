@@ -180,9 +180,9 @@ fn groups(editor: &Editor, cx: &App) -> Groups {
             run: Run::Version(version.id.clone()),
         })
         .collect();
-    let open = editor.session.language();
-    let languages = editor
-        .session
+    let session = editor.session();
+    let open = session.language();
+    let languages = session
         .resume()
         .languages
         .all()
@@ -193,6 +193,7 @@ fn groups(editor: &Editor, cx: &App) -> Groups {
             run: Run::Language(lang.clone()),
         })
         .collect();
+    drop(session);
     let resumes = cx
         .global::<AppData>()
         .workspace()
