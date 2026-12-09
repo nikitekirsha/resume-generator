@@ -1959,13 +1959,9 @@ fn a_proposed_design_change_lists_each_setting_and_accepting_it_sets_them(cx: &m
     assert!(!failed, "{said}");
     app.settle();
     let lines = app.read(|editor, _| {
-        editor.proposal().map(|proposal| {
-            proposal.changes()[0]
-                .settings
-                .iter()
-                .map(rg_session::SettingChange::line)
-                .collect::<Vec<_>>()
-        })
+        editor
+            .proposal()
+            .map(|proposal| proposal.changes()[0].details.clone())
     });
     assert_eq!(
         lines,

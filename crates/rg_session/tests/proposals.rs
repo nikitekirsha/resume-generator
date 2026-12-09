@@ -135,8 +135,13 @@ fn a_proposal_in_ask_first_mode_waits_and_changes_nothing() {
     let shown = &review.changes[0];
     assert_eq!(shown.kind, ChangeKind::SetField);
     assert_eq!(shown.title, "Lead with the result");
-    assert_eq!(shown.before.as_deref(), Some(before.as_str()));
-    assert_eq!(shown.after.as_deref(), Some("Cut cost by 85%"));
+    assert_eq!(
+        shown.details,
+        [
+            format!("Now: {before}"),
+            "Proposed: Cut cost by 85%".to_owned()
+        ]
+    );
     assert_eq!(shown.decision, Decision::Pending);
     assert_eq!(shown.stale, None);
 }
@@ -993,13 +998,8 @@ fn the_review_reads_a_design_change_setting_by_setting() {
         .unwrap();
     let shown = &review.changes[0];
     assert_eq!(shown.kind, ChangeKind::SetDesign);
-    let lines: Vec<String> = shown
-        .settings
-        .iter()
-        .map(rg_session::SettingChange::line)
-        .collect();
     assert_eq!(
-        lines,
+        shown.details,
         ["Paper size: A4 → US Letter", "Density: Regular → Compact"],
         "the theme it already has is left out"
     );
@@ -1013,12 +1013,7 @@ fn the_review_reads_a_design_change_setting_by_setting() {
         .proposal_review(&sample.resume)
         .unwrap()
         .unwrap();
-    let lines: Vec<String> = review.changes[0]
-        .settings
-        .iter()
-        .map(rg_session::SettingChange::line)
-        .collect();
-    assert_eq!(lines, ["Section gap: 12 pt → 8 pt"]);
+    assert_eq!(review.changes[0].details, ["Section gap: 12 pt → 8 pt"]);
     let unchanged = env.workspace.resume_copy(&sample.resume).unwrap();
     assert_eq!(
         unchanged.version(&sample.senior).unwrap().design,

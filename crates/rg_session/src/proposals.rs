@@ -17,7 +17,7 @@ use rg_i18n::{tr, trf};
 use crate::agent_names::agent_name;
 use crate::blocks::BlockMap;
 use crate::change_words;
-use crate::design::{DesignChange, DesignRow, SettingChange, design_rows};
+use crate::design::{DesignRow, design_rows};
 use crate::error::{Result, SessionError};
 use crate::intent::Intent;
 use crate::pipeline::{EditorAids, layout_version};
@@ -84,14 +84,6 @@ pub struct ChangeReview {
     pub title: String,
     /// The agent's reason.
     pub reason: String,
-    /// The node the page shows it at.
-    pub target: Option<NodeId>,
-    /// The text before, where there is one.
-    pub before: Option<String>,
-    /// The text after, where there is one.
-    pub after: Option<String>,
-    /// For a design change, each setting it changes with its value before and after.
-    pub settings: Vec<SettingChange>,
     /// The version the review shows the change in: the one it is for, or the proposal's while
     /// that version is still to be created by the proposal.
     pub version: NodeId,
@@ -159,10 +151,6 @@ pub struct Applied {
     pub accepted: usize,
     /// How many the agent proposed.
     pub proposed: usize,
-    /// The document revision of the open session after the change.
-    pub revision: u64,
-    /// The label of the undo step, as the snapshot names it: "Claude Code: 6 changes".
-    pub undo_label: Option<String>,
 }
 
 /// A node a change of a proposal creates. It exists once the change is applied.
@@ -806,8 +794,6 @@ impl Workspace {
                 applied: applied.unwrap_or(Applied {
                     accepted: 0,
                     proposed: stored.changes.len(),
-                    revision: 0,
-                    undo_label: None,
                 }),
                 created,
             });
@@ -1072,13 +1058,6 @@ impl Workspace {
                         kind: change.kind,
                         title: change.title.clone(),
                         reason: change.reason.clone(),
-                        target: change.target.clone(),
-                        before: change.before.clone(),
-                        after: change.after.clone(),
-                        settings: change
-                            .design
-                            .as_ref()
-                            .map_or_default(DesignChange::readable),
                         version_name: version_name(&version),
                         version,
                         label: change_words::label(change.kind),
@@ -1288,8 +1267,6 @@ impl Workspace {
             Some(Applied {
                 accepted: count,
                 proposed,
-                revision: change.document_revision,
-                undo_label: change.undo_label,
             })
         };
         events.push(ProposalEvent::Resolved {
@@ -1369,16 +1346,17 @@ impl Workspace {
                 let shows = mark != Mark::Other
                     && reviewed.decision != Decision::Rejected
                     && reviewed.stale.is_none();
-                let rects: Vec<MarkRect> = reviewed
-                    .target
-                    .as_ref()
-                    .filter(|_| shows)
-                    .map_or_default(|node| {
-                        map.rects_of(node, edited_field(&change.ops))
-                            .into_iter()
-                            .map(|(page, rect)| MarkRect { page, rect })
-                            .collect()
-                    });
+                let rects: Vec<MarkRect> =
+                    change
+                        .target
+                        .as_ref()
+                        .filter(|_| shows)
+                        .map_or_default(|node| {
+                            map.rects_of(node, edited_field(&change.ops))
+                                .into_iter()
+                                .map(|(page, rect)| MarkRect { page, rect })
+                                .collect()
+                        });
                 let place = if !rects.is_empty() {
                     Placement::Blocks
                 } else if reviewed.version == page_version {
