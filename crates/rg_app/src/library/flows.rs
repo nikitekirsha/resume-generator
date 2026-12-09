@@ -68,6 +68,10 @@ pub fn run(
             trash(&library.focus.clone(), &id, item, window, cx);
             Ok(())
         }
+        CardAction::RestoreSavedState => {
+            super::restore::open(&library.focus.clone(), &id, &item.name(), window, cx);
+            Ok(())
+        }
         CardAction::ShowFile => Ok(()),
     };
     if let Err(error) = done {
@@ -82,6 +86,25 @@ pub fn explain_unopenable(item: &LibraryItem, window: &mut Window, cx: &mut Cont
             "This import can't be reviewed: {problem}. Discard it from its menu.",
             &[("problem", reason)],
         ),
+        LibraryItem::Damaged { id: Some(id), file } => {
+            let message = tr(
+                "This resume can't be opened. Its file is damaged, so the editor can't show it. A saved state can take its place.",
+            );
+            let (library, id, file) = (cx.entity(), id.clone(), file.clone());
+            let restore = ToastAction::new(tr("Restore a saved state..."), move |window, cx| {
+                library.update(cx, |library, cx| {
+                    super::restore::open(&library.focus.clone(), &id, &file, window, cx);
+                });
+            });
+            toast(
+                &Topic::Failure,
+                Notification::error(message),
+                Some(restore),
+                window,
+                cx,
+            );
+            return;
+        }
         _ => tr("This resume can't be opened. Its file is damaged, so the editor can't show it.")
             .into_owned(),
     };

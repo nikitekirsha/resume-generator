@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, SourceKind, Text, Version, validate};
 use rg_store::{
     Clock, HISTORY_RETENTION_DAYS, Loaded, SnapshotId, SnapshotInfo, Store, StoreStats,
@@ -12,6 +13,7 @@ use rg_store::{
 
 use crate::error::{Result, SessionError};
 use crate::examples::example_resumes;
+use crate::history_list::{HistoryDay, history_days};
 use crate::ids::SharedIds;
 use crate::library_state::ResumeState;
 use crate::pending::PendingItem;
@@ -337,6 +339,22 @@ impl Workspace {
     /// The saved states of a resume, also of one that cannot be opened.
     pub fn saved_states(&self, id: &NodeId) -> Result<Vec<SnapshotInfo>> {
         Ok(self.store.history(id)?)
+    }
+
+    /// The saved states of a resume by day, as a list to restore one from shows them;
+    /// `marked_with` names the keys of the command that marks a state.
+    pub fn saved_state_days(
+        &self,
+        id: &NodeId,
+        zone: &TimeZone,
+        marked_with: &str,
+    ) -> Result<Vec<HistoryDay>> {
+        Ok(history_days(
+            &self.saved_states(id)?,
+            self.now(),
+            zone,
+            marked_with,
+        ))
     }
 
     /// Replaces a damaged or missing resume file with a saved state. The damaged bytes are kept

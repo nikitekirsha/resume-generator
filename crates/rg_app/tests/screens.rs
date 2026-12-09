@@ -1141,7 +1141,8 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.press("escape");
     }
 
-    /// The archive with nothing in it, the Trash and a search that finds nothing.
+    /// The archive with nothing in it, the Trash, a damaged resume and a search that finds
+    /// nothing.
     fn library_screens(pictures: &mut Pictures) {
         let show = |pictures: &mut Pictures, filter| {
             let library = pictures
@@ -1180,6 +1181,41 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.settle();
         pictures.take("library-trash-empty");
         show(pictures, LibraryFilter::All);
+
+        let file = pictures.cx.update(|cx| {
+            let workspace = cx.global::<AppData>().workspace();
+            let id = NodeId::parse(&last).unwrap();
+            workspace.open_session(&id).unwrap().mark_state().unwrap();
+            let item = workspace
+                .library()
+                .unwrap()
+                .into_iter()
+                .find(|item| item.key() == last)
+                .unwrap();
+            workspace.root().join(item.file().unwrap())
+        });
+        let intact = std::fs::read(&file).unwrap();
+        std::fs::write(&file, "{ not a resume").unwrap();
+        let library = pictures
+            .cx
+            .update(|cx| pictures.shell.read(cx).library().clone());
+        pictures
+            .cx
+            .update(|cx| library.update(cx, rg_app::library::Library::reload));
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.double_click(format!("card-{last}"), cx);
+            })
+            .unwrap();
+        pictures.take("library-damaged-toast");
+        pictures.click("toast-action");
+        pictures.take("library-restore-saved-state");
+        pictures.press("escape");
+        std::fs::write(&file, intact).unwrap();
+        pictures
+            .cx
+            .update(|cx| library.update(cx, rg_app::library::Library::reload));
         pictures
             .cx
             .update_window(pictures.window, |_, window, cx| {

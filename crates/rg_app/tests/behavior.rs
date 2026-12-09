@@ -673,6 +673,49 @@ fn a_trashed_resume_comes_back_with_the_toasts_undo_or_from_the_trash(cx: &mut T
 }
 
 #[gpui_kit::test]
+fn a_damaged_resume_comes_back_from_a_saved_state(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let first = app.keys()[0].clone();
+    let file = app.cx.update(|cx| {
+        let workspace = cx.global::<AppData>().workspace();
+        let id = NodeId::parse(&first).unwrap();
+        workspace.open_session(&id).unwrap().mark_state().unwrap();
+        let item = workspace
+            .library()
+            .unwrap()
+            .into_iter()
+            .find(|item| item.key() == first)
+            .unwrap();
+        workspace.root().join(item.file().unwrap())
+    });
+    std::fs::write(&file, "{ not a resume").unwrap();
+    let library = app.library();
+    app.cx.update(|cx| library.update(cx, Library::reload));
+    app.settle();
+    let card = |app: &mut App| {
+        app.cx.update(|cx| {
+            library
+                .read(cx)
+                .items()
+                .iter()
+                .find(|item| item.key() == first)
+                .cloned()
+                .unwrap()
+        })
+    };
+    let damaged = card(&mut app)
+        .actions()
+        .contains(&CardAction::RestoreSavedState);
+    assert!(damaged, "the damaged card offers a saved state");
+
+    app.act(|window, cx| window.double_click(format!("card-{first}"), cx));
+    app.act(|window, cx| window.click("toast-action", cx));
+    app.act(|window, cx| window.click(("restore-saved-state", 0usize), cx));
+    let restored = matches!(card(&mut app), LibraryItem::Resume(_));
+    assert!(restored, "the card is a resume again");
+}
+
+#[gpui_kit::test]
 fn deleting_from_the_trash_asks_first_and_removes_the_resume_for_good(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();

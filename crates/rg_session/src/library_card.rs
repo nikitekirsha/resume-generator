@@ -29,6 +29,8 @@ pub enum CardAction {
     DownloadJson,
     /// Shows the file in the file manager.
     ShowFile,
+    /// Lists the saved states of a damaged resume, to put one in place of its file.
+    RestoreSavedState,
     /// Moves the resume to "Archived".
     Archive,
     /// Brings an archived resume back to "All resumes".
@@ -110,7 +112,7 @@ impl LibraryItem {
     pub fn actions(&self) -> Vec<CardAction> {
         use CardAction::{
             Archive, DiscardImport, DownloadJson, Duplicate, ExportPdf, MoveToTrash, Open, Rename,
-            Review, ShowFile, Unarchive,
+            RestoreSavedState, Review, ShowFile, Unarchive,
         };
         match self {
             Self::Resume(resume) => vec![
@@ -125,7 +127,7 @@ impl LibraryItem {
             ],
             Self::Pending(PendingItem::Ready(_)) => vec![Review, DiscardImport],
             Self::Pending(PendingItem::Damaged { .. }) => vec![DiscardImport],
-            Self::Damaged { id: Some(_), .. } => vec![ShowFile, MoveToTrash],
+            Self::Damaged { id: Some(_), .. } => vec![RestoreSavedState, ShowFile, MoveToTrash],
             Self::Damaged { id: None, .. } => vec![ShowFile],
         }
     }
@@ -288,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_file_can_only_be_shown_and_trashed_when_its_id_is_known() {
+    fn a_damaged_file_with_a_known_id_can_be_restored_and_trashed_otherwise_only_shown() {
         let known = LibraryItem::Damaged {
             file: "x.json".to_owned(),
             id: Some(NodeId::parse("resumebbbb").unwrap()),
@@ -299,7 +301,11 @@ mod tests {
         };
         assert_eq!(
             known.actions(),
-            [CardAction::ShowFile, CardAction::MoveToTrash]
+            [
+                CardAction::RestoreSavedState,
+                CardAction::ShowFile,
+                CardAction::MoveToTrash
+            ]
         );
         assert_eq!(unknown.actions(), [CardAction::ShowFile]);
         assert_eq!(unknown.key(), "y.json");

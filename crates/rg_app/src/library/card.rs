@@ -171,6 +171,7 @@ fn describe(action: CardAction) -> (String, IconName) {
         CardAction::ExportPdf => (tr("Export PDF..."), IconName::FileDown),
         CardAction::DownloadJson => (tr("Download JSON copy"), IconName::Braces),
         CardAction::ShowFile => (show_file_label(), IconName::Folder),
+        CardAction::RestoreSavedState => (tr("Restore a saved state..."), IconName::RotateCcw),
         CardAction::Archive => (tr("Archive"), IconName::Archive),
         CardAction::Unarchive => (tr("Unarchive"), IconName::ArchiveRestore),
         CardAction::DiscardImport => (tr("Discard import..."), IconName::X),

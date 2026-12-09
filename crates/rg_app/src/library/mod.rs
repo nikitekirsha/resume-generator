@@ -3,6 +3,7 @@
 
 mod card;
 mod flows;
+mod restore;
 mod thumbnails;
 mod view;
 
