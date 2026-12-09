@@ -36,6 +36,9 @@ actions!(
         OpenPalette,
         /// Writes the PDF of the open version into the PDF folder.
         ExportPdf,
+        /// Writes a ZIP with a PDF of every version in every exported language into the PDF
+        /// folder.
+        ExportAllVersions,
         /// Takes back the last change.
         Undo,
         /// Makes the change taken back again.
@@ -411,6 +414,13 @@ fn document_commands() -> Vec<Command> {
             IconName::FileDown,
             &["secondary-e"],
             ExportPdf,
+        ),
+        Command::new(
+            "export-all-versions",
+            tr("Export all versions as ZIP"),
+            IconName::FileArchive,
+            &[],
+            ExportAllVersions,
         ),
         Command::new("undo", tr("Undo"), IconName::Undo2, &["secondary-z"], Undo).fixed(),
         Command::new(

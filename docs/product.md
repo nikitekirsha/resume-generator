@@ -4,7 +4,7 @@ Resume Generator is a desktop application for writing a resume once, keeping a v
 every job and language, and exporting a PDF that people and screening software both read correctly.
 All data stays on the user's computer.
 
-Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
+Platforms: macOS, Windows, Linux. Interface: dark theme only.
 
 ## Product model
 
@@ -26,7 +26,7 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
 ## Exports
 
 - PDF of a version (A4 or US Letter), single column, selectable text, working links, tagged.
-- ZIP with every version in every enabled language.
+- ZIP with every version in every language of the resume (File menu, command palette).
 - Plain text in reading order ("What a parser receives").
 - JSON copy for moving or backup.
 
@@ -34,7 +34,10 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
 
 ### Editing on the page
 - Content is edited in place on the sheet; there are no content forms. The outline on the left
-  jumps to, reorders and hides sections.
+  jumps to, reorders (by dragging) and hides sections.
+- An entry or section under the pointer gets a dashed outline, a handle in the margin (click
+  adds below, drag moves) and a toolbar: move up and down, hide in this version, section
+  settings, duplicate, delete, and add an entry, group, item or language.
 - Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
 - Small values use pickers: skills, tools, places and languages are tag inputs with suggestions;
@@ -59,7 +62,7 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only, English only.
   and whether the title matches.
 
 ### Fill a form
-A small always-on-top window lists every field (name, contacts, each job, each school) in the order
+A small window, kept above other apps' windows unless its pin is turned off, lists every field (name, contacts, each job, each school) in the order
 employer forms ask for them. Clicking a value copies it; "Copy all as text" copies the plain text.
 
 ### Agents (MCP)
@@ -77,7 +80,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates.
   `dry_run` checks a proposal without keeping it, in read-only mode too. One agent has one
   proposal waiting per resume: a newer one replaces it, and the answer names the replaced one.
-- Agents never write to the document directly. A proposal appears as an inline diff on the page;
+- Agents never write to the document directly. A proposal is marked on the page (a bar and a
+  tint on each changed block, with accept and reject beside it) and listed in the Agent tab;
   each change is accepted or rejected, or all at once. Accepting is one undo step and one history
   snapshot. Proposals are validated against the same schema as the editor and rejected with a
   readable reason.
@@ -103,7 +107,11 @@ their own languages.
 
 ### Desktop conventions
 Command palette, own title bar, status bar, shortcuts shown inline, no Save button (everything is
-saved continuously and has history).
+saved continuously and has history). Every command's shortcut can be changed in Settings →
+Keyboard. Export PDF saves at once with the export settings and a toast offers to show the file.
+The editor's ⋯ menu holds the resume's own actions: version history, Fill a form, new resume,
+rename, duplicate and move to Trash. A quick preview (⇧⌘\ or the eye in the status bar) shows the
+page alone until Esc.
 
 ### Example resumes
 A new library starts with three filled-in resumes named "Example: ...": an English one with two
@@ -112,8 +120,8 @@ once, when the onboarding ends with an empty library; they can be edited, rename
 any resume and do not come back.
 
 ### Interface tour
-Six steps in the editor (outline, page, language, inspector, search, Export PDF), each with a
-popover over a dimmed window. It starts the first time the editor opens after the onboarding (the
+Six steps in the editor (outline, page, language, inspector, search, Export PDF), each a
+popover beside its target, which gets a focus ring. It starts the first time the editor opens after the onboarding (the
 settings remember that it was shown), after an agent's proposal on that page is reviewed, and on
 demand from the palette command "Take the interface
 tour". Esc skips, → and Return go on, ← goes back.

@@ -2,8 +2,8 @@
 Type=Application
 Name=Resume Generator
 Comment=Write a resume, keep a version for each job and language, export a PDF
-Exec=resume_generator
+Exec=resume-generator
 Icon=resume-generator
 Categories=Office;
 Terminal=false
-StartupWMClass=app.resumegenerator.resume_generator
+StartupWMClass=resume-generator

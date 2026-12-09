@@ -82,7 +82,7 @@ const OUTLINE_COMPACT_WIDTH: f32 = 48.;
 /// Narrower than this the outline shows icons only, and when let go it snaps to that width.
 const OUTLINE_COMPACT_BELOW: f32 = 160.;
 /// The inspector's width when the editor opens, and its narrowest.
-const INSPECTOR_WIDTH: f32 = 280.;
+pub(crate) const INSPECTOR_WIDTH: f32 = 280.;
 /// The inspector's widest.
 const INSPECTOR_MAX_WIDTH: f32 = 480.;
 
@@ -556,6 +556,15 @@ impl Editor {
     fn export_pdf(&mut self, _: &commands::ExportPdf, window: &mut Window, cx: &mut Context<Self>) {
         flows::export_pdf(self, window, cx);
     }
+
+    fn export_all_versions(
+        &mut self,
+        _: &commands::ExportAllVersions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        flows::export_all_versions(self, window, cx);
+    }
 }
 
 /// Why the PDF cannot be exported yet, until the next export or until it is closed.
@@ -635,6 +644,7 @@ impl Render for Editor {
             .on_action(cx.listener(Self::close_preview))
             .on_action(cx.listener(Self::open_palette))
             .on_action(cx.listener(Self::export_pdf))
+            .on_action(cx.listener(Self::export_all_versions))
             .on_action(cx.listener(Self::zoom_in))
             .on_action(cx.listener(Self::zoom_out))
             .on_action(cx.listener(Self::actual_size))

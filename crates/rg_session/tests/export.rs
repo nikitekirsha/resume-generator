@@ -176,7 +176,7 @@ fn zip_names(bytes: &[u8]) -> Vec<String> {
 }
 
 #[test]
-fn the_zip_holds_every_version_in_every_exported_language_with_template_names() {
+fn the_zip_holds_every_version_in_every_language_with_template_names() {
     let env = env();
     let mut session = env.open_sample();
     let options = ExportOptions {
@@ -211,19 +211,6 @@ fn names_that_repeat_in_the_zip_get_a_counter() {
     assert_eq!(names.len(), 6);
     assert!(names.contains(&"Alex Morgan - Senior.pdf".to_owned()));
     assert!(names.contains(&"Alex Morgan - Senior (2).pdf".to_owned()));
-}
-
-#[test]
-fn only_the_languages_marked_for_export_are_in_the_zip() {
-    let env = env();
-    let mut session = env.open_sample();
-    session
-        .apply(Intent::SetExportedLanguages {
-            languages: ["en".parse().unwrap()].into(),
-        })
-        .unwrap();
-    let zip = session.export_all_zip(&ExportOptions::default()).unwrap();
-    assert_eq!(zip_names(&zip.bytes).len(), 3);
 }
 
 #[test]
@@ -278,19 +265,6 @@ fn plain_text_is_what_a_parser_receives_in_reading_order() {
     assert!(text.contains("alex.morgan@example.com"));
     assert!(text.contains("- "), "bullets");
     assert_eq!(snapshots(&session), vec![], "reading it is not an export");
-}
-
-#[test]
-fn the_text_export_is_a_file_with_a_snapshot() {
-    let env = env();
-    let mut session = env.open_sample();
-    let file = session.export_text(&ExportOptions::default()).unwrap();
-    assert_eq!(file.file_name, "Alex Morgan - Senior.txt");
-    assert_eq!(String::from_utf8(file.bytes).unwrap(), session.plain_text());
-    assert_eq!(
-        snapshots(&session),
-        vec![(SnapshotReason::BeforeExport, Some("Text, Senior".into()))]
-    );
 }
 
 #[test]

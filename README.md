@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/desktop/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_256.png" width="128" height="128" alt="Resume Generator icon">
+  <img src="crates/rg_app/icons/linux/resume-generator-256.png" width="128" height="128" alt="Resume Generator icon">
 </p>
 
 <h1 align="center">Resume Generator</h1>
@@ -13,7 +13,7 @@
 <p align="center">
   <a href="https://github.com/nikitekirsha/resume-generator-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nikitekirsha/resume-generator-desktop?style=flat-square&label=release&color=6d5dfc"></a>
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-desktop-3a3a3a?style=flat-square">
-  <img alt="Flutter and Rust" src="https://img.shields.io/badge/Flutter%20%2B%20Rust-native-b7410e?style=flat-square">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-native-b7410e?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square"></a>
 </p>
 
@@ -198,22 +198,24 @@ The app checks for updates once a day. A new version is downloaded and verified 
 
 ## Build from source
 
-You need [Flutter](https://docs.flutter.dev/get-started/install) (stable) with desktop support for your system, and [Rust](https://rustup.rs). On macOS you also need Xcode, on Windows the Visual Studio C++ tools, on Linux Flutter's Linux packages.
+You need [Rust](https://rustup.rs); `rust-toolchain.toml` picks the version. On macOS you also need the Xcode command line tools, on Windows the Visual Studio C++ tools, on Linux the libraries GPUI builds against (listed in `tools/package/linux.sh`).
 
 ```bash
 git clone https://github.com/nikitekirsha/resume-generator-desktop.git
+cd resume-generator-desktop
+cargo run -p rg_app
 ```
+
+The first build takes a few minutes. Debug builds keep their data in `.devdata/` inside the checkout, away from your real library. Before a commit, run the check from [testing](docs/testing.md):
 
 ```bash
-cd resume-generator-desktop/apps/desktop && flutter run -d macos
+cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
-Use `-d windows` or `-d linux` on those systems. The first build compiles the Rust core and takes a few minutes. Debug builds keep their data in `.devdata/` inside the checkout, away from your real library.
-
-The interface is written in Flutter. Everything about resumes (the model, layout, PDF, import, the check, the agent server) lives in a Rust core under `core/`. Packaging, signing and releases are described in [apps/desktop/README.md](apps/desktop/README.md). More on how it's built is in [architecture](docs/architecture.md), [product](docs/product.md), [core model](docs/core-model.md), [testing](docs/testing.md), [contributing](AGENTS.md).
+The app is one Rust binary, `resume-generator`, built on GPUI with GPUI Kit. `resume-generator mcp` is the same binary acting as the stdio bridge agents start. Everything about resumes (the model, layout, PDF, import, the check, the agent server) lives in the domain crates under `crates/`, the windows and screens in `crates/rg_app`. `tools/package/macos.sh` builds `target/package/Resume Generator.app` and a disk image; `linux.sh` and `windows.ps1` build the other packages. More on how it's built is in [architecture](docs/architecture.md), [product](docs/product.md), [core model](docs/core-model.md), [testing](docs/testing.md), [contributing](AGENTS.md).
 
 ## License
 
 [MIT](LICENSE).
 
-The bundled fonts keep their own license, the SIL Open Font License 1.1. They are Inter, JetBrains Mono, Arimo, Cousine, Gelasio, PT Sans and PT Serif. The license texts sit next to the font files in `core/crates/rg_fonts/fonts/` and `packages/rg_ui/fonts/`.
+The bundled resume fonts keep their own license, the SIL Open Font License 1.1. They are Inter, Arimo, Cousine, Gelasio, PT Sans and PT Serif. The license texts sit next to the font files in `crates/rg_fonts/fonts/`.

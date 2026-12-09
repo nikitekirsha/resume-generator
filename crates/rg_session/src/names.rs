@@ -75,15 +75,6 @@ fn limit(name: &str) -> String {
     format!("{}{extension}", cut.trim_end())
 }
 
-/// The name with its extension replaced.
-pub(crate) fn with_extension(name: &str, extension: &str) -> String {
-    let stem = name
-        .rsplit_once('.')
-        .filter(|(_, ext)| ext.eq_ignore_ascii_case("pdf"))
-        .map_or(name, |(stem, _)| stem);
-    format!("{stem}.{extension}")
-}
-
 /// Keeps names unique within one archive, ignoring case (macOS and Windows do): a repeat gets
 /// " (2)", " (3)" before the extension.
 #[derive(Default)]
@@ -170,14 +161,5 @@ mod tests {
         assert_eq!(names.claim("A.pdf"), "A.pdf");
         assert_eq!(names.claim("a.pdf"), "a (2).pdf");
         assert_eq!(names.claim("A.pdf"), "A (3).pdf");
-    }
-
-    #[test]
-    fn the_extension_can_be_replaced() {
-        assert_eq!(
-            with_extension("A \u{2013} B.pdf", "txt"),
-            "A \u{2013} B.txt"
-        );
-        assert_eq!(with_extension("A", "txt"), "A.txt");
     }
 }

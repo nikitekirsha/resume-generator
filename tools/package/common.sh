@@ -2,30 +2,34 @@
 # Shared by the packaging scripts for macOS and Linux. Sourced, not run.
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-desktop_app="$repository_root/apps/desktop"
-output_folder="${PACKAGE_OUTPUT:-$repository_root/build/packages}"
+icons="$repository_root/crates/rg_app/icons"
+output_folder="${PACKAGE_OUTPUT:-$repository_root/target/package}"
 
-# The application version: the one value in pubspec.yaml, without the build number.
+# The application version: the version of the rg_app crate.
 app_version() {
-  sed -n 's/^version: *\([^+ ]*\).*/\1/p' "$desktop_app/pubspec.yaml" | head -n 1
+  sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "$repository_root/crates/rg_app/Cargo.toml" | head -n 1
 }
 
-# The `--dart-define` that turns update checks on, when UPDATE_FEED (owner/repository) is set.
-update_feed_define() {
-  if [ -n "${UPDATE_FEED:-}" ]; then
-    echo "--dart-define=UPDATE_FEED=$UPDATE_FEED"
+# Builds the application in release mode, for `$1` when a target triple is given. UPDATE_FEED
+# (owner/repository), when set, is read by the compiler and turns update checks on in this build.
+build_release() {
+  if [ $# -gt 0 ]; then
+    (cd "$repository_root" && cargo build --release --locked -p rg_app --target "$1")
+  else
+    (cd "$repository_root" && cargo build --release --locked -p rg_app)
   fi
 }
 
-# Runs the bridge from `$1` with an empty data folder and checks that it says, in one line on
-# standard error, that the app is not running, and prints nothing on standard output.
+# Runs `$1 mcp` with an empty home folder and checks that it says, in one line on standard error,
+# that the application is not running, and prints nothing on standard output. The empty home keeps
+# the bridge away from the person's own application folder.
 check_bridge_error_line() {
-  local bridge="$1" folder stdout stderr status
+  local program="$1" folder stdout stderr status
   folder="$(mktemp -d)"
   stdout="$folder/stdout"
   stderr="$folder/stderr"
   status=0
-  "$bridge" mcp --folder "$folder" >"$stdout" 2>"$stderr" </dev/null || status=$?
+  HOME="$folder" XDG_DATA_HOME="$folder" "$program" mcp >"$stdout" 2>"$stderr" </dev/null || status=$?
   if [ "$status" -ne 1 ] || [ -s "$stdout" ] || [ "$(wc -l <"$stderr" | tr -d ' ')" != 1 ] \
     || ! grep -q "not running" "$stderr"; then
     echo "The bridge did not fail the way it should without a running app (status $status):" >&2

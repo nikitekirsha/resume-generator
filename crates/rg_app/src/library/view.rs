@@ -308,7 +308,7 @@ impl Library {
         Button::new(id)
             .outline()
             .icon(IconName::FileDown)
-            .label(tr("Import"))
+            .label(tr("Import..."))
             .on_click(move |_, window, cx| {
                 entity.update(cx, |library, cx| flows::import(library, window, cx));
             })

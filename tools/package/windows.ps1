@@ -1,22 +1,23 @@
 # Builds the Windows release and packs it as
-#   build\packages\Resume-Generator-<version>-windows-setup.exe  (per-user installer, Inno Setup)
-#   build\packages\Resume-Generator-<version>-windows-portable.zip
+#   target\package\Resume-Generator-<version>-windows-setup.exe  (per-user installer, Inno Setup)
+#   target\package\Resume-Generator-<version>-windows-portable.zip
 #
-# The stdio bridge (`resume-generator.exe`, crate rg_mcp) is copied next to `resume_generator.exe`.
-# Needs Flutter, a Rust toolchain and Inno Setup 6 (ISCC on PATH, in its default folder, or named
-# by $env:ISCC).
+# The one binary, `resume-generator.exe`, is the application and, as `resume-generator.exe mcp`,
+# the stdio bridge agents start; the icon goes next to it for the shortcuts.
+# Needs a Rust toolchain and Inno Setup 6 (ISCC on PATH, in its default folder, or named by
+# $env:ISCC).
 #
 # Environment:
-#   WINDOWS_CERTIFICATE           base64 of a code-signing .pfx: signs the executables and the
+#   WINDOWS_CERTIFICATE           base64 of a code-signing .pfx: signs the executable and the
 #   WINDOWS_CERTIFICATE_PASSWORD  installer with signtool (the Windows SDK) when both are set.
 #   UPDATE_FEED                   owner/repository: turns update checks on in this build.
-#   PACKAGE_OUTPUT                where the packages go (default build\packages).
+#   PACKAGE_OUTPUT                where the packages go (default target\package).
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$desktop = Join-Path $root 'apps\desktop'
-$output = if ($env:PACKAGE_OUTPUT) { $env:PACKAGE_OUTPUT } else { Join-Path $root 'build\packages' }
-$version = (Select-String -Path (Join-Path $desktop 'pubspec.yaml') -Pattern '^version:\s*([^\s+]+)').Matches[0].Groups[1].Value
-$bundle = Join-Path $desktop 'build\windows\x64\runner\Release'
+$output = if ($env:PACKAGE_OUTPUT) { $env:PACKAGE_OUTPUT } else { Join-Path $root 'target\package' }
+$version = (Select-String -Path (Join-Path $root 'crates\rg_app\Cargo.toml') -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+$icon = Join-Path $root 'crates\rg_app\icons\windows\app_icon.ico'
+$bundle = Join-Path $root 'target\package-windows\bundle'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
 
 function Invoke-Checked([scriptblock]$command) {
@@ -24,26 +25,27 @@ function Invoke-Checked([scriptblock]$command) {
   if ($LASTEXITCODE -ne 0) { throw "Failed: $command" }
 }
 
-Write-Host '==> Bridge'
-Push-Location (Join-Path $root 'core')
-Invoke-Checked { cargo build --release --locked -p rg_mcp --bin resume-generator }
-Pop-Location
-
 Write-Host '==> Application'
-$arguments = @('build', 'windows', '--release')
-if ($env:UPDATE_FEED) { $arguments += "--dart-define=UPDATE_FEED=$($env:UPDATE_FEED)" }
-Push-Location $desktop
-Invoke-Checked { flutter @arguments }
+# UPDATE_FEED, when set, is read by the compiler.
+Push-Location $root
+Invoke-Checked { cargo build --release --locked -p rg_app }
 Pop-Location
-Copy-Item (Join-Path $root 'core\target\release\resume-generator.exe') $bundle -Force
+if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
+New-Item -ItemType Directory -Force -Path $bundle | Out-Null
+Copy-Item (Join-Path $root 'target\release\resume-generator.exe') $bundle
+Copy-Item $icon $bundle
 
-# The bridge must fail with one clear line when the application is not running.
+# The bridge must fail with one clear line when the application is not running. An empty
+# APPDATA keeps it away from the person's own application folder.
 $empty = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
 New-Item -ItemType Directory -Path $empty | Out-Null
 $errorFile = Join-Path $empty 'stderr.txt'
+$appData = $env:APPDATA
+$env:APPDATA = $empty
 $process = Start-Process -FilePath (Join-Path $bundle 'resume-generator.exe') `
-  -ArgumentList 'mcp', '--folder', "`"$empty`"" -NoNewWindow -Wait -PassThru `
+  -ArgumentList 'mcp' -NoNewWindow -Wait -PassThru `
   -RedirectStandardError $errorFile -RedirectStandardOutput (Join-Path $empty 'stdout.txt')
+$env:APPDATA = $appData
 $message = @(Get-Content $errorFile)
 if ($process.ExitCode -ne 1 -or $message.Count -ne 1 -or $message[0] -notmatch 'not running') {
   throw "The bridge did not fail the way it should without a running app: $message"
@@ -69,7 +71,7 @@ if ($signing) {
   Write-Host '==> Signing'
   $certificate = Join-Path ([IO.Path]::GetTempPath()) 'resume-generator-signing.pfx'
   [IO.File]::WriteAllBytes($certificate, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
-  Sign-Files @((Join-Path $bundle 'resume_generator.exe'), (Join-Path $bundle 'resume-generator.exe'))
+  Sign-Files @((Join-Path $bundle 'resume-generator.exe'))
 }
 
 Write-Host '==> Installer'
@@ -78,7 +80,7 @@ $iscc = if ($env:ISCC) { $env:ISCC }
   else { "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
 Invoke-Checked {
   & $iscc "/DVersion=$version" "/DBundleDir=$bundle" "/DOutputDir=$output" `
-    "/DIconFile=$(Join-Path $desktop 'windows\runner\resources\app_icon.ico')" `
+    "/DIconFile=$icon" `
     (Join-Path $PSScriptRoot 'windows\installer.iss')
 }
 $installer = Join-Path $output "Resume-Generator-$version-windows-setup.exe"

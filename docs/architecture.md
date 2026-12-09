@@ -2,50 +2,46 @@
 
 ## Overview
 
-A Flutter desktop interface on top of a Rust core.
+One Rust workspace builds one binary, `resume-generator`: the desktop application, and with
+`mcp` the stdio bridge agents start.
 
-- **Rust core** owns the domain: the document model and its operations, undo, persistence,
-  history, page layout, PDF and text export, import, the screening check and the MCP server. It
-  knows nothing about the interface and is tested without Flutter.
-- **Flutter** owns presentation and input: windows, components, screens, keyboard and IME, and
-  painting the page the core lays out.
-- **flutter_rust_bridge** (v2) connects them. `rg_bridge` converts types and forwards calls to
-  `rg_session`; the generated bindings are committed (see `apps/desktop/README.md`). The app
-  calls the core through a Dart interface (`ResumeCore`), so screens are tested with a fake.
+- **Domain crates** own resumes: the document model and its operations, undo, persistence,
+  history, page layout, PDF and text export, import, the screening check, the agent server and
+  updates. They know nothing about windows and are tested on their own.
+- **Interface crates** own presentation and input on GPUI with GPUI Kit (`gpui-kit`): windows,
+  screens, keyboard, the input method, and painting the page the core lays out.
 
-Why this split: the resume page must look the same on screen and in the PDF, line and page breaks
-included. One Rust layout engine produces a display list that Flutter paints and `krilla` writes
-to PDF, so both use the same glyph ids and positions. Flutter draws every pixel itself, so the
-interface looks the same on macOS, Windows and Linux.
+The resume page must look the same on screen and in the PDF, line and page breaks included. One
+layout engine produces a display list (the scene); the window paints it with GPUI and `krilla`
+writes it to PDF, both with the same font files, glyph ids and positions.
 
 ```
-┌──────────────────────────── Flutter (Dart) ───────────────────────────┐
-│ apps/desktop        screens, window shell, Riverpod controllers        │
-│ packages/rg_ui      tokens, icons, components                          │
-│ packages/rg_page    page painter, hit-testing glue, text input client  │
+┌──────────────────────────────── interface ────────────────────────────┐
+│ rg_app     the binary: windows, screens, commands, keys, menus         │
+│ rg_page    page painting, caret and selection marks, text editing keys │
+│ rg_ui      kit setup: the theme, sizes, layout helpers                 │
 └───────────────▲───────────────────────────────────┬───────────────────┘
-                │ views, scene JSON, glyph outlines │ intents, undo, autosave tick
-┌───────────────┴─ rg_bridge (flutter_rust_bridge) ─▼───────────────────┐
-├──────────────────────────────── Rust core ────────────────────────────┤
+                │ views, scenes, hit maps           │ intents, undo, autosave tick
+┌───────────────┴───────────────── domain ──────────▼───────────────────┐
 │ rg_session library, open resume, intents, undo, autosave, views, export│
 │ rg_model   schema, ids, localized text, versions, ops, validation, undo│
-│ rg_store   files, autosave, history snapshots, trash, backups, watcher │
+│ rg_store   files, history snapshots, trash, backups, app folders       │
 │ rg_theme   resume theme tokens and layout switches                     │
 │ rg_fonts   bundled fonts: registry, matching, fallback, outlines       │
 │ rg_layout  text shaping, line breaking, pagination → Scene + HitMap    │
 │ rg_scene   laid-out pages, structure tree, hit testing                 │
-│ rg_raster  page to PNG for library thumbnails                          │
+│ rg_raster  page to image for library thumbnails                        │
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
 │ rg_import  PDF / DOCX / text / JSON → draft + doubts                   │
-│ rg_mcp     MCP tools, local server, `resume-generator mcp` bridge      │
+│ rg_mcp     MCP tools, local server, the `mcp` stdio bridge             │
 │ rg_update  release feed, package choice, checksums                     │
-│ rg_i18n    interface texts of the core in the chosen language          │
+│ rg_i18n    interface texts in the chosen language                      │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-The Dart side is a pub workspace (root `pubspec.yaml`). Dependencies point one way:
-`apps/desktop → rg_page → rg_ui`.
+Dependencies point one way: `rg_app → rg_page → rg_ui`, and the interface crates depend on the
+domain, never the reverse. `rg_ui` and `rg_page` know nothing about resumes beyond the scene.
 
 ## Page pipeline
 
@@ -59,8 +55,10 @@ The Dart side is a pub workspace (root `pubspec.yaml`). Dependencies point one w
    with glyph ids at absolute positions and the source range they show, rectangles, lines,
    ellipses, links) and a structure tree (sections, headings, paragraphs, lists) in reading
    order. Every change lays out the whole resume again, in well under a millisecond in release.
-3. **Paint.** `rg_page` parses the scene and draws it from glyph outlines that the core supplies
-   (`rg_fonts` via `skrifa`), cached per glyph and recorded into a picture per page.
+3. **Paint.** `rg_page` paints a scene page with GPUI's own primitives: glyphs with
+   `paint_glyph` from the bundled font files, registered with the text system at start (a check
+   that each face resolves to its own file guards that glyph ids match); rectangles as quads;
+   rules and ellipses as paths. GPUI caches the glyphs, so a page is sharp at every zoom.
 4. **Export.** `rg_export` writes the same scene with `krilla`: identical glyphs and positions,
    embedded font subsets, `ToUnicode` maps from the source ranges, link annotations, and tagged
    PDF from the structure tree (PDF/UA-1 when structured data is on). Plain text walks the
@@ -127,22 +125,27 @@ languages. The review screen settles the doubts through the core.
   (`rg_scene::hit`), lays out an empty field being edited with room for the caret, and lays out
   hints for empty fields ("Your name", "Company") on the editor's page only; exports never
   contain them.
-- The page editor (`features/page_editing/`) keeps a local `TextEditingValue`, sends the latest
-  text to the core one call at a time and reads caret and selection back for exactly that text,
-  so no keystroke is lost and a typing burst is one undo step.
-- Structural keys come from one keymap: Return adds or splits a bullet, Backspace on an empty
-  bullet removes it, ⌥↑/⌥↓ move, Tab visits the fields in reading order, Shift+Return is a line
-  break where one is allowed.
-- Block outlines, handles, toolbars and pickers (`features/page_controls/`) use rectangles the
-  core computes from the laid-out runs; Dart never guesses structure from text.
+- The editor implements GPUI's `EntityInputHandler`, so typing, the input method's marked text
+  and its candidate window work as in any text field. `rg_page::FieldText` keeps the field's
+  text, selection and composition; each change goes to the session as one intent, the page is
+  laid out again before the next frame, and the caret and selection are read from that layout.
+- Keys: `rg_page::keys` moves the caret and selects; the editor's keymap handles what means
+  something for the document: Return adds or splits a bullet, Backspace on an empty bullet
+  removes it, ⌥↑/⌥↓ move, Tab visits the fields in reading order, Shift+Return is a line break
+  where one is allowed.
+- Block outlines, handles, toolbars and pickers use rectangles the core computes from the
+  laid-out runs; the interface never guesses structure from text. A hover surface stays open
+  while the pointer travels from its block across the gap onto it.
 
 ## Persistence
 
 - One JSON file per resume in the data folder, plus `assets/`, `history/`, `trash/`,
   `imports/`, `index.json` and `library.json`. Settings live in a hidden `.settings.json` in the
-  application support folder ("Resume Generator"); debug builds use `.devdata/` in the checkout.
+  application support folder ("Resume Generator"), which is also the default data folder;
+  automatic backups go to "Resume Generator Backups" beside it. Debug builds use `.devdata/` in
+  the checkout instead and never touch those folders (`rg_store::AppFolders`).
 - Every file carries a schema version; migrations are pure functions on the JSON value.
-- Autosave writes within a second, atomically (temporary file, fsync, rename). A save names the
+- Autosave writes within a second (a GPUI timer asks the session whether a save is due), atomically (temporary file, fsync, rename). A save names the
   revision it is based on; when the file changed on disk the user picks which copy stays and the
   other goes to history.
 - History snapshots are gzip-compressed and kept 90 days, the trash 30 days. Backups are ZIP
@@ -152,31 +155,51 @@ languages. The review screen settles the doubts through the core.
 
 - `rg_mcp` implements the tools of [product.md](product.md) with `rmcp`. Tool inputs are Rust
   types with generated schemas, the same types the core validates.
-- While the agent server is on, the app listens on `127.0.0.1` on an ephemeral port and writes
-  `.agent-server.json` (port and a random token, owner-only permissions) to its support folder.
-  A connection must send the token first, then speaks newline-delimited MCP JSON-RPC.
-- `resume-generator mcp` is a small stdio bridge that ships next to the app's executable: it
-  reads the connection file, connects and copies stdin and stdout. Agent clients run it as their
-  MCP command; Settings → Agents shows the exact command.
+- While the agent server is on (Settings → Agents or the Agent tab), the app runs it on its own
+  Tokio runtime over the same workspace the windows use. It listens on `127.0.0.1` on an
+  ephemeral port and writes `.agent-server.json` (port and a random token, owner-only
+  permissions) to the application support folder. A connection must send the token first, then
+  speaks newline-delimited MCP JSON-RPC. Server events reach the windows over a channel.
+- `resume-generator mcp` is the stdio bridge: the same binary, without a window. It reads the
+  connection file, connects and copies stdin and stdout. Agent clients run it as their MCP
+  command; Settings → Agents shows the exact command for this copy of the app.
 - Changes from agents are planned on a copy of the document with the editor's own intents. In
   "ask first" mode they wait as a proposal that the user reviews on the page, change by change;
   accepted changes are applied as one undo step with a history snapshot.
 
-## Interface
+## The application
 
-- State is `flutter_riverpod`; controllers turn user actions into intents. `rg_ui` components take
-  values and callbacks and hold no application state.
-- Features live in `apps/desktop/lib/features/` (library, editor, page editing, page controls,
-  outline, inspector, import, versions, languages, history, settings, onboarding, fill form,
-  agents, update, tour); the window shell (title bar, status bar, command palette) in
-  `lib/shell/`.
-- One list of commands (`appCommands`) feeds the keyboard shortcuts, the command palette and the
-  tooltips, so they cannot drift apart. Shortcuts can be changed in Settings; ⌘ maps to Ctrl and
-  ⌥ to Alt on Windows and Linux.
-- The window has its own title bar: on macOS next to the native traffic lights, on Windows and
-  Linux with its own caption buttons.
-- The Fill a form window is a second process of the app (`--fill-form <resume id>`), so it can
-  float over a browser. It gets the interface language with `--interface-language`.
+`rg_app` holds the windows and the screens; domain decisions stay in `rg_session` and the crates
+below it.
+
+- **State.** `AppData`, a GPUI global, holds the workspace (the data folder), the settings and
+  the system's language. The main window's `Shell` shows the onboarding on the first start, then
+  the library or one `Editor`, an entity around the resume's `Session`. Screens read views from
+  the session and send intents.
+- **Library** (`library/`): the sidebar's lists, search, the cards with thumbnails painted on a
+  background thread, the card menu and the ways to start. **Import** (`import/`): a file chosen or
+  dropped, or pasted text, then the review dialog.
+- **Editor** (`editor/`): title bar, outline, the desk with the pages, inspector (Design, Content,
+  Check, Agent), status bar, page editing, block controls and pickers, versions, languages,
+  history, proposals, the tour.
+- **Settings** (`settings/`) is a window of its own with the panes General, Agents, Import &
+  export, Storage and Keyboard. **Fill a form** (`fill_form.rs`) is a floating window per resume
+  in the same process.
+- **Commands.** `commands.rs` is the one list of commands: each has an id, a label, an icon,
+  default keys and the context its keys work in. Key bindings, the command palette, the menu bar,
+  tooltips and Settings → Keyboard are made from it, so they cannot drift apart. Changed keys are
+  stored in the settings and rebound while the app runs (`keymap.rs`). `secondary` is ⌘ on macOS
+  and Ctrl elsewhere.
+- **Windows.** Every window draws its own title bar: on macOS next to the native traffic lights,
+  on Windows and Linux with its own caption buttons. Dialogs, popovers and toasts are GPUI Kit
+  components; Esc closes every overlay.
+- **Updates** (`updates/`): a check a day and on request, the download with its checksum, and
+  installing on restart. The decisions are in `rg_update`; the requests use `ureq` with `rustls`
+  on a background thread and carry no user data. A build checks only when it was built with
+  `UPDATE_FEED=owner/repository`.
+- **Unsafe code.** The workspace denies `unsafe_code`. The one exception is
+  `platform/keep_on_top.rs`, which reaches the `NSWindow` of the Fill a form window through its
+  raw handle to keep it above other apps' windows on macOS.
 
 ## Interface languages
 
@@ -185,33 +208,26 @@ Ukrainian, Polish, Turkish, Chinese (Simplified) and Japanese: the language chos
 else the system's when it is one of these, else English. This is separate from the languages of
 a resume, whose headings, months and "Present" come from `rg_layout`.
 
-- The English text is the key. Dart calls `tr('Paper size')` and
-  `trn(count, '{count} version', '{count} versions')` from `rg_ui`; the core calls `tr`, `trf`
-  and `trn` from `rg_i18n`. Placeholders are named (`{name}`), and a plural is keyed by its
-  English `other` form.
-- Catalogs are JSON, one per language: `apps/desktop/assets/i18n/<tag>.json` for the app and
-  `core/crates/rg_i18n/catalogs/<tag>.json`, compiled in, for the core (check findings, undo
-  labels, import review, Fill a form labels). The app tells the core the language through
-  `set_interface_language`.
-- Texts are looked up when a widget builds, so a change of language rebuilds the window and
-  needs no restart. A text the catalog lacks stays English.
-- Texts for agents (MCP tool descriptions, errors and answers) and error messages from the core
-  that only describe a failure stay English.
+- The English text is the key: `tr("Paper size")`, `trf("{name} settings", …)` and
+  `trn(count, "{count} version", "{count} versions", …)` from `rg_i18n`. Placeholders are named,
+  and a plural is keyed by its English `other` form.
+- Catalogs are JSON, one per language, in `crates/rg_i18n/catalogs/<tag>.json`, compiled in.
+- Texts are looked up when a view renders, so a change of language redraws the windows and the
+  menu bar and needs no restart. A text the catalog lacks stays English.
+- Texts for agents (MCP tool descriptions, errors and answers) and error messages that only
+  describe a failure stay English.
 
 ## Distribution
 
 The app is distributed directly and is not sandboxed: the sandbox would block the agent bridge,
-the local server, moving the data folder and the Fill a form process.
+the local server and moving the data folder.
 
 - Packages are `Resume-Generator-<version>-<platform>.<ext>`: `macos.dmg`, `windows-setup.exe`,
-  `windows-portable.zip`, `linux-x86_64.AppImage`. The version is the one in
-  `apps/desktop/pubspec.yaml`; a release tag is `v<version>`.
-- `tools/package/` builds them (macOS universal, signed and notarized when the secrets exist;
-  Windows per-user installer with Inno Setup; Linux AppImage) and puts the MCP bridge next to
-  the app's executable.
-- CI (`.github/workflows/ci.yml`) runs Rust and Dart checks and the integration tests on all
-  three platforms. `release.yml` runs on a `v*` tag, builds the packages, adds `SHA256SUMS` and
-  creates a draft GitHub Release.
-- Updates: the app reads the latest published GitHub release, downloads the package for its
-  platform, verifies it against `SHA256SUMS` and installs it on restart. The decisions are in
-  `rg_update`; the network calls are plain `dart:io` requests without user data.
+  `windows-portable.zip`, `linux-x86_64.AppImage`. The version is the one of the `rg_app`
+  crate; a release tag is `v<version>`.
+- `tools/package/` builds them into `target/package/`: on macOS an `.app` bundle (ad-hoc signed,
+  or signed and notarized when the signing identity and notary profile are set; universal with
+  `UNIVERSAL=1`) and a disk image; on Windows a per-user installer with Inno Setup and a ZIP; on
+  Linux an AppImage. Each checks that the bridge fails with one clear line when no app runs.
+- Updates read the latest published GitHub release, download the package for the platform,
+  verify it against `SHA256SUMS` and install it on restart.

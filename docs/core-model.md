@@ -134,5 +134,6 @@ One JSON file per resume, UTF-8, pretty-printed with a stable key order, ending 
 Images and kept originals are separate files in `assets/<resume id>/`. `schema_version` starts at
 1; each format change adds a migration from the previous version, tested on fixture files.
 
-The sample resume (`core/fixtures/alex-morgan.json`) is generated from `rg_model::fixtures` and is
-shared by the Rust and Dart tests.
+The sample resume (`fixtures/alex-morgan.json`) is generated from `rg_model::fixtures`
+(`RG_UPDATE_FIXTURES=1 cargo test -p rg_model fixture_file` writes it again) and is shared by the
+tests of the crates.

@@ -14,18 +14,6 @@ pub enum Target {
     Node(NodeId),
 }
 
-/// How serious a rule is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Severity {
-    /// Blocks the PDF.
-    Error,
-    /// Worth fixing; never blocks.
-    Hint,
-    /// Checked and fine.
-    Pass,
-}
-
 /// Every rule of the screening check, in the order findings are listed. Each rule's reason is
 /// stated on its variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
@@ -96,19 +84,6 @@ pub enum Rule {
 }
 
 impl Rule {
-    /// Whether the rule is an error, a hint or a pass.
-    pub fn severity(self) -> Severity {
-        match self {
-            Self::NoName
-            | Self::NoSections
-            | Self::InvalidEmail
-            | Self::InvalidPhone
-            | Self::InvalidLink => Severity::Error,
-            Self::SelectableText | Self::ContactsFound | Self::DatesConsistent => Severity::Pass,
-            _ => Severity::Hint,
-        }
-    }
-
     /// Points a hint takes off the score; zero for errors (they cap the score instead) and
     /// passes (they never add).
     pub fn weight(self) -> u32 {

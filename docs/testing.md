@@ -3,10 +3,18 @@
 Tests describe behavior. A test name states what the code does ("Return in a bullet creates the
 next bullet"), not why the test was added.
 
-## Rust
+## The check
 
-`cargo test --workspace` in `core/`. Unit tests sit next to the code, integration tests in
-`crates/*/tests/`.
+Every commit passes, at the root of the repository:
+
+```bash
+cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
+```
+
+Unit tests sit next to the code, integration tests in `crates/*/tests/`. No test uses the network
+or the person's own data folder: tests make their folders in a temporary directory.
+
+## Domain crates
 
 - `rg_model`: every op applies, validates and inverts; an op and its inverse restore the document
   (property tests with `proptest`).
@@ -16,39 +24,54 @@ next bullet"), not why the test was added.
 - `rg_export`: the PDF has the scene's glyph positions and text, `ToUnicode` maps, tags, links
   and metadata; plain text follows reading order.
 - `rg_import`: fixture files with their expected drafts and doubts.
-- `rg_store`: atomic writes, migrations, history retention, conflicts, in temporary folders.
-- `rg_mcp`: every tool over JSON-RPC on the real socket, the token handshake, and the
-  `resume-generator mcp` bridge as a child process.
-- `rg_update`: versions, a recorded GitHub API response, package choice and checksums. No network.
+- `rg_store`: atomic writes, migrations, history retention, conflicts, backups and the
+  application's folders, in temporary folders.
+- `rg_session`: intents, undo, autosave, views, proposals, the library and exports.
+- `rg_mcp`: every tool over JSON-RPC on the real socket, the token handshake, and the stdio
+  bridge.
+- `rg_update`: versions, a recorded GitHub API response, package choice and checksums.
 - `rg_i18n`: plural rules, and the catalogs against the code: every `tr`, `trf` and `trn` call
-  has a literal English key and a translation in every language
+  has a literal English key, a translation in every language with the same placeholders, and no
+  catalog keeps a key the code no longer uses
   (`UPDATE_CATALOGS=1 cargo test -p rg_i18n --test catalogs` adds new keys with empty values and
   drops unused ones).
 
-### ATS check
+## Interface
+
+- `rg_page`: caret, selection and word moves; `tests/paint_matches_raster.rs` paints every
+  built-in theme in an offscreen window and compares it with `rg_raster`'s picture of the same
+  page, so the glyphs the window draws are the ones the PDF has (macOS and Linux).
+- `rg_app/tests/behavior.rs`: the window as a person uses it, with GPUI's `TestAppContext` on a
+  temporary data folder: the onboarding, the library's cards and keys, editing on the page,
+  pickers, block controls, hover surfaces that stay open on the way to them, every dialog and
+  overlay reachable and closed with Esc, commands reaching their handlers, changed shortcuts,
+  an agent that connects to the real server and proposes changes (`tests/agent`), and an update
+  from a recorded release (`tests/release`).
+- `rg_app/tests/interface_language.rs`: changing the interface language while the window is
+  open. It runs on its own because the language belongs to the whole process.
+
+## Screens
+
+```bash
+cargo test -p rg_app --test screens -- --ignored
+```
+
+draws every screen, dialog, menu and window the app has into `target/screens/*.png` with GPUI's
+real offscreen renderer, at the main window's size, on a new library with the example resumes.
+Look at them after a change to the interface. Without `--ignored` the test does nothing, so the
+check stays fast.
+
+## Fixtures
+
+`fixtures/alex-morgan.json` is the sample resume most crates test with. It is generated from
+`rg_model::fixtures`; `RG_UPDATE_FIXTURES=1 cargo test -p rg_model fixture_file` writes it again.
+The example resumes of a new library are in `crates/rg_session/example_resumes/`.
+
+## ATS check
 
 `tools/ats-check` reads PDFs with pdftotext, pdfminer.six, pdfplumber, PyMuPDF and pypdf and
 checks that name, contacts, headings, entries and dates come out clean and in order. It needs
 poppler (`brew install poppler`) and creates its own Python environment on first use.
 
 - Any PDF: `tools/ats-check/run.sh file.pdf` with `file.json` (the expected content) beside it.
-- Every built-in theme:
-  `cargo test -p rg_export --test themes_ats -- --ignored --nocapture` in `core/`.
-
-## Dart
-
-`flutter test` in `packages/rg_ui`, `packages/rg_page` and `apps/desktop`.
-
-- `rg_ui`: every component's states, callbacks, keyboard and semantics.
-- `rg_page`: scene parsing and painting. The scene fixtures in `test/fixtures` come from
-  `cargo run -p rg_devtools --bin scene-fixtures -- ../packages/rg_page/test/fixtures` in `core/`;
-  regenerate them when layout, themes or fonts change.
-- `apps/desktop`: widget and controller tests against a fake `ResumeCore`, without the native
-  library.
-- `test/interface_catalogs_test.dart` does for the app what the `rg_i18n` catalog test does for
-  the core, over `lib` and both packages (`UPDATE_CATALOGS=1` the same way). Tests run in
-  English.
-- Integration tests (`flutter test integration_test -d macos`, or `windows`, `linux`) launch the
-  real app on the real core with a temporary data folder: the page is drawn, edits are saved, PDF
-  export works, and an agent connects, proposes changes and has them reviewed. They drive a real
-  window, so don't type while they run.
+- Every built-in theme: `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`.

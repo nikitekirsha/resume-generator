@@ -13,8 +13,6 @@ pub struct LanguageStatus {
     pub lang: LangTag,
     /// Whether it is the main language, which holds the original texts.
     pub primary: bool,
-    /// Whether "Export all versions" includes it.
-    pub exported: bool,
     /// How many texts of the open version it lacks; always 0 for the main language.
     pub untranslated: usize,
 }
@@ -34,8 +32,8 @@ pub struct UntranslatedText {
 }
 
 impl Session {
-    /// The languages of the resume, the main one first, with their export flag and how many
-    /// texts of the open version each lacks.
+    /// The languages of the resume, the main one first, with how many texts of the open version
+    /// each lacks.
     pub fn language_statuses(&self) -> Vec<LanguageStatus> {
         let languages = &self.resume.languages;
         languages
@@ -45,7 +43,6 @@ impl Session {
                 LanguageStatus {
                     lang: lang.clone(),
                     primary,
-                    exported: languages.exported.contains(lang),
                     untranslated: if primary {
                         0
                     } else {

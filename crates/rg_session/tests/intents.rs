@@ -1036,16 +1036,9 @@ fn languages_are_added_removed_and_the_open_one_falls_back_to_the_main_language(
 }
 
 #[test]
-fn the_main_language_and_the_exported_languages_can_be_changed() {
+fn the_main_language_can_be_changed() {
     let env = env();
     let mut session = env.open_sample();
-    applies_as_one_step(
-        &mut session,
-        Intent::SetExportedLanguages {
-            languages: [lang("en")].into(),
-        },
-        "Change exported languages",
-    );
     applies_as_one_step(
         &mut session,
         Intent::SetPrimaryLanguage { lang: lang("de") },

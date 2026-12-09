@@ -1,10 +1,13 @@
 //! The application's one theme.
 
 use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
-use gpui_kit::{App, px};
+use gpui_kit::{Anchor, App, px};
 
 /// The theme's font size in pixels; with it `text_sm` is 13, `text_xs` 11 and `text_base` 15.
 pub const FONT_SIZE: f32 = 15.;
+
+/// How far toasts sit from the window's bottom edge: a status bar's height plus a gap.
+const TOAST_BOTTOM: f32 = 48.;
 
 const THEME_FILE: &str = include_str!("../assets/theme.json");
 const THEME_NAME: &str = "Resume Generator Dark";
@@ -21,7 +24,12 @@ pub fn init(cx: &mut App) {
         }
     });
     Theme::change(ThemeMode::Dark, None, cx);
-    Theme::update(cx, |kit| kit.font_size = px(FONT_SIZE));
+    Theme::update(cx, |kit| {
+        kit.font_size = px(FONT_SIZE);
+        // Toasts rise from the bottom, above a status bar, so they never cover the title bar.
+        kit.notification.placement = Anchor::BottomCenter;
+        kit.notification.margins.bottom = px(TOAST_BOTTOM);
+    });
 }
 
 #[cfg(test)]

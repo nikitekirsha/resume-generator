@@ -1,6 +1,6 @@
 //! Helpers shared by the integration tests.
 
-#![allow(dead_code)]
+#![allow(dead_code)] // each test file uses a part of this
 
 use jiff::Timestamp;
 use rg_import::{ImportOptions, ImportSource, import};
@@ -41,10 +41,6 @@ pub fn lay_out(resolved: &ResolvedResume, theme: &Theme) -> rg_scene::Document {
 
 pub fn import_source(source: ImportSource) -> rg_import::ImportDraft {
     import(source, &mut SeededIds::new(5), &options()).expect("the source imports")
-}
-
-pub fn resolved_main(resume: &Resume) -> ResolvedResume {
-    resolved_in(resume, "en")
 }
 
 /// The last version of the resume (the one that includes everything) in a language.

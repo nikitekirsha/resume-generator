@@ -13,7 +13,7 @@ use rg_session::{LanguageStatus, language_name};
 
 use super::{Editor, TourTarget, flows, tour};
 use crate::commands::{
-    CONTEXT, ExportPdf, GoToLibrary, OpenPalette, OpenSettings, Redo, ToggleInspector,
+    CONTEXT, ExportPdf, FillForm, GoToLibrary, OpenPalette, OpenSettings, Redo, ToggleInspector,
     ToggleOutline, Undo,
 };
 
@@ -231,6 +231,8 @@ fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
             .item(
                 PopupMenuItem::new(tr("Fill a form..."))
                     .icon(IconName::ClipboardList)
+                    // Shows the command's keys; the click runs the flow below.
+                    .action(Box::new(FillForm))
                     .on_click(run(Editor::fill_form_now)),
             )
             .separator()

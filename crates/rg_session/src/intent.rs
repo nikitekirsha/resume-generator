@@ -1,8 +1,6 @@
 //! What the editor asks a session to do. An intent names a user action; the session turns it
 //! into ops, applies them as one undo group and reports a [`Change`](crate::Change).
 
-use std::collections::BTreeSet;
-
 use rg_model::{
     Accent, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op, PageSize,
     ParentRef, SectionKind, ThemeRef,
@@ -370,11 +368,6 @@ pub enum Intent {
     SetPrimaryLanguage {
         /// The language.
         lang: LangTag,
-    },
-    /// Chooses the languages included in "Export all versions".
-    SetExportedLanguages {
-        /// The languages.
-        languages: BTreeSet<LangTag>,
     },
     /// Sets the job post of the open version; an empty text removes it. Typing coalesces.
     SetJobText {

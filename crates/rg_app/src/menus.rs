@@ -88,6 +88,7 @@ fn file_menu() -> Vec<Entry> {
         C("edit-languages"),
         Line,
         C("export-pdf"),
+        C("export-all-versions"),
         C("copy-plain-text"),
         C("fill-form"),
         Line,

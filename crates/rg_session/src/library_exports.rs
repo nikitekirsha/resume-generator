@@ -1,11 +1,12 @@
 //! Exports into the export folders: a resume's PDF and its JSON copy from the library, and the
-//! PDF of what the editor shows.
+//! PDF of what the editor shows or the ZIP of every version.
 
 use std::path::PathBuf;
 
 use rg_model::NodeId;
 
 use crate::error::Result;
+use crate::export::write_file;
 use crate::session::Session;
 use crate::workspace::Workspace;
 
@@ -41,6 +42,17 @@ impl Workspace {
         let options = session.export_options();
         let path = self.pdf_folder().join(session.pdf_file_name(&options));
         session.export_pdf_to(&path, &options)?;
+        Ok(path)
+    }
+
+    /// Writes the ZIP of every version of the resume open in `session`, one PDF per version and
+    /// language, into [`Workspace::pdf_folder`] and returns its path. Fails with
+    /// [`SessionError::NotReady`](crate::SessionError::NotReady) while any of them has check
+    /// errors.
+    pub fn export_open_zip(&self, session: &mut Session) -> Result<PathBuf> {
+        let file = session.export_all_zip(&session.export_options())?;
+        let path = self.pdf_folder().join(&file.file_name);
+        write_file(&path, &file.bytes)?;
         Ok(path)
     }
 
@@ -88,6 +100,15 @@ mod tests {
         workspace.set_settings(&settings);
         let path = workspace.export_pdf(&id).unwrap();
         assert_eq!(path.parent().unwrap(), dir.path().join("pdfs"));
+    }
+
+    #[test]
+    fn the_zip_of_every_version_goes_to_the_pdf_folder() {
+        let (_dir, workspace, id) = workspace();
+        let mut session = workspace.open_session(&id).unwrap();
+        let path = workspace.export_open_zip(&mut session).unwrap();
+        assert_eq!(path.parent().unwrap(), workspace.pdf_folder());
+        assert!(std::fs::read(&path).unwrap().starts_with(b"PK"));
     }
 
     #[test]

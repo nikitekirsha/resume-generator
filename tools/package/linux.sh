@@ -1,16 +1,18 @@
 #!/bin/bash
 # Builds the Linux release and packs it as
-# build/packages/Resume-Generator-<version>-linux-x86_64.AppImage.
+# target/package/Resume-Generator-<version>-linux-x86_64.AppImage.
 #
-# The Flutter bundle and the stdio bridge (`resume-generator`, crate rg_mcp) go side by side into
-# AppDir/usr/bin; AppRun starts the application, or the bridge for `mcp`.
+# The one binary, `resume-generator` (the application, and the stdio bridge as
+# `resume-generator mcp`), goes into AppDir/usr/bin; AppRun starts it with the AppImage's
+# arguments.
 #
-# Needs the packages Flutter's Linux desktop build needs (clang, cmake, ninja, pkg-config,
-# libgtk-3-dev, libstdc++-12-dev), a Rust toolchain, and `appimagetool` (the AppImage of
-# https://github.com/AppImage/appimagetool) on PATH or named by APPIMAGETOOL.
+# Needs a Rust toolchain, the libraries GPUI builds against (libxkbcommon-x11-dev,
+# libwayland-dev, libvulkan-dev, libfontconfig-dev, libssl-dev, libasound2-dev, libx11-xcb-dev,
+# libzstd-dev), and `appimagetool` (the AppImage of https://github.com/AppImage/appimagetool) on
+# PATH or named by APPIMAGETOOL.
 # Environment:
 #   UPDATE_FEED     owner/repository: turns update checks on in this build.
-#   PACKAGE_OUTPUT  where the AppImage goes (default build/packages).
+#   PACKAGE_OUTPUT  where the AppImage goes (default target/package).
 #   APPIMAGETOOL    the appimagetool program.
 set -euo pipefail
 # shellcheck source=tools/package/common.sh
@@ -18,28 +20,26 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 version="$(app_version)"
 here="$repository_root/tools/package/linux"
-bundle="$desktop_app/build/linux/x64/release/bundle"
-appdir="$repository_root/build/package-linux/AppDir"
+appdir="$repository_root/target/package-linux/AppDir"
 image="$output_folder/Resume-Generator-$version-linux-x86_64.AppImage"
-
-echo "==> Bridge"
-(cd "$repository_root/core" && cargo build --release --locked -p rg_mcp --bin resume-generator)
+binary="$repository_root/target/release/resume-generator"
 
 echo "==> Application"
-# shellcheck disable=SC2046
-(cd "$desktop_app" && flutter build linux --release $(update_feed_define))
-cp "$repository_root/core/target/release/resume-generator" "$bundle/resume-generator"
-check_bridge_error_line "$bundle/resume-generator"
+build_release
+check_bridge_error_line "$binary"
 
 echo "==> AppDir"
 rm -rf "$appdir"
-mkdir -p "$appdir/usr/bin" "$appdir/usr/share/icons/hicolor/512x512/apps" "$output_folder"
-cp -R "$bundle/." "$appdir/usr/bin/"
+mkdir -p "$appdir/usr/bin" "$output_folder"
+install -m 755 "$binary" "$appdir/usr/bin/resume-generator"
 install -m 755 "$here/AppRun" "$appdir/AppRun"
-cp "$here/app.resumegenerator.resume_generator.desktop" "$appdir/"
-cp "$desktop_app/linux/icons/resume-generator-512.png" "$appdir/resume-generator.png"
-cp "$desktop_app/linux/icons/resume-generator-512.png" \
-  "$appdir/usr/share/icons/hicolor/512x512/apps/resume-generator.png"
+cp "$here/resume-generator.desktop" "$appdir/"
+cp "$icons/linux/resume-generator-512.png" "$appdir/resume-generator.png"
+for size in 128 256 512; do
+  mkdir -p "$appdir/usr/share/icons/hicolor/${size}x${size}/apps"
+  cp "$icons/linux/resume-generator-$size.png" \
+    "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/resume-generator.png"
+done
 ln -sf resume-generator.png "$appdir/.DirIcon"
 
 echo "==> AppImage"

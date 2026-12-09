@@ -1,5 +1,5 @@
 //! Shared setup of the store tests: a temporary root, a test clock and the sample resume.
-#![allow(dead_code)] // each test crate uses a different part of these helpers
+#![allow(dead_code)] // each test file uses a part of this
 
 use std::fs;
 use std::path::{Path, PathBuf};

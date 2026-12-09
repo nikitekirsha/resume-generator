@@ -82,9 +82,9 @@ fn languages_list_what_each_lacks_in_the_open_version_and_whether_it_is_exported
         statuses.iter().map(|s| s.lang.as_str()).collect::<Vec<_>>(),
         ["en", "de", "fr"]
     );
-    assert!(statuses[0].primary && statuses[0].exported);
+    assert!(statuses[0].primary);
     assert_eq!(statuses[0].untranslated, 0);
-    assert!(!statuses[2].primary && !statuses[2].exported);
+    assert!(!statuses[2].primary);
     assert!(statuses[2].untranslated > 0, "a new language has no texts");
 
     session.select_language(&lang("fr")).unwrap();

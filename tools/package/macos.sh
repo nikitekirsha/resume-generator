@@ -1,31 +1,36 @@
 #!/bin/bash
-# Builds the macOS release and packs it as build/packages/Resume-Generator-<version>-macos.dmg.
+# Builds the macOS release as target/package/Resume Generator.app and packs it as
+# target/package/Resume-Generator-<version>-macos.dmg.
 #
-# Steps: the stdio bridge (`resume-generator`, crate rg_mcp) for arm64 and x86_64, joined into one
-# universal binary; `flutter build macos --release` (which builds the Rust library for both
-# architectures through cargokit); the bridge copied next to the app's executable; signing; a
-# disk image with a link to Applications; notarization.
+# Steps: `cargo build --release -p rg_app` (one binary, `resume-generator`, which is both the
+# application and, as `resume-generator mcp`, the stdio bridge agents start); the bundle with
+# tools/package/macos/Info.plist and the icon; signing; a disk image with a link to Applications;
+# notarization.
 #
-# Without any certificate the app and the bridge are signed ad hoc and the image is unsigned.
+# Without a certificate the app is signed ad hoc, which is enough to run it on this Mac, and the
+# image is unsigned.
 # Environment:
+#   UNIVERSAL               1: builds arm64 and x86_64 and joins them into one universal binary;
+#                           otherwise the binary is for this Mac only.
 #   APPLE_SIGNING_IDENTITY  "Developer ID Application: Name (TEAMID)": signs with the hardened
-#                           runtime and a secure timestamp, the bridge and the frameworks too.
+#                           runtime and a secure timestamp.
 #   APPLE_NOTARY_PROFILE    a `notarytool store-credentials` profile name: notarizes the app and
 #                           the image and staples the tickets (needs APPLE_SIGNING_IDENTITY).
 #   UPDATE_FEED             owner/repository: turns update checks on in this build.
-#   PACKAGE_OUTPUT          where the image goes (default build/packages).
+#   PACKAGE_OUTPUT          where the app and the image go (default target/package).
 set -euo pipefail
 # shellcheck source=tools/package/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 version="$(app_version)"
 product="Resume Generator"
-targets=(aarch64-apple-darwin x86_64-apple-darwin)
 identity="${APPLE_SIGNING_IDENTITY:--}"
-entitlements="$desktop_app/macos/Runner/Release.entitlements"
-app="$desktop_app/build/macos/Build/Products/Release/$product.app"
-work="$repository_root/build/package-macos"
+here="$repository_root/tools/package/macos"
+work="$repository_root/target/package-macos"
+app="$output_folder/$product.app"
 image="$output_folder/Resume-Generator-$version-macos.dmg"
+# The oldest macOS the app runs on; the Info.plist says the same.
+export MACOSX_DEPLOYMENT_TARGET=12.0
 
 sign() {
   if [ "$identity" = "-" ]; then
@@ -35,33 +40,35 @@ sign() {
   fi
 }
 
-# In core/, so the targets go to the toolchain that core/rust-toolchain.toml pins.
-for target in "${targets[@]}"; do
-  (cd "$repository_root/core" && rustup target add "$target" >/dev/null)
-done
-
-echo "==> Bridge"
+echo "==> Application"
 rm -rf "$work"
 mkdir -p "$work" "$output_folder"
-for target in "${targets[@]}"; do
-  (cd "$repository_root/core" && cargo build --release --locked -p rg_mcp --bin resume-generator --target "$target")
-done
-lipo -create -output "$work/resume-generator" \
-  "$repository_root/core/target/aarch64-apple-darwin/release/resume-generator" \
-  "$repository_root/core/target/x86_64-apple-darwin/release/resume-generator"
+if [ "${UNIVERSAL:-}" = "1" ]; then
+  targets=(aarch64-apple-darwin x86_64-apple-darwin)
+  binaries=()
+  for target in "${targets[@]}"; do
+    (cd "$repository_root" && rustup target add "$target" >/dev/null)
+    build_release "$target"
+    binaries+=("$repository_root/target/$target/release/resume-generator")
+  done
+  lipo -create -output "$work/resume-generator" "${binaries[@]}"
+else
+  build_release
+  cp "$repository_root/target/release/resume-generator" "$work/resume-generator"
+fi
+check_bridge_error_line "$work/resume-generator"
 
-echo "==> Application"
-# shellcheck disable=SC2046
-(cd "$desktop_app" && flutter build macos --release $(update_feed_define))
-cp "$work/resume-generator" "$app/Contents/MacOS/resume-generator"
-check_bridge_error_line "$app/Contents/MacOS/resume-generator"
+echo "==> Bundle"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+sed "s/@VERSION@/$version/g" "$here/Info.plist" >"$app/Contents/Info.plist"
+plutil -lint -s "$app/Contents/Info.plist"
+printf 'APPL????' >"$app/Contents/PkgInfo"
+install -m 755 "$work/resume-generator" "$app/Contents/MacOS/resume-generator"
+cp "$icons/macos/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 
 echo "==> Signing ($([ "$identity" = "-" ] && echo "ad hoc" || echo "$identity"))"
-while IFS= read -r nested; do
-  sign "$nested"
-done < <(find "$app/Contents/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) 2>/dev/null)
-sign "$app/Contents/MacOS/resume-generator"
-sign --entitlements "$entitlements" "$app"
+sign "$app"
 codesign --verify --deep --strict "$app"
 
 if [ -n "${APPLE_NOTARY_PROFILE:-}" ]; then
@@ -79,7 +86,6 @@ ditto "$app" "$staging/$product.app"
 ln -s /Applications "$staging/Applications"
 rm -f "$image"
 hdiutil create -volname "$product" -srcfolder "$staging" -fs HFS+ -format UDZO -ov "$image" >/dev/null
-# A copy of the app left in the build folder would show up in Launchpad and Spotlight.
 rm -rf "$staging"
 if [ "$identity" != "-" ]; then
   codesign --force --timestamp --sign "$identity" "$image"
@@ -90,4 +96,4 @@ if [ -n "${APPLE_NOTARY_PROFILE:-}" ]; then
   xcrun stapler staple "$image"
 fi
 hdiutil verify "$image" >/dev/null
-echo "Wrote $image"
+echo "Wrote $app and $image"

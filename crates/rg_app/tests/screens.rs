@@ -35,6 +35,7 @@ mod screens {
     use rg_app::shell::{Screen, Shell};
     use rg_model::{Contact, FieldKind, FieldRef, NodeId, SectionBody, SectionKind};
     use rg_scene::ValueKind;
+    use rg_session::LibraryFilter;
     use rg_store::{AppFolders, Build, Environment};
 
     fn folders(home: &Path) -> AppFolders {
@@ -71,11 +72,14 @@ mod screens {
     }
 
     impl Pictures {
-        /// Lets background work (thumbnails) finish and the window settle.
+        /// Lets background work (thumbnails) finish and the window settle. The executor's clock
+        /// only moves when it is advanced, so each step advances it as well as real time: timers,
+        /// like the one that unmounts a dismissed toast, then fire as they do in the app.
         fn settle(&mut self) {
             for _ in 0..20 {
                 self.cx.run_until_parked();
                 std::thread::sleep(Duration::from_millis(50));
+                self.cx.advance_clock(Duration::from_millis(50));
             }
             self.cx.run_until_parked();
         }
@@ -116,15 +120,19 @@ mod screens {
                 .unwrap();
         }
 
-        fn take(&mut self, name: &str) {
+        /// Settles and draws the window, so what opened is there to click.
+        fn redraw(&mut self) {
             self.settle();
             // With motion reduced, a dialog settles on the frame after the one that mounts it.
-            self.cx
-                .update_window(self.window, |_, window, cx| window.render_frame(cx))
-                .unwrap();
-            self.cx
-                .update_window(self.window, |_, window, cx| window.render_frame(cx))
-                .unwrap();
+            for _ in 0..2 {
+                self.cx
+                    .update_window(self.window, |_, window, cx| window.render_frame(cx))
+                    .unwrap();
+            }
+        }
+
+        fn take(&mut self, name: &str) {
+            self.redraw();
             let image = self
                 .cx
                 .capture_screenshot(self.window)
@@ -257,6 +265,8 @@ mod screens {
         pictures.take("library-palette");
         pictures.press("escape");
 
+        library_screens(&mut pictures);
+
         settings_screens(&mut pictures);
         update_screen(&mut pictures);
 
@@ -281,9 +291,11 @@ mod screens {
         editor_screens(&mut pictures);
         inspector_screens(&mut pictures);
         version_screens(&mut pictures);
+        dialog_screens(&mut pictures);
         agent_screens(&mut pictures);
         fill_form_screen(&mut pictures);
         import_screens(&mut pictures);
+        german_screen(&mut pictures);
     }
 
     /// Each pane of the Settings window, and the keyboard pane recording keys another command
@@ -887,6 +899,105 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.take("editor-history-restore");
         pictures.press("escape");
         pictures.press("escape");
+    }
+
+    /// The archive with nothing in it and a search that finds nothing.
+    fn library_screens(pictures: &mut Pictures) {
+        let show = |pictures: &mut Pictures, filter| {
+            let library = pictures
+                .cx
+                .update(|cx| pictures.shell.read(cx).library().clone());
+            pictures
+                .cx
+                .update(|cx| library.update(cx, |library, cx| library.show(filter, cx)));
+        };
+        show(pictures, LibraryFilter::Archived);
+        pictures.take("library-archived");
+        show(pictures, LibraryFilter::All);
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.within("search").click("input-state", cx);
+                window.input("nobody", cx);
+            })
+            .unwrap();
+        pictures.take("library-search-empty");
+        pictures.click("clear-search");
+    }
+
+    /// The resume's rename, deleting a version, About and the quick preview.
+    fn dialog_screens(pictures: &mut Pictures) {
+        pictures.click("more");
+        pictures.redraw();
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.within("popup-menu").click(4usize, cx);
+            })
+            .unwrap();
+        pictures.take("editor-rename-resume");
+        pictures.press("escape");
+
+        pictures.right_click("version-0");
+        pictures.redraw();
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.within("popup-menu").click(4usize, cx);
+            })
+            .unwrap();
+        pictures.take("editor-delete-version");
+        pictures.press("escape");
+
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                rg_app::app_actions::about(window, cx);
+            })
+            .unwrap();
+        pictures.take("about");
+        pictures.press("escape");
+
+        pictures.run("Preview the page");
+        pictures.take("editor-preview");
+        pictures.press("escape");
+    }
+
+    /// The interface in German on the German example, with its check.
+    fn german_screen(pictures: &mut Pictures) {
+        interface_language(pictures, "de");
+        let shell = pictures.shell.clone();
+        let german = pictures.cx.update(|cx| {
+            let library = shell.read(cx).library().read(cx);
+            library
+                .items()
+                .iter()
+                .find(|item| item.name().contains("Backend"))
+                .expect("the library has the German example")
+                .key()
+        });
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(format!("card-{german}"), cx);
+                window.press("enter", cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures.click("screening");
+        pictures.take("editor-german");
+        // The longest inspector tab labels of all interface languages.
+        interface_language(pictures, "ja");
+        pictures.take("editor-japanese");
+    }
+
+    fn interface_language(pictures: &mut Pictures, tag: &str) {
+        pictures.cx.update(|cx| {
+            cx.global::<AppData>()
+                .change_settings(|settings| settings.interface_language = Some(tag.to_owned()))
+                .unwrap();
+            rg_app::settings::apply_interface_language(cx);
+        });
     }
 
     fn trash_keys() -> &'static str {

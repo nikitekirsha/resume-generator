@@ -6667,7 +6667,6 @@ dependencies = [
  "gpui-kit",
  "image",
  "jiff 1.0.1",
- "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",
  "rg_i18n",
@@ -6767,7 +6766,6 @@ name = "rg_layout"
 version = "0.1.0"
 dependencies = [
  "parley",
- "phonenumber",
  "pretty_assertions",
  "rg_fonts",
  "rg_i18n",
@@ -6840,7 +6838,6 @@ dependencies = [
 name = "rg_scene"
 version = "0.1.0"
 dependencies = [
- "pretty_assertions",
  "rg_fonts",
  "rg_model",
  "serde",

@@ -1,4 +1,4 @@
-//! What an intent, an undo or a restore did, for the bridge to forward to the interface.
+//! What an intent, an undo or a restore did, for the interface to show.
 
 use rg_i18n::tr;
 use rg_model::NodeId;

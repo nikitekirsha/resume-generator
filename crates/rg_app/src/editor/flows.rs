@@ -37,6 +37,22 @@ pub fn export_pdf(editor: &mut Editor, window: &mut Window, cx: &mut Context<Edi
     cx.notify();
 }
 
+/// Writes the ZIP of every version into the PDF folder and says where it went. Errors that
+/// block a PDF stay on screen until the next export.
+pub fn export_all_versions(editor: &mut Editor, window: &mut Window, cx: &mut Context<Editor>) {
+    let workspace = cx.global::<AppData>().workspace().clone();
+    let exported = workspace.export_open_zip(&mut editor.session());
+    match exported {
+        Ok(path) => {
+            editor.export_blocked = None;
+            show_downloaded(path, window, cx);
+        }
+        Err(SessionError::NotReady(problems)) => editor.export_blocked = Some(problems),
+        Err(error) => show_failure(&error.to_string(), window, cx),
+    }
+    cx.notify();
+}
+
 /// Asks before deleting the section `id` from every version.
 pub fn delete_section(
     _: &mut Editor,

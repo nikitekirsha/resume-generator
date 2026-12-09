@@ -15,9 +15,7 @@ use zip::CompressionMethod;
 use zip::write::SimpleFileOptions;
 
 use crate::error::{Result, SessionError};
-use crate::names::{
-    DEFAULT_FILE_NAME_TEMPLATE, NameValues, UniqueNames, expand, sanitize, with_extension,
-};
+use crate::names::{DEFAULT_FILE_NAME_TEMPLATE, NameValues, UniqueNames, expand, sanitize};
 use crate::pipeline::{EditorAids, check_version, layout_version};
 use crate::session::Session;
 use crate::time::iso_date;
@@ -69,21 +67,10 @@ struct Target {
 }
 
 impl Session {
-    /// The languages "Export all versions" writes: the exported ones, or the main language when
-    /// none is marked.
+    /// The languages "Export all versions" writes: every language of the resume, the main one
+    /// first.
     fn exported_languages(&self) -> Vec<LangTag> {
-        let marked: Vec<LangTag> = self
-            .resume
-            .languages
-            .all()
-            .filter(|lang| self.resume.languages.exported.contains(lang))
-            .cloned()
-            .collect();
-        if marked.is_empty() {
-            vec![self.resume.languages.primary.clone()]
-        } else {
-            marked
-        }
+        self.resume.languages.all().cloned().collect()
     }
 
     /// How PDFs are written and named according to the settings of the workspace: the template,
@@ -148,7 +135,7 @@ impl Session {
         write_file(path, &file.bytes)
     }
 
-    /// Every version in every exported language, one PDF each, in one ZIP. File names follow the
+    /// Every version in every language, one PDF each, in one ZIP. File names follow the
     /// template; names that repeat get a counter. Nothing is written if any of them has check
     /// errors.
     pub fn export_all_zip(&mut self, options: &ExportOptions) -> Result<ExportedFile> {
@@ -224,19 +211,6 @@ impl Session {
     /// The plain text of the open version in reading order: what a parser receives from the PDF.
     pub fn plain_text(&mut self) -> String {
         plain_text(&self.exported_page().document)
-    }
-
-    /// The plain text as a file; kept in the history like any export.
-    pub fn export_text(&mut self, options: &ExportOptions) -> Result<ExportedFile> {
-        self.snapshot_before_export(trf(
-            "Text, {version}",
-            &[("version", &self.open_version_name())],
-        ))?;
-        let file_name = with_extension(&self.pdf_file_name(options), "txt");
-        Ok(ExportedFile {
-            file_name,
-            bytes: self.plain_text().into_bytes(),
-        })
     }
 
     /// A JSON copy of the whole resume, with every version and language, as it is now.

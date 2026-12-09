@@ -12,8 +12,8 @@ pub enum Platform {
 }
 
 impl Platform {
-    /// The platform named like Dart's `Platform.operatingSystem` or Rust's
-    /// `std::env::consts::OS` (`macos`, `windows`, `linux`); `None` for any other.
+    /// The platform named like `std::env::consts::OS` (`macos`, `windows`, `linux`); `None` for
+    /// any other.
     pub fn from_system(system: &str) -> Option<Self> {
         match system {
             "macos" => Some(Self::Macos),

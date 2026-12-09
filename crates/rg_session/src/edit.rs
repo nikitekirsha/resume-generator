@@ -227,19 +227,6 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
                 vec![Op::SetPrimaryLanguage { lang }],
             ))
         }),
-        Intent::SetExportedLanguages { languages } => {
-            Ok(if cx.resume.languages.exported == languages {
-                Prepared::unchanged()
-            } else {
-                Prepared::of(Edit::new(
-                    tr("Change exported languages"),
-                    vec![Op::SetValue {
-                        node: cx.resume.id.clone(),
-                        value: NodeValue::ExportedLanguages(languages),
-                    }],
-                ))
-            })
-        }
         Intent::SetJobText { text } => versions::set_job_text(cx, &text),
         Intent::IgnoreKeyword { keyword, ignored } => {
             versions::ignore_keyword(cx, &keyword, ignored)

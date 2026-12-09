@@ -1,6 +1,6 @@
 //! Shared helpers of the layout tests.
 
-#![allow(dead_code)]
+#![allow(dead_code)] // each test file uses a part of this
 
 use std::fmt::Write;
 

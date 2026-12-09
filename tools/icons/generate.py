@@ -2,8 +2,8 @@
 """Regenerates the application icons of every platform from one 1024 x 1024 PNG.
 
 Usage: python3 tools/icons/generate.py path/to/icon-1024.png
-Output (committed, in crates/rg_app/icons/): the macOS AppIcon.appiconset, the Windows
-app_icon.ico and the Linux PNGs.
+Output (committed, in crates/rg_app/icons/): the macOS AppIcon.icns, the Windows app_icon.ico
+and the Linux PNGs.
 Needs Pillow: python3 -m pip install pillow.
 """
 
@@ -30,9 +30,10 @@ def main() -> None:
     if source.size != (1024, 1024):
         raise SystemExit(f"{path} must be 1024x1024, it is {source.size}")
     base = ROOT / "crates" / "rg_app" / "icons"
-    appiconset = base / "macos" / "AppIcon.appiconset"
-    for size in MACOS_SIZES:
-        resized(source, size).save(appiconset / f"app_icon_{size}.png")
+    source.save(
+        base / "macos" / "AppIcon.icns",
+        append_images=[resized(source, size) for size in MACOS_SIZES[:-1]],
+    )
     resized(source, 256).save(
         base / "windows" / "app_icon.ico",
         sizes=[(size, size) for size in WINDOWS_SIZES],
