@@ -7,6 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+deunicode.workspace = true
 gpui-kit.workspace = true
 
 [dev-dependencies]

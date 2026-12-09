@@ -63,14 +63,23 @@ impl AddSectionMenu {
         }
     }
 
-    /// The kinds whose name holds what is typed.
+    /// The kinds whose name matches what is typed, the best match first.
     fn shown(&self, cx: &App) -> Vec<SectionKind> {
-        let query = self.query.read(cx).value().trim().to_lowercase();
-        self.kinds
+        let query = self.query.read(cx).value();
+        let mut ranked: Vec<(u8, usize, SectionKind)> = self
+            .kinds
             .iter()
-            .copied()
-            .filter(|kind| section_kind_name(*kind).to_lowercase().contains(&query))
-            .collect()
+            .enumerate()
+            .filter_map(|(index, kind)| {
+                Some((
+                    rg_ui::rank(&query, &section_kind_name(*kind))?,
+                    index,
+                    *kind,
+                ))
+            })
+            .collect();
+        ranked.sort_unstable_by_key(|(rank, index, _)| (*rank, *index));
+        ranked.into_iter().map(|(_, _, kind)| kind).collect()
     }
 
     /// Adds a section of `kind` and closes the menu; a text section is edited at once.

@@ -18,7 +18,7 @@ use super::{Editor, INSPECTOR_WIDTH};
 use crate::commands;
 
 pub use content::ContentControls;
-pub use design::{Choice, DesignControls};
+pub use design::DesignControls;
 
 /// A tab of the inspector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

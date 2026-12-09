@@ -222,6 +222,19 @@ mod screens {
             onboarding.update(cx, |onboarding, cx| onboarding.choose(Start::Agent, cx));
         });
         pictures.take("onboarding-defaults");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.within("phone-region").click("input", cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| window.input("united", cx))
+            .unwrap();
+        pictures.take("onboarding-phone-region-search");
+        pictures.press("escape");
 
         let shell = pictures.shell.clone();
         pictures
@@ -334,6 +347,27 @@ mod screens {
         flip(pictures);
         pictures.take_window(window, "settings-storage-automatic");
         flip(pictures);
+        pictures
+            .cx
+            .update(|cx| rg_app::settings::open(Pane::General, cx));
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.within("phone-region").click("input", cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| window.input("gui", cx))
+            .unwrap();
+        pictures.take_window(window, "settings-phone-region-search");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| window.press("escape", cx))
+            .unwrap();
+        pictures.settle();
         pictures
             .cx
             .update(|cx| rg_app::settings::open(Pane::Keyboard, cx));
@@ -667,6 +701,19 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
 
         click_value(pictures, &phone, ValueKind::Phone);
         pictures.take("page-contact");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.within("country").click("input", cx);
+            })
+            .unwrap();
+        pictures.take("page-contact-countries");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| window.input("rep", cx))
+            .unwrap();
+        pictures.take("page-contact-countries-search");
+        pictures.press("escape");
         pictures.press("escape");
 
         let skills = pictures.cx.update(|cx| {
@@ -949,6 +996,11 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.click("more");
         pictures.take("editor-more-menu");
         pictures.press("escape");
+
+        pictures.click("preview");
+        pictures.take("editor-preview");
+        pictures.press("escape");
+        pictures.take("editor-after-preview");
 
         pictures.click("export");
         pictures.take("editor-export-toast");

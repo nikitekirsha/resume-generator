@@ -445,6 +445,8 @@ pub struct NamedRegion {
     pub name: String,
     /// The name with the calling code, as a list of regions shows it: "Germany (+49)".
     pub label: String,
+    /// The code with the calling code, as a narrow select shows the chosen region: "DE +49".
+    pub short: String,
 }
 
 /// Every region phone numbers can be read in, named and sorted in the interface language.
@@ -457,6 +459,7 @@ pub fn phone_region_choices() -> Vec<NamedRegion> {
                 code: region.code,
                 name: name.to_owned(),
                 label: format!("{name} (+{})", region.calling_code),
+                short: format!("{} +{}", region.code, region.calling_code),
             }
         })
         .collect();
@@ -546,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn the_phone_regions_are_sorted_by_name() {
+    fn the_phone_regions_are_sorted_by_name_and_named_long_and_short() {
         let regions = phone_region_choices();
         assert!(regions.len() > 200);
         assert!(
@@ -556,6 +559,7 @@ mod tests {
         );
         let germany = regions.iter().find(|region| region.code == "DE").unwrap();
         assert_eq!(germany.label, "Germany (+49)");
+        assert_eq!(germany.short, "DE +49");
     }
 
     #[test]

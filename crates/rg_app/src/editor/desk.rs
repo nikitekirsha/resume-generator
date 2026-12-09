@@ -5,15 +5,15 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, kbd::Kbd, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Bounds, Context, CursorHideMode, CursorStyle, DispatchPhase, ElementInputHandler,
     HitboxBehavior, HoverListenerMode, InteractiveElement as _, IntoElement, KeyDownEvent,
-    KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement as _, PinchEvent, Pixels, Point, ScrollEvent, ScrollHandle,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, canvas, div, point,
-    px,
+    KeyUpEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
+    PinchEvent, Pixels, Point, ScrollEvent, ScrollHandle, StatefulInteractiveElement as _,
+    Styled as _, TestSupportExt as _, Window, canvas, div, point, px,
 };
 use rg_i18n::tr;
 use rg_model::NodeId;
@@ -57,6 +57,8 @@ struct Pan {
 pub struct Desk {
     scroll: ScrollHandle,
     width: f32,
+    /// The width the desk had beside the panels, while the preview shows it alone.
+    width_beside_panels: Option<f32>,
     pan: Pan,
     /// Whether the pointer is over text it can edit.
     pub over_text: bool,
@@ -70,6 +72,30 @@ impl Desk {
     /// The desk's width as last laid out, in pixels.
     pub fn width(&self) -> f32 {
         self.width
+    }
+
+    /// Lays the pages out for a desk `width` pixels wide, keeping what showed in the middle
+    /// of the desk in its middle.
+    fn resize(&mut self, width: f32) {
+        if self.width > 0. {
+            let offset = self.scroll.offset();
+            self.scroll
+                .set_offset(point(offset.x + px((width - self.width) / 2.), offset.y));
+        }
+        self.width = width;
+    }
+
+    /// The desk takes the whole window, `window_width` pixels, for the preview.
+    pub fn enter_preview(&mut self, window_width: f32) {
+        self.width_beside_panels = Some(self.width);
+        self.resize(window_width);
+    }
+
+    /// The desk goes back between the panels after the preview.
+    pub fn leave_preview(&mut self) {
+        if let Some(width) = self.width_beside_panels.take() {
+            self.resize(width);
+        }
     }
 
     /// The desk's visible part in the window.
@@ -302,18 +328,27 @@ impl Editor {
         }
     }
 
-    /// The desk with every page; `previewing` adds the hint that Esc ends the preview.
-    pub(super) fn render_desk(
-        &mut self,
-        previewing: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let laid_out = self.desk.scroll.bounds().size.width.as_f32();
-        if laid_out > 0. && (laid_out - self.desk.width).abs() > 0.5 {
-            self.desk.width = laid_out;
-            window.request_animation_frame();
+    /// Watches the width the desk is laid out at: when the window or the panels beside it change
+    /// it, the desk takes the new width and the pages are laid out for it in the next frame.
+    fn follow_desk_width(
+        cx: &Context<Self>,
+    ) -> impl FnOnce(Bounds<Pixels>, &mut Window, &mut gpui_kit::App) + 'static {
+        let editor = cx.entity().downgrade();
+        move |bounds, window, cx| {
+            let width = bounds.size.width.as_f32();
+            let Some(editor) = editor.upgrade() else {
+                return;
+            };
+            if width <= 0. || (editor.read(cx).desk.width - width).abs() <= 0.5 {
+                return;
+            }
+            editor.update(cx, |editor, _| editor.desk.resize(width));
+            window.on_next_frame(move |_, cx| editor.update(cx, |_, cx| cx.notify()));
         }
+    }
+
+    /// The desk with every page; `previewing` adds the hint that Esc ends the preview.
+    pub(super) fn render_desk(&mut self, previewing: bool, cx: &mut Context<Self>) -> AnyElement {
         self.page_controls.surfaces.borrow_mut().clear();
         let quiet = previewing || self.proposal.is_some();
         let marks = if quiet { None } else { self.text_marks() };
@@ -366,32 +401,30 @@ impl Editor {
                 .size_0()
             }))
             .test_support();
+        let desk = div()
+            .size_full()
+            .relative()
+            .child(desk)
+            .on_prepaint(Self::follow_desk_width(cx));
         if self.proposal.is_some() && !previewing {
-            return div().size_full().relative().child(desk).into_any_element();
+            return desk.into_any_element();
         }
         if !previewing {
-            return div()
-                .size_full()
-                .relative()
-                .child(desk)
+            return desk
                 .child(self.text_input(cx))
                 .child(Self::pointer_off_pages(cx))
                 .into_any_element();
         }
-        div()
-            .size_full()
-            .relative()
-            .child(desk)
-            .child(
-                h_flex()
-                    .absolute()
-                    .bottom_6()
-                    .left_0()
-                    .right_0()
-                    .justify_center()
-                    .child(close_hint(cx)),
-            )
-            .into_any_element()
+        desk.child(
+            h_flex()
+                .absolute()
+                .bottom_6()
+                .left_0()
+                .right_0()
+                .justify_center()
+                .child(close_hint(cx)),
+        )
+        .into_any_element()
     }
 }
 
@@ -639,10 +672,7 @@ fn close_hint(cx: &gpui_kit::App) -> impl IntoElement {
         .when(!before.trim().is_empty(), |hint| {
             hint.child(before.trim().to_owned())
         })
-        .child(Kbd::new(Keystroke {
-            key: "escape".into(),
-            ..Keystroke::default()
-        }))
+        .child(Kbd::label("Esc"))
         .when(!after.trim().is_empty(), |hint| {
             hint.child(after.trim().to_owned())
         })

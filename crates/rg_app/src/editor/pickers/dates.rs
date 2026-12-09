@@ -12,9 +12,9 @@ use gpui_kit::{
 use rg_i18n::tr;
 use rg_model::{DateEnd, DateInput, DateRange, NodeId, PartialDate};
 use rg_session::{DateField, Intent, Session, short_month_name, year_choices};
+use rg_ui::Choice;
 
 use super::super::Editor;
-use crate::editor::inspector::Choice;
 
 /// The width of the year list.
 const YEAR_WIDTH: f32 = 96.;

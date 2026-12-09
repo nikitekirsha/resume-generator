@@ -3,7 +3,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::stepper::{Stepper, StepperItem};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -15,6 +14,7 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::PageSize;
 use rg_session::{paper_size_for_region, phone_region_choices};
+use rg_ui::{Choice, Choices};
 
 use crate::data::AppData;
 use crate::notices::show_failure;
@@ -39,32 +39,11 @@ pub enum OnboardingEvent {
     Done(Option<Start>),
 }
 
-/// A phone region of the select: empty code for "from your system".
-#[derive(Debug, Clone, PartialEq)]
-pub struct RegionChoice {
-    /// The region's code, empty for the system's.
-    pub code: SharedString,
-    /// What the select shows.
-    pub label: SharedString,
-}
-
-impl SearchableListItem for RegionChoice {
-    type Value = SharedString;
-
-    fn title(&self) -> SharedString {
-        self.label.clone()
-    }
-
-    fn value(&self) -> &SharedString {
-        &self.code
-    }
-}
-
 /// The onboarding's state.
 pub struct Onboarding {
     start: Option<Start>,
     paper: PageSize,
-    region: Entity<SelectState<Vec<RegionChoice>>>,
+    region: Entity<SelectState<Choices<SharedString>>>,
     phone_region: Option<String>,
     allow_agents: bool,
     _subscription: Subscription,
@@ -76,7 +55,7 @@ impl Onboarding {
     /// The first step, with the paper of the system's region.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let system = cx.global::<AppData>().system_region();
-        let regions = region_choices(system.as_deref());
+        let regions = Choices::new(region_choices(system.as_deref()));
         let region = cx.new(|cx| {
             SelectState::new(regions, Some(IndexPath::new(0)), window, cx).searchable(true)
         });
@@ -238,9 +217,11 @@ impl Onboarding {
                 v_form()
                     .child(field().label(tr("Paper size").into_owned()).child(paper))
                     .child(
-                        field()
-                            .label(tr("Phone region").into_owned())
-                            .child(Select::new(&self.region)),
+                        field().label(tr("Phone region").into_owned()).child(
+                            Select::new(&self.region)
+                                .id("phone-region")
+                                .search_placeholder(tr("Search countries")),
+                        ),
                     )
                     .child(field().child(agents)),
             )
@@ -303,26 +284,27 @@ pub fn computer() -> String {
     .into_owned()
 }
 
-/// "From your system" first, naming the system's region when it is known, then every region.
-pub fn region_choices(system: Option<&str>) -> Vec<RegionChoice> {
+/// "From your system" first, naming the system's region when it is known, then every region;
+/// the value is the region's code, empty for the system's.
+pub fn region_choices(system: Option<&str>) -> Vec<Choice<SharedString>> {
     let regions = phone_region_choices();
     let named = system.and_then(|code| {
         regions
             .iter()
             .find(|region| region.code.eq_ignore_ascii_case(code))
     });
-    let first = RegionChoice {
-        code: SharedString::default(),
-        label: match named {
+    let first = Choice::new(
+        SharedString::default(),
+        match named {
             Some(region) => trf("{name}, from your system", &[("name", &region.label)]),
             None => tr("From your system").into_owned(),
-        }
-        .into(),
-    };
+        },
+    );
     std::iter::once(first)
-        .chain(regions.iter().map(|region| RegionChoice {
-            code: region.code.into(),
-            label: region.label.clone().into(),
-        }))
+        .chain(
+            regions
+                .iter()
+                .map(|region| Choice::new(region.code.into(), region.label.clone())),
+        )
         .collect()
 }

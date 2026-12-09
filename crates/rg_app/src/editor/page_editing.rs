@@ -704,6 +704,11 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.editing.is_none() {
+            // Nothing is edited: Esc does what it does in the editor.
+            cx.propagate();
+            return;
+        }
         self.stop_editing(window, cx);
     }
 

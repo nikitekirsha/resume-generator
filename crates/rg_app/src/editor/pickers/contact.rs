@@ -11,22 +11,22 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement as _,
-    Render, SharedString, Styled as _, Subscription, WeakEntity, Window, div, px,
+    Pixels, Render, SharedString, Styled as _, Subscription, WeakEntity, Window, div, px,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{NodeId, example_national_phone};
 use rg_session::{ContactInput, ContactKind, Intent, phone_region_choices};
+use rg_ui::{Choice, Choices};
 
 use super::super::Editor;
-use crate::editor::inspector::Choice;
 
 /// The kinds the popover offers, in the order of its tabs.
 const KINDS: [ContactKind; 3] = [ContactKind::Email, ContactKind::Phone, ContactKind::Link];
-/// The width of the country list beside a phone number.
+/// The width of the country select beside a phone number; its list is as wide as its names.
 const COUNTRY_WIDTH: f32 = 112.;
 
 /// The countries a phone number can be read in, by name with their calling codes.
-type Countries = Vec<Choice<SharedString>>;
+type Countries = Choices<SharedString>;
 
 /// The contact popover.
 pub struct ContactPicker {
@@ -37,6 +37,8 @@ pub struct ContactPicker {
     /// The country a phone number is read in, an ISO 3166 code.
     region: String,
     country: Entity<SelectState<Countries>>,
+    /// The width the country list needs to show every name whole.
+    countries_width: Pixels,
     /// What the popover showed when it opened; nothing is stored while it is unchanged, so a
     /// new contact's start alone is not kept.
     opened: Option<ContactInput>,
@@ -74,11 +76,14 @@ impl ContactPicker {
             .as_ref()
             .and_then(|input| input.region.clone())
             .unwrap_or(region);
+        let countries: Countries = phone_region_choices()
+            .into_iter()
+            .map(|region| {
+                Choice::new(SharedString::from(region.code), region.label).short(region.short)
+            })
+            .collect();
+        let countries_width = countries.list_width(window).max(px(COUNTRY_WIDTH));
         let country = cx.new(|cx| {
-            let countries: Countries = phone_region_choices()
-                .into_iter()
-                .map(|region| Choice::new(SharedString::from(region.code), region.label))
-                .collect();
             let mut select = SelectState::new(countries, None, window, cx).searchable(true);
             select.set_selected_value(&SharedString::from(region.clone()), window, cx);
             select
@@ -111,6 +116,7 @@ impl ContactPicker {
             input,
             region,
             country,
+            countries_width,
             opened,
             checked: false,
             removed: false,
@@ -273,10 +279,13 @@ impl Render for ContactPicker {
                             .gap_2()
                             .when(phone, |row| {
                                 row.child(
-                                    div()
-                                        .w(px(COUNTRY_WIDTH))
-                                        .flex_none()
-                                        .child(Select::new(&self.country).small()),
+                                    div().w(px(COUNTRY_WIDTH)).flex_none().child(
+                                        Select::new(&self.country)
+                                            .id("country")
+                                            .small()
+                                            .menu_width(self.countries_width)
+                                            .search_placeholder(tr("Search countries")),
+                                    ),
                                 )
                             })
                             .child(

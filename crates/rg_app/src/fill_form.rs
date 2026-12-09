@@ -21,9 +21,9 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::{LangTag, NodeId};
 use rg_session::{FillForm, FormField, FormFields};
+use rg_ui::Choice;
 
 use crate::data::AppData;
-use crate::editor::Choice;
 use crate::platform::keep_on_top;
 
 /// The window's size when it opens.

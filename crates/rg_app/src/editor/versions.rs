@@ -15,8 +15,9 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{Intent, VersionStart};
+use rg_ui::Choice;
 
-use super::inspector::{Choice, InspectorTab};
+use super::inspector::InspectorTab;
 use super::{Editor, flows};
 use crate::commands;
 

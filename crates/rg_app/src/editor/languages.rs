@@ -16,9 +16,9 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::LangTag;
 use rg_session::{Intent, LanguageStatus, Session, language_name};
+use rg_ui::{Choice, Choices};
 
 use super::Editor;
-use super::inspector::Choice;
 use crate::commands;
 use crate::dialogs;
 
@@ -26,7 +26,7 @@ use crate::dialogs;
 const DIALOG_WIDTH: f32 = 560.;
 
 /// The languages "Add a language" offers.
-type Addable = Vec<Choice<LangTag>>;
+type Addable = Choices<LangTag>;
 
 /// The common languages `session`'s resume does not have yet, named and tagged.
 fn addable(session: &Session) -> Addable {
@@ -80,6 +80,7 @@ impl Editor {
                         v_form().child(
                             field().label(tr("Add a language").into_owned()).child(
                                 Select::new(&add)
+                                    .id("add-language")
                                     .placeholder(tr("Choose a language"))
                                     .search_placeholder(tr("Search languages")),
                             ),

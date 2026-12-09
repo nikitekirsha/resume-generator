@@ -4,12 +4,17 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
 use gpui_kit::component::spinner::Spinner;
-use gpui_kit::{App, Axis, IntoElement as _, SharedString};
+use gpui_kit::{
+    App, AppContext as _, Axis, Entity, IntoElement as _, SharedString, Styled as _, Subscription,
+    Window,
+};
 use rg_i18n::{tr, trf};
 use rg_model::{DateStyle, PageSize};
 use rg_session::built_in_themes;
+use rg_ui::Choices;
 
 use super::{Section, change, current, options, pane, switch_row};
 use crate::app_actions::MainWindow;
@@ -27,7 +32,7 @@ const DATE_STYLES: [DateStyle; 4] = [
 ];
 
 /// The General pane.
-pub(super) fn page(cx: &App) -> SettingPage {
+pub(super) fn page(region: &Entity<RegionSelect>, cx: &App) -> SettingPage {
     let page = SettingPage::new(tr("General")).icon(IconName::Settings);
     pane(
         page,
@@ -43,7 +48,7 @@ pub(super) fn page(cx: &App) -> SettingPage {
                 SettingItem::new(tr("Theme"), theme_field()),
                 SettingItem::new(tr("Date format"), date_field()),
                 // The regions' names are long; the choice sits under the description.
-                SettingItem::new(tr("Phone region"), region_field(cx))
+                SettingItem::new(tr("Phone region"), region_field(region))
                     .layout(Axis::Vertical)
                     .description(
                         tr("Used to read numbers typed without a country code.").into_owned(),
@@ -186,19 +191,55 @@ fn date_field() -> SettingField<SharedString> {
     )
 }
 
-fn region_field(cx: &App) -> SettingField<SharedString> {
-    let system = cx.global::<AppData>().system_region();
-    let choices = region_choices(system.as_deref())
-        .into_iter()
-        .map(|choice| (choice.code, choice.label));
-    SettingField::scrollable_dropdown(
-        options(choices),
-        |cx| current(cx).general.phone_region.unwrap_or_default().into(),
-        |chosen, cx| {
+/// The phone regions, searchable; the value is a region's code, empty for the system's.
+pub(super) type RegionSelect = SelectState<Choices<SharedString>>;
+
+/// The select of the phone region, holding the region the settings name.
+pub(super) fn region_select(window: &mut Window, cx: &mut App) -> Entity<RegionSelect> {
+    let choices = regions(cx);
+    let chosen = SharedString::from(current(cx).general.phone_region.unwrap_or_default());
+    cx.new(|cx| {
+        let mut select = SelectState::new(choices, None, window, cx).searchable(true);
+        select.set_selected_value(&chosen, window, cx);
+        select
+    })
+}
+
+/// Names the regions of `select` in the interface language again.
+pub(super) fn relabel_regions(select: &Entity<RegionSelect>, window: &mut Window, cx: &mut App) {
+    let choices = regions(cx);
+    select.update(cx, |select, cx| select.set_items(choices, window, cx));
+}
+
+/// The phone regions in the interface language, the system's first.
+fn regions(cx: &App) -> Choices<SharedString> {
+    Choices::new(region_choices(
+        cx.global::<AppData>().system_region().as_deref(),
+    ))
+}
+
+/// Keeps the region chosen in `select` as the phone region.
+pub(super) fn keep_region(select: &Entity<RegionSelect>, cx: &mut App) -> Subscription {
+    cx.subscribe(
+        select,
+        |_, event: &SelectEvent<Choices<SharedString>>, cx| {
+            let SelectEvent::Confirm(Some(chosen)) = event else {
+                return;
+            };
             let region = (!chosen.is_empty()).then(|| chosen.to_string());
             change(cx, |settings| settings.general.phone_region = region);
         },
     )
+}
+
+fn region_field(select: &Entity<RegionSelect>) -> SettingField<SharedString> {
+    let select = select.clone();
+    SettingField::render(move |_, _, _| {
+        Select::new(&select)
+            .id("phone-region")
+            .search_placeholder(tr("Search countries"))
+            .w_full()
+    })
 }
 
 /// The running version, where its update stands and the step that comes next.

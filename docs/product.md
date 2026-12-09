@@ -51,7 +51,8 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
   tag inputs with suggestions; a language and its level have their own popover; dates are a year
   and a month to pick, with "now" for the end; phone numbers are formatted while typing, read in
   the country chosen beside them (the number's own, else the resume language's country, else the
-  region in Settings; typing + and a calling code chooses it).
+  region in Settings; typing + and a calling code chooses it). Every list of countries and
+  languages narrows to what is typed in it, by name or calling code, the best match first.
 
 ### Import
 - Sources: PDF, DOCX, pasted or dropped plain text, a JSON backup. The library offers three ways
@@ -133,7 +134,7 @@ on them; a toast about the same thing as the one shown takes its place. Holding 
 page turns the pointer into a hand that drags the page.
 The editor's ⋯ menu holds the resume's own actions: version history, Fill a form, new resume,
 rename, duplicate and move to Trash. A quick preview (⇧⌘\ or the eye in the status bar) shows the
-page alone until Esc.
+page alone, centered and fitted to the window when the zoom fits, until Esc or ⇧⌘\ again.
 
 ### Example resumes
 A new library starts with three filled-in resumes named "Example: ...": an English one with two

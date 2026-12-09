@@ -5,7 +5,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::form::{Field, field, v_form};
-use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -23,6 +22,7 @@ use rg_session::{
     AccentSwatch, BulletGlyph, DesignPatch, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
     SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
 };
+use rg_ui::Choice;
 
 use crate::editor::{Editor, flows};
 
@@ -36,35 +36,6 @@ const SWATCH_RING: f32 = 3.;
 const SECTION_GAP_STEP: f32 = 1.;
 /// One step of the line height slider.
 const LINE_HEIGHT_STEP: f32 = 0.05;
-
-/// A value of a select with its label.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Choice<V> {
-    value: V,
-    label: SharedString,
-}
-
-impl<V> Choice<V> {
-    /// The value `value` shown as `label`.
-    pub fn new(value: V, label: impl Into<SharedString>) -> Self {
-        Self {
-            value,
-            label: label.into(),
-        }
-    }
-}
-
-impl<V: Clone + PartialEq + 'static> SearchableListItem for Choice<V> {
-    type Value = V;
-
-    fn title(&self) -> SharedString {
-        self.label.clone()
-    }
-
-    fn value(&self) -> &V {
-        &self.value
-    }
-}
 
 /// A theme of the select: a built-in theme's id, or `None` for the version's customized or
 /// imported theme.
@@ -94,14 +65,8 @@ impl DesignControls {
         let theme = cx.new(|cx| SelectState::new(theme_choices(session), None, window, cx));
         let font = cx.new(|cx| SelectState::new(font_choices(), None, window, cx));
         let bullets = vec![
-            Choice {
-                value: BulletGlyph::Dot,
-                label: tr("• Dot").into(),
-            },
-            Choice {
-                value: BulletGlyph::Dash,
-                label: tr("– Dash").into(),
-            },
+            Choice::new(BulletGlyph::Dot, tr("• Dot")),
+            Choice::new(BulletGlyph::Dash, tr("– Dash")),
         ];
         let bullet = cx.new(|cx| SelectState::new(bullets, None, window, cx));
         let section_gap = cx.new(|_| {
@@ -286,30 +251,31 @@ impl DesignControls {
 
 /// The built-in themes, after the version's own theme when it has one.
 fn theme_choices(session: &Session) -> ThemeChoices {
-    let custom = matches!(session.design().theme, ThemeRef::Custom(_)).then(|| Choice {
-        value: None,
-        label: trf("{name} (custom)", &[("name", &session.theme_name())]).into(),
+    let custom = matches!(session.design().theme, ThemeRef::Custom(_)).then(|| {
+        Choice::new(
+            None,
+            trf("{name} (custom)", &[("name", &session.theme_name())]),
+        )
     });
     custom
         .into_iter()
-        .chain(built_in_themes().into_iter().map(|theme| Choice {
-            value: Some(theme.id),
-            label: theme.name.into(),
-        }))
+        .chain(
+            built_in_themes()
+                .into_iter()
+                .map(|theme| Choice::new(Some(theme.id), theme.name)),
+        )
         .collect()
 }
 
 /// The theme's font, then every family.
 fn font_choices() -> FontChoices {
-    std::iter::once(Choice {
-        value: None,
-        label: tr("Theme default").into(),
-    })
-    .chain(font_families().into_iter().map(|family| Choice {
-        value: Some(family.to_owned()),
-        label: family.into(),
-    }))
-    .collect()
+    std::iter::once(Choice::new(None, tr("Theme default")))
+        .chain(
+            font_families()
+                .into_iter()
+                .map(|family| Choice::new(Some(family.to_owned()), family)),
+        )
+        .collect()
 }
 
 impl Editor {

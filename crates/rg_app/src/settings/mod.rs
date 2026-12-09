@@ -18,7 +18,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    TestSupportExt as _, Window, WindowBounds, WindowOptions, div, px, relative, size,
+    Subscription, TestSupportExt as _, Window, WindowBounds, WindowOptions, div, px, relative,
+    size,
 };
 use rg_i18n::tr;
 use rg_session::SessionError;
@@ -116,12 +117,20 @@ pub struct SettingsWindow {
     client: Rc<Cell<usize>>,
     /// What the data folder holds, counted when the window opened and after each change.
     stats: Option<StoreStats>,
+    /// The phone region, searchable.
+    region: Entity<general::RegionSelect>,
+    /// The interface language the regions are named in.
+    regions_language: &'static str,
+    _region_kept: Subscription,
 }
 
 impl SettingsWindow {
     fn new(pane: Pane, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| SettingsState::new(window, cx));
         let keyboard = cx.new(|cx| Keyboard::new(window, cx));
+        let region = general::region_select(window, cx);
+        let region_kept = general::keep_region(&region, cx);
+        let language = cx.global::<AppData>().interface_language();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut settings = Self {
@@ -130,6 +139,9 @@ impl SettingsWindow {
             keyboard,
             client: Rc::new(Cell::new(0)),
             stats: None,
+            region,
+            regions_language: language,
+            _region_kept: region_kept,
         };
         settings.count(cx);
         settings.show(pane, window, cx);
@@ -176,10 +188,15 @@ impl Focusable for SettingsWindow {
 }
 
 impl Render for SettingsWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let language = cx.global::<AppData>().interface_language();
+        if self.regions_language != language {
+            general::relabel_regions(&self.region, window, cx);
+            self.regions_language = language;
+        }
         let this = cx.entity();
         let pages = [
-            general::page(cx),
+            general::page(&self.region, cx),
             agents_page::page(&self.client, cx),
             files::page(cx),
             storage::page(&this, self.stats.as_ref(), cx),

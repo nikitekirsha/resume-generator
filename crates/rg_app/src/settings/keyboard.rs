@@ -134,10 +134,10 @@ fn listed(all: &[Command], overrides: &Overrides) -> Vec<usize> {
 pub(super) fn page(keyboard: &Entity<Keyboard>, cx: &App) -> SettingPage {
     let all = commands::commands();
     let overrides = overrides_now(cx);
-    let query = keyboard.read(cx).search.read(cx).value().to_lowercase();
+    let query = keyboard.read(cx).search.read(cx).value();
     let shown: Vec<usize> = listed(&all, &overrides)
         .into_iter()
-        .filter(|index| all[*index].label.to_lowercase().contains(query.trim()))
+        .filter(|index| rg_ui::rank(&query, &all[*index].label).is_some())
         .collect();
     let search = SettingItem::render({
         let keyboard = keyboard.clone();

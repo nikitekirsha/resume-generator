@@ -64,7 +64,7 @@ use pickers::OpenPicker;
 use page_editing::CaretState;
 
 pub use history::HistoryBrowser;
-pub use inspector::{Choice, InspectorTab};
+pub use inspector::InspectorTab;
 pub use outline::{section_icon, section_kind_name};
 pub use page_editing::Editing;
 pub use pickers::PickerKind;
@@ -532,10 +532,21 @@ impl Editor {
         cx.notify();
     }
 
-    /// Shows the page alone, as it prints: no hints in empty fields, nothing being edited.
+    /// Shows the page alone, as it prints: no hints in empty fields, nothing being edited; the
+    /// page stays in the middle of the desk, which takes the whole window. Run again, it ends
+    /// the preview.
     fn preview(&mut self, _: &commands::Preview, window: &mut Window, cx: &mut Context<Self>) {
+        if self.previewing {
+            self.end_preview(cx);
+            return;
+        }
         self.stop_editing(window, cx);
+        // The panels holding the keyboard are hidden: the editor takes it, so Esc ends the
+        // preview.
+        self.focus.focus(window, cx);
         self.previewing = true;
+        self.desk
+            .enter_preview(window.viewport_size().width.as_f32());
         self.session().set_placeholders(false);
         self.desk.pages_stale = true;
         cx.notify();
@@ -551,7 +562,13 @@ impl Editor {
         if self.close_change_popover(cx) || !self.previewing {
             return;
         }
+        self.end_preview(cx);
+    }
+
+    /// Brings the panels back, with the page in the middle of the desk between them.
+    fn end_preview(&mut self, cx: &mut Context<Self>) {
         self.previewing = false;
+        self.desk.leave_preview();
         self.session().set_placeholders(true);
         self.desk.pages_stale = true;
         cx.notify();
@@ -697,7 +714,7 @@ impl Render for Editor {
                 editor.pressed_anywhere(event.position, window, cx);
             }));
         if self.previewing {
-            return actions.child(self.render_desk(true, window, cx));
+            return actions.child(self.render_desk(true, cx));
         }
         let compact = self.outline_compact(cx);
         let inspector = inspector::render(self, window, cx).into_any_element();
@@ -716,7 +733,7 @@ impl Render for Editor {
                     }),
             )
             .child(resizable_panel().child({
-                let desk = self.render_desk(false, window, cx);
+                let desk = self.render_desk(false, cx);
                 tour::mark(self, TourTarget::Page, desk, cx)
             }))
             .child(

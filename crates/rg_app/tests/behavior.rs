@@ -748,6 +748,69 @@ fn escape_ends_the_quick_preview(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_preview_from_the_eye_ends_with_esc_or_its_own_keys(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+
+    // The keyboard was in the outline, which the preview hides.
+    app.act(|window, cx| window.click("section-1", cx));
+    app.act(|window, cx| window.click("preview", cx));
+    assert!(app.read(|editor, _| editor.previewing()));
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(
+        !app.read(|editor, _| editor.previewing()),
+        "Esc ends the preview the eye started"
+    );
+
+    let bullet = app.bullets()[0].0.clone();
+    app.click_text(&bullet_field(&bullet), 0, 1);
+    app.act(|window, cx| window.press("secondary-shift-\\", cx));
+    assert!(app.read(|editor, _| editor.previewing()));
+    app.act(|window, cx| window.press("secondary-shift-\\", cx));
+    assert!(
+        !app.read(|editor, _| editor.previewing()),
+        "the preview's keys end it too"
+    );
+}
+
+#[gpui_kit::test]
+fn the_page_stays_centered_on_entering_and_leaving_the_preview(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let fitted = app.read(|editor, _| editor.scale());
+
+    // The window draws once after the action, and again only when something asks it to.
+    let run_and_draw_once = |app: &mut App, action: Box<dyn gpui_kit::Action>| {
+        app.cx
+            .update_window(app.window.into(), |_, window, cx| {
+                window.dispatch_action(action, cx);
+            })
+            .unwrap();
+        app.cx.run_until_parked();
+        app.cx
+            .update_window(app.window.into(), |_, window, _| {
+                let desk = window.find("desk").bounds();
+                let page = window.find(("page", 0_usize)).bounds();
+                (desk.center().x - page.center().x).abs()
+            })
+            .unwrap()
+    };
+
+    let off_center = run_and_draw_once(&mut app, Box::new(rg_app::commands::Preview));
+    assert!(app.read(|editor, _| editor.previewing()));
+    assert!(off_center < px(1.), "the preview's page is centered");
+    assert!(
+        app.read(|editor, _| editor.scale()) > fitted,
+        "the page fits the wider desk"
+    );
+
+    let off_center = run_and_draw_once(&mut app, Box::new(rg_app::commands::ClosePreview));
+    assert!(!app.read(|editor, _| editor.previewing()));
+    assert!(off_center < px(1.), "the page is centered again");
+    assert_eq!(app.read(|editor, _| editor.scale()), fitted);
+}
+
+#[gpui_kit::test]
 fn the_palette_runs_the_command_it_finds(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_example(|_| true);
@@ -1427,10 +1490,6 @@ fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
         .expect("the check misses the profile");
 
     app.act(|window, cx| window.click(format!("hint-open-{index}"), cx));
-    eprintln!(
-        "DEBUG picker {:?}",
-        app.read(|editor, _| editor.picker().cloned())
-    );
     assert!(
         matches!(
             app.read(|editor, _| editor.picker().cloned()),
@@ -1461,6 +1520,65 @@ fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
         profiles, 1,
         "the profile typed after the address's start is kept"
     );
+}
+
+#[gpui_kit::test]
+fn the_country_list_narrows_to_what_is_typed_best_match_first(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let phone = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .contacts
+            .iter()
+            .find(|contact| matches!(contact, Contact::Phone { .. }))
+            .map(|contact| contact.id().clone())
+            .expect("the example has a phone number")
+    });
+    app.click_value(&phone, ValueKind::Phone);
+    let choose = |app: &mut App, typed: &str| {
+        app.act(|window, cx| window.within("country").click("input", cx));
+        app.act(|window, cx| window.input(typed, cx));
+        app.act(|window, cx| window.press("enter", cx));
+        let mut chosen = None;
+        app.act(|window, _| chosen = window.find("country").value().map(str::to_owned));
+        chosen
+    };
+
+    assert_eq!(
+        choose(&mut app, "georgia").as_deref(),
+        Some("Georgia (+995)"),
+        "the name that starts with it comes before South Georgia"
+    );
+    assert_eq!(choose(&mut app, "+49").as_deref(), Some("Germany (+49)"));
+    assert_eq!(
+        choose(&mut app, "49").as_deref(),
+        Some("Germany (+49)"),
+        "the calling code is found without its plus"
+    );
+    assert_eq!(
+        choose(&mut app, "ÅLAND").as_deref(),
+        Some("Åland Islands (+358)"),
+        "case and diacritics do not matter"
+    );
+}
+
+#[gpui_kit::test]
+fn the_phone_region_of_the_settings_is_found_by_typing(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.cx
+        .update(|cx| rg_app::settings::open(rg_app::settings::Pane::General, cx));
+    app.settle();
+
+    app.in_settings(|window, cx| window.within("phone-region").click("input", cx));
+    app.in_settings(|window, cx| window.input("switz", cx));
+    app.in_settings(|window, cx| window.press("enter", cx));
+
+    let region = app
+        .cx
+        .update(|cx| cx.global::<AppData>().settings().general.phone_region);
+    assert_eq!(region.as_deref(), Some("CH"));
 }
 
 #[gpui_kit::test]
