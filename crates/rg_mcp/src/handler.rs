@@ -97,7 +97,7 @@ impl AgentHandler {
                 }
                 CallToolResult::success(content)
             }
-            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.0)]),
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.text())]),
         })
     }
 }

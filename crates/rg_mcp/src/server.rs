@@ -36,6 +36,18 @@ pub enum ServerError {
     Io(#[from] std::io::Error),
 }
 
+impl ServerError {
+    /// The failure as the person reads it, in the interface language.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Io(source) => trf(
+                "The agent server could not start: {reason}",
+                &[("reason", source)],
+            ),
+        }
+    }
+}
+
 /// What Settings shows of a running server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerStatus {

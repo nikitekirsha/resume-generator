@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-/// Why a release could not be used.
+use rg_i18n::{tr, trf};
+
+/// Why a release could not be used. Its `Display` is English, for logs;
+/// [`UpdateError::message`] words it for the person.
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     /// A version is not `major.minor.patch` (with an optional leading `v`).
@@ -46,4 +49,60 @@ pub enum UpdateError {
         /// What went wrong.
         source: std::io::Error,
     },
+}
+
+impl UpdateError {
+    /// The failure as the person reads it, in the interface language.
+    pub fn message(&self) -> String {
+        match self {
+            Self::InvalidVersion(version) => {
+                trf("\"{version}\" is not a version number.", &[("version", version)])
+            }
+            Self::MalformedRelease(_) => tr("The release information could not be read.").into_owned(),
+            Self::NotPublished(version) => {
+                trf("Version {version} is not published yet.", &[("version", version)])
+            }
+            Self::MissingPackage { version, .. } => trf(
+                "Version {version} has no download for this computer.",
+                &[("version", version)],
+            ),
+            Self::MissingChecksums(version) => trf(
+                "Version {version} has no checksums, so its download cannot be checked.",
+                &[("version", version)],
+            ),
+            Self::InsecureAddress(name) => trf(
+                "{name} is not offered over a secure connection.",
+                &[("name", name)],
+            ),
+            Self::NotListed(name) => trf("The checksums do not list {name}.", &[("name", name)]),
+            Self::TooLarge(name) => {
+                trf("{name} is larger than the release says.", &[("name", name)])
+            }
+            Self::Mismatch(name) => trf("{name} does not match its checksum.", &[("name", name)]),
+            Self::Network(_) => tr(
+                "The update server could not be reached. Check the internet connection and try again.",
+            )
+            .into_owned(),
+            Self::Io { path, source } => trf(
+                "Couldn't use {path}: {reason}",
+                &[("path", &path.display()), ("reason", source)],
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_person_reads_an_update_failure_without_its_technical_detail() {
+        let offline = UpdateError::Network("dns error: failed to lookup address".into());
+        assert_eq!(
+            offline.message(),
+            "The update server could not be reached. Check the internet connection and try again."
+        );
+        let mismatch = UpdateError::Mismatch("app.dmg".into());
+        assert_eq!(mismatch.message(), "app.dmg does not match its checksum.");
+    }
 }

@@ -6,21 +6,35 @@ use rg_model::{DateEnd, DateError, DateInput, DateRange, ParseError, PartialDate
 
 use crate::intent::DateField;
 
-/// Why a typed date is not stored.
+/// Why a typed date is not stored. Its `Display` is English, for agents; [`DateProblem::message`]
+/// words it for the person.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum DateProblem {
     /// "now" was typed for a start.
-    #[error("{}", tr("A job cannot start \"now\". Type the month and year."))]
+    #[error("a start cannot be \"now\"; give the month and year")]
     StartsNow,
     /// The year is not four digits from 1900 to 2100.
-    #[error("{}", tr("Type the year with four digits, from 1900 to 2100."))]
+    #[error("the year must have four digits, from 1900 to 2100")]
     Year,
     /// The text is not a date at all.
-    #[error("{}", tr("Type a date like \"mar 21\", \"3/2021\" or \"2021\"."))]
+    #[error("not a date; write it like \"mar 21\", \"3/2021\" or \"2021\"")]
     NotADate,
     /// The end would come before the start.
-    #[error("{}", tr("The end cannot come before the start."))]
+    #[error("the end comes before the start")]
     EndBeforeStart,
+}
+
+impl DateProblem {
+    /// What to type instead, in the interface language.
+    pub fn message(self) -> String {
+        match self {
+            Self::StartsNow => tr("A job cannot start \"now\". Type the month and year."),
+            Self::Year => tr("Type the year with four digits, from 1900 to 2100."),
+            Self::NotADate => tr("Type a date like \"mar 21\", \"3/2021\" or \"2021\"."),
+            Self::EndBeforeStart => tr("The end cannot come before the start."),
+        }
+        .into_owned()
+    }
 }
 
 /// Reads what was typed for the start or the end of an entry's dates, `today` being the month

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use rg_i18n::{trf, trn};
+use rg_i18n::{tr, trf, trn};
 use rg_model::{LangTag, NodeId};
 use rg_session::{
     AgentMode, ChangeStatus, CreatedNode, Decision, ImportSource, LibraryItem, ProposalRequest,
@@ -34,14 +34,70 @@ pub struct ToolOutput {
     pub image: Option<Vec<u8>>,
 }
 
-/// Why a tool call failed, in words the agent can act on.
+/// Why a tool call failed: in English words the agent can act on, and, for the activity log,
+/// why in the person's words when the failure has them.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct ToolError(pub String);
+#[error("{text}")]
+pub struct ToolError {
+    text: String,
+    reason: Option<String>,
+}
+
+impl ToolError {
+    /// A failure of the agent's request, worded for the agent.
+    pub fn new(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            reason: None,
+        }
+    }
+
+    /// What the agent reads.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Why the call failed, as the activity log tells the person in the interface language.
+    pub fn reason(&self) -> String {
+        self.reason
+            .clone()
+            .unwrap_or_else(|| tr("the request did not fit the resume").into_owned())
+    }
+}
 
 impl From<SessionError> for ToolError {
     fn from(error: SessionError) -> Self {
-        Self(error.to_string())
+        Self {
+            text: error.to_string(),
+            reason: person_reason(&error),
+        }
+    }
+}
+
+/// Why a call failed in the person's words; `None` for an agent's request that does not fit
+/// the resume, which the agent reads about and fixes.
+fn person_reason(error: &SessionError) -> Option<String> {
+    match error {
+        SessionError::AgentsReadOnly => Some(tr("agents can only read").into_owned()),
+        SessionError::ProposalWaiting(agent) => Some(trf(
+            "a proposal from {agent} waits for review",
+            &[("agent", agent)],
+        )),
+        SessionError::Op(_)
+        | SessionError::Tag(_)
+        | SessionError::UnknownVersion(_)
+        | SessionError::UnknownNode(_)
+        | SessionError::UnknownLanguage(_)
+        | SessionError::NotApplicable(_)
+        | SessionError::SectionExists(_)
+        | SessionError::InvalidResume(_)
+        | SessionError::InvalidChange { .. }
+        | SessionError::StaleChange(_)
+        | SessionError::UnknownImport(_)
+        | SessionError::Resolve(_)
+        | SessionError::Dates(_)
+        | SessionError::NoProposal => None,
+        other => Some(other.message()),
     }
 }
 
@@ -134,7 +190,7 @@ fn read_changes(changes: Vec<Value>) -> Result<Vec<ProposedChange>, ToolError> {
                     .map_or_default(|kind| format!(" ({kind})"));
                 let field =
                     field_at_fault(&value).map_or_default(|field| format!(" in field `{field}`"));
-                ToolError(format!(
+                ToolError::new(format!(
                     "change {index}{kind} cannot be read{field}: {error}. Nothing was proposed."
                 ))
             })
@@ -222,7 +278,7 @@ impl Tools {
             Ok(output) => output.summary.clone(),
             Err(error) => trf(
                 "{tool} failed: {error}",
-                &[("tool", &tool), ("error", error)],
+                &[("tool", &tool), ("error", &error.reason())],
             ),
         };
         let entry = ActivityEntry {
@@ -238,7 +294,7 @@ impl Tools {
 
     fn id(text: &str, what: &str) -> Result<NodeId, ToolError> {
         NodeId::parse(text.trim()).map_err(|_| {
-            ToolError(format!(
+            ToolError::new(format!(
                 "{what} {text:?} is not an id; use the ids that list_resumes and get_resume return"
             ))
         })
@@ -247,7 +303,7 @@ impl Tools {
     fn language(text: Option<&str>) -> Result<Option<LangTag>, ToolError> {
         text.map(|tag| {
             tag.trim().parse().map_err(|_| {
-                ToolError(format!("{tag:?} is not a language tag such as en or pt-BR"))
+                ToolError::new(format!("{tag:?} is not a language tag such as en or pt-BR"))
             })
         })
         .transpose()
@@ -265,12 +321,12 @@ impl Tools {
                 let id = Self::id(text, "version_id")?;
                 resume.version(&id).cloned().ok_or_else(|| {
                     match self.workspace.proposal_creating(&resume.id, &id) {
-                        Some(proposal) => ToolError(format!(
+                        Some(proposal) => ToolError::new(format!(
                             "version {id} is in proposal {proposal}, waiting for review: it \
                              exists once the person accepts it. check_screening reads it with \
                              proposal_id {proposal}."
                         )),
-                        None => ToolError(format!("the resume has no version {id}")),
+                        None => ToolError::new(format!("the resume has no version {id}")),
                     }
                 })
             }
@@ -278,7 +334,7 @@ impl Tools {
                 .versions
                 .first()
                 .cloned()
-                .ok_or_else(|| ToolError("the resume has no version".to_owned())),
+                .ok_or_else(|| ToolError::new("the resume has no version".to_owned())),
         }
     }
 
@@ -290,7 +346,7 @@ impl Tools {
         if resume.languages.contains(&lang) {
             Ok(lang)
         } else {
-            Err(ToolError(format!(
+            Err(ToolError::new(format!(
                 "the resume has no language {lang}; it has {}",
                 resume
                     .languages
@@ -342,7 +398,7 @@ impl Tools {
             Some(text) => {
                 let section = Self::id(text, "section_id")?;
                 describe_section(&resume, &version, &lang, &section)
-                    .ok_or_else(|| ToolError(format!("the resume has no section {section}")))?
+                    .ok_or_else(|| ToolError::new(format!("the resume has no section {section}")))?
             }
             None => describe(&resume, &version, &lang),
         };
@@ -469,7 +525,7 @@ impl Tools {
     pub fn get_proposal(&self, agent: &str, args: &ProposalArgs) -> ToolResult {
         let id = args.proposal_id;
         let status = self.workspace.proposal_status(agent, id).ok_or_else(|| {
-            ToolError(format!(
+            ToolError::new(format!(
                 "there is no proposal {id} of yours; proposals are kept only while the app runs"
             ))
         })?;
@@ -509,7 +565,7 @@ impl Tools {
     pub fn withdraw_proposal(&self, agent: &str, args: &ProposalArgs) -> ToolResult {
         let id = args.proposal_id;
         self.workspace.withdraw_proposal(agent, id).map_err(|_| {
-            ToolError(format!(
+            ToolError::new(format!(
                 "proposal {id} is not one of yours waiting for review; get_proposal tells \
                      where it stands"
             ))
@@ -545,17 +601,16 @@ impl Tools {
             .ok()
             .filter(|(resume, _, _)| &resume.id == id)
             .ok_or_else(|| {
-                ToolError(format!(
+                ToolError::new(format!(
                     "proposal {proposal} is not one of yours waiting for review for this \
                      resume; get_proposal tells where it stands"
                 ))
             })?;
         let version = match named {
             Some(text) => self.version_of(&resume, Some(text))?,
-            None => resume
-                .version(&version)
-                .cloned()
-                .ok_or_else(|| ToolError(format!("the proposal's version {version} is gone")))?,
+            None => resume.version(&version).cloned().ok_or_else(|| {
+                ToolError::new(format!("the proposal's version {version} is gone"))
+            })?,
         };
         Ok((resume, version))
     }
@@ -614,7 +669,7 @@ impl Tools {
         let lang = Self::language_of(&resume, args.language.as_deref())?;
         let page = args.page.unwrap_or(1);
         if page == 0 {
-            return Err(ToolError("pages are counted from 1".to_owned()));
+            return Err(ToolError::new("pages are counted from 1".to_owned()));
         }
         let width = args.width.unwrap_or(DEFAULT_PAGE_WIDTH);
         let picture =
@@ -683,10 +738,10 @@ impl Tools {
         }
         let name = args.name.trim();
         if name.is_empty() {
-            return Err(ToolError("the name is empty".to_owned()));
+            return Err(ToolError::new("the name is empty".to_owned()));
         }
         let Some(language) = Self::language(Some(&args.language))? else {
-            return Err(ToolError("the language is missing".to_owned()));
+            return Err(ToolError::new("the language is missing".to_owned()));
         };
         let id = self.workspace.create_blank(name, &language)?;
         let resume = self.workspace.resume_copy(&id)?;

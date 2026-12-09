@@ -63,9 +63,6 @@ pub enum SessionError {
     /// Laying out or writing a PDF failed.
     #[error(transparent)]
     Export(#[from] rg_export::ExportError),
-    /// A saved theme of a version cannot be read.
-    #[error("the custom theme is not valid: {0}")]
-    Theme(String),
     /// Writing an exported file failed.
     #[error("{path}: {source}", path = path.display())]
     Io {
@@ -183,8 +180,21 @@ impl SessionError {
                 "The PDF can't hold these characters: {characters}. Remove or replace them.",
                 &[("characters", &characters_list(characters))],
             ),
-            // Dates and theme files are worded for the person already; the rest only a defect
-            // causes.
+            Self::ChangedAgain => tr(
+                "The file changed elsewhere once more. Look at the new copy, then choose again.",
+            )
+            .into_owned(),
+            Self::NoProposal => {
+                tr("This proposal is no longer waiting: the agent withdrew or replaced it.")
+                    .into_owned()
+            }
+            Self::Export(error) => {
+                trf("The PDF could not be made: {reason}", &[("reason", error)])
+            }
+            Self::Zip(reason) => trf("Couldn't write the ZIP: {reason}", &[("reason", reason)]),
+            Self::Dates(problem) => problem.message(),
+            // Theme files are worded for the person already; the rest only a defect or an
+            // agent's request causes.
             _ => self.to_string(),
         }
     }
@@ -234,6 +244,10 @@ fn store_message(error: &StoreError) -> String {
             "The copy of {file} did not match the original, so nothing was moved.",
             &[("file", file)],
         ),
+        StoreError::NotInTrash(_) => tr("This resume is no longer in the Trash.").into_owned(),
+        StoreError::AlreadyExists(_) => {
+            tr("The library already holds this resume, so nothing changed.").into_owned()
+        }
         _ => error.to_string(),
     }
 }
@@ -290,6 +304,33 @@ mod tests {
             error.message(),
             "The PDF can't hold these characters: \u{1F600} \u{1F680}. Remove or replace them."
         );
+    }
+
+    #[test]
+    fn an_agent_reads_a_date_problem_in_english_and_the_person_reads_what_to_type() {
+        let year = SessionError::Dates(crate::DateProblem::Year);
+        assert_eq!(
+            year.to_string(),
+            "the year must have four digits, from 1900 to 2100"
+        );
+        assert_eq!(
+            year.message(),
+            "Type the year with four digits, from 1900 to 2100."
+        );
+    }
+
+    #[test]
+    fn failures_the_person_meets_without_a_defect_are_worded_for_them() {
+        let worded = [
+            SessionError::ChangedAgain,
+            SessionError::NoProposal,
+            SessionError::Store(StoreError::NotInTrash(NodeId::parse("abcdefghij").unwrap())),
+            SessionError::Store(StoreError::AlreadyExists("assets of abcdefghij".into())),
+            SessionError::Zip("disk full".into()),
+        ];
+        for error in worded {
+            assert_ne!(error.message(), error.to_string());
+        }
     }
 
     #[test]

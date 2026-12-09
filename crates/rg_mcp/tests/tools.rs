@@ -689,6 +689,40 @@ fn create_resume_needs_a_name_and_a_language_tag() {
 }
 
 #[test]
+fn a_failed_call_is_logged_in_the_persons_words_and_the_agent_reads_why_in_english() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Claude Code");
+    let mut settings = env.workspace.settings();
+    settings.agents.mode = AgentMode::ReadOnly;
+    env.workspace.set_settings(&settings);
+    let (version, change) = bullet_change(&env, "Cut warehouse cost by 85%");
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": version, "changes": [change] }),
+    );
+    assert!(failed);
+    assert!(
+        error
+            .as_str()
+            .unwrap()
+            .contains("the mode in Settings is read-only"),
+        "{error}"
+    );
+    let (failed, _) = agent.call("render_page", json!({ "resume_id": env.resume, "page": 0 }));
+    assert!(failed);
+    let status = env.server.as_ref().unwrap().status();
+    let summaries: Vec<&str> = status.activity.iter().map(|e| e.summary.as_str()).collect();
+    assert_eq!(
+        summaries,
+        [
+            "render_page failed: the request did not fit the resume",
+            "propose_changes failed: agents can only read",
+        ]
+    );
+}
+
+#[test]
 fn calls_and_decisions_are_logged_with_the_agent_name() {
     let mut env = env();
     env.start();

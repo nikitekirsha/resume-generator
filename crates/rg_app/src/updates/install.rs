@@ -17,20 +17,23 @@ pub enum Installed {
     ByHand(String),
 }
 
-/// Why installing failed.
+/// Why installing failed, worded for the person in the interface language.
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct InstallError(String);
 
 impl From<std::io::Error> for InstallError {
     fn from(error: std::io::Error) -> Self {
-        Self(error.to_string())
+        Self(trf(
+            "The new version could not be put in place: {reason}",
+            &[("reason", &error)],
+        ))
     }
 }
 
 impl From<rg_update::UpdateError> for InstallError {
     fn from(error: rg_update::UpdateError) -> Self {
-        Self(error.to_string())
+        Self(error.message())
     }
 }
 

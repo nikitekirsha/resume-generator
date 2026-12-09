@@ -187,7 +187,7 @@ impl Updates {
             }
             Err(error) => UpdateState::Failed {
                 summary: tr("Couldn't check for updates").into_owned(),
-                reason: error.to_string(),
+                reason: error.message(),
                 offer: None,
             },
         };
@@ -267,18 +267,21 @@ impl Updates {
                             "Version {version} was not installed",
                             &[("version", &version)],
                         ),
-                        trf("{reason} The download was deleted.", &[("reason", &error)]),
+                        trf(
+                            "{reason} The download was deleted.",
+                            &[("reason", &error.message())],
+                        ),
                     ),
                     rg_update::UpdateError::Io { .. } => (
                         trf("Couldn't save version {version}", &[("version", &version)]),
-                        error.to_string(),
+                        error.message(),
                     ),
                     _ => (
                         trf(
                             "Couldn't download version {version}",
                             &[("version", &version)],
                         ),
-                        error.to_string(),
+                        error.message(),
                     ),
                 };
                 UpdateState::Failed {

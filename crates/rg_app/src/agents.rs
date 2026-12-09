@@ -128,7 +128,7 @@ impl Agents {
             .global::<AppData>()
             .change_settings(|settings| settings.agents.server_on = on)
             .err()
-            .map(|error| error.to_string());
+            .map(|error| error.message());
         self.follow_settings(cx);
         cx.notify();
     }
@@ -144,7 +144,7 @@ impl Agents {
             .global::<AppData>()
             .change_settings(|settings| settings.agents.mode = mode)
             .err()
-            .map(|error| error.to_string());
+            .map(|error| error.message());
         cx.notify();
     }
 
@@ -174,7 +174,7 @@ impl Agents {
                         self.status = Some(server.status());
                         self.server = Some(server);
                     }
-                    Err(error) => self.problem = Some(error.to_string()),
+                    Err(error) => self.problem = Some(error.message()),
                 }
             }
             (true, Some(server)) => self.server = Some(server),
@@ -349,7 +349,13 @@ fn client_place(client: AgentClient) -> String {
 pub fn connect_instructions(chosen: &Rc<Cell<usize>>, cx: &App) -> AnyElement {
     let command = match BridgeCommand::of_this_process() {
         Ok(command) => command,
-        Err(error) => return rg_ui::problem(error.to_string(), cx).into_any_element(),
+        Err(error) => {
+            let problem = trf(
+                "The app's own program file could not be found: {reason}",
+                &[("reason", &error)],
+            );
+            return rg_ui::problem(problem, cx).into_any_element();
+        }
     };
     let index = chosen.get().min(AgentClient::ALL.len() - 1);
     let client = AgentClient::ALL[index];

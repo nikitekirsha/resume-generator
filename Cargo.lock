@@ -6924,6 +6924,7 @@ name = "rg_update"
 version = "0.1.0"
 dependencies = [
  "pretty_assertions",
+ "rg_i18n",
  "semver",
  "serde",
  "serde_json",

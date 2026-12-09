@@ -273,7 +273,7 @@ impl ImportReview {
             .check_typed_dates(&start, &end);
         match checked {
             Ok(()) => self.problems.remove(&id),
-            Err(problem) => self.problems.insert(id, problem.to_string()),
+            Err(problem) => self.problems.insert(id, problem.message()),
         };
         cx.notify();
     }
@@ -295,7 +295,7 @@ impl ImportReview {
         match settled {
             Ok(pending) => self.show(pending, window, cx),
             Err(rg_session::SessionError::Dates(problem)) => {
-                self.problems.insert(id, problem.to_string());
+                self.problems.insert(id, problem.message());
                 cx.notify();
             }
             Err(error) => show_failure(&error.message(), window, cx),

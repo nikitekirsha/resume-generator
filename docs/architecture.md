@@ -250,9 +250,11 @@ a resume, whose headings, months and "Present" come from `rg_layout`.
 - Texts are looked up when a view renders, so a change of language redraws the windows and the
   menu bar and needs no restart. A text the catalog lacks stays English.
 - Texts for agents (MCP tool descriptions, errors and answers) stay English, and so does the
-  `Display` of an error. A failure shown to the person is worded by `SessionError::message` in
-  the interface language, saying what they can do where they can do something; only failures a
-  defect causes keep their English description.
+  `Display` of an error. A failure shown to the person is worded by `SessionError::message`
+  (`UpdateError::message` for updates, `DateProblem::message` for typed dates) in the interface
+  language, saying what they can do where they can do something; only failures a defect causes
+  keep their English description. The activity log tells why an agent's call failed in the
+  person's words, or that the request did not fit the resume.
 - Texts that name a shortcut take its keys from the keymap in force and write them the way the
   platform does ("⌘Z" on a Mac, "Ctrl+Z" elsewhere). A state kept by hand is stored with its
   reason only; the history words it, with the keys in force, when it shows it.
