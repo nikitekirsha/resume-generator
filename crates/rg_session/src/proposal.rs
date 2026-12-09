@@ -1053,17 +1053,12 @@ impl Planner {
             .ok_or_else(|| SessionError::NotApplicable(format!("{entry} is not an entry")))
     }
 
+    /// The dates of `entry` as the page of the proposal's version prints them, in the
+    /// language of the change: "Mar 2021 – Present".
     fn describe_dates(&self, entry: &NodeId) -> Option<String> {
-        self.scratch
-            .sections
-            .iter()
-            .find_map(|section| match &section.body {
-                SectionBody::Entries(entries) => entries
-                    .iter()
-                    .find(|e| &e.id == entry)
-                    .map(|e| format!("{:?}", e.dates)),
-                _ => None,
-            })
+        let dates = entry_of(&self.scratch, entry).ok()?.dates;
+        let style = self.design_of(&self.version).date_style();
+        Some(rg_layout::Language::from_tag(&self.lang).format_range(&dates, style))
     }
 }
 
@@ -1183,7 +1178,11 @@ pub(crate) fn describe_node(resume: &Resume, id: &NodeId, lang: &LangTag) -> Opt
                     .as_ref()
                     .map(text)
                     .filter(|t| !t.is_empty())
-                    .unwrap_or_else(|| format!("{:?} section", section.kind)),
+                    .unwrap_or_else(|| {
+                        rg_layout::Language::from_tag(lang)
+                            .default_title(section.kind)
+                            .to_owned()
+                    }),
             );
         }
         match &section.body {

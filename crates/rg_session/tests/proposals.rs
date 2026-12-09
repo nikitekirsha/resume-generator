@@ -712,6 +712,80 @@ fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
 }
 
 #[test]
+fn every_change_with_a_before_and_an_after_reads_in_the_words_the_page_prints() {
+    let env = env();
+    let sample = sample(&env);
+    let name = env.workspace.resume_copy(&sample.resume).unwrap().name;
+    let changes = vec![
+        change(
+            "Fix the dates",
+            ChangeAction::SetDates {
+                entry: sample.brightpath.to_string(),
+                start: Some("2010".to_owned()),
+                end: Some("mar 2011".to_owned()),
+            },
+        ),
+        named(
+            change(
+                "Add volunteering",
+                ChangeAction::AddSection {
+                    section_type: "volunteering".to_owned(),
+                    section_title: None,
+                    position: None,
+                },
+            ),
+            "help",
+        ),
+        change(
+            "Drop it again",
+            ChangeAction::Remove {
+                node: "ref:help".to_owned(),
+            },
+        ),
+        change(
+            "Rename",
+            ChangeAction::RenameResume {
+                name: "Alex, Platform".to_owned(),
+            },
+        ),
+        change(
+            "Add Russian",
+            ChangeAction::AddLanguage {
+                tag: "ru".to_owned(),
+            },
+        ),
+        change(
+            "Russian first",
+            ChangeAction::SetPrimaryLanguage {
+                tag: "ru".to_owned(),
+            },
+        ),
+    ];
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let details: Vec<Vec<String>> = review.changes.iter().map(|c| c.details.clone()).collect();
+    assert_eq!(details[0], ["Sep 2016 – May 2018 → 2010 – Mar 2011"]);
+    assert_eq!(details[1], ["Volunteering"]);
+    assert_eq!(details[2], ["Volunteering"]);
+    assert_eq!(details[3], [format!("{name} → Alex, Platform")]);
+    assert_eq!(details[5].len(), 1);
+    for line in details.iter().flatten() {
+        assert!(
+            !["Some(", "DateRange", "PartialDate", "{", "::"]
+                .iter()
+                .any(|debug| line.contains(debug)),
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn a_contact_that_is_not_of_its_type_and_a_text_in_a_missing_language_are_refused() {
     let env = env();
     let sample = sample(&env);
