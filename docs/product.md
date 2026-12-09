@@ -87,9 +87,9 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   version as a PNG image, also as a waiting proposal would leave it), `create_resume` (a blank
   resume with the person's name and a language, refused in read-only mode), `propose_changes`
   (typed changes: `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`,
-  `add_contact`, `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`,
-  `set_design`, `add_language`, `set_primary_language`, `rename_resume`; each with a title and a
-  reason, and optionally its own language), `get_proposal` (waiting, decided, replaced or
+  `set_section_display`, `add_contact`, `set_contact`, `remove`, `move`, `hide_in_version`,
+  `show_in_version`, `create_version`, `set_design`, `add_language`, `set_primary_language`,
+  `rename_resume`; each with a title and a reason, and optionally its own language), `get_proposal` (waiting, decided, replaced or
   withdrawn, with each change's status: pending, accepted, rejected or stale),
   `withdraw_proposal`, `check_screening` (the pages and the score; each finding names the nodes it
   is about; with `proposal_id` it checks the resume as a waiting proposal would leave it),
@@ -98,9 +98,16 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   mode, since it changes nothing), `import_text` (returns what it read and its doubts).
 - `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
   `letter`), density (`regular`, `compact`), font, fit to one page and the photo, and the
-  adjustments of "Customize theme" (heading style, bullet, section gap, line height), which make
-  the same customized theme the panel makes. A value it cannot read is refused with the values
+  adjustments of "Customize theme" (heading style `rule`, `caps`, `standard` or `chip` as the
+  panel offers them, bullet, section gap, line height), which make the same customized theme the
+  panel makes. A value it cannot read is refused with the values
   allowed. The review lists each setting it changes, before and after.
+- Contacts are changed as the contact popover changes them: `add_contact` and `set_contact` take
+  an email, a phone, a link or a text (the city, "open to relocation") in the change's language,
+  `set_contact` can turn a contact into another type at its place, and `remove` deletes one.
+  `set_section_display` shows the items of a skills or list section in a row or as bullets, as
+  "Show the items" does. Agents cannot set the photo, rename or delete a version, change a
+  version's job post or remove a language; the person does that in the app.
 - A change that creates a node can name it with `ref`, and later changes of the same proposal
   address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates. Those
   ids exist once the person accepts; until then a tool given one says which proposal holds it.
@@ -137,8 +144,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   Editorial, Portfolio, Chips, Ruled, Cards. Each theme file carries an English description of
   how it looks and what it suits, which agents read in `list_designs`.
 - A theme is a set of tokens (fonts, sizes, colors, spacing) and layout switches (heading style:
-  rule, caps, bar or chip; header left, centered or on a tinted
-  block; entries plain, on a timeline or on cards). Every theme has one column of content, the
+  rule, plain, bar, chip or centered, with the title's letter case; header left, centered or on
+  a tinted block; entries plain, on a timeline or on cards). Every theme has one column of content, the
   dates on the entry title's line at the right, and letter spacing of at most 0.08 em, so that text
   extractors read the resume in the order it is written.
 - The Customize panel edits tokens with a live page. A customized theme can be saved to a file and

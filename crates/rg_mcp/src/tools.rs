@@ -18,7 +18,7 @@ use crate::args::{
     CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
     ProposalArgs, ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
 };
-use crate::describe::{describe, describe_section};
+use crate::describe::{describe, describe_section, field_name};
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
 
 /// What a tool returns: the JSON the agent reads and the line the activity log keeps.
@@ -146,7 +146,7 @@ fn finding_json(finding: &rg_check::Finding) -> Value {
         .iter()
         .map(|target| match target {
             rg_check::Target::Field(field) => {
-                json!({ "node": field.node, "field": field.field.as_str() })
+                json!({ "node": field.node, "field": field_name(field.field) })
             }
             rg_check::Target::Node(node) => json!({ "node": node }),
             rg_check::Target::NewContact(kind) => json!({ "missing_contact": kind }),

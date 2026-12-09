@@ -434,7 +434,10 @@ pub struct ProposalPage {
 
 fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
     match kind {
-        ChangeKind::SetField | ChangeKind::SetDates => Mark::Changed,
+        ChangeKind::SetField
+        | ChangeKind::SetDates
+        | ChangeKind::SetContact
+        | ChangeKind::SetSectionDisplay => Mark::Changed,
         ChangeKind::AddEntry
         | ChangeKind::AddBullet
         | ChangeKind::AddContact
@@ -475,7 +478,9 @@ fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
         | ChangeKind::SetDates
         | ChangeKind::AddContact
         | ChangeKind::AddSection
-        | ChangeKind::AddItem => true,
+        | ChangeKind::AddItem
+        | ChangeKind::SetContact
+        | ChangeKind::SetSectionDisplay => true,
         ChangeKind::ShowInVersion => in_open_version,
         ChangeKind::Remove
         | ChangeKind::HideInVersion

@@ -7,9 +7,9 @@
 use std::collections::HashMap;
 
 use rg_model::{
-    DateEnd, DateError, DateInput, FieldKind, FieldRef, LangTag, LinkKind, NodeId, Op, PartialDate,
-    Resume, SectionBody, SectionKind, ThemeRef, VersionDesign, is_email_address, is_web_address,
-    parse_phone_input, resolve,
+    Contact, DateEnd, DateError, DateInput, FieldKind, FieldRef, ItemsDisplay, LangTag, LinkKind,
+    NodeId, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, VersionDesign,
+    format_phone_international, is_email_address, is_web_address, parse_phone_input, resolve,
 };
 use rg_theme::{LINE_HEIGHT_RANGE, SECTION_GAP_RANGE, ThemeCustomization};
 use schemars::JsonSchema;
@@ -25,7 +25,7 @@ use crate::edit::{Context, Edit, entry_of, prepare};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::{
-    DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
+    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
 };
 
 /// One change an agent proposes: what it does, a short title and the reason the person reads in
@@ -93,8 +93,9 @@ pub enum ChangeAction {
         /// and `prose` for a summary or a text block. An entry: `title`, `organization`,
         /// `place`, `description`, `link` (an address, or empty to remove it). A bullet:
         /// `bullet`. A keyword: `keyword`. A skill group: `group_label`. A skill: `skill`. A
-        /// spoken language: `language`, `level`. A list item: `item`. A location contact:
-        /// `location`. Dates have their own change, `set_dates`.
+        /// spoken language: `language`, `level`. A list item: `item`. A text contact: `text`.
+        /// Dates have their own change, `set_dates`; the other contacts change with
+        /// `set_contact`.
         field: String,
         /// The new text.
         text: String,
@@ -132,7 +133,7 @@ pub enum ChangeAction {
         /// The text.
         text: String,
     },
-    /// Deletes a node (an entry, a bullet, a section, a skill) from every version.
+    /// Deletes a node (an entry, a bullet, a section, a skill, a contact) from every version.
     Remove {
         /// The node.
         node: String,
@@ -229,10 +230,11 @@ pub enum ChangeAction {
     },
     /// Adds a contact to the header.
     AddContact {
-        /// `email`, `phone`, `link` or `location`.
+        /// `email`, `phone`, `link` or `text` (any text, such as the city, written in the
+        /// change's language).
         contact_type: String,
         /// The address, the number (with its country code, or read in `region`), the URL or
-        /// the place.
+        /// the text.
         value: String,
         /// For a phone number without a country code, the ISO region it is read in, such as
         /// `DE`.
@@ -282,6 +284,32 @@ pub enum ChangeAction {
         /// The new name.
         name: String,
     },
+    /// Changes a contact as the contact popover does: its address, number or URL, or the text
+    /// of a `text` contact in the change's language; with `contact_type`, it becomes a contact
+    /// of that type at the same place, with a new id. `remove` deletes a contact.
+    SetContact {
+        /// The contact.
+        contact: String,
+        /// The new value: the address, the number (with its country code, or read in
+        /// `region`), the URL or the text.
+        value: String,
+        /// `email`, `phone`, `link` or `text`, to change the type; the contact's own when
+        /// absent.
+        #[serde(default)]
+        contact_type: Option<String>,
+        /// For a phone number without a country code, the ISO region it is read in, such as
+        /// `DE`.
+        #[serde(default)]
+        region: Option<String>,
+    },
+    /// Shows the items of a section of skills or a list section in a row or as bullets, as the
+    /// section settings' "Show the items" does.
+    SetSectionDisplay {
+        /// The section.
+        section: String,
+        /// `row` or `bullets`.
+        display: String,
+    },
 }
 
 /// How a change addresses a node an earlier change of the proposal created.
@@ -326,6 +354,10 @@ pub enum ChangeKind {
     AddItem,
     /// The resume was renamed.
     RenameResume,
+    /// A contact was changed.
+    SetContact,
+    /// A section shows its items in a row or as bullets.
+    SetSectionDisplay,
 }
 
 impl ChangeAction {
@@ -348,6 +380,8 @@ impl ChangeAction {
             Self::SetDates { .. } => ChangeKind::SetDates,
             Self::AddItem { .. } => ChangeKind::AddItem,
             Self::RenameResume { .. } => ChangeKind::RenameResume,
+            Self::SetContact { .. } => ChangeKind::SetContact,
+            Self::SetSectionDisplay { .. } => ChangeKind::SetSectionDisplay,
         }
     }
 }
@@ -372,6 +406,8 @@ impl ChangeKind {
             Self::SetDates => "set_dates",
             Self::AddItem => "add_item",
             Self::RenameResume => "rename_resume",
+            Self::SetContact => "set_contact",
+            Self::SetSectionDisplay => "set_section_display",
         }
     }
 }
@@ -572,7 +608,8 @@ impl Planner {
         let created = planned.created.clone().ok_or_else(|| {
             SessionError::NotApplicable(format!(
                 "{} creates nothing a ref could name; add_entry, add_bullet, add_item, \
-                 add_contact, add_section and create_version do",
+                 add_contact, add_section, create_version and set_contact with a new \
+                 contact_type do",
                 planned.kind.name()
             ))
         })?;
@@ -628,7 +665,10 @@ impl Planner {
                         link,
                     })
                 } else {
-                    let field: FieldRef = format!("{id}.{field}").parse()?;
+                    let field: FieldRef = match field {
+                        CONTACT_TEXT => FieldRef::new(id.clone(), FieldKind::Location),
+                        other => format!("{id}.{other}").parse()?,
+                    };
                     planned.before = self.text_of(&version, &field);
                     let target = if own_to_version {
                         TextTarget::OwnToVersion
@@ -993,8 +1033,115 @@ impl Planner {
                 planned.after = Some(name.clone());
                 planned.ops = self.run_here(Intent::RenameResume { name })?.ops;
             }
+            ChangeAction::SetContact {
+                contact,
+                value,
+                contact_type,
+                region,
+            } => {
+                let id = self.node(&contact)?;
+                planned.before = self.describe(&id);
+                let edit =
+                    self.set_contact(&id, &value, contact_type.as_deref(), region.as_deref())?;
+                planned.created = edit.created.first().cloned();
+                planned.target = Some(planned.created.clone().unwrap_or(id));
+                planned.after = Some(value.trim().to_owned());
+                planned.ops = edit.ops;
+            }
+            ChangeAction::SetSectionDisplay { section, display } => {
+                let id = self.node(&section)?;
+                let (current, display) = self.section_display(&id, &display)?;
+                planned.before = Some(display_name(current).to_owned());
+                planned.after = Some(display_name(display).to_owned());
+                planned.ops = self
+                    .run_here(Intent::SetItemsDisplay {
+                        section: id.clone(),
+                        display,
+                    })?
+                    .ops;
+                planned.target = Some(id);
+            }
         }
         Ok(planned)
+    }
+
+    /// Changes contact `id` to `value`, of `contact_type` when one is named: the popover's
+    /// value of the same type, its text for a text contact, or a contact of another type in
+    /// its place.
+    fn set_contact(
+        &mut self,
+        id: &NodeId,
+        value: &str,
+        contact_type: Option<&str>,
+        region: Option<&str>,
+    ) -> Result<Edit> {
+        let stored = self
+            .scratch
+            .contacts
+            .iter()
+            .find(|contact| contact.id() == id)
+            .cloned()
+            .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not a contact")))?;
+        let own_type = contact_type_name(&stored);
+        let wanted = contact_type.map_or(own_type, str::trim);
+        if wanted != own_type {
+            let with = new_contact(wanted, value, region)?;
+            return self.run_here(Intent::ReplaceContact {
+                contact: id.clone(),
+                with,
+            });
+        }
+        let intent = match new_contact(wanted, value, region)? {
+            NewContact::Location(text) => Intent::SetText {
+                field: FieldRef::new(id.clone(), FieldKind::Location),
+                value: text,
+                target: TextTarget::Shared,
+            },
+            NewContact::Email(address) => Intent::SetContact {
+                contact: id.clone(),
+                value: ContactValue::Email(address),
+            },
+            NewContact::Phone { number, region } => Intent::SetContact {
+                contact: id.clone(),
+                value: ContactValue::Phone { number, region },
+            },
+            NewContact::Link { kind, url } => Intent::SetContact {
+                contact: id.clone(),
+                value: ContactValue::Link { kind, url },
+            },
+        };
+        self.run_here(intent)
+    }
+
+    /// How section `id` shows its items now, and the display `text` names; refused for a
+    /// section whose items do not show either way.
+    fn section_display(&self, id: &NodeId, text: &str) -> Result<(ItemsDisplay, ItemsDisplay)> {
+        let section = self
+            .scratch
+            .sections
+            .iter()
+            .find(|section| &section.id == id)
+            .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not a section")))?;
+        if !matches!(
+            section.body,
+            SectionBody::SkillGroups(_) | SectionBody::Items(_)
+        ) {
+            return Err(SessionError::NotApplicable(
+                "only a section of skills or a list section shows its items in a row or as \
+                 bullets"
+                    .to_owned(),
+            ));
+        }
+        let display = DISPLAYS
+            .iter()
+            .find(|(name, _)| *name == text.trim())
+            .map(|(_, display)| *display)
+            .ok_or_else(|| {
+                SessionError::NotApplicable(format!(
+                    "{text:?} is not a display; use row or bullets"
+                ))
+            })?;
+        Ok((section.settings.items, display))
     }
 
     /// Sets the dates typed for `entry` ("mar 2021", "2021-03", "present"): every end given is
@@ -1082,6 +1229,33 @@ fn entry_link(text: &str) -> Result<Option<String>> {
     }
 }
 
+/// What a text contact and its field are called in changes: the editor calls it text.
+const CONTACT_TEXT: &str = "text";
+
+/// The displays of a section's items by the names `set_section_display` takes.
+const DISPLAYS: [(&str, ItemsDisplay); 2] = [
+    ("row", ItemsDisplay::InRow),
+    ("bullets", ItemsDisplay::AsBullets),
+];
+
+/// The name `set_section_display` gives a display.
+fn display_name(display: ItemsDisplay) -> &'static str {
+    DISPLAYS
+        .iter()
+        .find(|(_, known)| *known == display)
+        .map_or("", |(name, _)| name)
+}
+
+/// The type of a stored contact by the name changes give it.
+fn contact_type_name(contact: &Contact) -> &'static str {
+    match contact {
+        Contact::Location { .. } => CONTACT_TEXT,
+        Contact::Email { .. } => "email",
+        Contact::Phone { .. } => "phone",
+        Contact::Link { .. } => "link",
+    }
+}
+
 /// The contact `contact_type` names, once `value` is one of that type.
 fn new_contact(contact_type: &str, value: &str, region: Option<&str>) -> Result<NewContact> {
     let value = value.trim();
@@ -1106,10 +1280,10 @@ fn new_contact(contact_type: &str, value: &str, region: Option<&str>) -> Result<
             url: value.to_owned(),
         }),
         "link" => refuse("a web address"),
-        "location" if !value.is_empty() => Ok(NewContact::Location(value.to_owned())),
-        "location" => refuse("a place"),
+        CONTACT_TEXT if !value.is_empty() => Ok(NewContact::Location(value.to_owned())),
+        CONTACT_TEXT => refuse("a text"),
         other => Err(SessionError::NotApplicable(format!(
-            "{other:?} is not a contact type; use email, phone, link or location"
+            "{other:?} is not a contact type; use email, phone, link or text"
         ))),
     }
 }
@@ -1170,6 +1344,14 @@ fn item_content(
 pub(crate) fn describe_node(resume: &Resume, id: &NodeId, lang: &LangTag) -> Option<String> {
     let primary = &resume.languages.primary;
     let text = |t: &rg_model::Text| t.get_or_fallback(lang, primary).0.to_owned();
+    if let Some(contact) = resume.contacts.iter().find(|c| c.id() == id) {
+        return Some(match contact {
+            Contact::Location { text: place, .. } => text(place),
+            Contact::Email { address, .. } => address.clone(),
+            Contact::Phone { number, .. } => format_phone_international(number),
+            Contact::Link { url, .. } => url.clone(),
+        });
+    }
     for section in &resume.sections {
         if &section.id == id {
             return Some(

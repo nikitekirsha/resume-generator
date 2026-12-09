@@ -149,6 +149,36 @@ fn get_resume_lists_nodes_with_ids_and_field_names_without_repeating_the_text() 
 }
 
 #[test]
+fn a_text_contact_is_called_text_as_in_the_editor_and_its_text_is_set_by_that_name() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (_, resume) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    let place = &resume["contacts"]["items"][0];
+    assert_eq!(place["kind"], json!("text"));
+    assert_eq!(
+        place["text"],
+        json!({ "field": "text", "text": "Berlin, Germany" })
+    );
+    let changes = json!([
+        {
+            "kind": "set_field", "title": "Move", "reason": "New city.",
+            "node": place["id"], "field": "text", "text": "Hamburg, Germany",
+        },
+        {
+            "kind": "add_contact", "title": "Say so", "reason": "Open to moving.",
+            "contact_type": "text", "value": "Open to relocation",
+        },
+    ]);
+    let (failed, checked) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": changes, "dry_run": true }),
+    );
+    assert!(!failed, "{checked}");
+    assert_eq!(checked["status"], json!("checked"));
+}
+
+#[test]
 fn get_resume_in_german_marks_untranslated_texts() {
     let mut env = env();
     env.start();

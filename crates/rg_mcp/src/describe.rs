@@ -10,6 +10,15 @@ use rg_model::{
 use rg_session::design_state;
 use serde_json::{Value, json};
 
+/// The name agents address a field by: the model's name, except the text of a contact, which
+/// is `text` as the editor calls it.
+pub fn field_name(kind: FieldKind) -> &'static str {
+    match kind {
+        FieldKind::Location => "text",
+        other => other.as_str(),
+    }
+}
+
 struct Reader<'a> {
     resume: &'a Resume,
     version: &'a Version,
@@ -99,7 +108,7 @@ impl Reader<'_> {
         let found = pick(self.lang);
         let translated = found.is_some() || self.lang == primary;
         let (text, own_text) = found.or_else(|| pick(primary)).unwrap_or_default();
-        let mut value = json!({ "field": kind.as_str(), "text": text });
+        let mut value = json!({ "field": field_name(kind), "text": text });
         if own_text {
             value["own_text"] = json!(true);
         }
@@ -117,7 +126,7 @@ impl Reader<'_> {
         let included = self.included(contact.id(), shown);
         match contact {
             Contact::Location { id, text } => json!({
-                "id": id, "kind": "location", "included": included,
+                "id": id, "kind": "text", "included": included,
                 "text": self.text(id, FieldKind::Location, text),
             }),
             Contact::Email { id, address } => json!({

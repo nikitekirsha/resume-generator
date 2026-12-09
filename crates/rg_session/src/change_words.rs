@@ -27,6 +27,8 @@ pub(crate) fn label(kind: ChangeKind) -> String {
         ChangeKind::AddLanguage => tr("New language"),
         ChangeKind::SetPrimaryLanguage => tr("Main language"),
         ChangeKind::RenameResume => tr("Resume name"),
+        ChangeKind::SetContact => tr("Contact"),
+        ChangeKind::SetSectionDisplay => tr("Show the items"),
     }
     .into_owned()
 }
@@ -49,8 +51,13 @@ pub(crate) fn details(change: &PlannedChange, proposed: &Resume) -> Vec<String> 
             .into_iter()
             .chain(after.map(|text| trf("Proposed: {value}", &[("value", &text)])))
             .collect(),
-        ChangeKind::SetDates | ChangeKind::RenameResume | ChangeKind::CreateVersion => {
-            replaced(before, after)
+        ChangeKind::SetDates
+        | ChangeKind::RenameResume
+        | ChangeKind::CreateVersion
+        | ChangeKind::SetContact => replaced(before, after),
+        ChangeKind::SetSectionDisplay => {
+            let named = |name: Option<&str>| name.map(display_words);
+            replaced(named(before).as_deref(), named(after).as_deref())
         }
         ChangeKind::AddEntry
         | ChangeKind::AddBullet
@@ -81,6 +88,16 @@ pub(crate) fn details(change: &PlannedChange, proposed: &Resume) -> Vec<String> 
             replaced(named(before).as_deref(), named(after).as_deref())
         }
     }
+}
+
+/// A display of a section's items, by the name a change gives it, as the section settings
+/// name it.
+fn display_words(name: &str) -> String {
+    match name {
+        "bullets" => tr("As bullets"),
+        _ => tr("In a row"),
+    }
+    .into_owned()
 }
 
 /// "before → after", or only what comes when nothing was there.

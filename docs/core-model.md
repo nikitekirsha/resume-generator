@@ -108,9 +108,11 @@ Ops do not change `modified`; the store stamps it when writing.
 same coalesce key (typing in one field) form one step, a new group clears redo.
 
 Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add_entry`,
-`add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`, `hide_in_version`,
-`show_in_version`, `create_version`, `set_design`, `add_language`, `set_primary_language`,
-`rename_resume`) to these ops through the editor's intents, so they are validated the same way;
+`add_bullet`, `add_item`, `add_section`, `set_section_display`, `add_contact`, `set_contact`,
+`remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_design`,
+`add_language`, `set_primary_language`, `rename_resume`) to these ops through the editor's
+intents, so they are validated the same way; a location contact is a `text` contact to agents,
+as the contact popover calls it;
 `set_design` runs the Design tab's design change and then, for its theme adjustments, the
 Customize panel's, so the version gets the same customized theme the panel would give it. A
 change may name its own language, so one proposal can carry several translations. Ids of new

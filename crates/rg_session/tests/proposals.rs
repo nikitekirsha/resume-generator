@@ -786,6 +786,103 @@ fn every_change_with_a_before_and_an_after_reads_in_the_words_the_page_prints() 
 }
 
 #[test]
+fn contacts_change_type_and_go_and_a_section_shows_its_items_as_bullets_as_the_editor_does() {
+    let env = env();
+    let sample = sample(&env);
+    let before = env.workspace.resume_copy(&sample.resume).unwrap();
+    let contact = |index: usize| before.contacts[index].id().to_string();
+    let skills = section_id(&before, SectionKind::Skills);
+    let set_contact = |title: &str, index: usize, value: &str, contact_type: Option<&str>| {
+        change(
+            title,
+            ChangeAction::SetContact {
+                contact: contact(index),
+                value: value.to_owned(),
+                contact_type: contact_type.map(str::to_owned),
+                region: None,
+            },
+        )
+    };
+    let changes = vec![
+        set_contact("Say where", 0, "Hamburg, Germany", None),
+        set_contact("New address", 1, "alex@morgan.dev", None),
+        set_contact("Site instead", 2, "alexmorgan.dev", Some("link")),
+        change("Drop GitHub", ChangeAction::Remove { node: contact(4) }),
+        change(
+            "Skills as bullets",
+            ChangeAction::SetSectionDisplay {
+                section: skills.to_string(),
+                display: "bullets".to_owned(),
+            },
+        ),
+    ];
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let details: Vec<Vec<String>> = review.changes.iter().map(|c| c.details.clone()).collect();
+    assert_eq!(
+        details,
+        [
+            vec!["Berlin, Germany → Hamburg, Germany".to_owned()],
+            vec!["alex.morgan@example.com → alex@morgan.dev".to_owned()],
+            vec!["+49 1512 3456789 → alexmorgan.dev".to_owned()],
+            vec!["github.com/amorgan".to_owned()],
+            vec!["In a row → As bullets".to_owned()],
+        ]
+    );
+    assert_eq!(review.changes[0].label, "Contact");
+    assert_eq!(review.changes[4].label, "Show the items");
+
+    env.workspace.accept_all(&sample.resume).unwrap();
+    let after = env.workspace.resume_copy(&sample.resume).unwrap();
+    assert!(matches!(
+        &after.contacts[0],
+        rg_model::Contact::Location { text, .. } if text.get(&lang("en")) == Some("Hamburg, Germany")
+    ));
+    assert!(matches!(
+        &after.contacts[1],
+        rg_model::Contact::Email { address, .. } if address == "alex@morgan.dev"
+    ));
+    assert!(matches!(
+        &after.contacts[2],
+        rg_model::Contact::Link { url, .. } if url == "alexmorgan.dev"
+    ));
+    assert_eq!(after.contacts.len(), before.contacts.len() - 1);
+    let skills = after.sections.iter().find(|s| s.id == skills).unwrap();
+    assert_eq!(skills.settings.items, rg_model::ItemsDisplay::AsBullets);
+}
+
+#[test]
+fn a_section_of_entries_has_no_item_display_and_a_contact_value_must_fit_its_type() {
+    let env = env();
+    let sample = sample(&env);
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let refused = |action: ChangeAction| {
+        env.workspace
+            .submit_proposal(request(&sample, vec![change("Change", action)]))
+            .unwrap_err()
+            .to_string()
+    };
+    let entries = refused(ChangeAction::SetSectionDisplay {
+        section: sample.experience.to_string(),
+        display: "bullets".to_owned(),
+    });
+    assert!(entries.contains("only a section of skills"), "{entries}");
+    let email = refused(ChangeAction::SetContact {
+        contact: resume.contacts[1].id().to_string(),
+        value: "not an address".to_owned(),
+        contact_type: None,
+        region: None,
+    });
+    assert!(email.contains("not an email address"), "{email}");
+}
+
+#[test]
 fn a_contact_that_is_not_of_its_type_and_a_text_in_a_missing_language_are_refused() {
     let env = env();
     let sample = sample(&env);
