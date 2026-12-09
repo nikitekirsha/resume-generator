@@ -818,6 +818,7 @@
   "This PDF has no text to read": "У цьому PDF немає тексту для читання",
   "This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.": "У цьому PDF немає тексту для читання: кожна сторінка — зображення. Експортуйте оригінал у PDF з текстом, який можна виділити, або вставте текст.",
   "This PDF is protected with a password. Remove the password and try again.": "Цей PDF захищено паролем. Зніміть пароль і спробуйте ще раз.",
+  "This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.": "Цей PDF завеликий, щоб прочитати його повністю, тож текст уривається раніше. Перевірте, чого бракує, перш ніж створювати резюме.",
   "This backup was written by a newer version of Resume Generator. Update the app to import it.": "Цю копію записано новішою версією Resume Generator. Оновіть застосунок, щоб імпортувати її.",
   "This file can't be read": "Не вдалося прочитати цей файл",
   "This file is not a resume backup.": "Цей файл не є копією резюме.",

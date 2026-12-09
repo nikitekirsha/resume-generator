@@ -135,7 +135,10 @@ without a matching keyword, applied as one undo step.
 resume with one version and a list of doubts (ambiguous or swapped dates, entries without dates,
 a long skills list with a proposed grouping, lines that fit nowhere). PDFs
 are read by an own content stream interpreter over `lopdf`: characters with positions become
-rows, words and columns. DOCX is read with `zip` and `quick-xml`. One text parser handles
+rows, words and columns. One document's reading has a budget of glyphs, operations and unpacked
+content (64 MB, which also bounds the object streams `lopdf` unpacks while loading); a stream is
+unpacked only as far as the budget left, and a document that uses it up is read no further and
+its review says the text was cut. DOCX is read with `zip` and `quick-xml`. One text parser handles
 headings in English, German and Russian, contacts (phones via `phonenumber`), entries, skills and
 languages. The review screen settles the doubts through the core.
 

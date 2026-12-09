@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -627,11 +628,23 @@ impl Render for ImportReview {
                 )
                 .size_full()
             }));
-        h_flex()
-            .w_full()
-            .gap_4()
-            .items_start()
-            .child(list)
-            .child(preview)
+        // A PDF larger than reading allows was read only so far: what is missing is not a doubt
+        // of any row, so the review says it above them.
+        let cut_short = self.pending.draft.stats.cut_short.then(|| {
+            Alert::warning(
+                "import-cut-short",
+                tr("This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.")
+                    .into_owned(),
+            )
+            .small()
+        });
+        v_flex().w_full().gap_3().children(cut_short).child(
+            h_flex()
+                .w_full()
+                .gap_4()
+                .items_start()
+                .child(list)
+                .child(preview),
+        )
     }
 }

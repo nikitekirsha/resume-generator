@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use lopdf::content::{Content, Operation};
-use lopdf::{Dictionary, Document, Object, ObjectId};
+use lopdf::{DecompressError, Dictionary, Document, Object, ObjectId};
 
 use super::font::Font;
 
@@ -94,17 +94,23 @@ const MAX_FORM_DEPTH: usize = 6;
 
 /// How much work reading one document may take, shared by its pages and every form they draw,
 /// however deep: a form that draws itself many times uses up the budget instead of multiplying
-/// the work. A resume needs a small part of it; a document that uses it up is read no further.
+/// the work, and a stream is unpacked only as far as the bytes left, so one that would unpack to
+/// more is never held in memory. A resume needs a small part of it; a document that uses it up
+/// is read no further, and [`Budget::ran_out`] says so.
 pub(super) struct Budget {
     glyphs: Cell<usize>,
     operations: Cell<usize>,
     content_bytes: Cell<usize>,
+    ran_out: Cell<bool>,
 }
+
+/// The most content one document's pages and forms may unpack to, together.
+pub(super) const CONTENT_BYTES: usize = 64 * 1024 * 1024;
 
 impl Budget {
     /// The budget of one document.
     pub(super) fn of_document() -> Self {
-        Self::new(200_000, 2_000_000, 64 * 1024 * 1024)
+        Self::new(200_000, 2_000_000, CONTENT_BYTES)
     }
 
     pub(super) fn new(glyphs: usize, operations: usize, content_bytes: usize) -> Self {
@@ -112,31 +118,53 @@ impl Budget {
             glyphs: Cell::new(glyphs),
             operations: Cell::new(operations),
             content_bytes: Cell::new(content_bytes),
+            ran_out: Cell::new(false),
         }
     }
 
     /// Takes `amount` from `left`; `false` when not that much is left, which ends the reading.
-    fn spend(left: &Cell<usize>, amount: usize) -> bool {
+    fn spend(&self, left: &Cell<usize>, amount: usize) -> bool {
         let rest = left.get().checked_sub(amount);
         left.set(rest.unwrap_or(0));
+        if rest.is_none() {
+            self.ran_out.set(true);
+        }
         rest.is_some()
     }
 
     fn glyph(&self) -> bool {
-        Self::spend(&self.glyphs, 1)
+        self.spend(&self.glyphs, 1)
     }
 
     fn operation(&self) -> bool {
-        Self::spend(&self.operations, 1)
+        self.spend(&self.operations, 1)
     }
 
-    fn content(&self, bytes: usize) -> bool {
-        Self::spend(&self.content_bytes, bytes)
+    /// Unpacks a stream with `unpack`, which may produce at most the content bytes left, and
+    /// takes what it produced from them. `None` when the stream cannot be read, or would unpack
+    /// to more than is left, which ends the reading.
+    fn content(&self, unpack: impl FnOnce(usize) -> lopdf::Result<Vec<u8>>) -> Option<Vec<u8>> {
+        match unpack(self.content_bytes.get()) {
+            Ok(content) => self
+                .spend(&self.content_bytes, content.len())
+                .then_some(content),
+            Err(lopdf::Error::Decompress(DecompressError::MemoryLimitExceeded { .. })) => {
+                self.content_bytes.set(0);
+                self.ran_out.set(true);
+                None
+            }
+            Err(_) => None,
+        }
     }
 
     /// Whether anything is left to read with.
     fn left(&self) -> bool {
         self.glyphs.get() > 0 && self.operations.get() > 0 && self.content_bytes.get() > 0
+    }
+
+    /// Whether the reading stopped before the end because the budget ran out.
+    pub(super) fn ran_out(&self) -> bool {
+        self.ran_out.get()
     }
 }
 
@@ -274,7 +302,11 @@ impl Interpreter<'_, '_> {
 
     /// Runs a form `XObject`: its content is drawn with its own matrix and resources.
     fn form(&mut self, name: &[u8]) {
-        if self.depth >= MAX_FORM_DEPTH || !self.budget.left() {
+        if self.depth >= MAX_FORM_DEPTH {
+            return;
+        }
+        if !self.budget.left() {
+            self.budget.ran_out.set(true);
             return;
         }
         let Some(id) = self.scope.forms.get(name) else {
@@ -293,12 +325,12 @@ impl Interpreter<'_, '_> {
             .and_then(|o| o.as_array().ok())
             .and_then(|a| matrix_operands(a))
             .unwrap_or(IDENTITY);
-        let Ok(content) = stream.decompressed_content() else {
+        let Some(content) = self
+            .budget
+            .content(|left| stream.decompressed_content_with_limit(left))
+        else {
             return;
         };
-        if !self.budget.content(content.len()) {
-            return;
-        }
         let Ok(Content { operations }) = Content::decode(&content) else {
             return;
         };
@@ -422,10 +454,9 @@ impl Interpreter<'_, '_> {
 /// reaches.
 pub(super) fn page_glyphs(doc: &Document, page: ObjectId, budget: &Budget) -> Vec<Glyph> {
     let scope = Scope::of_page(doc, page);
-    let content = doc.get_page_content(page);
-    if !budget.content(content.len()) {
+    let Some(content) = budget.content(|left| doc.get_page_content_with_limit(page, left)) else {
         return Vec::new();
-    }
+    };
     let Ok(Content { operations }) = Content::decode(&content) else {
         return Vec::new();
     };
@@ -526,6 +557,34 @@ mod tests {
             "Jane"
         );
         assert!(!budget.left());
+        assert!(budget.ran_out());
+    }
+
+    #[test]
+    fn a_stream_that_unpacks_to_more_than_is_left_is_not_read() {
+        let (mut doc, page) = self_drawing_form();
+        let text = Content {
+            operations: vec![
+                Operation::new("BT", vec![]),
+                Operation::new("Tf", vec!["F1".into(), 10.into()]),
+                Operation::new("Tj", vec![Object::string_literal("x".repeat(4_000))]),
+                Operation::new("ET", vec![]),
+            ],
+        };
+        let mut stream = Stream::new(dictionary! {}, text.encode().unwrap());
+        stream.compress().unwrap();
+        assert!(
+            stream.content.len() < 1_000,
+            "{} bytes",
+            stream.content.len()
+        );
+        let content = doc.add_object(stream);
+        doc.get_dictionary_mut(page)
+            .unwrap()
+            .set("Contents", content);
+        let budget = Budget::new(500_000, 5_000, 1_000);
+        assert_eq!(page_glyphs(&doc, page, &budget), []);
+        assert!(budget.ran_out());
     }
 
     #[test]

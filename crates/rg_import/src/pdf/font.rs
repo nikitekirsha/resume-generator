@@ -8,6 +8,9 @@ use lopdf::{Dictionary, Document, Encoding, Object};
 /// Width of a code the font does not list, in thousandths of an em: about the average letter.
 const FALLBACK_WIDTH: f32 = 500.0;
 
+/// The most a font's `ToUnicode` map may unpack to; real ones take a few kilobytes.
+const MAX_TO_UNICODE_BYTES: usize = 4 * 1024 * 1024;
+
 /// A font as the page uses it.
 pub(super) struct Font<'a> {
     /// Codes are two bytes (a composite font with an identity-style encoding).
@@ -39,7 +42,9 @@ impl<'a> Font<'a> {
             .get(b"BaseFont")
             .and_then(Object::as_name)
             .map_or_default(|n| String::from_utf8_lossy(n).to_lowercase());
-        let encoding = dict.get_font_encoding(doc).ok();
+        let encoding = dict
+            .get_font_encoding_with_limit(doc, MAX_TO_UNICODE_BYTES)
+            .ok();
         let (widths, default_width, descriptor_bold) = if composite {
             composite_widths(doc, dict)
         } else {

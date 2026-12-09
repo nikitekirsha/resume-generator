@@ -174,6 +174,9 @@ pub struct ImportStats {
     pub skills: usize,
     /// Contacts found.
     pub contacts: usize,
+    /// The source was larger than reading allows, so the text stops before its end.
+    #[serde(default)]
+    pub cut_short: bool,
 }
 
 /// The file the resume was imported from, for the store to keep next to the resume.

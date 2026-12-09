@@ -114,6 +114,7 @@ fn a_standard_font_without_widths_gives_words_accents_and_dates() {
     assert_eq!(jobs[0].dates.end, rg_model::DateEnd::Present);
     assert_eq!(jobs[0].bullets.len(), 1);
     assert_eq!(draft.stats.pages, Some(1));
+    assert!(!draft.stats.cut_short, "a resume is read whole");
 }
 
 #[test]

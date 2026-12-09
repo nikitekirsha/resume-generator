@@ -792,6 +792,7 @@
   "This PDF has no text to read": "この PDF には読み取れるテキストがありません",
   "This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.": "この PDF には読み取れるテキストがありません。各ページが画像です。テキストを選択できる形式で元の文書を PDF として書き出すか、テキストを貼り付けてください。",
   "This PDF is protected with a password. Remove the password and try again.": "この PDF はパスワードで保護されています。パスワードを解除してからもう一度お試しください。",
+  "This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.": "この PDF は大きすぎて全体を読み取れないため、テキストが途中で終わっています。履歴書を作成する前に、足りない部分を確認してください。",
   "This backup was written by a newer version of Resume Generator. Update the app to import it.": "このバックアップは新しいバージョンの Resume Generator で作成されました。読み込むにはアプリをアップデートしてください。",
   "This file can't be read": "このファイルは読み取れません",
   "This file is not a resume backup.": "このファイルは履歴書のバックアップではありません。",

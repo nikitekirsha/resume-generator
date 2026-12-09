@@ -805,6 +805,7 @@
   "This PDF has no text to read": "Ce PDF ne contient aucun texte à lire",
   "This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.": "Ce PDF ne contient aucun texte à lire : chaque page est une image. Exportez l’original en PDF avec du texte sélectionnable, ou collez le texte.",
   "This PDF is protected with a password. Remove the password and try again.": "Ce PDF est protégé par un mot de passe. Retirez le mot de passe et réessayez.",
+  "This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.": "Ce PDF est trop volumineux pour être lu en entier, le texte s’arrête donc plus tôt. Vérifiez ce qui manque avant de créer le CV.",
   "This backup was written by a newer version of Resume Generator. Update the app to import it.": "Cette sauvegarde a été écrite par une version plus récente de Resume Generator. Mettez l’app à jour pour l’importer.",
   "This file can't be read": "Ce fichier ne peut pas être lu",
   "This file is not a resume backup.": "Ce fichier n’est pas une sauvegarde de CV.",

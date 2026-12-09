@@ -645,6 +645,32 @@ mod screens {
             .unwrap();
         pictures.take("import-review");
         pictures.press("escape");
+
+        // A PDF too large to read whole: the review says the text stops early.
+        let id = pictures.cx.update(|cx| {
+            let workspace = cx.global::<AppData>().workspace().clone();
+            let pending = workspace
+                .read_pasted_import(RESUME_TEXT, &mut |_| {})
+                .unwrap();
+            let file = workspace
+                .root()
+                .join(rg_store::IMPORTS_DIR)
+                .join(pending.id.as_str())
+                .join("draft.json");
+            let mut draft: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            draft["draft"]["stats"]["cut_short"] = serde_json::Value::Bool(true);
+            std::fs::write(&file, draft.to_string()).unwrap();
+            pending.id
+        });
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                rg_app::import::open_review(&id, true, library.clone(), window, cx);
+            })
+            .unwrap();
+        pictures.take("import-review-cut-short");
+        pictures.press("escape");
     }
 
     fn modifier() -> &'static str {

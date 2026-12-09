@@ -127,25 +127,27 @@ pub fn import_with_progress(
     progress: &mut dyn FnMut(ImportProgress),
 ) -> Result<ImportDraft, ImportError> {
     progress(ImportProgress::Started(ImportStep::ReadText));
-    let (read, pages) = match source {
+    let (read, pages, cut_short) = match source {
         ImportSource::Pdf(bytes) => {
             let text = pdf::read(&bytes)?;
             let original = original(SourceKind::Pdf, "original.pdf", bytes);
             (
                 from_lines(&text.lines, original, options)?,
                 Some(text.pages),
+                text.cut_short,
             )
         }
         ImportSource::Docx(bytes) => {
             let lines = docx::read(&bytes)?;
             let original = original(SourceKind::Docx, "original.docx", bytes);
-            (from_lines(&lines, original, options)?, None)
+            (from_lines(&lines, original, options)?, None, false)
         }
         ImportSource::Text(text) => {
             let original = original(SourceKind::Text, "original.txt", text.clone().into_bytes());
             (
                 from_lines(&lines_from_text(&text), original, options)?,
                 None,
+                false,
             )
         }
         ImportSource::Json(bytes) => {
@@ -167,7 +169,7 @@ pub fn import_with_progress(
         pages: None,
     });
     progress(ImportProgress::Started(ImportStep::CheckContacts));
-    let draft = build(
+    let mut draft = build(
         &read.parsed,
         BuildInput {
             language: read.language,
@@ -178,6 +180,7 @@ pub fn import_with_progress(
         },
         ids,
     );
+    draft.stats.cut_short = cut_short;
     progress(ImportProgress::Finished {
         step: ImportStep::CheckContacts,
         pages: None,

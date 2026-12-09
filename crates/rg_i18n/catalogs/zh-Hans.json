@@ -792,6 +792,7 @@
   "This PDF has no text to read": "此 PDF 中没有可读取的文本",
   "This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.": "此 PDF 中没有可读取的文本：每一页都是图片。请将原件导出为带可选文本的 PDF，或直接粘贴文本。",
   "This PDF is protected with a password. Remove the password and try again.": "此 PDF 受密码保护。请移除密码后重试。",
+  "This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.": "此 PDF 太大，无法完整读取，因此文本提前结束。创建简历前，请检查缺少的内容。",
   "This backup was written by a newer version of Resume Generator. Update the app to import it.": "此备份由更新版本的 Resume Generator 写入。请更新应用后再导入。",
   "This file can't be read": "无法读取此文件",
   "This file is not a resume backup.": "此文件不是简历备份。",
