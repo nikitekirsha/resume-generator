@@ -4,10 +4,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
-use gpui_kit::component::{WindowExt as _, h_flex};
-use gpui_kit::{App, Context, Entity, ParentElement as _, Styled as _, Window, px};
+use gpui_kit::{App, Context, Entity, ParentElement as _, Window, px};
 use jiff::tz::TimeZone;
 use rg_i18n::tr;
 use rg_session::SaveStatus;
@@ -99,9 +99,9 @@ pub fn ask_which_copy(
             .child(rg_ui::dialog_body(Some(message.clone().into()), cx))
             .footer(
                 DialogFooter::new()
-                    .child(h_flex().flex_1().child(
+                    .child(
                         DialogClose::new().trigger(|button| button.outline().label(tr("Cancel"))),
-                    ))
+                    )
                     .child(
                         Button::new("take-other-copy")
                             .outline()

@@ -748,6 +748,7 @@
   "The import is thrown away. The original file is not touched.": "インポートは破棄されます。元のファイルは変更されません。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "インストーラーを開きました。この複製はポータブル版でそのまま残ります。インストーラーは別にインストール済みのコピーを作成します。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新しい AppImage が {folder} にあります。実行してから、古いものを削除してください。",
+  "The other copy was saved {when} with nothing changed in it.": "もう一方のコピーは{when}に変更なしで保存されました。",
   "The other copy was saved {when} with {count} changes.": {
     "other": "もう一方のコピーは{when}に保存され、変更は{count}件です。"
   },
@@ -792,6 +793,7 @@
   "This resume can't be read: {reason}": "この履歴書を読み取れません：{reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "この履歴書には保存した状態がないため、ファイルを置き換えられません。",
   "This version has no sections yet": "このバージョンにはまだセクションがありません",
+  "This window has no changes of its own.": "このウィンドウには独自の変更はありません。",
   "This window has {count} changes of its own.": {
     "other": "このウィンドウ独自の変更は{count}件です。"
   },

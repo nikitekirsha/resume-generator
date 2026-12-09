@@ -7,7 +7,7 @@
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use rg_i18n::{trf, trn};
+use rg_i18n::{tr, trf, trn};
 
 use crate::library_card::day_and_month;
 use crate::time::millis_between;
@@ -35,18 +35,29 @@ impl DiskCopy {
     /// saved and how much each one changed.
     pub fn explain(&self, now: Timestamp, zone: &TimeZone) -> String {
         let when = saved_when(self.modified, now, zone);
-        let theirs = trn(
-            self.disk_changes as u64,
-            "The other copy was saved {when} with {count} change.",
-            "The other copy was saved {when} with {count} changes.",
-            &[("when", &when)],
-        );
-        let mine = trn(
-            self.my_changes as u64,
-            "This window has {count} change of its own.",
-            "This window has {count} changes of its own.",
-            &[],
-        );
+        let theirs = if self.disk_changes == 0 {
+            trf(
+                "The other copy was saved {when} with nothing changed in it.",
+                &[("when", &when)],
+            )
+        } else {
+            trn(
+                self.disk_changes as u64,
+                "The other copy was saved {when} with {count} change.",
+                "The other copy was saved {when} with {count} changes.",
+                &[("when", &when)],
+            )
+        };
+        let mine = if self.my_changes == 0 {
+            tr("This window has no changes of its own.").into_owned()
+        } else {
+            trn(
+                self.my_changes as u64,
+                "This window has {count} change of its own.",
+                "This window has {count} changes of its own.",
+                &[],
+            )
+        };
         format!("{theirs} {mine}")
     }
 }
@@ -240,6 +251,20 @@ mod tests {
             older
                 .explain(start(), &TimeZone::UTC)
                 .starts_with("The other copy was saved on 2 Nov at 18:00")
+        );
+    }
+
+    #[test]
+    fn the_conflict_question_says_so_when_a_copy_changed_nothing() {
+        let copy = DiskCopy {
+            modified: "2026-11-21T09:05:00Z".parse().unwrap(),
+            mine_modified: start(),
+            disk_changes: 0,
+            my_changes: 0,
+        };
+        assert_eq!(
+            copy.explain(start(), &TimeZone::UTC),
+            "The other copy was saved today at 09:05 with nothing changed in it. This window has no changes of its own."
         );
     }
 

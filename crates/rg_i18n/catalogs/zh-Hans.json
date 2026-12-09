@@ -748,6 +748,7 @@
   "The import is thrown away. The original file is not touched.": "导入内容将被丢弃。原始文件不会改动。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "安装程序已打开。此副本为便携版，保持不变；安装程序会另外设置一个已安装的副本。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新的 AppImage 已在 {folder} 中准备好。运行它，然后删除旧版本。",
+  "The other copy was saved {when} with nothing changed in it.": "另一份副本于{when}保存，没有任何更改。",
   "The other copy was saved {when} with {count} changes.": {
     "other": "另一个副本于{when}保存，有 {count} 处更改。"
   },
@@ -792,6 +793,7 @@
   "This resume can't be read: {reason}": "无法读取此简历：{reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "此简历没有已保存的状态，无法替换它的文件。",
   "This version has no sections yet": "此版本还没有章节",
+  "This window has no changes of its own.": "此窗口没有自己的更改。",
   "This window has {count} changes of its own.": {
     "other": "此窗口有 {count} 处自己的更改。"
   },

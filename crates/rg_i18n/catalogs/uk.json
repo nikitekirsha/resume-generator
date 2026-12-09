@@ -768,6 +768,7 @@
   "The import is thrown away. The original file is not touched.": "Імпорт буде відкинуто. Вихідний файл не змінюється.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Відкрито інсталятор. Ця копія портативна і лишається як є; інсталятор створить окрему встановлену копію.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Новий AppImage готовий у папці {folder}. Запустіть його, а старий видаліть.",
+  "The other copy was saved {when} with nothing changed in it.": "Іншу копію збережено {when} без змін.",
   "The other copy was saved {when} with {count} changes.": {
     "few": "Іншу копію збережено {when}, у ній {count} зміни.",
     "many": "Іншу копію збережено {when}, у ній {count} змін.",
@@ -818,6 +819,7 @@
   "This resume can't be read: {reason}": "Не вдалося прочитати резюме: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Це резюме не має збережених станів, тож замінити його файл нічим.",
   "This version has no sections yet": "У цій версії ще немає розділів",
+  "This window has no changes of its own.": "У цьому вікні власних змін немає.",
   "This window has {count} changes of its own.": {
     "few": "У цьому вікні {count} власні зміни.",
     "many": "У цьому вікні {count} власних змін.",

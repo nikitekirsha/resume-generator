@@ -9,10 +9,9 @@ use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::dialog::{AlertDialog, Dialog};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Styled as _, Window, px,
+    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Window, px,
 };
 use rg_i18n::{tr, trf, trn};
 
@@ -69,12 +68,10 @@ pub fn tell_settings_reset(owner: &FocusHandle, copy: PathBuf, window: &mut Wind
             .footer(
                 DialogFooter::new()
                     .child(
-                        h_flex().flex_1().child(
-                            Button::new("show-damaged-settings")
-                                .outline()
-                                .label(show_file_label())
-                                .on_click(move |_, _, cx| cx.reveal_path(&copy)),
-                        ),
+                        Button::new("show-damaged-settings")
+                            .outline()
+                            .label(show_file_label())
+                            .on_click(move |_, _, cx| cx.reveal_path(&copy)),
                     )
                     .child(DialogClose::new().trigger(|button| button.primary().label(tr("OK")))),
             )

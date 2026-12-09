@@ -4,7 +4,8 @@ Resume Generator is a desktop application for writing a resume once, keeping a v
 every job and language, and exporting a PDF that people and screening software both read correctly.
 All data stays on the user's computer.
 
-Platforms: macOS, Windows, Linux. Interface: dark theme only.
+Platforms: macOS, Windows, Linux. Interface: dark theme only. Shortcuts are written as on macOS;
+elsewhere ⌘ is Ctrl.
 
 ## Product model
 

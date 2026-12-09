@@ -768,6 +768,7 @@
   "The import is thrown away. The original file is not touched.": "Импорт будет отброшен. Исходный файл не меняется.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Открыт установщик. Эта копия портативная и остаётся как есть; установщик создаст отдельную установленную копию.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Новый AppImage готов в папке {folder}. Запустите его, затем удалите старый.",
+  "The other copy was saved {when} with nothing changed in it.": "Другая копия сохранена {when} без изменений.",
   "The other copy was saved {when} with {count} changes.": {
     "few": "Другая копия сохранена {when}, в ней {count} изменения.",
     "many": "Другая копия сохранена {when}, в ней {count} изменений.",
@@ -818,6 +819,7 @@
   "This resume can't be read: {reason}": "Резюме не удалось прочитать: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "У этого резюме нет сохранённых состояний, поэтому заменить его файл нечем.",
   "This version has no sections yet": "В этой версии пока нет разделов",
+  "This window has no changes of its own.": "В этом окне своих изменений нет.",
   "This window has {count} changes of its own.": {
     "few": "В этом окне {count} своих изменения.",
     "many": "В этом окне {count} своих изменений.",

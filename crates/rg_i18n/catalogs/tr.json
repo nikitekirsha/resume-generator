@@ -758,6 +758,7 @@
   "The import is thrown away. The original file is not touched.": "İçe aktarma atılır. Orijinal dosyaya dokunulmaz.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Yükleyici açıldı. Bu kopya taşınabilirdir ve olduğu gibi kalır; yükleyici ayrı, kurulu bir kopya oluşturur.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Yeni AppImage {folder} klasöründe hazır. Çalıştırın, sonra eskisini silin.",
+  "The other copy was saved {when} with nothing changed in it.": "Diğer kopya {when} hiçbir değişiklik olmadan kaydedildi.",
   "The other copy was saved {when} with {count} changes.": {
     "one": "Diğer kopya {when} {count} değişiklikle kaydedildi.",
     "other": "Diğer kopya {when} {count} değişiklikle kaydedildi."
@@ -805,6 +806,7 @@
   "This resume can't be read: {reason}": "Bu özgeçmiş okunamıyor: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Bu özgeçmişin kaydedilmiş durumu yok, bu yüzden dosyasının yerine konacak bir şey yok.",
   "This version has no sections yet": "Bu sürümde henüz bölüm yok",
+  "This window has no changes of its own.": "Bu pencerenin kendi değişikliği yok.",
   "This window has {count} changes of its own.": {
     "one": "Bu pencerenin kendine ait {count} değişikliği var.",
     "other": "Bu pencerenin kendine ait {count} değişikliği var."

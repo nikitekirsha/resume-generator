@@ -768,6 +768,7 @@
   "The import is thrown away. The original file is not touched.": "Import zostanie odrzucony. Oryginalny plik pozostanie bez zmian.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Otwarto instalator. Ta kopia jest przenośna i pozostaje bez zmian; instalator utworzy osobną, zainstalowaną kopię.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Nowy AppImage jest gotowy w folderze {folder}. Uruchom go, a potem usuń stary.",
+  "The other copy was saved {when} with nothing changed in it.": "Druga kopia została zapisana {when} bez żadnych zmian.",
   "The other copy was saved {when} with {count} changes.": {
     "few": "Druga kopia została zapisana {when} z {count} zmianami.",
     "many": "Druga kopia została zapisana {when} z {count} zmianami.",
@@ -818,6 +819,7 @@
   "This resume can't be read: {reason}": "Nie udało się odczytać CV: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "To CV nie ma zapisanych stanów, więc nie ma czym zastąpić jego pliku.",
   "This version has no sections yet": "Ta wersja nie ma jeszcze sekcji",
+  "This window has no changes of its own.": "To okno nie ma własnych zmian.",
   "This window has {count} changes of its own.": {
     "few": "To okno ma {count} własne zmiany.",
     "many": "To okno ma {count} własnych zmian.",
