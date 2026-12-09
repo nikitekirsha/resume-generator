@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/nikitekirsha/resume-generator-desktop/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nikitekirsha/resume-generator-desktop?style=flat-square&label=release&color=6d5dfc"></a>
+  <a href="https://github.com/nikitekirsha/resume-generator/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nikitekirsha/resume-generator?style=flat-square&label=release&color=6d5dfc"></a>
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-desktop-3a3a3a?style=flat-square">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-native-b7410e?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/nikitekirsha/resume-generator-desktop/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/nikitekirsha/resume-generator/releases/latest"><b>Download</b></a>
   &nbsp;&nbsp;
   <a href="#features">Features</a>
   &nbsp;&nbsp;
@@ -197,7 +197,7 @@ An agent can list and read your resumes, search your skills and wording, run the
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/nikitekirsha/resume-generator-desktop/releases/latest).
+Download the file for your system from the [latest release](https://github.com/nikitekirsha/resume-generator/releases/latest).
 
 | System | File |
 |---|---|
@@ -216,8 +216,8 @@ The app checks for updates once a day. A new version is downloaded and verified 
 You need [Rust](https://rustup.rs); `rust-toolchain.toml` picks the version. On macOS you also need the Xcode command line tools, on Windows the Visual Studio C++ tools, on Linux the libraries GPUI builds against (listed in `tools/package/linux.sh`).
 
 ```bash
-git clone https://github.com/nikitekirsha/resume-generator-desktop.git
-cd resume-generator-desktop
+git clone https://github.com/nikitekirsha/resume-generator.git
+cd resume-generator
 cargo run -p rg_app
 ```
 

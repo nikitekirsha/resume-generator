@@ -4,7 +4,7 @@ members = ["crates/*"]
 
 [workspace.package]
 edition = "2024"
-repository = "https://github.com/nikitekirsha/resume-generator-desktop"
+repository = "https://github.com/nikitekirsha/resume-generator"
 license = "MIT"
 publish = false
 
