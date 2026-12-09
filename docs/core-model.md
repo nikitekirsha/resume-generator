@@ -44,7 +44,7 @@ Resume
       items        list of items: items[] { id, text }
   versions[]
   source           optional kept original of an import: file name in the asset folder + kind
-                   (pdf, docx, text, json; linkedin_zip from earlier versions)
+                   (pdf, docx, text, json)
   created, modified
 ```
 
