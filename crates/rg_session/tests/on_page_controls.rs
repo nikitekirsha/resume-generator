@@ -60,7 +60,7 @@ fn duplicating_an_entry_copies_it_below_in_the_open_version_in_one_undo_step() {
             node: original.id.clone(),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Duplicate entry"));
+    assert_eq!(session.undo_label(), Some("Duplicate entry"));
     let [copy_id] = change.created.as_slice() else {
         panic!("{:?}", change.created);
     };
@@ -248,13 +248,13 @@ fn a_block_dropped_before_another_lands_in_front_of_it_even_past_hidden_nodes() 
         .map(|s| s.id.clone())
         .collect();
     let last = ids.last().unwrap().clone();
-    let change = session
+    session
         .apply(Intent::MoveBefore {
             node: last.clone(),
             before: Some(ids[1].clone()),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Move section"));
+    assert_eq!(session.undo_label(), Some("Move section"));
     let now: Vec<NodeId> = session
         .resume()
         .sections
@@ -270,13 +270,14 @@ fn a_block_dropped_before_another_lands_in_front_of_it_even_past_hidden_nodes() 
         })
         .unwrap();
     assert_eq!(session.resume().sections.last().unwrap().id, last);
+    let revision = session.document_revision();
     let again = session
         .apply(Intent::MoveBefore {
             node: last,
             before: None,
         })
         .unwrap();
-    assert!(!again.document_changed, "already at the end");
+    assert_eq!(again.document_revision, revision, "already at the end");
     assert!(
         session
             .apply(Intent::MoveBefore {

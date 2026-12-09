@@ -36,7 +36,7 @@ fn a_clean_session_has_nothing_to_save() {
     let mut session = env.open_sample();
     assert_eq!(session.flush_if_due(env.advance_ms(60_000)), Flush::NotDue);
     assert_eq!(session.save_now(env.now()), Flush::NotDue);
-    assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
+    assert_eq!(session.save_status(), SaveStatus::Saved);
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn a_change_is_saved_300_ms_after_it_and_not_before() {
         bullet_text(&on_disk(&env, &id)),
         "Written while the test ran"
     );
-    assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
+    assert_eq!(session.save_status(), SaveStatus::Saved);
     assert_eq!(session.flush_if_due(env.advance_ms(5_000)), Flush::NotDue);
 }
 
@@ -85,39 +85,6 @@ fn a_save_stamps_modified_with_the_clock() {
     edit(&mut session, "x");
     session.save_now(env.advance_ms(10));
     assert_eq!(session.resume().modified, env.now());
-}
-
-#[test]
-fn saving_is_shown_only_when_a_save_has_run_for_400_ms() {
-    let env = env();
-    let mut session = env.open_sample();
-    edit(&mut session, "slow disk");
-    let begun = env.advance_ms(300);
-    let job = session.begin_save(begun, false).expect("the save is due");
-    assert!(
-        session.begin_save(begun, true).is_none(),
-        "one save at a time"
-    );
-    assert_eq!(session.save_status(env.advance_ms(399)), SaveStatus::Saved);
-    assert_eq!(session.save_status(env.advance_ms(1)), SaveStatus::Saving);
-    let report = job.run();
-    assert_eq!(session.finish_save(report, env.now()), Flush::Saved);
-    assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
-}
-
-#[test]
-fn a_change_made_while_a_save_runs_is_saved_by_the_next_one() {
-    let env = env();
-    let mut session = env.open_sample();
-    let id = session.resume().id.clone();
-    edit(&mut session, "first");
-    let job = session.begin_save(env.advance_ms(300), false).unwrap();
-    env.advance_ms(50);
-    edit(&mut session, "second");
-    assert_eq!(session.finish_save(job.run(), env.now()), Flush::Saved);
-    assert_eq!(bullet_text(&on_disk(&env, &id)), "first");
-    assert_eq!(session.flush_if_due(env.advance_ms(300)), Flush::Saved);
-    assert_eq!(bullet_text(&on_disk(&env, &id)), "second");
 }
 
 #[cfg(unix)]
@@ -152,8 +119,8 @@ mod read_only_folder {
         }
         let outcome = session.flush_if_due(env.advance_ms(300));
         assert_eq!(outcome, Flush::CouldNotSave);
-        let SaveStatus::CouldNotSave { reason } = session.save_status(env.now()) else {
-            panic!("{:?}", session.save_status(env.now()));
+        let SaveStatus::CouldNotSave { reason } = session.save_status() else {
+            panic!("{:?}", session.save_status());
         };
         assert_ne!(reason, "");
         assert_eq!(bullet_text(session.resume()), "kept on the page");
@@ -165,7 +132,7 @@ mod read_only_folder {
 
         set_mode(&env, 0o755);
         assert_eq!(session.save_now(env.advance_ms(1)), Flush::Saved);
-        assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
+        assert_eq!(session.save_status(), SaveStatus::Saved);
         assert_eq!(bullet_text(&on_disk(&env, &id)), "kept on the page");
     }
 
@@ -186,7 +153,7 @@ mod read_only_folder {
         set_mode(&env, 0o755);
         edit(&mut session, "two");
         assert_eq!(session.flush_if_due(env.advance_ms(300)), Flush::Saved);
-        assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
+        assert_eq!(session.save_status(), SaveStatus::Saved);
     }
 }
 
@@ -213,8 +180,8 @@ fn saving_over_a_file_changed_elsewhere_reports_changed_in_another_window() {
     let env = env();
     let (mut a, _b, _id) = two_windows(&env);
     assert_eq!(a.flush_if_due(env.advance_ms(300)), Flush::ChangedElsewhere);
-    let SaveStatus::ChangedElsewhere { disk } = a.save_status(env.now()) else {
-        panic!("{:?}", a.save_status(env.now()));
+    let SaveStatus::ChangedElsewhere { disk } = a.save_status() else {
+        panic!("{:?}", a.save_status());
     };
     assert_eq!((disk.disk_changes, disk.my_changes), (1, 1));
     assert!(disk.modified > disk.mine_modified);
@@ -232,7 +199,7 @@ fn keeping_this_copy_overwrites_the_file_and_keeps_the_other_copy_in_the_history
     let (mut a, _b, id) = two_windows(&env);
     a.flush_if_due(env.advance_ms(300));
     a.resolve_keep_mine().unwrap();
-    assert_eq!(a.save_status(env.now()), SaveStatus::Saved);
+    assert_eq!(a.save_status(), SaveStatus::Saved);
     let disk = on_disk(&env, &id);
     assert_eq!(disk.versions[0].name, "Renamed here");
     assert_ne!(bullet_text(&disk), "typed in the other window");
@@ -249,9 +216,10 @@ fn taking_the_other_copy_replaces_this_one_clears_undo_and_keeps_this_copy_in_th
     let env = env();
     let (mut a, b, id) = two_windows(&env);
     a.flush_if_due(env.advance_ms(300));
+    let revision = a.document_revision();
     let change = a.resolve_take_disk().unwrap();
-    assert!(change.document_changed && change.layout_invalidated);
-    assert_eq!(a.save_status(env.now()), SaveStatus::Saved);
+    assert!(change.document_revision > revision);
+    assert_eq!(a.save_status(), SaveStatus::Saved);
     assert_eq!(content(a.resume()), content(b.resume()));
     assert_eq!(bullet_text(a.resume()), "typed in the other window");
     assert!(!a.can_undo());
@@ -296,7 +264,7 @@ fn the_file_watcher_reloads_a_clean_session_and_raises_a_conflict_for_a_dirty_on
     edit(&mut a, "unsaved here");
     assert_eq!(a.check_disk().unwrap(), DiskCheck::Conflict);
     assert!(matches!(
-        a.save_status(env.now()),
+        a.save_status(),
         SaveStatus::ChangedElsewhere { .. }
     ));
 }

@@ -204,7 +204,6 @@ impl Editor {
         let text_focus = cx.focus_handle();
         subscriptions.push(cx.on_blur(&text_focus, window, Self::stop_editing));
         session.set_placeholders(true);
-        let now = session.now();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let page_controls = PageControls::new(session.page_blocks(), session.own_text_marks());
@@ -221,8 +220,8 @@ impl Editor {
             editing: None,
             caret: CaretState::default(),
             text_focus,
-            status: session.status_bar(now),
-            save_status: session.save_status(now),
+            status: session.status_bar(),
+            save_status: session.save_status(),
             export_blocked: None,
             session: Arc::clone(shared),
             focus,
@@ -340,7 +339,7 @@ impl Editor {
         // A state that could not be kept is not worth stopping the close for: the resume
         // itself is saved, and the save status says when it is not.
         let _ = self.session().keep_state_on_close();
-        let read = self.session().save_status(now);
+        let read = self.session().save_status();
         self.save_status = read;
     }
 
@@ -373,9 +372,8 @@ impl Editor {
         let mut session = lock(&self.session);
         self.outline = session.outline();
         self.untranslated = session.untranslated_message();
-        let now = session.now();
-        self.status = session.status_bar(now);
-        self.save_status = session.save_status(now);
+        self.status = session.status_bar();
+        self.save_status = session.save_status();
         self.controls.sync(&session, window, cx);
         self.content.sync(&session, window, cx);
         drop(session);
@@ -398,7 +396,7 @@ impl Editor {
         let flushed = self.session().flush_if_due(now);
         // The history is tried again after the next ten minutes of editing when this fails.
         let _ = self.session().keep_state_if_due(now);
-        let status = self.session().save_status(now);
+        let status = self.session().save_status();
         if flushed != Flush::NotDue || status != self.save_status {
             self.save_status = status;
             cx.notify();

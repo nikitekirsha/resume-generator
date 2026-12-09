@@ -5,7 +5,7 @@ use rg_i18n::tr;
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use rg_model::{FieldRef, History, Issue, LangTag, NodeId, Op, Resume, apply_all};
+use rg_model::{FieldRef, History, LangTag, NodeId, Op, Resume, apply_all};
 use rg_store::{Clock, Loaded, Revision, SnapshotId, SnapshotInfo, SnapshotReason, Store};
 
 use crate::autosave::{Autosave, SaveStatus};
@@ -44,8 +44,6 @@ pub struct Session {
     pub(crate) base: Resume,
     pub(crate) history: History,
     pub(crate) store_revision: Revision,
-    pub(crate) file: String,
-    pub(crate) issues: Vec<Issue>,
     pub(crate) version: NodeId,
     pub(crate) lang: LangTag,
     pub(crate) document_revision: u64,
@@ -63,10 +61,7 @@ pub struct Session {
 impl Session {
     pub(crate) fn new(shared: Shared, loaded: Loaded) -> Self {
         let Loaded {
-            resume,
-            revision,
-            file,
-            issues,
+            resume, revision, ..
         } = loaded;
         // A readable file without versions shows as a version that hides nothing.
         let version = resume
@@ -81,8 +76,6 @@ impl Session {
             resume,
             history: History::new(),
             store_revision: revision,
-            file,
-            issues,
             version,
             document_revision: 0,
             autosave: Autosave::new(),
@@ -97,16 +90,6 @@ impl Session {
     /// The document as it is now, saved or not.
     pub fn resume(&self) -> &Resume {
         &self.resume
-    }
-
-    /// The file name inside the data folder.
-    pub fn file(&self) -> &str {
-        &self.file
-    }
-
-    /// Minor problems found when the file was read; the file is usable and the user can fix them.
-    pub fn issues(&self) -> &[Issue] {
-        &self.issues
     }
 
     /// The open version.
@@ -124,11 +107,6 @@ impl Session {
         self.document_revision
     }
 
-    /// The revision of the file this session last read or wrote.
-    pub fn store_revision(&self) -> Revision {
-        self.store_revision
-    }
-
     /// How often derived views were computed so far.
     pub fn compute_counts(&self) -> ComputeCounts {
         self.counts
@@ -139,9 +117,8 @@ impl Session {
         if self.resume.version(version).is_none() {
             return Err(SessionError::UnknownVersion(version.clone()));
         }
-        let moved = self.version != *version;
         self.version = version.clone();
-        Ok(self.selection_change(moved))
+        Ok(self.unchanged())
     }
 
     /// Switches the editing language.
@@ -149,33 +126,21 @@ impl Session {
         if !self.resume.languages.contains(lang) {
             return Err(SessionError::UnknownLanguage(lang.clone()));
         }
-        let moved = self.lang != *lang;
         self.lang = lang.clone();
-        Ok(self.selection_change(moved))
+        Ok(self.unchanged())
     }
 
-    fn selection_change(&self, moved: bool) -> Change {
-        Change {
-            selection_changed: moved,
-            layout_invalidated: moved,
-            check_invalidated: moved,
-            ..self.base_change(false, None)
-        }
-    }
-
-    fn base_change(&self, document_changed: bool, label: Option<String>) -> Change {
+    /// What an action that left the document as it was reports.
+    pub(crate) fn unchanged(&self) -> Change {
         Change {
             document_revision: self.document_revision,
-            document_changed,
-            label,
             undo_label: self.history.undo_label().map(str::to_owned),
-            redo_label: self.history.redo_label().map(str::to_owned),
             ..Change::default()
         }
     }
 
     /// Applies an intent of the editor as one undo step. An intent that changes nothing returns
-    /// a [`Change`] with `document_changed` false and adds no step.
+    /// a [`Change`] with the same document revision and adds no step.
     pub fn apply(&mut self, intent: Intent) -> Result<Change> {
         let now = self.shared.clock.now();
         let prepared = {
@@ -189,7 +154,7 @@ impl Session {
         };
         match prepared.edit {
             Some(edit) => self.commit(edit, now),
-            None => Ok(self.base_change(false, None)),
+            None => Ok(self.unchanged()),
         }
     }
 
@@ -202,74 +167,54 @@ impl Session {
                 .snapshot(&self.resume, before.reason, Some(before.detail.clone()))?;
             self.kept_states.kept(&self.resume);
         }
-        let touches = Touches::of(&edit.ops);
-        self.history.apply_group(
-            &mut self.resume,
-            edit.label.clone(),
-            edit.ops,
-            edit.coalesce,
-        )?;
-        let mut selection_changed = false;
+        self.history
+            .apply_group(&mut self.resume, edit.label, edit.ops, edit.coalesce)?;
         if let Some(version) = edit.open_version {
-            selection_changed = self.version != version;
             self.version = version;
         }
-        selection_changed |= self.document_changed(now);
+        self.document_changed(now);
         Ok(Change {
-            selection_changed,
-            layout_invalidated: touches.layout || selection_changed,
-            check_invalidated: touches.check || selection_changed,
             created: edit.created,
             affected: edit.affected,
-            ..self.base_change(true, Some(edit.label))
+            ..self.unchanged()
         })
     }
 
     /// Bookkeeping after the document changed: the revision, the autosave clock, the open
-    /// version and language when they vanished (undoing "New version"). Returns whether the
-    /// open version or language changed.
-    fn document_changed(&mut self, now: Timestamp) -> bool {
+    /// version and language when they vanished (undoing "New version").
+    fn document_changed(&mut self, now: Timestamp) {
         self.document_revision += 1;
         self.autosave.changed(now);
         self.kept_states.changed(now);
-        let mut moved = false;
         if self.resume.version(&self.version).is_none()
             && let Some(first) = self.resume.versions.first()
         {
             self.version = first.id.clone();
-            moved = true;
         }
         if !self.resume.languages.contains(&self.lang) {
             self.lang = self.resume.languages.primary.clone();
-            moved = true;
         }
-        moved
     }
 
     /// Reverts the last undo step. Does nothing when there is none.
     pub fn undo(&mut self) -> Result<Change> {
-        let label = self.history.undo(&mut self.resume)?;
-        Ok(self.after_history(label))
+        let undone = self.history.undo(&mut self.resume)?.is_some();
+        Ok(self.after_history(undone))
     }
 
     /// Reapplies the last undone step. Does nothing when there is none.
     pub fn redo(&mut self) -> Result<Change> {
-        let label = self.history.redo(&mut self.resume)?;
-        Ok(self.after_history(label))
+        let redone = self.history.redo(&mut self.resume)?.is_some();
+        Ok(self.after_history(redone))
     }
 
-    fn after_history(&mut self, label: Option<String>) -> Change {
-        let Some(label) = label else {
-            return self.base_change(false, None);
-        };
-        let now = self.shared.clock.now();
-        let selection_changed = self.document_changed(now);
-        Change {
-            selection_changed,
-            layout_invalidated: true,
-            check_invalidated: true,
-            ..self.base_change(true, Some(label))
+    /// What undo or redo did; `stepped` is whether there was a step to take.
+    fn after_history(&mut self, stepped: bool) -> Change {
+        if stepped {
+            let now = self.shared.clock.now();
+            self.document_changed(now);
         }
+        self.unchanged()
     }
 
     /// Whether there is a step to undo.
@@ -308,9 +253,9 @@ impl Session {
         )
     }
 
-    /// The save status for `now`.
-    pub fn save_status(&self, now: Timestamp) -> SaveStatus {
-        self.autosave.status(now)
+    /// The save status the status bar shows.
+    pub fn save_status(&self) -> SaveStatus {
+        self.autosave.status()
     }
 
     /// Keeps the current state in the history, marked by hand ("Saved · Marked with ⌘S").
@@ -348,52 +293,8 @@ impl Session {
     }
 
     /// Applies ops outside the intents, as one undo step. For tools that build ops themselves.
-    pub fn apply_ops(&mut self, label: &str, ops: Vec<Op>) -> Result<Change> {
+    pub(crate) fn apply_ops(&mut self, label: &str, ops: Vec<Op>) -> Result<Change> {
         let now = self.shared.clock.now();
         self.commit(Edit::new(label, ops), now)
-    }
-}
-
-/// Which derived data an edit can change.
-struct Touches {
-    layout: bool,
-    check: bool,
-}
-
-impl Touches {
-    fn of(ops: &[Op]) -> Self {
-        let mut touches = Self {
-            layout: false,
-            check: false,
-        };
-        for op in ops {
-            touches.add(op);
-        }
-        touches
-    }
-
-    fn add(&mut self, op: &Op) {
-        use rg_model::NodeValue;
-        match op {
-            Op::SetValue {
-                value: NodeValue::ResumeName(_) | NodeValue::ExportedLanguages(_),
-                ..
-            } => {}
-            Op::SetVersion { patch, .. } => {
-                self.check = true;
-                self.layout |= patch.theme.is_some()
-                    || patch.accent.is_some()
-                    || patch.page.is_some()
-                    || patch.density.is_some()
-                    || patch.font.is_some()
-                    || patch.fit_to_one_page.is_some()
-                    || patch.photo_visible.is_some();
-            }
-            Op::Sequence { ops } => ops.iter().for_each(|op| self.add(op)),
-            _ => {
-                self.layout = true;
-                self.check = true;
-            }
-        }
     }
 }

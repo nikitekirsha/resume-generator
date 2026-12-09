@@ -192,11 +192,15 @@ fn dismissing_a_doubt_removes_it_without_changing_the_resume() {
         .find(|d| d.kind == DoubtKind::GroupedSkills)
         .unwrap()
         .id;
-    let updated = env.workspace.dismiss_doubt(&pending.id, doubt).unwrap();
+    let updated = env
+        .workspace
+        .resolve_doubt(&pending.id, doubt, Resolution::Dismiss)
+        .unwrap();
     assert!(updated.draft.doubts().all(|d| d.id != doubt));
     assert_eq!(updated.draft.resume, pending.draft.resume);
     assert!(matches!(
-        env.workspace.dismiss_doubt(&pending.id, doubt),
+        env.workspace
+            .resolve_doubt(&pending.id, doubt, Resolution::Dismiss),
         Err(SessionError::Resolve(_))
     ));
 }
@@ -306,7 +310,10 @@ fn a_draft_survives_closing_and_opening_the_workspace() {
     let env = env();
     let pending = read_text(&env, Some("alex.txt"));
     let doubt = pending.draft.doubts().next().unwrap().id;
-    let settled = env.workspace.dismiss_doubt(&pending.id, doubt).unwrap();
+    let settled = env
+        .workspace
+        .resolve_doubt(&pending.id, doubt, Resolution::Dismiss)
+        .unwrap();
     drop(env.workspace);
 
     let reopened = Workspace::open(env.dir.path(), SystemClock).unwrap();

@@ -36,7 +36,7 @@ fn return_at_the_end_adds_a_blank_bullet_below_and_reports_it() {
             text: String::new(),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Add bullet"));
+    assert_eq!(session.undo_label(), Some("Add bullet"));
     let after = bullet_texts(&session, "Clinic Labs");
     assert_eq!(after.len(), before.len() + 1);
     assert_eq!(after[1], "");
@@ -103,7 +103,7 @@ fn pasting_lines_splits_the_text_around_the_caret_over_several_bullets() {
             target: TextTarget::Shared,
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Paste lines"));
+    assert_eq!(session.undo_label(), Some("Paste lines"));
     assert_eq!(change.created.len(), 2);
     let texts = bullet_texts(&session, "Clinic Labs");
     assert_eq!(&texts[..3], ["Start one", "two", "three end"]);
@@ -127,7 +127,7 @@ fn pasting_one_line_only_changes_the_text_of_the_bullet() {
             target: TextTarget::Shared,
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Paste"));
+    assert_eq!(session.undo_label(), Some("Paste"));
     assert_eq!(change.created.len(), 0);
     let texts = bullet_texts(&session, "Clinic Labs");
     assert_eq!(texts.len(), count);

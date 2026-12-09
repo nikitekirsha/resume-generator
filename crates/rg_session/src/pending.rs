@@ -259,12 +259,6 @@ impl Workspace {
         Ok(pending)
     }
 
-    /// Accepts a doubt as it is (for example "keep the skills in one group") and saves the
-    /// draft.
-    pub fn dismiss_doubt(&self, id: &NodeId, doubt: DoubtId) -> Result<PendingImport> {
-        self.resolve_doubt(id, doubt, Resolution::Dismiss)
-    }
-
     /// Drops the `index`-th group proposed for a doubt about grouping skills and saves the draft.
     /// The skills of the dropped group join a group called "Other"; see
     /// [`rg_import::ImportDraft::remove_proposed_group`].

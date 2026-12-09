@@ -183,7 +183,11 @@ fn renaming_changes_the_title_and_the_file_name() {
     env.workspace.rename(&id, "  Staff engineer ").unwrap();
     let session = env.workspace.open_session(&id).unwrap();
     assert_eq!(session.resume().name, "Staff engineer");
-    assert_eq!(session.file(), "staff-engineer.json");
+    let listed = env.workspace.library().unwrap();
+    assert!(
+        matches!(&listed[0], LibraryItem::Resume(resume) if resume.file == "staff-engineer.json"),
+        "{listed:?}"
+    );
     assert!(matches!(
         env.workspace.rename(&id, " "),
         Err(SessionError::NotApplicable(_))
@@ -253,10 +257,8 @@ fn ids_of_new_resumes_come_from_the_injected_source() {
 }
 
 #[test]
-fn sessions_and_save_jobs_can_move_to_another_thread() {
+fn sessions_and_workspaces_can_move_to_another_thread() {
     fn is_send<T: Send>() {}
     is_send::<rg_session::Session>();
-    is_send::<rg_session::SaveJob>();
-    is_send::<rg_session::SaveReport>();
     is_send::<rg_session::Workspace>();
 }

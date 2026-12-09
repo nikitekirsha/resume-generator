@@ -74,7 +74,7 @@ impl Workspace {
 
     /// Runs `work` on the resume's open session; a resume that is not open is opened for the call
     /// and saved afterwards. Saving a resume that was open is left to the editor's autosave.
-    pub fn with_session<R>(
+    pub(crate) fn with_session<R>(
         &self,
         id: &NodeId,
         work: impl FnOnce(&mut Session) -> Result<R>,

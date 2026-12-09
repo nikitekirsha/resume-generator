@@ -23,7 +23,7 @@
 //! [`AppFolders`] names the application's own folders: the default data folder, the settings file
 //! and the backups.
 //!
-//! Autosave timing, file watching and the save status belong to the session layer, not here.
+//! Autosave timing, the save status and settling a conflict belong to the session layer, not here.
 
 mod app_folders;
 mod assets;
@@ -60,7 +60,7 @@ pub use revision::Revision;
 pub use scan::{LibraryEntry, ResumeSummary};
 pub use slug::slugify;
 pub use stats::StoreStats;
-pub use store::{IMPORTS_DIR, LIBRARY_STATE_FILE, Loaded, RelinkMode, Store};
+pub use store::{IMPORTS_DIR, LIBRARY_STATE_FILE, Loaded, Store};
 pub use trash::TrashedResume;
 
 /// Days a history snapshot is kept; pass to [`Store::prune_history`].

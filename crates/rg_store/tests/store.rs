@@ -1,4 +1,4 @@
-//! Files, saving, conflicts, relinking and the library of `rg_store`.
+//! Files, saving, conflicts and the library of `rg_store`.
 
 mod common;
 
@@ -8,7 +8,7 @@ use common::{FIXTURE_JSON, another, env, id_of, path_of};
 use pretty_assertions::assert_eq;
 use rg_model::fixtures::alex_morgan;
 use rg_model::{Resume, SCHEMA_VERSION};
-use rg_store::{LibraryEntry, RelinkMode, Revision, SnapshotReason, StoreError};
+use rg_store::{LibraryEntry, Revision, SnapshotReason, StoreError};
 
 #[test]
 fn opening_creates_the_folders_of_the_layout() {
@@ -481,82 +481,4 @@ fn a_missing_index_is_rebuilt_by_scanning() {
         loaded.resume
     );
     assert!(path_of(&env, "index.json").is_file());
-}
-
-#[test]
-fn relinking_copies_an_outside_file_into_the_store_for_a_missing_resume() {
-    let env = env();
-    let loaded = env.with_fixture();
-    let outside = env.dir.path().join("somewhere").join("copy.json");
-    fs::create_dir_all(outside.parent().unwrap()).unwrap();
-    fs::write(&outside, FIXTURE_JSON).unwrap();
-    fs::remove_file(path_of(&env, "data-engineer.json")).unwrap();
-
-    let relinked = env
-        .store
-        .relink(&loaded.resume.id, &outside, RelinkMode::SameResume)
-        .unwrap();
-    assert_eq!(relinked.file, "data-engineer.json");
-    assert_eq!(relinked.resume, loaded.resume);
-    assert_eq!(
-        fs::read_to_string(path_of(&env, "data-engineer.json")).unwrap(),
-        FIXTURE_JSON
-    );
-    assert!(outside.is_file(), "the original stays where it was");
-    assert_eq!(
-        env.store.load(&loaded.resume.id).unwrap().revision,
-        relinked.revision
-    );
-}
-
-#[test]
-fn relinking_a_file_of_another_resume_needs_the_explicit_mode() {
-    let env = env();
-    let loaded = env.with_fixture();
-    let other = another("Other", 9);
-    let outside = env.dir.path().join("other.json");
-    fs::write(&outside, format!("{}\n", other.to_json_pretty().unwrap())).unwrap();
-    fs::remove_file(path_of(&env, "data-engineer.json")).unwrap();
-
-    let refused = env
-        .store
-        .relink(&loaded.resume.id, &outside, RelinkMode::SameResume);
-    assert!(
-        matches!(refused, Err(StoreError::IdMismatch { .. })),
-        "{refused:?}"
-    );
-    assert!(!path_of(&env, "other.json").exists());
-
-    let accepted = env
-        .store
-        .relink(&loaded.resume.id, &outside, RelinkMode::AnyResume)
-        .unwrap();
-    assert_eq!(accepted.resume.id, other.id);
-    assert_eq!(accepted.file, "other.json");
-    assert!(matches!(
-        env.store.load(&loaded.resume.id),
-        Err(StoreError::UnknownResume(_))
-    ));
-}
-
-#[test]
-fn relinking_refuses_broken_files_and_resumes_that_still_have_their_file() {
-    let env = env();
-    let loaded = env.with_fixture();
-    let outside = env.dir.path().join("copy.json");
-    fs::write(&outside, FIXTURE_JSON).unwrap();
-    assert!(matches!(
-        env.store
-            .relink(&loaded.resume.id, &outside, RelinkMode::SameResume),
-        Err(StoreError::AlreadyExists(_))
-    ));
-
-    fs::remove_file(path_of(&env, "data-engineer.json")).unwrap();
-    fs::write(&outside, "not a resume").unwrap();
-    assert!(matches!(
-        env.store
-            .relink(&loaded.resume.id, &outside, RelinkMode::SameResume),
-        Err(StoreError::Damaged { .. })
-    ));
-    assert!(env.files().iter().all(|f| f == "index.json"));
 }

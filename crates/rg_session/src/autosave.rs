@@ -13,8 +13,6 @@ use crate::time::millis_between;
 pub const IDLE_DELAY_MS: i64 = 300;
 /// A save starts when the oldest unsaved change is this old, whatever the user is doing.
 pub const MAX_DELAY_MS: i64 = 1000;
-/// "Saving..." is shown only when a save has been running for this long.
-pub const SAVING_SHOWN_AFTER_MS: i64 = 400;
 
 /// A summary of the copy that someone else wrote to the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -29,22 +27,20 @@ pub struct DiskCopy {
     pub my_changes: usize,
 }
 
-/// The save status of the status bar, from the States board.
+/// The save status the status bar shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SaveStatus {
     /// "Saved on this Mac". Also the state while a change waits for its save: the write follows
     /// within a second.
     Saved,
-    /// "Saving...": a save has been running for 400 ms.
-    Saving,
     /// "Could not save": the disk refused. The changes stay in the session; retry or choose
     /// another folder.
     CouldNotSave {
         /// What went wrong, for display.
         reason: String,
     },
-    /// "Changed in another window": the file holds something else now; keep this copy or take
-    /// the other one.
+    /// "Changed in another window": the file holds something else now; the person keeps this
+    /// copy or takes the other one, and saving waits until they choose.
     ChangedElsewhere {
         /// The other copy.
         disk: DiskCopy,
@@ -64,7 +60,6 @@ pub(crate) struct Autosave {
     saved: u64,
     first_unsaved: Option<Timestamp>,
     last_change: Option<Timestamp>,
-    saving: Option<(Timestamp, u64)>,
     failure: Option<Failure>,
     conflict: Option<DiskCopy>,
 }
@@ -87,13 +82,8 @@ impl Autosave {
         self.generation > self.saved
     }
 
-    /// Whether a save is running.
-    pub(crate) fn is_saving(&self) -> bool {
-        self.saving.is_some()
-    }
-
-    /// Whether the policy asks for a save at `now`. Nothing is due while a save runs, while the
-    /// file is in conflict, or after a failure until something new changes.
+    /// Whether the policy asks for a save at `now`. Nothing is due while the file is in
+    /// conflict, or after a failure until something new changes.
     pub(crate) fn is_due(&self, now: Timestamp) -> bool {
         if !self.can_start() {
             return false;
@@ -115,26 +105,22 @@ impl Autosave {
     }
 
     fn can_start(&self) -> bool {
-        self.is_dirty() && self.saving.is_none() && self.conflict.is_none()
+        self.is_dirty() && self.conflict.is_none()
     }
 
-    /// Starts a save at `now` and returns the generation it covers; `None` when a save is not
-    /// possible (clean, already running, in conflict) or, unless `force`, not due.
-    pub(crate) fn begin(&mut self, now: Timestamp, force: bool) -> Option<u64> {
+    /// Whether a save may start at `now`, and the generation it covers; `None` when a save is
+    /// not possible (clean, in conflict) or, unless `force`, not due.
+    pub(crate) fn begin(&self, now: Timestamp, force: bool) -> Option<u64> {
         let go = if force {
             self.can_start()
         } else {
             self.is_due(now)
         };
-        go.then(|| {
-            self.saving = Some((now, self.generation));
-            self.generation
-        })
+        go.then_some(self.generation)
     }
 
     /// The save of `generation` reached the disk at `now`.
     pub(crate) fn succeeded(&mut self, generation: u64, now: Timestamp) {
-        self.saving = None;
         self.failure = None;
         self.saved = self.saved.max(generation);
         if self.is_dirty() {
@@ -147,13 +133,11 @@ impl Autosave {
 
     /// The save of `generation` failed.
     pub(crate) fn failed(&mut self, generation: u64, reason: String) {
-        self.saving = None;
         self.failure = Some(Failure { reason, generation });
     }
 
     /// The file holds another copy; saving stops until the user chooses.
     pub(crate) fn conflicted(&mut self, disk: DiskCopy) {
-        self.saving = None;
         self.conflict = Some(disk);
     }
 
@@ -161,7 +145,6 @@ impl Autosave {
     pub(crate) fn resolved(&mut self) {
         self.conflict = None;
         self.failure = None;
-        self.saving = None;
         self.saved = self.generation;
         self.first_unsaved = None;
         self.last_change = None;
@@ -172,21 +155,16 @@ impl Autosave {
         self.resolved();
     }
 
-    /// The status for `now`.
-    pub(crate) fn status(&self, now: Timestamp) -> SaveStatus {
+    /// The status as it is now.
+    pub(crate) fn status(&self) -> SaveStatus {
         if let Some(disk) = &self.conflict {
             return SaveStatus::ChangedElsewhere { disk: disk.clone() };
         }
-        if let Some(failure) = &self.failure {
-            return SaveStatus::CouldNotSave {
+        match &self.failure {
+            Some(failure) => SaveStatus::CouldNotSave {
                 reason: failure.reason.clone(),
-            };
-        }
-        match self.saving {
-            Some((since, _)) if millis_between(since, now) >= SAVING_SHOWN_AFTER_MS => {
-                SaveStatus::Saving
-            }
-            _ => SaveStatus::Saved,
+            },
+            None => SaveStatus::Saved,
         }
     }
 }
@@ -206,7 +184,7 @@ mod tests {
     fn a_clean_document_is_never_due() {
         let machine = Autosave::new();
         assert!(!machine.is_due(plus_millis(start(), 10_000)));
-        assert_eq!(machine.status(start()), SaveStatus::Saved);
+        assert_eq!(machine.status(), SaveStatus::Saved);
     }
 
     #[test]
@@ -230,30 +208,14 @@ mod tests {
     }
 
     #[test]
-    fn saving_is_shown_only_after_400_ms() {
+    fn a_save_leaves_the_document_clean() {
         let mut machine = Autosave::new();
         machine.changed(start());
-        let begin = plus_millis(start(), 300);
-        let generation = machine.begin(begin, false).unwrap();
-        assert!(machine.is_saving());
-        assert_eq!(machine.status(plus_millis(begin, 399)), SaveStatus::Saved);
-        assert_eq!(machine.status(plus_millis(begin, 400)), SaveStatus::Saving);
-        machine.succeeded(generation, plus_millis(begin, 500));
-        assert_eq!(machine.status(plus_millis(begin, 500)), SaveStatus::Saved);
+        let generation = machine.begin(plus_millis(start(), 300), false).unwrap();
+        machine.succeeded(generation, plus_millis(start(), 310));
+        assert_eq!(machine.status(), SaveStatus::Saved);
         assert!(!machine.is_dirty());
-    }
-
-    #[test]
-    fn a_change_during_a_save_stays_dirty_and_is_saved_next() {
-        let mut machine = Autosave::new();
-        machine.changed(start());
-        let begin = plus_millis(start(), 300);
-        let generation = machine.begin(begin, false).unwrap();
-        machine.changed(plus_millis(begin, 50));
-        assert!(!machine.is_due(plus_millis(begin, 5000)), "a save runs");
-        machine.succeeded(generation, plus_millis(begin, 100));
-        assert!(machine.is_dirty());
-        assert!(machine.is_due(plus_millis(begin, 400)));
+        assert!(!machine.is_due(plus_millis(start(), 10_000)));
     }
 
     #[test]
@@ -263,15 +225,13 @@ mod tests {
         let generation = machine.begin(plus_millis(start(), 300), false).unwrap();
         machine.failed(generation, "disk full".into());
         assert_eq!(
-            machine.status(plus_millis(start(), 400)),
+            machine.status(),
             SaveStatus::CouldNotSave {
                 reason: "disk full".into()
             }
         );
         assert!(!machine.is_due(plus_millis(start(), 60_000)));
         assert!(machine.begin(plus_millis(start(), 60_000), true).is_some());
-        let again = machine.begin(plus_millis(start(), 60_001), true);
-        assert_eq!(again, None, "a save is already running");
     }
 
     #[test]
@@ -295,13 +255,10 @@ mod tests {
             my_changes: 1,
         };
         machine.conflicted(disk.clone());
-        assert_eq!(
-            machine.status(start()),
-            SaveStatus::ChangedElsewhere { disk }
-        );
+        assert_eq!(machine.status(), SaveStatus::ChangedElsewhere { disk });
         assert!(!machine.is_due(plus_millis(start(), 10_000)));
         machine.resolved();
-        assert_eq!(machine.status(start()), SaveStatus::Saved);
+        assert_eq!(machine.status(), SaveStatus::Saved);
         assert!(!machine.is_dirty());
     }
 }

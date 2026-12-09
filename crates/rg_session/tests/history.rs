@@ -63,9 +63,7 @@ fn restoring_a_state_brings_its_content_back_as_one_undoable_change() {
     let scrambled = content(session.resume());
     assert_ne!(scrambled, original);
 
-    let change = session.restore(&marked).unwrap();
-    assert_eq!(change.label.as_deref(), Some("Restore state"));
-    assert!(change.document_changed && change.layout_invalidated);
+    session.restore(&marked).unwrap();
     assert_eq!(content(session.resume()), original);
     assert_eq!(session.undo_label(), Some("Restore state"));
     assert_eq!(session.undo_tooltip(), "Undo restore state");

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use jiff::Timestamp;
 use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, SourceKind, Text, Version, validate};
 use rg_store::{
-    Clock, HISTORY_RETENTION_DAYS, Loaded, RelinkMode, SnapshotId, SnapshotInfo, Store, StoreStats,
+    Clock, HISTORY_RETENTION_DAYS, Loaded, SnapshotId, SnapshotInfo, Store, StoreStats,
     TRASH_RETENTION_DAYS, TrashedResume,
 };
 
@@ -324,9 +324,8 @@ impl Workspace {
         Ok(self.store.restore_from_trash(id)?)
     }
 
-    /// Opens a resume. A file that is gone is `Store(NotFound)` ("This resume is no longer where
-    /// it was"; see [`Workspace::relink`]); a damaged one is `Store(Damaged)` ("This resume can't
-    /// be opened"; see [`Workspace::saved_states`]).
+    /// Opens a resume. A file that is gone is `Store(NotFound)`; a damaged one is
+    /// `Store(Damaged)`, whose saved states [`Workspace::saved_states`] lists.
     pub fn open_session(&self, id: &NodeId) -> Result<Session> {
         let session = self.load_session(id)?;
         // A resume that opens is worth more than a remembered time: a failed write is ignored.
@@ -359,12 +358,6 @@ impl Workspace {
     /// next to the history.
     pub fn restore_saved_state(&self, id: &NodeId, snapshot: &SnapshotId) -> Result<()> {
         self.store.restore(id, snapshot)?;
-        Ok(())
-    }
-
-    /// Points a resume whose file went missing at a copy of the file elsewhere.
-    pub fn relink(&self, id: &NodeId, path: &Path, mode: RelinkMode) -> Result<()> {
-        self.store.relink(id, path, mode)?;
         Ok(())
     }
 

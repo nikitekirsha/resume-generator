@@ -1,4 +1,4 @@
-//! The store: open, load, create, save, conflicts, relink.
+//! The store: open, load, create, save, conflicts.
 
 use std::fs;
 use std::io;
@@ -35,20 +35,9 @@ pub struct Loaded {
     pub revision: Revision,
     /// File name inside the root.
     pub file: String,
-    /// Minor structural issues. The file is usable; the session can show them and the user can
-    /// fix them. Issues that make a file unusable are reported as [`StoreError::Damaged`]:
+    /// Minor structural issues the file was read with; it is usable all the same. Issues that make a file unusable are reported as [`StoreError::Damaged`]:
     /// duplicate or reserved ids and section bodies that do not match their kind.
     pub issues: Vec<Issue>,
-}
-
-/// What [`Store::relink`] accepts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RelinkMode {
-    /// The file must hold the resume that went missing.
-    SameResume,
-    /// The file may hold any resume; the missing resume is replaced by it. History kept under the
-    /// old id stays where it is and is no longer reachable from the library.
-    AnyResume,
 }
 
 /// A folder of resumes. See the crate documentation for the layout.
@@ -153,46 +142,6 @@ impl Store {
         let disk = self.load_matching(&resume.id, disk_revision)?;
         self.snapshot(resume, SnapshotReason::ChangedElsewhere, None)?;
         Ok(disk)
-    }
-
-    /// Points a resume whose file went missing at a copy of the file elsewhere ("point the app at
-    /// the file"): the file is validated, copied byte for byte into the root under a name derived
-    /// from the resume's name, and indexed. Refused with [`StoreError::AlreadyExists`] while the
-    /// resume still has a file in the root.
-    pub fn relink(&self, id: &NodeId, path: &Path, mode: RelinkMode) -> Result<Loaded> {
-        let file = self.locate(id)?;
-        if self.path(&file).exists() {
-            return Err(StoreError::AlreadyExists(file));
-        }
-        let bytes = fs::read(path).map_err(StoreError::io(path))?;
-        let label = path.display().to_string();
-        let Parsed { resume, issues } = parse_resume(&label, &bytes)?;
-        if mode == RelinkMode::SameResume && resume.id != *id {
-            return Err(StoreError::IdMismatch {
-                expected: id.clone(),
-                found: resume.id,
-            });
-        }
-        let mut index = Index::read(&self.root);
-        if resume.id != *id {
-            if index
-                .file_of(&resume.id)
-                .is_some_and(|f| self.path(f).exists())
-            {
-                return Err(StoreError::AlreadyExists(format!("resume {}", resume.id)));
-            }
-            index.remove(id);
-        }
-        let target = self.free_file(&resume.name, &resume.id, &index);
-        write_atomic(&self.root, &target, &bytes).map_err(StoreError::io(&self.path(&target)))?;
-        index.set(resume.id.clone(), target.clone());
-        index.write(&self.root)?;
-        Ok(Loaded {
-            revision: Revision::of(&bytes),
-            resume,
-            file: target,
-            issues,
-        })
     }
 
     /// The file name for a known resume. Looks at the index first and rescans the root when the

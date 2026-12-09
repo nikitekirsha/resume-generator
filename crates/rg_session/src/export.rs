@@ -234,7 +234,7 @@ impl Session {
     }
 
     /// Writes the JSON copy to `path`.
-    pub fn export_json_to(&mut self, path: &Path) -> Result<()> {
+    pub(crate) fn export_json_to(&mut self, path: &Path) -> Result<()> {
         let file = self.export_json()?;
         write_file(path, &file.bytes)
     }

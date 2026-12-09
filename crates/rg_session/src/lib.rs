@@ -78,7 +78,7 @@ pub use agent_design::{
     RangeOption, ThemeOption, design_options, design_state,
 };
 pub use agent_names::agent_name;
-pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
+pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SaveStatus};
 pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
 pub use bullets::pastes_as_bullets;
 pub use change::Change;
@@ -137,7 +137,7 @@ pub use rg_theme::{
     Accent as AccentSwatch, BulletGlyph, HeadingChoice, LINE_HEIGHT_RANGE, SECTION_GAP_RANGE,
     ThemeCustomization,
 };
-pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
+pub use save::{DiskCheck, Flush};
 pub use section_form::SectionForm;
 pub use session::Session;
 pub use settings::{

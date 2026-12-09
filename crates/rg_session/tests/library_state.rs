@@ -121,9 +121,11 @@ fn the_library_state_file_is_not_a_resume() {
     assert!(env.dir.path().join("library.json").exists());
     let items = env.workspace.library().unwrap();
     assert_eq!(items.len(), 1, "{items:?}");
+    let LibraryItem::Resume(listed) = &items[0] else {
+        panic!("{items:?}");
+    };
     assert_eq!(
-        env.workspace.open_session(&id).unwrap().file(),
-        "library-2.json",
+        listed.file, "library-2.json",
         "a resume called Library does not take the name of the state file"
     );
 }

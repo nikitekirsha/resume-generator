@@ -43,11 +43,11 @@ fn the_check_reuses_the_page_and_is_cached_too() {
     let mut session = env.open_sample();
     let score = session.check().score;
     session.check();
-    session.status_bar(env.now());
+    session.status_bar();
     session.plain_text();
     let counts = session.compute_counts();
     assert_eq!((counts.layouts, counts.checks), (1, 1));
-    assert_eq!(session.status_bar(env.now()).screening_score, score);
+    assert_eq!(session.status_bar().screening_score, score);
 }
 
 #[test]
@@ -468,7 +468,7 @@ fn the_banner_says_how_many_texts_are_not_translated_and_quotes_the_first_ones()
 fn the_status_bar_has_save_status_pages_words_and_score() {
     let env = env();
     let mut session = env.open_sample();
-    let bar = session.status_bar(env.now());
+    let bar = session.status_bar();
     assert_eq!(bar.save, SaveStatus::Saved);
     assert_eq!(bar.pages, 1);
     assert!(bar.words > 100, "{}", bar.words);
@@ -478,7 +478,7 @@ fn the_status_bar_has_save_status_pages_words_and_score() {
         &mut session,
         "Built a streaming ingest with Kafka and Flink for all clinic events across every region we serve",
     );
-    assert_ne!(session.status_bar(env.now()).words, before);
+    assert_ne!(session.status_bar().words, before);
 }
 
 #[test]

@@ -41,18 +41,21 @@ fn en_text(session: &Session, field: &FieldRef) -> Option<String> {
         .and_then(|(_, t)| t.get(&lang("en")).map(str::to_owned))
 }
 
+/// Whether applying `intent` leaves the document as it was, adding no undo step.
+fn changes_nothing(session: &mut Session, intent: Intent) -> bool {
+    let revision = session.document_revision();
+    session.apply(intent).unwrap().document_revision == revision
+}
+
 /// Applies an intent, checks that it is one undo step named `label`, and that undo restores the
 /// document exactly and redo applies it again.
 fn applies_as_one_step(session: &mut Session, intent: Intent, label: &str) -> rg_session::Change {
     let before = content(session.resume());
     let change = session.apply(intent).unwrap();
-    assert!(change.document_changed, "{label}");
-    assert_eq!(change.label.as_deref(), Some(label));
     assert_eq!(session.undo_label(), Some(label));
     let after = content(session.resume());
     assert_ne!(after, before, "{label}");
-    let undone = session.undo().unwrap();
-    assert_eq!(undone.label.as_deref(), Some(label));
+    session.undo().unwrap();
     assert_eq!(content(session.resume()), before, "undo of {label}");
     assert_eq!(session.redo_label(), Some(label));
     session.redo().unwrap();
@@ -67,8 +70,8 @@ fn typing_in_one_field_is_one_undo_step_labelled_typing() {
     let original = content(session.resume());
     let field = bullet_field(&session, "Clinic Labs", 0);
     for text in ["H", "Ha", "Hal", "Hall", "Hallo"] {
-        let change = set_text(&mut session, &field, text);
-        assert_eq!(change.label.as_deref(), Some("Typing"));
+        set_text(&mut session, &field, text);
+        assert_eq!(session.undo_label(), Some("Typing"));
     }
     assert_eq!(en_text(&session, &field).as_deref(), Some("Hallo"));
     let change = session.undo().unwrap();
@@ -85,7 +88,7 @@ fn typing_in_two_fields_makes_two_steps_and_undo_names_the_last() {
     set_text(&mut session, &first, "A");
     let change = set_text(&mut session, &second, "B");
     assert_eq!(change.undo_label.as_deref(), Some("Typing"));
-    assert_eq!(change.undo_tooltip().as_deref(), Some("Undo typing"));
+    assert_eq!(session.undo_tooltip(), "Undo typing");
     session.undo().unwrap();
     assert_eq!(en_text(&session, &first).as_deref(), Some("A"));
     assert!(session.can_undo());
@@ -110,8 +113,7 @@ fn setting_the_text_a_field_already_has_changes_nothing_and_adds_no_step() {
     let mut session = env.open_sample();
     let field = bullet_field(&session, "Clinic Labs", 0);
     let current = en_text(&session, &field).unwrap();
-    let change = set_text(&mut session, &field, &current);
-    assert!(!change.document_changed);
+    set_text(&mut session, &field, &current);
     assert!(!session.can_undo());
     assert_eq!(session.document_revision(), 0);
 }
@@ -167,7 +169,7 @@ fn a_picked_date_sets_the_start_of_an_entry() {
     let env = env();
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let change = applies_as_one_step(
+    applies_as_one_step(
         &mut session,
         Intent::SetDate {
             entry: entry.clone(),
@@ -176,7 +178,6 @@ fn a_picked_date_sets_the_start_of_an_entry() {
         },
         "Change dates",
     );
-    assert!(change.layout_invalidated && change.check_invalidated);
     let dates = job(session.resume(), "Clinic Labs").dates;
     assert_eq!(
         dates.start,
@@ -296,13 +297,13 @@ fn typing_an_email_is_one_step_and_a_value_of_the_wrong_kind_is_refused() {
         .clone();
     let original = content(session.resume());
     for address in ["a@", "a@x", "a@x.io"] {
-        let change = session
+        session
             .apply(Intent::SetContact {
                 contact: email.clone(),
                 value: ContactValue::Email(address.into()),
             })
             .unwrap();
-        assert_eq!(change.label.as_deref(), Some("Edit contact"));
+        assert_eq!(session.undo_label(), Some("Edit contact"));
     }
     session.undo().unwrap();
     assert_eq!(content(session.resume()), original);
@@ -344,14 +345,13 @@ fn an_entry_link_and_the_items_display_are_one_step_each() {
 fn renaming_the_resume_is_one_step_and_an_empty_name_is_refused() {
     let env = env();
     let mut session = env.open_sample();
-    let change = applies_as_one_step(
+    applies_as_one_step(
         &mut session,
         Intent::RenameResume {
             name: "Staff engineer".into(),
         },
         "Rename resume",
     );
-    assert!(!change.layout_invalidated && !change.check_invalidated);
     assert!(matches!(
         session.apply(Intent::RenameResume { name: " ".into() }),
         Err(SessionError::NotApplicable(_))
@@ -648,7 +648,7 @@ fn moving_past_either_end_changes_nothing() {
         Intent::MoveUp { node: first },
         Intent::MoveDown { node: last },
     ] {
-        assert!(!session.apply(intent).unwrap().document_changed);
+        assert!(changes_nothing(&mut session, intent));
     }
     assert!(!session.can_undo());
 }
@@ -735,13 +735,13 @@ fn hiding_something_already_hidden_changes_nothing() {
     let env = env();
     let mut session = env.open_sample();
     let projects = section_id(session.resume(), SectionKind::Projects);
-    let change = session
-        .apply(Intent::SetIncluded {
+    assert!(changes_nothing(
+        &mut session,
+        Intent::SetIncluded {
             node: projects,
             included: false,
-        })
-        .unwrap();
-    assert!(!change.document_changed);
+        }
+    ));
     assert!(
         session
             .apply(Intent::SetIncluded {
@@ -764,7 +764,7 @@ fn a_design_change_is_one_step_named_after_the_setting() {
     let env = env();
     let mut session = env.open_sample();
     let design = |patch: DesignPatch| Intent::SetDesign(patch);
-    let change = applies_as_one_step(
+    applies_as_one_step(
         &mut session,
         design(DesignPatch {
             theme: Some(ThemeRef::Builtin("minimal".into())),
@@ -772,7 +772,6 @@ fn a_design_change_is_one_step_named_after_the_setting() {
         }),
         "Change theme",
     );
-    assert!(change.layout_invalidated && change.check_invalidated);
     applies_as_one_step(
         &mut session,
         design(DesignPatch {
@@ -815,13 +814,13 @@ fn dragging_through_accent_colors_is_one_step_and_an_unchanged_design_is_no_step
     }
     session.undo().unwrap();
     assert_eq!(content(session.resume()), original);
-    let same = session
-        .apply(Intent::SetDesign(DesignPatch {
+    assert!(changes_nothing(
+        &mut session,
+        Intent::SetDesign(DesignPatch {
             page: Some(PageSize::A4),
             ..DesignPatch::default()
-        }))
-        .unwrap();
-    assert!(!same.document_changed);
+        })
+    ));
     let bad = session.apply(Intent::SetDesign(DesignPatch {
         accent: Some(Accent::Custom("red".into())),
         ..DesignPatch::default()
@@ -840,8 +839,7 @@ fn a_new_version_from_everything_starts_with_every_node_shown_and_opens() {
             job_text: Some("  Staff Data Engineer. Rust and Kafka.  ".into()),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("New version"));
-    assert!(change.selection_changed);
+    assert_eq!(session.undo_label(), Some("New version"));
     let new = session.resume().versions.last().unwrap();
     assert_eq!(session.version(), &new.id);
     assert_eq!(new.excluded, std::collections::BTreeSet::new());
@@ -913,8 +911,7 @@ fn undoing_the_creation_of_the_open_version_opens_another_one() {
         })
         .unwrap();
     assert_ne!(session.version(), &first);
-    let change = session.undo().unwrap();
-    assert!(change.selection_changed);
+    session.undo().unwrap();
     assert_eq!(session.version(), &first);
 }
 
@@ -923,12 +920,12 @@ fn a_version_can_be_duplicated_renamed_and_deleted_but_not_the_last_one() {
     let env = env();
     let mut session = env.open_sample();
     let senior = session.version().clone();
-    let change = session
+    session
         .apply(Intent::DuplicateVersion {
             version: senior.clone(),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Duplicate version"));
+    assert_eq!(session.undo_label(), Some("Duplicate version"));
     let copy = session.resume().versions.last().unwrap().clone();
     assert_eq!(copy.name, "Senior copy");
     assert_eq!(session.version(), &copy.id);
@@ -990,13 +987,13 @@ fn a_version_moves_in_front_of_another_or_to_the_end_as_one_undo_step() {
     let original = order(&session);
     assert!(original.len() >= 3);
 
-    let change = session
+    session
         .apply(Intent::MoveVersion {
             version: original[2].clone(),
             before: Some(original[0].clone()),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Move version"));
+    assert_eq!(session.undo_label(), Some("Move version"));
     assert_eq!(order(&session)[0], original[2]);
     assert_eq!(session.undo_label(), Some("Move version"));
     session.undo().unwrap();
@@ -1034,11 +1031,10 @@ fn languages_are_added_removed_and_the_open_one_falls_back_to_the_main_language(
         "Add language",
     );
     session.select_language(&lang("fr")).unwrap();
-    let change = session
+    session
         .apply(Intent::RemoveLanguage { lang: lang("fr") })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Remove language"));
-    assert!(change.selection_changed);
+    assert_eq!(session.undo_label(), Some("Remove language"));
     assert_eq!(session.language(), &lang("en"));
     session.undo().unwrap();
     assert!(session.resume().languages.contains(&lang("fr")));
@@ -1057,12 +1053,10 @@ fn the_main_language_can_be_changed() {
         Intent::SetPrimaryLanguage { lang: lang("de") },
         "Change main language",
     );
-    assert!(
-        !session
-            .apply(Intent::SetPrimaryLanguage { lang: lang("de") })
-            .unwrap()
-            .document_changed
-    );
+    assert!(changes_nothing(
+        &mut session,
+        Intent::SetPrimaryLanguage { lang: lang("de") }
+    ));
 }
 
 #[test]
@@ -1070,11 +1064,10 @@ fn switching_version_or_language_changes_the_selection_but_not_the_document() {
     let env = env();
     let mut session = env.open_sample();
     let startup = version_id(session.resume(), "Startup");
-    let change = session.select_version(&startup).unwrap();
-    assert!(change.selection_changed && !change.document_changed);
-    assert!(change.layout_invalidated);
-    let again = session.select_version(&startup).unwrap();
-    assert!(!again.selection_changed && !again.layout_invalidated);
+    session.select_version(&startup).unwrap();
+    assert_eq!(session.version(), &startup);
+    session.select_version(&startup).unwrap();
+    assert_eq!(session.version(), &startup);
     assert!(
         session
             .select_version(&NodeId::parse("aaaaaaaaaa").unwrap())
@@ -1091,14 +1084,9 @@ fn a_job_post_is_set_typed_over_in_one_step_and_cleared_by_an_empty_text() {
     let version = session.version().clone();
     let job_of = |session: &Session| session.resume().version(&version).unwrap().job.clone();
     for text in ["Kafka", "Kafka and Flink", "Kafka and Flink engineer"] {
-        let change = session
+        session
             .apply(Intent::SetJobText { text: text.into() })
             .unwrap();
-        assert!(
-            !change.layout_invalidated,
-            "a job post does not change the page"
-        );
-        assert!(change.check_invalidated);
     }
     assert_eq!(job_of(&session).unwrap().text, "Kafka and Flink engineer");
     session.undo().unwrap();
@@ -1159,11 +1147,12 @@ fn fit_to_the_job_is_one_undo_group_named_after_it() {
     session.select_version(&stripe).unwrap();
     let before = content(session.resume());
     let change = session.apply(Intent::FitToJob).unwrap();
-    assert!(
-        change.document_changed,
+    assert_ne!(
+        content(session.resume()),
+        before,
         "the post has keywords some bullets lack"
     );
-    assert_eq!(change.label.as_deref(), Some("Fit to the job"));
+    assert_eq!(session.undo_label(), Some("Fit to the job"));
     assert!(change.affected > 0);
     let hidden = |s: &Session| s.resume().version(&stripe).unwrap().excluded.len();
     assert!(hidden(&session) >= change.affected);
@@ -1173,7 +1162,7 @@ fn fit_to_the_job_is_one_undo_group_named_after_it() {
     assert_eq!(session.redo_label(), Some("Fit to the job"));
     // Applied again, nothing is left to untick.
     session.redo().unwrap();
-    assert!(!session.apply(Intent::FitToJob).unwrap().document_changed);
+    assert!(changes_nothing(&mut session, Intent::FitToJob));
 }
 
 #[test]
@@ -1205,7 +1194,7 @@ fn an_agent_proposal_is_one_undo_group_and_one_agent_changes_snapshot() {
             source: "Claude Code".into(),
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Claude Code: 5 of 6 changes"));
+    assert_eq!(session.undo_label(), Some("Claude Code: 5 of 6 changes"));
     assert_eq!(change.affected, 2);
     let states = session.history().unwrap();
     assert_eq!(states.len(), 1);
@@ -1249,15 +1238,16 @@ fn undo_and_redo_report_labels_and_tooltips() {
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Brightpath").id.clone();
     session.apply(Intent::Remove { node: entry }).unwrap();
-    let undone = session.undo().unwrap();
-    assert_eq!(undone.label.as_deref(), Some("Delete entry"));
-    assert_eq!(undone.redo_tooltip().as_deref(), Some("Redo delete entry"));
-    assert_eq!(undone.undo_tooltip(), None);
-    let redone = session.redo().unwrap();
-    assert_eq!(redone.undo_tooltip().as_deref(), Some("Undo delete entry"));
+    session.undo().unwrap();
+    assert_eq!(session.redo_label(), Some("Delete entry"));
+    assert_eq!(session.redo_tooltip(), "Redo delete entry");
+    assert_eq!(session.undo_tooltip(), "Undo");
+    session.redo().unwrap();
+    assert_eq!(session.undo_tooltip(), "Undo delete entry");
+    let revision = session.document_revision();
     let nothing = session.redo().unwrap();
-    assert!(!nothing.document_changed);
-    assert_eq!(nothing.label, None);
+    assert_eq!(nothing.document_revision, revision);
+    assert_eq!(session.redo_label(), None);
 }
 
 #[test]
@@ -1275,8 +1265,8 @@ fn the_kinds_the_editor_names_in_labels_are_spoken_as_words() {
         SectionBody::SkillGroups(groups) => groups[0].id.clone(),
         _ => unreachable!(),
     };
-    let change = session.apply(Intent::Remove { node: skill_group }).unwrap();
-    assert_eq!(change.label.as_deref(), Some("Delete skill group"));
+    session.apply(Intent::Remove { node: skill_group }).unwrap();
+    assert_eq!(session.undo_label(), Some("Delete skill group"));
     let language = match &session
         .resume()
         .sections
@@ -1288,8 +1278,8 @@ fn the_kinds_the_editor_names_in_labels_are_spoken_as_words() {
         SectionBody::Languages(items) => items[0].id.clone(),
         _ => unreachable!(),
     };
-    let change = session.apply(Intent::Remove { node: language }).unwrap();
-    assert_eq!(change.label.as_deref(), Some("Delete language"));
+    session.apply(Intent::Remove { node: language }).unwrap();
+    assert_eq!(session.undo_label(), Some("Delete language"));
 }
 
 #[test]
@@ -1306,14 +1296,13 @@ fn including_a_hidden_keyword_shows_what_carries_it_as_one_step() {
     let before = session.keyword_match().unwrap();
     assert_eq!(before.matched(), 0);
     let keyword = before.elsewhere[0].keyword.clone();
-    let change = applies_as_one_step(
+    applies_as_one_step(
         &mut session,
         Intent::ShowKeyword {
             keyword: keyword.clone(),
         },
         "Include keyword",
     );
-    assert!(change.check_invalidated);
     let after = session.keyword_match().unwrap();
     assert!(after.in_version.iter().any(|hit| hit.keyword == keyword));
     assert_eq!(after.matched(), 1);
@@ -1360,13 +1349,13 @@ fn customizing_the_theme_stores_a_custom_theme_and_dragging_is_one_step() {
     assert_eq!(design(&session), original);
     assert_eq!(session.undo_label(), None);
     session.redo().unwrap();
-    let unchanged = session
-        .apply(Intent::CustomizeTheme(ThemeCustomization {
+    assert!(changes_nothing(
+        &mut session,
+        Intent::CustomizeTheme(ThemeCustomization {
             heading: Some(HeadingChoice::Chip),
             ..ThemeCustomization::default()
-        }))
-        .unwrap();
-    assert!(!unchanged.document_changed);
+        })
+    ));
 }
 
 #[test]
@@ -1587,7 +1576,7 @@ fn a_text_section_becomes_a_list_line_by_line_and_back_in_one_undo_step() {
             form: SectionForm::BulletedList,
         })
         .unwrap();
-    assert_eq!(change.label.as_deref(), Some("Change section form"));
+    assert_eq!(session.undo_label(), Some("Change section form"));
     let list = free_section(&session, SectionKind::ItemList);
     assert_eq!(change.created, vec![list.id.clone()]);
     assert_eq!(

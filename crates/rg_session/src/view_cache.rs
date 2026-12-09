@@ -4,7 +4,6 @@
 //! interface language (the page's hints and the check's findings are written in it), so a change
 //! or a switch makes it stale and the next read computes it again; reading twice computes once.
 
-use jiff::Timestamp;
 use rg_check::{CheckReport, KeywordMatch, match_job};
 use rg_layout::Layout;
 use rg_model::{LangTag, NodeId, Resume, untranslated_fields};
@@ -248,14 +247,14 @@ impl Session {
     }
 
     /// The status bar: save status, pages, words, screening score.
-    pub fn status_bar(&mut self, now: Timestamp) -> StatusBar {
+    pub fn status_bar(&mut self) -> StatusBar {
         let (pages, words) = {
             let report = &self.exported_page().report;
             (report.pages, report.words)
         };
         let screening_score = self.check().score;
         StatusBar {
-            save: self.save_status(now),
+            save: self.save_status(),
             pages,
             words,
             screening_score,
