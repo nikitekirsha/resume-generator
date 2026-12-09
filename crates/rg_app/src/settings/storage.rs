@@ -101,7 +101,7 @@ pub(super) fn page(
                     }),
                 )
                 .description(
-                    tr("Snapshots before exports, agent edits and restores. Kept for 90 days.")
+                    tr("Saved states of each resume: every 10 minutes while you edit, on closing, the ones you mark, and before exports, agent changes and restores. Kept for 90 days.")
                         .into_owned(),
                 ),
             ),
@@ -356,7 +356,7 @@ fn ask_to_clear_history(
     dialogs::confirm(
         owner,
         tr("Clear the version history?").into_owned(),
-        tr("Every saved state of every resume is deleted: the snapshots made before exports, agent edits and restores. Your resumes are not changed. This cannot be undone.").into_owned(),
+        tr("Every saved state of every resume is deleted. Your resumes are not changed. This cannot be undone.").into_owned(),
         tr("Clear history").into_owned(),
         |settings, window, cx| {
             match cx.global::<AppData>().workspace().clear_history() {
