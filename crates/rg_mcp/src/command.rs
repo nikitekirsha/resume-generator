@@ -36,14 +36,21 @@ impl BridgeCommand {
         Ok(Self::new(&std::env::current_exe()?, appimage.as_deref()))
     }
 
-    /// The command line as one string, quoting what has spaces.
+    /// The command line as one string for the shell of this system: POSIX quoting on macOS and
+    /// Linux, the quoting of the Windows command line on Windows.
     pub fn line(&self) -> String {
-        let quote = |text: &str| {
-            if text.contains(' ') {
-                format!("\"{text}\"")
-            } else {
-                text.to_owned()
-            }
+        let shell = if cfg!(windows) {
+            Shell::Windows
+        } else {
+            Shell::Posix
+        };
+        self.line_for(shell)
+    }
+
+    fn line_for(&self, shell: Shell) -> String {
+        let quote = |text: &str| match shell {
+            Shell::Posix => posix_quoted(text),
+            Shell::Windows => windows_quoted(text),
         };
         std::iter::once(quote(&self.program.display().to_string()))
             .chain(self.args.iter().map(|arg| quote(arg)))
@@ -55,6 +62,54 @@ impl BridgeCommand {
     pub fn claude_code_setup(&self) -> String {
         format!("claude mcp add {SERVER_NAME} -- {}", self.line())
     }
+}
+
+/// The shell a command line is written for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shell {
+    /// sh, bash, zsh: single quotes keep every character as it is.
+    Posix,
+    /// The Windows command line, split into arguments as `CommandLineToArgvW` does.
+    Windows,
+}
+
+/// `text` as one POSIX shell word: as it is when every character is plain, else in single
+/// quotes, where a single quote is written `'\''`.
+fn posix_quoted(text: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "@%+=:,./_-".contains(c);
+    if !text.is_empty() && text.chars().all(plain) {
+        return text.to_owned();
+    }
+    format!("'{}'", text.replace('\'', "'\\''"))
+}
+
+/// `text` as one argument of a Windows command line: as it is without spaces, tabs or quotes,
+/// else in double quotes, where a quote is escaped with a backslash and the backslashes before
+/// a quote, or before the closing one, are doubled.
+fn windows_quoted(text: &str) -> String {
+    if !text.is_empty() && !text.contains([' ', '\t', '"']) {
+        return text.to_owned();
+    }
+    let mut quoted = String::from('"');
+    let mut backslashes = 0;
+    for c in text.chars() {
+        match c {
+            '\\' => backslashes += 1,
+            '"' => {
+                quoted.push_str(&"\\".repeat(backslashes * 2 + 1));
+                quoted.push('"');
+                backslashes = 0;
+            }
+            other => {
+                quoted.push_str(&"\\".repeat(backslashes));
+                quoted.push(other);
+                backslashes = 0;
+            }
+        }
+    }
+    quoted.push_str(&"\\".repeat(backslashes * 2));
+    quoted.push('"');
+    quoted
 }
 
 /// The agents whose setup the app explains, in the order of its tabs.
@@ -143,18 +198,42 @@ mod tests {
         let image = Path::new("/home/a/Resume Generator.AppImage");
         let command = BridgeCommand::new(Path::new("/tmp/.mount_x/usr/bin/app"), Some(image));
         assert_eq!(command.program, image);
-        assert_eq!(command.line(), format!("\"{}\" mcp", image.display()));
+        assert_eq!(
+            command.line_for(Shell::Posix),
+            "'/home/a/Resume Generator.AppImage' mcp"
+        );
     }
 
     #[test]
-    fn a_command_line_quotes_what_has_spaces() {
-        let command = BridgeCommand::new(Path::new("/Applications/Resume Generator.app/rg"), None);
+    fn a_posix_command_line_single_quotes_what_the_shell_would_read() {
+        let line = |path: &str| BridgeCommand::new(Path::new(path), None).line_for(Shell::Posix);
         assert_eq!(
-            command.line(),
-            "\"/Applications/Resume Generator.app/rg\" mcp"
+            line("/usr/bin/resume-generator"),
+            "/usr/bin/resume-generator mcp"
         );
-        let plain = BridgeCommand::new(Path::new("/usr/bin/resume-generator"), None);
-        assert_eq!(plain.line(), "/usr/bin/resume-generator mcp");
+        assert_eq!(
+            line("/Applications/Resume Generator.app/rg"),
+            "'/Applications/Resume Generator.app/rg' mcp"
+        );
+        assert_eq!(line("/home/$USER/rg"), "'/home/$USER/rg' mcp");
+        assert_eq!(line("/opt/`id`/rg"), "'/opt/`id`/rg' mcp");
+        assert_eq!(line("/home/o'brien/rg"), "'/home/o'\\''brien/rg' mcp");
+        assert_eq!(line("/opt/\"x\"/rg"), "'/opt/\"x\"/rg' mcp");
+    }
+
+    #[test]
+    fn a_windows_command_line_double_quotes_as_the_argument_splitter_reads_it() {
+        let line = |path: &str| BridgeCommand::new(Path::new(path), None).line_for(Shell::Windows);
+        assert_eq!(line(r"C:\rg\rg.exe"), r"C:\rg\rg.exe mcp");
+        assert_eq!(
+            line(r"C:\Program Files\Resume Generator\rg.exe"),
+            r#""C:\Program Files\Resume Generator\rg.exe" mcp"#
+        );
+        assert_eq!(line(r"C:\$x\`y`\o'b\rg.exe"), r"C:\$x\`y`\o'b\rg.exe mcp");
+        assert_eq!(windows_quoted(r#"a "b" c"#), r#""a \"b\" c""#);
+        assert_eq!(windows_quoted(r#"a\"b"#), r#""a\\\"b""#);
+        assert_eq!(windows_quoted(r"C:\My Folder\"), r#""C:\My Folder\\""#);
+        assert_eq!(windows_quoted(""), r#""""#);
     }
 
     #[test]
