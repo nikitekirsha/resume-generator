@@ -56,7 +56,7 @@ impl Editor {
         toast(
             &Topic::Job,
             Notification::info(message),
-            Some(undo_action(cx.entity())),
+            Some(undo_action(cx.weak_entity())),
             window,
             cx,
         );

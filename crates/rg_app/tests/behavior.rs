@@ -3213,6 +3213,17 @@ fn a_waiting_proposal_shows_in_the_library_and_quitting_asks_first(cx: &mut Test
     assert!(dialog_open(&mut app), "quitting asks first");
 }
 
+#[gpui_kit::test]
+fn the_toasts_of_an_editor_go_when_it_closes(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::MarkState), cx));
+    assert!(app.shows("notification"), "the kept state is told");
+    app.act(|window, cx| window.click("back", cx));
+    app.wait(1000);
+    assert!(!app.shows("notification"));
+}
+
 /// Whether a dialog of the window is open.
 fn dialog_open(app: &mut App) -> bool {
     app.cx

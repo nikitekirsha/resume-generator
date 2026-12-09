@@ -302,7 +302,7 @@ fn ask_to_restore(
                     toast(
                         &Topic::History,
                         Notification::success(message),
-                        Some(undo_action(cx.entity())),
+                        Some(undo_action(cx.weak_entity())),
                         window,
                         cx,
                     );

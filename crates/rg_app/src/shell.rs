@@ -15,7 +15,7 @@ use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::editor::{AfterChoice, Editor, EditorEvent, ask_which_copy};
 use crate::library::{self, Library, LibraryEvent};
-use crate::notices::{ToastAction, Topic, show_failure, toast};
+use crate::notices::{self, ToastAction, Topic, show_failure, toast};
 use crate::onboarding::{Onboarding, OnboardingEvent, Start};
 use crate::updates::Updates;
 
@@ -33,7 +33,10 @@ pub enum Screen {
 pub struct Shell {
     library: Entity<Library>,
     screen: Screen,
-    subscriptions: Vec<Subscription>,
+    /// The library's, the agents' and the updates' events.
+    _subscriptions: Vec<Subscription>,
+    /// The events of the editor or the onboarding that shows.
+    screen_events: Option<Subscription>,
 }
 
 impl Shell {
@@ -67,7 +70,8 @@ impl Shell {
         let mut shell = Self {
             library,
             screen: Screen::Library,
-            subscriptions: vec![subscription, news, updates],
+            _subscriptions: vec![subscription, news, updates],
+            screen_events: None,
         };
         if cx.global::<AppData>().settings().onboarding_completed {
             shell.show_library(window, cx);
@@ -89,6 +93,7 @@ impl Shell {
 
     /// Shows every resume.
     pub fn show_library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.leave_screen(window, cx);
         self.screen = Screen::Library;
         self.library.update(cx, |library, cx| {
             library.reload(cx);
@@ -176,7 +181,8 @@ impl Shell {
                 EditorEvent::Back => shell.once_settled(Shell::show_library, window, cx),
                 EditorEvent::Open(id) => shell.open(id, window, cx),
             });
-        self.subscriptions.push(subscription);
+        self.leave_screen(window, cx);
+        self.screen_events = Some(subscription);
         self.screen = Screen::Editor(editor);
         cx.notify();
     }
@@ -208,13 +214,22 @@ impl Shell {
         cx.notify();
     }
 
+    /// Lets go of the screen that showed: its events, and the toasts of an editor, whose Undo
+    /// has nothing to undo once it closed.
+    fn leave_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.screen, Screen::Editor(_)) {
+            notices::dismiss(&[Topic::History, Topic::Job], window, cx);
+        }
+        self.screen_events = None;
+    }
+
     fn show_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let onboarding = cx.new(|cx| Onboarding::new(window, cx));
         let subscription = cx.subscribe_in(&onboarding, window, |shell, _, event, window, cx| {
             let OnboardingEvent::Done(start) = event;
             shell.begin(*start, window, cx);
         });
-        self.subscriptions.push(subscription);
+        self.screen_events = Some(subscription);
         self.screen = Screen::Onboarding(onboarding);
     }
 

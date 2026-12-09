@@ -191,6 +191,15 @@ pub fn toast(
         .detach();
 }
 
+/// Takes away the toasts about `topics`, such as those of an editor that closed.
+pub fn dismiss(topics: &[Topic], window: &mut Window, cx: &mut App) {
+    for topic in topics {
+        let key = topic.key();
+        cx.default_global::<ShownToasts>().latest.remove(&key);
+        window.remove_notification1::<Toast>(key, cx);
+    }
+}
+
 /// "Show in Finder", in the file manager's name on each platform.
 pub fn show_file_label() -> std::borrow::Cow<'static, str> {
     if cfg!(target_os = "macos") {

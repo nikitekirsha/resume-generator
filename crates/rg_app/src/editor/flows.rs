@@ -6,7 +6,9 @@ use std::path::Path;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{Context, Entity, FocusHandle, ParentElement as _, PathPromptOptions, Window, px};
+use gpui_kit::{
+    Context, FocusHandle, ParentElement as _, PathPromptOptions, WeakEntity, Window, px,
+};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{Intent, SessionError};
@@ -258,9 +260,10 @@ fn theme_name_of(path: &Path) -> String {
         .map_or_default(|stem| stem.to_string_lossy().into_owned())
 }
 
-/// The Undo of a toast, which takes back the step the toast tells about.
-pub fn undo_action(editor: Entity<Editor>) -> ToastAction {
+/// The Undo of a toast, which takes back the step the toast tells about while the editor is
+/// still open.
+pub fn undo_action(editor: WeakEntity<Editor>) -> ToastAction {
     ToastAction::new(tr("Undo"), move |window, cx| {
-        editor.update(cx, |editor, cx| editor.undo(&Undo, window, cx));
+        let _ = editor.update(cx, |editor, cx| editor.undo(&Undo, window, cx));
     })
 }
