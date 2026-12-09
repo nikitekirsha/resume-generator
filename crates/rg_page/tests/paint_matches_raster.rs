@@ -14,14 +14,14 @@ mod comparison {
 
     use gpui_kit::{
         AppContext as _, Bounds, Context, HeadlessAppContext, IntoElement, ParentElement as _,
-        Render, Styled as _, Task, Window, WindowBounds, WindowOptions, assets::Assets, div, point,
-        px, size, test::TestWindowExt as _,
+        Render, Styled as _, Task, Window, WindowBounds, WindowOptions, assets::Assets, canvas,
+        div, point, px, size, test::TestWindowExt as _,
     };
     use image::RgbaImage;
     use rg_layout::{LayoutOptions, Layouter};
     use rg_model::fixtures::alex_morgan;
     use rg_model::{LangTag, PageSize, resolve};
-    use rg_page::{page_view, register_fonts};
+    use rg_page::{paint_page, register_fonts};
     use rg_scene::Page;
 
     /// Pixels per point the page is painted at, before the window's scale factor.
@@ -37,7 +37,16 @@ mod comparison {
 
     impl Render for Sheet {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            div().size_full().child(page_view(self.0.clone(), ZOOM))
+            let page = self.0.clone();
+            div().size_full().child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, (), window, cx| {
+                        paint_page(&page, bounds.origin, ZOOM, window, cx);
+                    },
+                )
+                .size_full(),
+            )
         }
     }
 

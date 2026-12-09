@@ -96,7 +96,7 @@ pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<L
         Ok(id) => {
             library.reload(cx);
             library.select(id.as_str(), cx);
-            cx.emit(LibraryEvent::Open(id));
+            cx.emit(LibraryEvent::OpenBlank(id));
         }
         Err(error) => show_failure(&error.to_string(), window, cx),
     }

@@ -20,14 +20,16 @@ mod screens {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::test::{ClickOptions, TestInput, TestWindowExt as _};
     use gpui_kit::{
-        AnyWindowHandle, AppContext as _, Bounds, Entity, HeadlessAppContext, Task, WindowBounds,
-        WindowOptions, point, px, size,
+        AnyWindowHandle, AppContext as _, Bounds, ElementInputHandler, Entity, HeadlessAppContext,
+        Task, WindowBounds, WindowOptions, point, px, size,
     };
     use rg_app::data::AppData;
+    use rg_app::editor::Editor;
     use rg_app::onboarding::Start;
     use rg_app::shell::{Screen, Shell};
+    use rg_model::{FieldKind, FieldRef, NodeId, SectionBody};
     use rg_store::{AppFolders, Build, Environment};
 
     fn folders(home: &Path) -> AppFolders {
@@ -225,18 +227,103 @@ mod screens {
             })
             .unwrap();
         pictures.take("editor");
+        editing_screens(&mut pictures);
         editor_screens(&mut pictures);
+    }
+
+    /// The open editor's editor.
+    fn editor(pictures: &mut Pictures) -> Entity<Editor> {
+        let shell = pictures.shell.clone();
+        pictures.cx.update(|cx| match shell.read(cx).screen() {
+            Screen::Editor(editor) => editor.clone(),
+            _ => panic!("Return opens the selected card"),
+        })
+    }
+
+    /// Clicks `clicks` times where byte `offset` of `field` shows on the page.
+    fn click_text(pictures: &mut Pictures, field: &FieldRef, offset: usize, clicks: usize) {
+        let editor = editor(pictures);
+        let (page, at) = pictures
+            .cx
+            .update(|cx| editor.update(cx, |editor, _| editor.page_point(field, offset)))
+            .expect("the page shows the field");
+        let options = ClickOptions::new()
+            .with_offset(at + point(px(1.), px(0.)))
+            .with_count(clicks);
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click_with_options(("page", page), options, cx);
+            })
+            .unwrap();
+    }
+
+    /// Text edited on the page: a caret in the name, a word selected in a bullet, the hint of an
+    /// empty bullet, and a word an input method is composing.
+    fn editing_screens(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let name = FieldRef::new(NodeId::header(), FieldKind::Name);
+        click_text(pictures, &name, 3, 1);
+        pictures.take("editing-caret");
+
+        let bullet = pictures.cx.update(|cx| {
+            let session = editor.read(cx).session();
+            let bullets =
+                session
+                    .resume()
+                    .sections
+                    .iter()
+                    .find_map(|section| match &section.body {
+                        SectionBody::Entries(entries) => {
+                            entries.iter().find(|entry| !entry.bullets.is_empty())
+                        }
+                        _ => None,
+                    });
+            let bullet = &bullets.expect("an entry with bullets").bullets[0];
+            let length = bullet
+                .text
+                .get(session.language())
+                .unwrap_or_default()
+                .len();
+            (FieldRef::new(bullet.id.clone(), FieldKind::Bullet), length)
+        });
+        click_text(pictures, &bullet.0, 1, 2);
+        pictures.take("editing-selection");
+
+        click_text(pictures, &bullet.0, bullet.1, 1);
+        pictures.press("enter");
+        pictures.take("editing-empty-hint");
+        pictures.press("escape");
+        pictures.press("secondary-z");
+
+        click_text(pictures, &name, 0, 1);
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                let bounds = window.find("desk").bounds();
+                let handler = ElementInputHandler::new(bounds, editor.clone());
+                TestInput::new(handler, window).compose_text(None, "Dra. ", None, cx);
+            })
+            .unwrap();
+        pictures.take("editing-composing");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                let bounds = window.find("desk").bounds();
+                let handler = ElementInputHandler::new(bounds, editor.clone());
+                let mut input = TestInput::new(handler, window);
+                input.compose_text(None, "", None, cx);
+                input.commit_text("", cx);
+            })
+            .unwrap();
+        pictures.press("escape");
     }
 
     /// The open editor with the outline narrowed to icons, the palette, the Customize panel, the
     /// menus and the export's toast.
     fn editor_screens(pictures: &mut Pictures) {
         let window = pictures.window;
-        let shell = pictures.shell.clone();
-        let editor = pictures.cx.update(|cx| match shell.read(cx).screen() {
-            Screen::Editor(editor) => editor.clone(),
-            _ => panic!("Return opens the selected card"),
-        });
+        let editor = editor(pictures);
         let panels = pictures.cx.update(|cx| editor.read(cx).panels().clone());
         pictures
             .cx

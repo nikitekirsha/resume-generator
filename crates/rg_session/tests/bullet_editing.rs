@@ -7,7 +7,7 @@ use pretty_assertions::assert_eq;
 use rg_model::{FieldKind, FieldRef, NodeId};
 use rg_scene::hit::{TextPosition, caret, hit_test};
 use rg_scene::{Point, SourceTarget};
-use rg_session::{BulletPlacement, Intent, Session, TextTarget};
+use rg_session::{BulletEnd, BulletPlacement, Intent, Session, TextTarget};
 
 fn bullet_texts(session: &Session, organization: &str) -> Vec<String> {
     job(session.resume(), organization)
@@ -277,4 +277,116 @@ fn prose_and_descriptions_allow_line_breaks_and_titles_do_not() {
         FieldKind::Title,
     );
     assert!(!session.editable_field(&title).unwrap().multiline);
+}
+
+#[test]
+fn return_in_a_bullet_goes_on_in_the_bullet_it_leads_to() {
+    let env = env();
+    let mut session = env.open_sample();
+    let first = bullet(&session, "Clinic Labs", 0);
+    let text = bullet_texts(&session, "Clinic Labs")[0].clone();
+
+    let next = session
+        .return_in_bullet(&first, &text, text.len()..text.len(), TextTarget::Shared)
+        .unwrap();
+    assert_eq!(
+        next,
+        bullet(&session, "Clinic Labs", 1),
+        "the blank bullet below"
+    );
+    assert_eq!(bullet_texts(&session, "Clinic Labs")[1], "");
+
+    let stays = session
+        .return_in_bullet(&first, &text, 0..0, TextTarget::Shared)
+        .unwrap();
+    assert_eq!(stays, first, "a blank bullet above, the caret stays");
+    assert_eq!(bullet_texts(&session, "Clinic Labs")[0], "");
+
+    let split = session
+        .return_in_bullet(&first, &text, 5..8, TextTarget::Shared)
+        .unwrap();
+    let texts = bullet_texts(&session, "Clinic Labs");
+    assert_eq!(texts[1], text[..5]);
+    assert_eq!(texts[2], text[8..], "the selection is dropped");
+    assert_eq!(split, bullet(&session, "Clinic Labs", 2));
+}
+
+#[test]
+fn backspace_in_an_empty_bullet_goes_to_the_bullet_above_else_below() {
+    let env = env();
+    let mut session = env.open_sample();
+    let first = bullet(&session, "Clinic Labs", 0);
+    let second = bullet(&session, "Clinic Labs", 1);
+    assert_eq!(
+        session.remove_empty_bullet(&second).unwrap(),
+        Some((first.clone(), BulletEnd::End))
+    );
+    session
+        .apply(Intent::InsertBullet {
+            anchor: first.clone(),
+            placement: BulletPlacement::After,
+            text: String::new(),
+        })
+        .unwrap();
+    let below = bullet(&session, "Clinic Labs", 1);
+    let count = bullet_texts(&session, "Clinic Labs").len();
+    assert_eq!(
+        session.remove_empty_bullet(&first).unwrap(),
+        Some((below.clone(), BulletEnd::Start)),
+        "the first bullet hands the caret to the one below"
+    );
+    assert_eq!(bullet_texts(&session, "Clinic Labs").len(), count - 1);
+    while bullet_texts(&session, "Clinic Labs").len() > 1 {
+        let last = bullet(&session, "Clinic Labs", 1);
+        session.remove_empty_bullet(&last).unwrap();
+    }
+    assert_eq!(
+        session.remove_empty_bullet(&below).unwrap(),
+        None,
+        "the only bullet leaves nothing to go to"
+    );
+}
+
+#[test]
+fn moving_up_and_down_moves_the_bullet_or_the_entry_of_the_field() {
+    let env = env();
+    let mut session = env.open_sample();
+    let first = bullet(&session, "Clinic Labs", 0);
+    let entry = job(session.resume(), "Clinic Labs").id.clone();
+    let of = |session: &mut Session, field| session.editable_field(&field).unwrap().block;
+    assert_eq!(
+        of(
+            &mut session,
+            FieldRef::new(first.clone(), FieldKind::Bullet)
+        ),
+        Some(first)
+    );
+    assert_eq!(
+        of(&mut session, FieldRef::new(entry.clone(), FieldKind::Title)),
+        Some(entry)
+    );
+    assert_eq!(
+        of(
+            &mut session,
+            FieldRef::new(NodeId::header(), FieldKind::Name)
+        ),
+        None
+    );
+}
+
+#[test]
+fn tab_visits_the_fields_in_reading_order_and_stops_at_the_ends() {
+    let env = env();
+    let session = env.open_sample();
+    let order = session.field_order();
+    let name = FieldRef::new(NodeId::header(), FieldKind::Name);
+    assert_eq!(order[0], name);
+    assert_eq!(session.neighbour_field(&name, true), Some(order[1].clone()));
+    assert_eq!(
+        session.neighbour_field(&order[1], false),
+        Some(name.clone())
+    );
+    assert_eq!(session.neighbour_field(&name, false), None);
+    let last = order.last().unwrap();
+    assert_eq!(session.neighbour_field(last, true), None);
 }

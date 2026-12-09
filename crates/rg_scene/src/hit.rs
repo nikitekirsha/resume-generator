@@ -133,6 +133,137 @@ pub fn selection(
         .collect()
 }
 
+/// The lines of `target`: one rectangle per run that shows it, with its page index, in page
+/// and painting order.
+pub fn lines(document: &Document, target: &SourceTarget) -> Vec<(usize, Rect)> {
+    runs_of(document, target)
+        .map(|(page, run)| (page, run.bounds()))
+        .collect()
+}
+
+/// The position in `target` nearest to `point` on page `page`: the position under it; beside
+/// a line, the nearest end of that line; above the first line or on an earlier page, the
+/// start; below the last line or on a later page, the end. `None` when the page does not show
+/// `target`, or when the point lies between two of its lines.
+pub fn offset_near(
+    document: &Document,
+    target: &SourceTarget,
+    page: usize,
+    point: Point,
+) -> Option<u32> {
+    if let Some(hit) = hit_test(document, page, point)
+        && &hit.target == target
+    {
+        return Some(hit.offset);
+    }
+    let runs: Vec<(usize, &TextRun)> = runs_of(document, target).collect();
+    let (start, end) = field_ends(&runs)?;
+    let gap = |(on, run): &(usize, &TextRun)| {
+        if *on != page {
+            return f32::INFINITY;
+        }
+        let bounds = run.bounds();
+        (bounds.y - point.y).max(point.y - bounds.bottom()).max(0.0)
+    };
+    let (nearest_page, nearest) = *runs.iter().min_by(|a, b| gap(a).total_cmp(&gap(b)))?;
+    if nearest_page != page {
+        let before = runs.first().is_some_and(|(first, _)| page < *first);
+        return Some(if before { start } else { end });
+    }
+    let on_page = || {
+        runs.iter()
+            .filter(|(on, _)| *on == page)
+            .map(|(_, run)| run)
+    };
+    if on_page().all(|run| point.y < run.bounds().y) {
+        return Some(start);
+    }
+    if on_page().all(|run| point.y > run.bounds().bottom()) {
+        return Some(end);
+    }
+    let bounds = nearest.bounds();
+    let x = point.x.clamp(bounds.x + INSET, bounds.right() - INSET);
+    let source = nearest.source.as_ref()?;
+    Some(source.range.start + run_offset_at(nearest, x))
+}
+
+/// The start (`end` false) or the end of the line of `target` that holds `offset`; `None`
+/// when the page does not show that position.
+pub fn line_edge(
+    document: &Document,
+    target: &SourceTarget,
+    offset: u32,
+    end: bool,
+) -> Option<u32> {
+    let position = TextPosition {
+        target: target.clone(),
+        offset,
+    };
+    let (page, caret) = caret(document, &position)?;
+    let middle = caret.y + caret.height / 2.0;
+    runs_of(document, target)
+        .filter(|(on, run)| {
+            let bounds = run.bounds();
+            *on == page && middle >= bounds.y && middle <= bounds.bottom()
+        })
+        .filter_map(|(_, run)| run.source.as_ref())
+        .map(|source| {
+            if end {
+                source.range.end
+            } else {
+                source.range.start
+            }
+        })
+        .reduce(|a, b| if end { a.max(b) } else { a.min(b) })
+}
+
+/// Where a caret goes when it moves one line down or up.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineMove {
+    /// The position on that line: the start of the field above its first line, the end below
+    /// its last; `None` when the page does not tell.
+    pub offset: Option<u32>,
+    /// The x to keep for the next move.
+    pub goal: f32,
+}
+
+/// The move of a caret at `offset` of `target` to the line below (`down`) or above, keeping
+/// the x `goal` (its own x when `None`); `None` when the page does not show that position.
+pub fn line_move(
+    document: &Document,
+    target: &SourceTarget,
+    offset: u32,
+    down: bool,
+    goal: Option<f32>,
+) -> Option<LineMove> {
+    let position = TextPosition {
+        target: target.clone(),
+        offset,
+    };
+    let (page, rect) = caret(document, &position)?;
+    let x = goal.unwrap_or(rect.x);
+    let y = if down {
+        rect.bottom() + rect.height / 2.0
+    } else {
+        rect.y - rect.height / 2.0
+    };
+    Some(LineMove {
+        offset: offset_near(document, target, page, Point::new(x, y)),
+        goal: x,
+    })
+}
+
+/// How far inside a line's edge a point is taken to be on the line.
+const INSET: f32 = 0.01;
+
+/// The first and the last position of a field among its runs.
+fn field_ends(runs: &[(usize, &TextRun)]) -> Option<(u32, u32)> {
+    let sources = runs.iter().filter_map(|(_, run)| run.source.as_ref());
+    let start = sources.clone().map(|source| source.range.start).min()?;
+    let end = sources.map(|source| source.range.end).max()?;
+    Some((start, end))
+}
+
 /// Every text run showing `target`, with its page index, in page and painting order.
 pub fn runs_of<'a>(
     document: &'a Document,
@@ -332,6 +463,50 @@ mod tests {
                 (0, Rect::new(100.0, 60.0, 20.0, 13.0)),
             ]
         );
+    }
+
+    #[test]
+    fn a_point_off_the_text_maps_to_the_nearest_position_of_the_field() {
+        let doc = document();
+        let near = |page, x, y| offset_near(&doc, &field(), page, Point::new(x, y));
+        assert_eq!(
+            near(0, 112.0, 70.0),
+            Some(6),
+            "on the text: the position under it"
+        );
+        assert_eq!(near(0, 400.0, 45.0), Some(5), "beside a line: its end");
+        assert_eq!(near(0, 20.0, 70.0), Some(5), "left of a line: its start");
+        assert_eq!(near(0, 120.0, 10.0), Some(0), "above the field: its start");
+        assert_eq!(near(0, 120.0, 300.0), Some(11), "below the field: its end");
+        assert_eq!(near(1, 120.0, 10.0), Some(11), "a later page: the end");
+    }
+
+    #[test]
+    fn a_line_starts_and_ends_where_its_run_does() {
+        let doc = document();
+        let edge = |offset, end| line_edge(&doc, &field(), offset, end);
+        assert_eq!(edge(2, false), Some(0));
+        assert_eq!(edge(2, true), Some(5));
+        assert_eq!(edge(7, false), Some(5));
+        assert_eq!(edge(7, true), Some(11));
+        assert_eq!(lines(&doc, &field()).len(), 2);
+    }
+
+    #[test]
+    fn moving_down_and_up_keeps_the_column() {
+        let doc = document();
+        let down = line_move(&doc, &field(), 2, true, None).unwrap();
+        assert_eq!(
+            down,
+            LineMove {
+                offset: Some(7),
+                goal: 120.0
+            }
+        );
+        let below = line_move(&doc, &field(), 7, true, Some(down.goal)).unwrap();
+        assert_eq!(below.offset, Some(11), "below the last line: the end");
+        let up = line_move(&doc, &field(), 7, false, Some(down.goal)).unwrap();
+        assert_eq!(up.offset, Some(2));
     }
 
     #[test]

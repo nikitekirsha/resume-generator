@@ -1,7 +1,7 @@
 [package]
 name = "rg_page"
 version = "0.1.0"
-description = "The page of a resume in the interface: painting a laid-out scene page with the window's primitives."
+description = "The page of a resume in the interface: painting a laid-out scene page with the window's primitives, and editing its text in place."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -11,6 +11,7 @@ gpui-kit.workspace = true
 rg_fonts = { path = "../rg_fonts" }
 rg_scene = { path = "../rg_scene" }
 thiserror.workspace = true
+unicode-segmentation.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

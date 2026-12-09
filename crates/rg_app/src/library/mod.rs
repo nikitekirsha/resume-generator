@@ -85,6 +85,8 @@ pub fn bind_keys(cx: &mut App) {
 pub enum LibraryEvent {
     /// Open this resume in the editor.
     Open(NodeId),
+    /// Open this new, blank resume in the editor with the caret in its name.
+    OpenBlank(NodeId),
 }
 
 /// The library screen's state.

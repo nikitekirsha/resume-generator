@@ -2,10 +2,12 @@
 //! status bar. Every change goes to the session as an intent and the views are read back from
 //! it.
 
+mod bullet_hints;
 mod desk;
 mod flows;
 mod inspector;
 mod outline;
+mod page_editing;
 mod palette;
 mod status_bar;
 mod title_bar;
@@ -24,8 +26,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
-    Task, Window, div, px,
+    InteractiveElement as _, IntoElement, MouseDownEvent, ParentElement as _, Render, Styled as _,
+    Subscription, Task, Window, div, px,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{LangTag, NodeId};
@@ -37,6 +39,9 @@ use crate::notices::show_failure;
 use desk::Desk;
 use inspector::DesignControls;
 
+use page_editing::CaretState;
+
+pub use page_editing::Editing;
 pub use zoom::Zoom;
 
 /// How often the autosave looks whether a save is due.
@@ -76,8 +81,12 @@ pub struct Editor {
     id: NodeId,
     session: Session,
     focus: FocusHandle,
+    /// The focus while a field of the page is edited; text input goes there.
+    text_focus: FocusHandle,
     outline: Outline,
     pages: Vec<Arc<Page>>,
+    editing: Option<Editing>,
+    caret: CaretState,
     status: StatusBar,
     save_status: SaveStatus,
     export_blocked: Option<Vec<String>>,
@@ -90,6 +99,8 @@ pub struct Editor {
     inspector_view: InspectorView,
     controls: DesignControls,
     _autosave: Task<()>,
+    /// Reads the views again once typing pauses.
+    views_later: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -130,6 +141,9 @@ impl Editor {
                 }
             }
         });
+        let text_focus = cx.focus_handle();
+        subscriptions.push(cx.on_blur(&text_focus, window, Self::stop_editing));
+        session.set_placeholders(true);
         let now = session.now();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -137,6 +151,9 @@ impl Editor {
             id,
             outline: session.outline(),
             pages: pages_of(&mut session),
+            editing: None,
+            caret: CaretState::default(),
+            text_focus,
             status: session.status_bar(now),
             save_status: session.save_status(now),
             export_blocked: None,
@@ -151,6 +168,7 @@ impl Editor {
             inspector_view: InspectorView::Design,
             controls,
             _autosave: autosave,
+            views_later: Task::ready(()),
             _subscriptions: subscriptions,
         };
         editor.controls.sync(&editor.session, window, cx);
@@ -228,15 +246,31 @@ impl Editor {
         }
     }
 
-    /// Reads the views back from the session after a change and shows them.
+    /// Reads the page and the views back from the session after a change, shows them, and
+    /// takes the session's text for the field being edited.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.outline = self.session.outline();
+        self.follow_session(window, cx);
         self.pages = pages_of(&mut self.session);
+        self.desk.pages_stale = false;
+        self.refresh_views(window, cx);
+    }
+
+    /// Reads the outline, the status bar and the inspector back from the session.
+    fn refresh_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.outline = self.session.outline();
         let now = self.session.now();
         self.status = self.session.status_bar(now);
         self.save_status = self.session.save_status(now);
         self.controls.sync(&self.session, window, cx);
         cx.notify();
+    }
+
+    /// Lays the pages out again when something asked for it since the last frame.
+    fn lay_out(&mut self) {
+        if self.desk.pages_stale {
+            self.pages = pages_of(&mut self.session);
+            self.desk.pages_stale = false;
+        }
     }
 
     /// Saves when a save is due and shows the new status.
@@ -362,8 +396,12 @@ impl Editor {
         cx.notify();
     }
 
-    fn preview(&mut self, _: &commands::Preview, _: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the page alone, as it prints: no hints in empty fields, nothing being edited.
+    fn preview(&mut self, _: &commands::Preview, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_editing(window, cx);
         self.previewing = true;
+        self.session.set_placeholders(false);
+        self.desk.pages_stale = true;
         cx.notify();
     }
 
@@ -374,6 +412,8 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.previewing = false;
+        self.session.set_placeholders(true);
+        self.desk.pages_stale = true;
         cx.notify();
     }
 
@@ -450,6 +490,7 @@ fn pages_of(session: &mut Session) -> Vec<Arc<Page>> {
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.lay_out();
         let actions = div()
             .id("editor")
             .key_context(CONTEXT)
@@ -474,7 +515,10 @@ impl Render for Editor {
             .on_action(cx.listener(Self::fit_width))
             .on_action(cx.listener(Self::go_to_numbered_section))
             .on_key_down(cx.listener(Self::key_down))
-            .on_key_up(cx.listener(Self::key_up));
+            .on_key_up(cx.listener(Self::key_up))
+            .capture_any_mouse_down(cx.listener(|editor, event: &MouseDownEvent, window, cx| {
+                editor.pressed_anywhere(event.position, window, cx);
+            }));
         if self.previewing {
             return actions.child(self.render_desk(true, window, cx));
         }

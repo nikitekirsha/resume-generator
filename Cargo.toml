@@ -31,6 +31,7 @@ sys-locale = "0.3"
 thiserror = "2.0"
 tokio = { version = "1.54", default-features = false, features = ["rt-multi-thread", "net", "io-util", "sync", "macros", "time"] }
 tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd", "png-format"] }
+unicode-segmentation = "1.13"
 zip = { version = "9.8", default-features = false, features = ["deflate"] }
 
 # dev

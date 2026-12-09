@@ -1,19 +1,29 @@
-//! The desk: every page of the open version, one under the other, zoomed, scrolled and panned.
+//! The desk: every page of the open version, one under the other, zoomed, scrolled and panned,
+//! with the marks of the field being edited over them.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui_kit::component::{ActiveTheme as _, h_flex, kbd::Kbd, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PinchEvent,
-    Pixels, Point, ScrollEvent, ScrollHandle, StatefulInteractiveElement as _, Styled as _,
-    TestSupportExt as _, Window, div, point, px,
+    AnyElement, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler, HitboxBehavior,
+    InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PinchEvent, Pixels, Point,
+    ScrollEvent, ScrollHandle, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
+    Window, canvas, div, point, px,
 };
 use rg_i18n::tr;
 use rg_model::NodeId;
+use rg_page::TextMarks;
+use rg_scene::Page;
 
 use super::Editor;
+use super::bullet_hints::bullet_hints;
 use super::zoom::{PIXELS_PER_POINT, SIDE_ROOM, Zoom, scaled, step_in, step_out};
-use crate::commands::{ActualSize, FitWidth, GoToSection, ZoomIn, ZoomOut};
+use crate::commands::{ActualSize, FitWidth, GoToSection, PAGE_CONTEXT, ZoomIn, ZoomOut};
+use crate::data::AppData;
 
 /// The room above the first page.
 const TOP: f32 = 28.;
@@ -27,6 +37,8 @@ const JUMP_MARGIN: f32 = 16.;
 const WHEEL_ZOOM: f32 = 0.01;
 /// The wheel's line height, for wheels that turn in lines.
 const WHEEL_LINE: f32 = 20.;
+/// How much room the desk keeps above and below the caret when it scrolls to it.
+const CARET_MARGIN: f32 = 72.;
 
 /// Where the desk is scrolled and how it is being panned.
 #[derive(Default)]
@@ -35,12 +47,37 @@ pub struct Desk {
     width: f32,
     space_held: bool,
     pan_from: Option<Point<Pixels>>,
+    /// Whether the pointer is over text it can edit.
+    pub over_text: bool,
+    /// The pages are laid out again before the next frame.
+    pub pages_stale: bool,
+    /// Where each page was painted in the window, last frame.
+    pages: Rc<RefCell<Vec<Bounds<Pixels>>>>,
 }
 
 impl Desk {
     /// The desk's width as last laid out, in pixels.
     pub fn width(&self) -> f32 {
         self.width
+    }
+
+    /// The desk's visible part in the window.
+    pub fn bounds(&self) -> Bounds<Pixels> {
+        self.scroll.bounds()
+    }
+
+    /// The top-left corner of page `page` in the window, as last painted.
+    pub fn page_origin(&self, page: usize) -> Option<Point<Pixels>> {
+        self.pages.borrow().get(page).map(|bounds| bounds.origin)
+    }
+
+    /// The page under `at` (in the window) and the point from that page's corner.
+    pub fn on_page(&self, at: Point<Pixels>) -> Option<(usize, Point<Pixels>)> {
+        self.pages
+            .borrow()
+            .iter()
+            .position(|bounds| bounds.contains(&at))
+            .and_then(|page| Some((page, at - self.page_origin(page)?)))
     }
 }
 
@@ -130,7 +167,8 @@ impl Editor {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() {
+        let typing = self.editing.is_some();
+        if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() && !typing {
             self.desk.space_held = true;
             cx.notify();
         }
@@ -144,11 +182,53 @@ impl Editor {
         }
     }
 
-    fn start_pan(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// A press on the desk outside the pages, or anywhere with Space held or the middle button:
+    /// panning starts, or editing ends.
+    fn start_pan(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         if event.button == MouseButton::Middle || self.desk.space_held {
             self.desk.pan_from = Some(event.position);
             cx.stop_propagation();
+        } else {
+            self.stop_editing(window, cx);
         }
+    }
+
+    /// Scrolls just far enough to bring the caret into view, after it moved.
+    fn reveal_caret(&mut self, marks: Option<&TextMarks>) {
+        if !std::mem::take(&mut self.caret.reveal) {
+            return;
+        }
+        let Some((page, rect)) = marks.and_then(|marks| {
+            marks
+                .caret
+                .or_else(|| marks.selection.last().copied())
+                .or_else(|| marks.composing.last().copied())
+        }) else {
+            return;
+        };
+        let pixels = self.scale() * PIXELS_PER_POINT;
+        let above: f32 = self
+            .pages
+            .iter()
+            .take(page)
+            .map(|page| page.size.height * pixels + GAP)
+            .sum();
+        let top = TOP + above + rect.y * pixels;
+        let bottom = top + rect.height * pixels;
+        let shown = -self.desk.scroll.offset().y.as_f32();
+        let height = self.desk.scroll.bounds().size.height.as_f32();
+        let wanted = if top - CARET_MARGIN < shown {
+            top - CARET_MARGIN
+        } else if bottom + CARET_MARGIN > shown + height {
+            bottom + CARET_MARGIN - height
+        } else {
+            return;
+        };
+        let lowest = self.desk.scroll.max_offset().y.as_f32().max(0.);
+        let offset = self.desk.scroll.offset();
+        self.desk
+            .scroll
+            .set_offset(point(offset.x, px(-wanted.clamp(0., lowest))));
     }
 
     fn pan(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -183,31 +263,29 @@ impl Editor {
             self.desk.width = laid_out;
             window.request_animation_frame();
         }
-        let pixels = self.scale() * PIXELS_PER_POINT;
-        let widest = self
-            .pages
-            .iter()
-            .map(|page| page.size.width * pixels)
-            .fold(0., f32::max);
-        let pages = v_flex()
-            .id("desk-pages")
-            .w(px(self.desk.width.max(widest + 2. * SIDE_ROOM)))
-            .items_center()
-            .pt(px(TOP))
-            .pb(px(BOTTOM))
-            .gap(px(GAP))
-            .on_scroll(cx.listener(Self::wheel))
-            .on_pinch(cx.listener(Self::pinch))
-            .children(self.pages.iter().enumerate().map(|(index, page)| {
-                div()
-                    .id(("page", index))
-                    .flex_none()
-                    .shadow_lg()
-                    .child(rg_page::page_view(page.clone(), pixels))
-            }));
+        let marks = if previewing { None } else { self.text_marks() };
+        self.reveal_caret(marks.as_ref());
+        self.desk.pages.borrow_mut().truncate(self.pages.len());
+        let pages = self.render_pages(previewing, marks.as_ref(), cx);
         let panning = self.desk.space_held || self.desk.pan_from.is_some();
         let desk = div()
             .id("desk")
+            .key_context(PAGE_CONTEXT)
+            .track_focus(&self.text_focus)
+            .on_action(cx.listener(Self::move_caret))
+            .on_action(cx.listener(Self::delete))
+            .on_action(cx.listener(Self::select_all))
+            .on_action(cx.listener(Self::copy))
+            .on_action(cx.listener(Self::cut))
+            .on_action(cx.listener(Self::paste))
+            .on_action(cx.listener(Self::press_return))
+            .on_action(cx.listener(Self::line_break))
+            .on_action(cx.listener(Self::next_field))
+            .on_action(cx.listener(Self::previous_field))
+            .on_action(cx.listener(Self::end_editing))
+            .on_action(cx.listener(Self::move_block_up))
+            .on_action(cx.listener(Self::move_block_down))
+            .on_action(cx.listener(Self::toggle_own_text))
             .size_full()
             .overflow_scroll()
             .track_scroll(&self.desk.scroll)
@@ -218,9 +296,15 @@ impl Editor {
             .on_mouse_move(cx.listener(Self::pan))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::end_pan))
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::end_pan))
-            .child(pages);
+            .child(pages)
+            .test_support();
         if !previewing {
-            return desk.into_any_element();
+            return div()
+                .size_full()
+                .relative()
+                .child(desk)
+                .child(self.text_input(cx))
+                .into_any_element();
         }
         div()
             .size_full()
@@ -238,6 +322,192 @@ impl Editor {
             .into_any_element()
     }
 }
+
+impl Editor {
+    /// The pages one under the other, each with the marks and the hints of the field being
+    /// edited.
+    fn render_pages(
+        &self,
+        previewing: bool,
+        marks: Option<&TextMarks>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let pixels = self.scale() * PIXELS_PER_POINT;
+        let widest = self
+            .pages
+            .iter()
+            .map(|page| page.size.width * pixels)
+            .fold(0., f32::max);
+        let pages = self
+            .pages
+            .clone()
+            .into_iter()
+            .enumerate()
+            .map(|(index, page)| {
+                let (width, height) = (px(page.size.width * pixels), px(page.size.height * pixels));
+                let hints = (!previewing)
+                    .then(|| self.hints_on(index, marks, pixels, cx))
+                    .flatten();
+                div()
+                    .id(("page", index))
+                    .relative()
+                    .flex_none()
+                    .w(width)
+                    .h(height)
+                    .shadow_lg()
+                    .child(self.page_canvas(index, page, pixels, marks.cloned(), previewing, cx))
+                    .children(hints)
+                    .test_support()
+            });
+        v_flex()
+            .id("desk-pages")
+            .w(px(self.desk.width.max(widest + 2. * SIDE_ROOM)))
+            .items_center()
+            .pt(px(TOP))
+            .pb(px(BOTTOM))
+            .gap(px(GAP))
+            .on_scroll(cx.listener(Self::wheel))
+            .on_pinch(cx.listener(Self::pinch))
+            .children(pages.collect::<Vec<_>>())
+            .into_any_element()
+    }
+
+    /// Page `index` painted at `pixels` per point with the marks of the field being edited; a
+    /// press on it places the caret, a drag selects, and the pointer is an I-beam over text.
+    fn page_canvas(
+        &self,
+        index: usize,
+        page: Arc<Page>,
+        pixels: f32,
+        marks: Option<TextMarks>,
+        previewing: bool,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let editor = cx.entity();
+        let accent = cx.theme().primary;
+        let caret_shown = self.caret.shown;
+        let text_cursor = self.desk.over_text && !self.desk.space_held && !previewing;
+        let painted = self.desk.pages.clone();
+        canvas(
+            move |bounds, window, _| {
+                let mut pages = painted.borrow_mut();
+                if pages.len() <= index {
+                    pages.resize(index + 1, Bounds::default());
+                }
+                pages[index] = bounds;
+                window.insert_hitbox(bounds, HitboxBehavior::Normal)
+            },
+            move |bounds, hitbox, window, cx| {
+                rg_page::paint_page(&page, bounds.origin, pixels, window, cx);
+                if let Some(marks) = &marks {
+                    rg_page::paint_marks(
+                        marks,
+                        index,
+                        bounds.origin,
+                        pixels,
+                        accent,
+                        caret_shown,
+                        window,
+                    );
+                }
+                if text_cursor {
+                    window.set_cursor_style(CursorStyle::IBeam, &hitbox);
+                }
+                if previewing {
+                    return;
+                }
+                let on_page = move |at: Point<Pixels>| {
+                    rg_scene::Point::new(
+                        (at.x - bounds.origin.x).as_f32() / pixels,
+                        (at.y - bounds.origin.y).as_f32() / pixels,
+                    )
+                };
+                let pressed = editor.clone();
+                let pressed_hitbox = hitbox.clone();
+                window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                    let ours = phase == DispatchPhase::Bubble
+                        && event.button == MouseButton::Left
+                        && pressed_hitbox.is_hovered(window)
+                        && !pressed.read(cx).desk.space_held;
+                    if ours {
+                        pressed.update(cx, |editor, cx| {
+                            editor.press(
+                                index,
+                                on_page(event.position),
+                                event.click_count,
+                                event.modifiers.shift,
+                                window,
+                                cx,
+                            );
+                        });
+                        cx.stop_propagation();
+                    }
+                });
+                let moved = editor.clone();
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && bounds.contains(&event.position) {
+                        moved.update(cx, |editor, cx| {
+                            editor.pointer_moved(index, on_page(event.position), cx);
+                        });
+                    }
+                });
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
+                        editor.update(cx, |editor, _| editor.released());
+                    }
+                });
+            },
+        )
+        .size_full()
+    }
+
+    /// The keyboard hints under the bullet being edited, when they fall on page `index`.
+    fn hints_on(
+        &self,
+        index: usize,
+        marks: Option<&TextMarks>,
+        pixels: f32,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let editing = self.editing.as_ref()?;
+        let shown = cx.global::<AppData>().settings().editing.show_bullet_hints;
+        if !editing.is_bullet() || !shown {
+            return None;
+        }
+        let (_, outline) = marks?.outline.iter().find(|(page, _)| *page == index)?;
+        Some(
+            div()
+                .absolute()
+                .left(px(outline.x * pixels + HINTS_INSET))
+                .top(px(outline.bottom() * pixels) + px(HINTS_GAP))
+                .child(bullet_hints(cx))
+                .into_any_element(),
+        )
+    }
+
+    /// Hands the text typed while a field is edited, and what an input method composes, to
+    /// the editor.
+    fn text_input(&self, cx: &Context<Self>) -> impl IntoElement {
+        let editor = cx.entity();
+        let focus = self.text_focus.clone();
+        let editing = self.editing.is_some();
+        canvas(
+            |_, _, _| {},
+            move |bounds, (), window, cx| {
+                if editing {
+                    window.handle_input(&focus, ElementInputHandler::new(bounds, editor), cx);
+                }
+            },
+        )
+        .absolute()
+        .size_full()
+    }
+}
+
+/// The room between the bullet's outline and the keyboard hints under it.
+const HINTS_GAP: f32 = 7.;
+/// How far the keyboard hints sit in from the bullet's left edge.
+const HINTS_INSET: f32 = 6.;
 
 /// "Press Esc to close", with the key drawn as a key.
 fn close_hint(cx: &gpui_kit::App) -> impl IntoElement {

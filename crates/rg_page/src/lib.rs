@@ -4,26 +4,20 @@
 //! from the bundled font files registered with the text system ([`register_fonts`]), so the glyph
 //! ids of the scene name the same glyphs as in the PDF; rectangles as quads; rules and ellipses as
 //! paths. It is sharp at every zoom.
+//!
+//! Text is edited in place: [`FieldText`] holds the text of the field being edited with its
+//! selection and the text an input method composes, and moves the caret over the lines the
+//! page shows; [`TextMarks`] are the caret, the selection and the field's outline painted over
+//! the page; [`keys`] are the keys of editing text.
 
+mod field_text;
 mod fonts;
+pub mod keys;
+mod marks;
 mod paint;
+mod text;
 
-use std::sync::Arc;
-
-use gpui_kit::{Div, ParentElement as _, Styled as _, canvas, div, px};
-use rg_scene::Page;
-
+pub use field_text::{Deletion, FieldOnPage, FieldText, Motion};
 pub use fonts::{FontError, PageFonts, register_fonts};
+pub use marks::{TextMarks, paint_marks, scaled};
 pub use paint::paint_page;
-
-/// `page` at `zoom` pixels per point, taking exactly the page's size.
-pub fn page_view(page: Arc<Page>, zoom: f32) -> Div {
-    let (width, height) = (px(page.size.width * zoom), px(page.size.height * zoom));
-    div().w(width).h(height).flex_none().child(
-        canvas(
-            |_, _, _| {},
-            move |bounds, (), window, cx| paint_page(&page, bounds.origin, zoom, window, cx),
-        )
-        .size_full(),
-    )
-}

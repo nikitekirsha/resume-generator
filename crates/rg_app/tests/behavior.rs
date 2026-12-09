@@ -1,14 +1,18 @@
 //! The window as a person uses it: the onboarding, the library's cards and keys, and the editor.
 
+use std::ops::Range;
 use std::time::Duration;
 
-use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, base::Root, px, size};
+use gpui_kit::test::{ClickOptions, TestInput, TestWindowExt as _};
+use gpui_kit::{
+    AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext, WindowHandle,
+    base::Root, point, px, size,
+};
 use rg_app::data::AppData;
 use rg_app::editor::{Editor, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
-use rg_model::NodeId;
+use rg_model::{FieldKind, FieldRef, NodeId, SectionBody};
 use rg_session::{CardAction, LibraryItem};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
@@ -180,6 +184,71 @@ impl App {
         self.cx
             .update(|cx| matches!(self.shell.read(cx).screen(), Screen::Library))
     }
+
+    /// Clicks `clicks` times on the page where byte `offset` of `field` is.
+    fn click_text(&mut self, field: &FieldRef, offset: usize, clicks: usize) {
+        let editor = self.editor().expect("the editor is open");
+        let (page, at) = self
+            .cx
+            .update(|cx| editor.update(cx, |editor, _| editor.page_point(field, offset)))
+            .expect("the page shows the field");
+        let options = ClickOptions::new()
+            .with_offset(at + point(px(1.), px(0.)))
+            .with_count(clicks);
+        self.act(|window, cx| window.click_with_options(("page", page), options, cx));
+    }
+
+    /// The field being edited, its text and its selection.
+    fn editing(&mut self) -> Option<(FieldRef, String, Range<usize>)> {
+        self.read(|editor, _| {
+            editor.editing().map(|editing| {
+                let text = editing.text();
+                (
+                    editing.field().clone(),
+                    text.text().to_owned(),
+                    text.selection(),
+                )
+            })
+        })
+    }
+
+    /// The bullets of the first entry that has two or more, as the open version shows them.
+    fn bullets(&mut self) -> Vec<(NodeId, String)> {
+        self.read(|editor, _| {
+            let session = editor.session();
+            let lang = session.language().clone();
+            let entries =
+                session
+                    .resume()
+                    .sections
+                    .iter()
+                    .filter_map(|section| match &section.body {
+                        SectionBody::Entries(entries) => Some(entries),
+                        _ => None,
+                    });
+            entries
+                .flatten()
+                .find(|entry| entry.bullets.len() >= 2)
+                .map_or_else(Vec::new, |entry| {
+                    entry
+                        .bullets
+                        .iter()
+                        .map(|bullet| {
+                            let text = bullet.text.get(&lang).unwrap_or_default().to_owned();
+                            (bullet.id.clone(), text)
+                        })
+                        .collect()
+                })
+        })
+    }
+}
+
+fn bullet_field(id: &NodeId) -> FieldRef {
+    FieldRef::new(id.clone(), FieldKind::Bullet)
+}
+
+fn name_field() -> FieldRef {
+    FieldRef::new(NodeId::header(), FieldKind::Name)
 }
 
 fn command(key: &str) -> String {
@@ -537,4 +606,203 @@ fn an_outline_let_go_narrower_than_its_labels_snaps_to_icons(cx: &mut TestAppCon
     let width = app.cx.update(|cx| panels.read(cx).sizes()[0]);
     assert_eq!(width, px(48.));
     assert!(app.cx.update(|cx| editor.read(cx).outline_compact(cx)));
+}
+
+#[gpui_kit::test]
+fn clicking_text_places_the_caret_there(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+
+    app.click_text(&name_field(), 3, 1);
+
+    let (field, _, selection) = app.editing().expect("the click starts editing");
+    assert_eq!(field, name_field());
+    assert_eq!(selection, 3..3);
+}
+
+#[gpui_kit::test]
+fn a_double_click_selects_a_word(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let (first, text) = app.bullets()[0].clone();
+    let word_end = text.find(' ').expect("a bullet of several words");
+
+    app.click_text(&bullet_field(&first), 1, 2);
+
+    let (_, _, selection) = app.editing().unwrap();
+    assert_eq!(selection, 0..word_end);
+}
+
+#[gpui_kit::test]
+fn typing_in_a_field_is_one_undo_step(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let before = app.read(|editor, _| editor.session().undo_label().map(str::to_owned));
+    app.click_text(&name_field(), 0, 1);
+
+    app.act(|window, cx| window.input("Dr ", cx));
+
+    let (_, text, selection) = app.editing().unwrap();
+    assert!(text.starts_with("Dr "));
+    assert_eq!(selection, 3..3);
+    let name = |app: &mut App| {
+        app.read(|editor, _| {
+            let session = editor.session();
+            session
+                .resume()
+                .header
+                .name
+                .get(session.language())
+                .map(str::to_owned)
+        })
+    };
+    assert_eq!(
+        name(&mut app).as_deref(),
+        Some(text.as_str()),
+        "the session has every keystroke"
+    );
+
+    app.act(|window, cx| window.press("secondary-z", cx));
+    let undone = name(&mut app).unwrap_or_default();
+    assert!(
+        !undone.starts_with('D'),
+        "one undo takes the whole burst back"
+    );
+    let (_, shown, _) = app.editing().expect("editing goes on");
+    assert_eq!(shown, undone);
+    assert_eq!(
+        app.read(|editor, _| editor.session().undo_label().map(str::to_owned)),
+        before
+    );
+}
+
+#[gpui_kit::test]
+fn return_in_a_bullet_creates_the_next_bullet(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let bullets = app.bullets();
+    let (first, text) = bullets[0].clone();
+    app.click_text(&bullet_field(&first), text.len(), 1);
+
+    app.act(|window, cx| window.press("enter", cx));
+
+    let after = app.bullets();
+    assert_eq!(after.len(), bullets.len() + 1);
+    assert_eq!(after[1].1, "");
+    let (field, _, selection) = app.editing().unwrap();
+    assert_eq!(
+        field,
+        bullet_field(&after[1].0),
+        "the caret goes to the new bullet"
+    );
+    assert_eq!(selection, 0..0);
+}
+
+#[gpui_kit::test]
+fn backspace_in_an_empty_bullet_removes_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let bullets = app.bullets();
+    let (first, text) = bullets[0].clone();
+    app.click_text(&bullet_field(&first), text.len(), 1);
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(app.bullets().len(), bullets.len() + 1);
+
+    app.act(|window, cx| window.press("backspace", cx));
+
+    assert_eq!(app.bullets(), bullets);
+    let (field, _, selection) = app.editing().unwrap();
+    assert_eq!(
+        field,
+        bullet_field(&first),
+        "the caret goes back to the bullet above"
+    );
+    assert_eq!(selection, text.len()..text.len());
+}
+
+#[gpui_kit::test]
+fn pasting_three_lines_into_a_bullet_makes_three_bullets(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let bullets = app.bullets();
+    let (first, text) = bullets[0].clone();
+    app.click_text(&bullet_field(&first), text.len(), 1);
+    app.act(|window, cx| window.press("secondary-a", cx));
+    app.cx.update(|cx| {
+        cx.write_to_clipboard(ClipboardItem::new_string(
+            "Cut costs\n- Led a team\nShipped it".to_owned(),
+        ));
+    });
+
+    app.act(|window, cx| window.press("secondary-v", cx));
+
+    let after: Vec<String> = app.bullets().into_iter().map(|(_, text)| text).collect();
+    assert_eq!(after[..3], ["Cut costs", "Led a team", "Shipped it"]);
+    assert_eq!(after.len(), bullets.len() + 2);
+    let (field, _, _) = app.editing().unwrap();
+    assert_eq!(
+        field,
+        bullet_field(&app.bullets()[2].0),
+        "the caret ends in the last one"
+    );
+}
+
+#[gpui_kit::test]
+fn tab_goes_to_the_next_field_in_reading_order(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let order = app.read(|editor, _| editor.session().field_order());
+    app.click_text(&name_field(), 0, 1);
+
+    app.act(|window, cx| window.press("tab", cx));
+    assert_eq!(app.editing().unwrap().0, order[1]);
+    app.act(|window, cx| window.press("shift-tab", cx));
+    assert_eq!(app.editing().unwrap().0, order[0]);
+    app.act(|window, cx| window.press("escape", cx));
+    assert_eq!(app.editing(), None, "Esc ends editing");
+}
+
+#[gpui_kit::test]
+fn option_down_moves_the_bullet_being_edited(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let bullets = app.bullets();
+    let (first, _) = bullets[0].clone();
+    app.click_text(&bullet_field(&first), 2, 1);
+
+    app.act(|window, cx| window.press("alt-down", cx));
+
+    let after = app.bullets();
+    assert_eq!(after[1], bullets[0]);
+    assert_eq!(after[0], bullets[1]);
+    let (field, _, selection) = app.editing().unwrap();
+    assert_eq!(
+        field,
+        bullet_field(&first),
+        "editing goes on in the moved bullet"
+    );
+    assert_eq!(selection, 2..2);
+}
+
+#[gpui_kit::test]
+fn composed_text_is_inserted_once_when_committed(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.open_example(|_| true);
+    app.click_text(&name_field(), 0, 1);
+
+    app.act(|window, cx| {
+        let bounds = window.find("desk").bounds();
+        let mut input = TestInput::new(ElementInputHandler::new(bounds, editor.clone()), window);
+        input.compose_text(None, "に", None, cx);
+        assert_eq!(input.marked_text_range(cx), Some(0..1));
+        input.compose_text(None, "日本", None, cx);
+        input.commit_text("日本", cx);
+        assert_eq!(input.marked_text_range(cx), None);
+    });
+
+    let (_, text, selection) = app.editing().unwrap();
+    assert!(text.starts_with("日本"), "{text}");
+    assert!(!text.contains('に'));
+    assert_eq!(text.matches("日本").count(), 1);
+    assert_eq!(selection, 6..6);
 }

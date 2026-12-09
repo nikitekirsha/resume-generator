@@ -8,6 +8,15 @@ use rg_scene::{Color, EllipseItem, Item, LineItem, Page, RectItem, Stroke, TextR
 
 use crate::fonts::PageFonts;
 
+/// The color of a hint standing in an empty field: readable on the white sheet, clearly not
+/// the field's text.
+const HINT: Rgba = Rgba {
+    r: 0.6,
+    g: 0.6,
+    b: 0.63,
+    a: 1.,
+};
+
 /// How far a quarter of an ellipse's control points sit from its corner, as a share of a radius.
 const KAPPA: f32 = 0.552_284_8;
 
@@ -60,7 +69,8 @@ impl Painter {
         else {
             return;
         };
-        let color = hsla(run.color);
+        let hint = run.source.as_ref().is_some_and(|source| source.placeholder);
+        let color = if hint { HINT.into() } else { hsla(run.color) };
         let font_size = px(run.size * self.zoom);
         for glyph in &run.glyphs {
             let origin = self.at(glyph.x, run.origin.y + glyph.dy);

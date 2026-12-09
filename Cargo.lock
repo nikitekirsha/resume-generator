@@ -6816,6 +6816,7 @@ dependencies = [
  "rg_theme",
  "thiserror 2.0.21",
  "tiny-skia",
+ "unicode-segmentation",
 ]
 
 [[package]]

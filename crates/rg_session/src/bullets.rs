@@ -162,6 +162,12 @@ fn insert_ops(
     }))
 }
 
+/// Whether pasting `pasted` into a bullet makes more bullets: it holds more than one line with
+/// text. A single line is typed into the bullet as it is.
+pub fn pastes_as_bullets(pasted: &str) -> bool {
+    split_lines(pasted).len() > 1
+}
+
 /// The lines of pasted text as bullets: line endings unified, markers such as "•", "-" or "1."
 /// removed, blank lines dropped.
 fn split_lines(pasted: &str) -> Vec<String> {
@@ -196,7 +202,7 @@ fn strip_marker(line: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::split_lines;
+    use super::{pastes_as_bullets, split_lines};
 
     #[test]
     fn pasted_lines_lose_their_markers_and_blank_lines() {
@@ -204,6 +210,13 @@ mod tests {
             split_lines("• Built a pipeline\r\n\r\n- Cut costs\n2. Led a team\nPlain"),
             vec!["Built a pipeline", "Cut costs", "Led a team", "Plain"]
         );
+    }
+
+    #[test]
+    fn only_text_of_several_lines_is_pasted_as_bullets() {
+        assert!(pastes_as_bullets("Built a pipeline\nCut costs"));
+        assert!(!pastes_as_bullets("Built a pipeline\n\n"));
+        assert!(!pastes_as_bullets("- Cut costs"));
     }
 
     #[test]

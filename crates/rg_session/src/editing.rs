@@ -1,11 +1,25 @@
-//! What the page editor needs to know about the field it edits.
+//! What the page editor needs to know about the field it edits, and what its keys for bullets
+//! do: Return and Backspace on an empty bullet.
+
+use std::ops::Range;
 
 use rg_model::resolve::{ResolvedBody, ResolvedResume, ResolvedText};
-use rg_model::{FieldKind, FieldRef, NodeId, resolve};
+use rg_model::{FieldKind, FieldRef, NodeId, NodeKind, resolve};
 use rg_scene::SourceTarget;
 use rg_scene::hit::runs_of;
 
+use crate::error::{Result, SessionError};
+use crate::intent::{BulletPlacement, Intent, TextTarget};
 use crate::session::Session;
+
+/// Where the caret goes in a bullet the editor moves to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BulletEnd {
+    /// Before its first character.
+    Start,
+    /// After its last character.
+    End,
+}
 
 /// A field as the page shows it, with what editing it means.
 // The flags are forwarded one by one to the interface; a state machine would only hide them.
@@ -30,6 +44,26 @@ pub struct EditableField {
     pub previous_bullet: Option<NodeId>,
     /// For a bullet, the bullet below it in the open version.
     pub next_bullet: Option<NodeId>,
+    /// The bullet or the entry the field belongs to, which moving up and down moves while the
+    /// field is edited; `None` for the fields of other blocks.
+    pub block: Option<NodeId>,
+}
+
+impl EditableField {
+    /// For a bullet, its node.
+    pub fn bullet(&self) -> Option<&NodeId> {
+        (self.field.field == FieldKind::Bullet).then_some(&self.field.node)
+    }
+
+    /// Whose text an edit of this field changes: the open version's own when the field shows
+    /// it, else the shared one.
+    pub fn target(&self) -> TextTarget {
+        if self.own {
+            TextTarget::OwnToVersion
+        } else {
+            TextTarget::Shared
+        }
+    }
 }
 
 impl Session {
@@ -55,6 +89,8 @@ impl Session {
             _ => (self.generated_text(field)?, false, false, true),
         };
         let (previous_bullet, next_bullet) = bullet_neighbours(&resolved, field);
+        let block = matches!(field.field.node_kind(), NodeKind::Bullet | NodeKind::Entry)
+            .then(|| field.node.clone());
         Some(EditableField {
             field: field.clone(),
             text,
@@ -64,7 +100,85 @@ impl Session {
             multiline: matches!(field.field, FieldKind::Prose | FieldKind::Description),
             previous_bullet,
             next_bullet,
+            block,
         })
+    }
+
+    /// Return in the bullet `bullet`, whose text is `text` with `selection` (byte offsets), as
+    /// one undo step: at the start of a bullet with text a blank bullet goes above it; at the
+    /// end a blank bullet goes below it; elsewhere the bullet splits at the selection, which is
+    /// dropped. Returns the bullet the caret goes to, at its start: the one below the split or
+    /// the blank one below, else `bullet` itself.
+    pub fn return_in_bullet(
+        &mut self,
+        bullet: &NodeId,
+        text: &str,
+        selection: Range<usize>,
+        target: TextTarget,
+    ) -> Result<NodeId> {
+        let (Some(before), Some(after)) = (text.get(..selection.start), text.get(selection.end..))
+        else {
+            return Err(SessionError::NotApplicable(format!(
+                "{selection:?} is not a selection of the bullet's text"
+            )));
+        };
+        let collapsed = selection.is_empty();
+        let intent = if collapsed && selection.start == 0 && !text.is_empty() {
+            Intent::InsertBullet {
+                anchor: bullet.clone(),
+                placement: BulletPlacement::Before,
+                text: String::new(),
+            }
+        } else if collapsed && after.is_empty() {
+            Intent::InsertBullet {
+                anchor: bullet.clone(),
+                placement: BulletPlacement::After,
+                text: String::new(),
+            }
+        } else {
+            Intent::SplitBullet {
+                bullet: bullet.clone(),
+                before: before.to_owned(),
+                after: after.to_owned(),
+                target,
+            }
+        };
+        let stays = matches!(
+            intent,
+            Intent::InsertBullet {
+                placement: BulletPlacement::Before,
+                ..
+            }
+        );
+        let change = self.apply(intent)?;
+        Ok(match change.created.into_iter().next() {
+            Some(created) if !stays => created,
+            _ => bullet.clone(),
+        })
+    }
+
+    /// Backspace in the empty bullet `bullet`: removes it as one undo step and returns where the
+    /// caret goes: the end of the bullet above it, else the start of the bullet below it;
+    /// `None` when it was the entry's only bullet.
+    pub fn remove_empty_bullet(&mut self, bullet: &NodeId) -> Result<Option<(NodeId, BulletEnd)>> {
+        let field = FieldRef::new(bullet.clone(), FieldKind::Bullet);
+        let shown = self.editable_field(&field);
+        let next = shown.as_ref().and_then(|shown| {
+            shown
+                .previous_bullet
+                .clone()
+                .map(|previous| (previous, BulletEnd::End))
+                .or_else(|| {
+                    shown
+                        .next_bullet
+                        .clone()
+                        .map(|next| (next, BulletEnd::Start))
+                })
+        });
+        self.apply(Intent::Remove {
+            node: bullet.clone(),
+        })?;
+        Ok(next)
     }
 
     /// The text fields of the open version in reading order, empty ones included, which is the
@@ -82,6 +196,19 @@ impl Session {
                 )
             })
             .collect()
+    }
+
+    /// The field Tab (`forward`) or Shift+Tab goes to from `field`: the next or the previous one
+    /// in reading order; `None` at either end and for a field Tab does not visit.
+    pub fn neighbour_field(&self, field: &FieldRef, forward: bool) -> Option<FieldRef> {
+        let order = self.field_order();
+        let index = order.iter().position(|candidate| candidate == field)?;
+        let neighbour = if forward {
+            index.checked_add(1)?
+        } else {
+            index.checked_sub(1)?
+        };
+        order.get(neighbour).cloned()
     }
 
     /// The fields whose text the open version overrides, which the page marks as own text.

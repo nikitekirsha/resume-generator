@@ -1,6 +1,7 @@
 //! The editor's commands: one list that gives every command its label, icon and keys, and from
 //! which the key bindings, the command palette and the tooltips are made. The keys a person
-//! chose in the settings replace the defaults.
+//! chose in the settings replace the defaults. The keys of editing text on the page, which are
+//! not commands, are bound from the same place.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -13,6 +14,8 @@ use crate::data::AppData;
 
 /// The key context of the editor's shortcuts.
 pub const CONTEXT: &str = "Editor";
+/// The key context of a field being edited on the page, inside the editor's.
+pub const PAGE_CONTEXT: &str = "PageEditor";
 
 /// The keys of "Go to section" 1 to 9.
 const SECTION_KEYS: [&str; 9] = [
@@ -67,6 +70,28 @@ actions!(
     ]
 );
 
+actions!(
+    page_editor,
+    [
+        /// Return in a field: the next bullet, or the end of editing.
+        Return,
+        /// Shift+Return: a line break where the field allows one, else as Return.
+        LineBreak,
+        /// Goes to the next field in reading order.
+        NextField,
+        /// Goes to the previous field in reading order.
+        PreviousField,
+        /// Ends editing the field.
+        StopEditing,
+        /// Moves the bullet or the entry being edited one place up.
+        MoveBlockUp,
+        /// Moves the bullet or the entry being edited one place down.
+        MoveBlockDown,
+        /// Makes the text the open version's own, or gives it back to the shared text.
+        ToggleOwnText,
+    ]
+);
+
 /// Jumps to the section at this place in the outline, counted from 1.
 #[derive(Debug, Clone, PartialEq, Action)]
 #[action(namespace = editor, no_json)]
@@ -86,6 +111,8 @@ pub struct Command {
     pub rebindable: bool,
     /// Whether the palette lists it among the commands.
     pub in_palette: bool,
+    /// The key context its keys work in.
+    pub context: &'static str,
     /// The action it dispatches.
     pub action: Box<dyn Action>,
 }
@@ -105,8 +132,15 @@ impl Command {
             keys,
             rebindable: true,
             in_palette: true,
+            context: CONTEXT,
             action: Box::new(action),
         }
+    }
+
+    /// A command of the field being edited on the page, which the palette does not list.
+    fn on_page(mut self) -> Self {
+        self.context = PAGE_CONTEXT;
+        self.unlisted()
     }
 
     fn fixed(mut self) -> Self {
@@ -126,6 +160,7 @@ pub fn commands() -> Vec<Command> {
     commands.extend(view_commands());
     commands.extend(navigation_commands());
     commands.extend(section_commands());
+    commands.extend(page_commands());
     commands
 }
 
@@ -274,29 +309,73 @@ fn section_commands() -> Vec<Command> {
         .collect()
 }
 
-/// Binds the editor's keys: each command's default keys, or the keys the settings give it.
+/// Moving the bullet or the entry being edited, which the block's toolbar offers too.
+fn page_commands() -> Vec<Command> {
+    vec![
+        Command::new(
+            "move-up",
+            tr("Move up"),
+            IconName::ArrowUp,
+            &["alt-up"],
+            MoveBlockUp,
+        )
+        .on_page(),
+        Command::new(
+            "move-down",
+            tr("Move down"),
+            IconName::ArrowDown,
+            &["alt-down"],
+            MoveBlockDown,
+        )
+        .on_page(),
+    ]
+}
+
+/// The keys of a field being edited that are not commands: moving the caret, selecting,
+/// deleting, the clipboard, Return, Tab and Esc. They are fixed.
+fn page_keys() -> Vec<(&'static str, Box<dyn Action>)> {
+    let mut keys = rg_page::keys::text_keys();
+    keys.extend([
+        ("enter", Box::new(Return) as Box<dyn Action>),
+        ("shift-enter", Box::new(LineBreak)),
+        ("tab", Box::new(NextField)),
+        ("shift-tab", Box::new(PreviousField)),
+        ("escape", Box::new(StopEditing)),
+        ("secondary-shift-o", Box::new(ToggleOwnText)),
+    ]);
+    keys
+}
+
+/// The context a key binding works in.
+type Context = Option<Rc<KeyBindingContextPredicate>>;
+
+/// Binds the editor's keys: each command's default keys, or the keys the settings give it, and
+/// the keys of editing text on the page.
 pub fn bind_keys(cx: &mut App) {
     let overrides = cx.global::<AppData>().settings().keyboard.overrides;
-    let context = KeyBindingContextPredicate::parse(CONTEXT).ok().map(Rc::new);
-    let mut bindings = Vec::new();
+    let context_of = |name: &str| KeyBindingContextPredicate::parse(name).ok().map(Rc::new);
+    let (editor, page) = (context_of(CONTEXT), context_of(PAGE_CONTEXT));
+    let mut keys: Vec<(String, Box<dyn Action>, &Context)> = Vec::new();
     for command in commands() {
-        for keys in keys_in_force(&command, &overrides) {
-            let action = command.action.boxed_clone();
-            if let Ok(binding) = KeyBinding::load(&keys, action, context.clone(), false, None, cx) {
-                bindings.push(binding);
-            }
+        let context = if command.context == PAGE_CONTEXT {
+            &page
+        } else {
+            &editor
+        };
+        for chosen in keys_in_force(&command, &overrides) {
+            keys.push((chosen, command.action.boxed_clone(), context));
         }
     }
-    if let Ok(binding) = KeyBinding::load(
-        "escape",
-        Box::new(ClosePreview),
-        context.clone(),
-        false,
-        None,
-        cx,
-    ) {
-        bindings.push(binding);
+    keys.push(("escape".to_owned(), Box::new(ClosePreview), &editor));
+    for (chosen, action) in page_keys() {
+        keys.push((chosen.to_owned(), action, &page));
     }
+    let bindings: Vec<KeyBinding> = keys
+        .into_iter()
+        .filter_map(|(chosen, action, context)| {
+            KeyBinding::load(&chosen, action, context.clone(), false, None, cx).ok()
+        })
+        .collect();
     cx.bind_keys(bindings);
 }
 

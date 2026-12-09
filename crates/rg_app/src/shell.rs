@@ -35,10 +35,20 @@ impl Shell {
     /// The onboarding until it was done once, else the library.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let library = cx.new(|cx| Library::new(window, cx));
-        let subscription = cx.subscribe_in(&library, window, |shell, _, event, window, cx| {
-            let LibraryEvent::Open(id) = event;
-            shell.open(id, window, cx);
-        });
+        let subscription =
+            cx.subscribe_in(
+                &library,
+                window,
+                |shell, _, event, window, cx| match event {
+                    LibraryEvent::Open(id) => shell.open(id, window, cx),
+                    LibraryEvent::OpenBlank(id) => {
+                        shell.open(id, window, cx);
+                        if let Screen::Editor(editor) = &shell.screen {
+                            editor.update(cx, |editor, cx| editor.edit_name(window, cx));
+                        }
+                    }
+                },
+            );
         let mut shell = Self {
             library,
             screen: Screen::Library,
