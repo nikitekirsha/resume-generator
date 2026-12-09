@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use rg_model::{
     Contact, DateEnd, DateError, DateInput, FieldKind, FieldRef, ItemsDisplay, LangTag, LinkKind,
-    NodeId, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, VersionDesign,
+    NodeId, NodeKind, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, VersionDesign,
     format_phone_international, is_email_address, is_web_address, parse_phone_input, resolve,
 };
 use rg_theme::{LINE_HEIGHT_RANGE, SECTION_GAP_RANGE, ThemeCustomization};
@@ -546,6 +546,37 @@ impl Planner {
         describe_node(&self.scratch, id, &self.lang)
     }
 
+    /// The text field `name` of node `id`, by the names `get_resume` gives fields (a contact's
+    /// text is `text`). A name the node has no field of is refused with the fields it has.
+    fn field_named(&self, id: &NodeId, name: &str) -> Result<FieldRef> {
+        let kind = if *id == NodeId::header() {
+            NodeKind::Header
+        } else {
+            self.scratch
+                .nodes()
+                .into_iter()
+                .find(|(node, _)| node == id)
+                .map(|(_, kind)| kind)
+                .ok_or_else(|| SessionError::UnknownNode(id.clone()))?
+        };
+        if let Some(field) = FieldKind::of_node(kind).find(|field| field_name(*field) == name) {
+            return Ok(FieldRef::new(id.clone(), field));
+        }
+        let mut names: Vec<&str> = FieldKind::of_node(kind).map(field_name).collect();
+        if kind == NodeKind::Entry {
+            names.push("link");
+        }
+        Err(SessionError::NotApplicable(if names.is_empty() {
+            format!("{id} is a {} and has no text to set", kind.name())
+        } else {
+            format!(
+                "{id} is a {} and has no field {name:?}; its fields are {}",
+                kind.name(),
+                names.join(", ")
+            )
+        }))
+    }
+
     /// The node `text` names: an id, or `ref:<name>` for a node an earlier change created.
     fn node(&self, text: &str) -> Result<NodeId> {
         let text = text.trim();
@@ -665,10 +696,7 @@ impl Planner {
                         link,
                     })
                 } else {
-                    let field: FieldRef = match field {
-                        CONTACT_TEXT => FieldRef::new(id.clone(), FieldKind::Location),
-                        other => format!("{id}.{other}").parse()?,
-                    };
+                    let field = self.field_named(&id, field)?;
                     planned.before = self.text_of(&version, &field);
                     let target = if own_to_version {
                         TextTarget::OwnToVersion
@@ -1044,8 +1072,12 @@ impl Planner {
                 let edit =
                     self.set_contact(&id, &value, contact_type.as_deref(), region.as_deref())?;
                 planned.created = edit.created.first().cloned();
-                planned.target = Some(planned.created.clone().unwrap_or(id));
-                planned.after = Some(value.trim().to_owned());
+                let target = planned.created.clone().unwrap_or(id);
+                // As the page prints it: a phone number formatted, not as the agent typed it.
+                planned.after = self
+                    .describe(&target)
+                    .or_else(|| Some(value.trim().to_owned()));
+                planned.target = Some(target);
                 planned.ops = edit.ops;
             }
             ChangeAction::SetSectionDisplay { section, display } => {
@@ -1231,6 +1263,14 @@ fn entry_link(text: &str) -> Result<Option<String>> {
 
 /// What a text contact and its field are called in changes: the editor calls it text.
 const CONTACT_TEXT: &str = "text";
+
+/// A text field by the name changes and `get_resume` give it.
+fn field_name(field: FieldKind) -> &'static str {
+    match field {
+        FieldKind::Location => CONTACT_TEXT,
+        other => other.as_str(),
+    }
+}
 
 /// The displays of a section's items by the names `set_section_display` takes.
 const DISPLAYS: [(&str, ItemsDisplay); 2] = [

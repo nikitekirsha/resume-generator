@@ -863,6 +863,87 @@ fn contacts_change_type_and_go_and_a_section_shows_its_items_as_bullets_as_the_e
 }
 
 #[test]
+fn a_new_phone_number_reads_in_the_review_as_the_page_prints_it() {
+    let env = env();
+    let sample = sample(&env);
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let typed = "+4915199887766";
+    let printed = rg_model::parse_phone_input(typed, None).display;
+    assert_ne!(printed, typed);
+    let phone = change(
+        "New number",
+        ChangeAction::SetContact {
+            contact: resume.contacts[2].id().to_string(),
+            value: typed.to_owned(),
+            contact_type: None,
+            region: None,
+        },
+    );
+    env.workspace
+        .submit_proposal(request(&sample, vec![phone]))
+        .unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        review.changes[0].details,
+        [format!("+49 1512 3456789 → {printed}")]
+    );
+}
+
+#[test]
+fn set_field_names_the_fields_a_node_has_and_text_is_a_contacts_only() {
+    let env = env();
+    let sample = sample(&env);
+    let refused = |field: &str| {
+        let action = ChangeAction::SetField {
+            node: sample.bullet.to_string(),
+            field: field.to_owned(),
+            text: "Cut cost by 85%".to_owned(),
+            own_to_version: false,
+            version: None,
+        };
+        env.workspace
+            .submit_proposal(request(&sample, vec![change("Change", action)]))
+            .unwrap_err()
+            .to_string()
+    };
+    let text = refused("text");
+    assert!(
+        text.contains("is a bullet and has no field \"text\"; its fields are bullet"),
+        "{text}"
+    );
+    let title = refused("title");
+    assert!(title.contains("its fields are bullet"), "{title}");
+
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let place = resume.contacts[0].id().to_string();
+    let set_place = |field: &str| {
+        change(
+            "Say where",
+            ChangeAction::SetField {
+                node: place.clone(),
+                field: field.to_owned(),
+                text: "Hamburg, Germany".to_owned(),
+                own_to_version: false,
+                version: None,
+            },
+        )
+    };
+    let location = env
+        .workspace
+        .submit_proposal(request(&sample, vec![set_place("location")]))
+        .unwrap_err()
+        .to_string();
+    assert!(location.contains("its fields are text"), "{location}");
+    env.workspace
+        .submit_proposal(request(&sample, vec![set_place("text")]))
+        .unwrap();
+}
+
+#[test]
 fn a_section_of_entries_has_no_item_display_and_a_contact_value_must_fit_its_type() {
     let env = env();
     let sample = sample(&env);

@@ -77,6 +77,14 @@ impl FieldKind {
             .map_or("", |(_, name)| name)
     }
 
+    /// The text fields a node of `kind` has, in the order of the file format.
+    pub fn of_node(kind: NodeKind) -> impl Iterator<Item = Self> {
+        Self::ALL
+            .into_iter()
+            .map(|(field, _)| field)
+            .filter(move |field| field.node_kind() == kind)
+    }
+
     /// The kind of node that has this field.
     pub fn node_kind(self) -> NodeKind {
         match self {

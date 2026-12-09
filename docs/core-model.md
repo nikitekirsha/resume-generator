@@ -112,7 +112,8 @@ Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add
 `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_design`,
 `add_language`, `set_primary_language`, `rename_resume`) to these ops through the editor's
 intents, so they are validated the same way; a location contact is a `text` contact to agents,
-as the contact popover calls it;
+as the contact popover calls it, and `set_field` takes the field names `get_resume` gives (a
+name the node lacks is refused with the ones it has);
 `set_design` runs the Design tab's design change and then, for its theme adjustments, the
 Customize panel's, so the version gets the same customized theme the panel would give it. A
 change may name its own language, so one proposal can carry several translations. Ids of new
