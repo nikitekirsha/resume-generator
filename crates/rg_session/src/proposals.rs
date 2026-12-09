@@ -323,6 +323,15 @@ struct State {
     ended: HashMap<u64, (String, ProposalStatus)>,
 }
 
+/// Changes planned to be added to a waiting proposal.
+struct Appended {
+    planned: Vec<PlannedChange>,
+    /// Every ref of the proposal with the added changes': the waiting ones' and the new ones.
+    refs: HashMap<String, NodeId>,
+    note: Option<String>,
+    created: Vec<CreatedNode>,
+}
+
 /// The pending proposals of a workspace and who listens to them.
 #[derive(Default)]
 pub(crate) struct Proposals {
@@ -666,15 +675,14 @@ impl Workspace {
             });
         }
         let note = request.note.filter(|n| !n.trim().is_empty());
-        if let Some(mut waiting) = appending {
-            waiting
-                .changes
-                .extend(planned.into_iter().map(|c| (c, Decision::Pending)));
-            waiting.refs = refs;
-            if note.is_some() {
-                waiting.note = note;
-            }
-            return Ok(self.append_for_review(waiting, created));
+        if let Some(waiting) = appending {
+            let added = Appended {
+                planned,
+                refs,
+                note,
+                created,
+            };
+            return self.append_for_review(&waiting, added);
         }
         let mut stored = Stored {
             id: 0,
@@ -708,28 +716,60 @@ impl Workspace {
         self.keep_for_review(stored, created)
     }
 
-    /// Keeps `waiting`, the agent's pending proposal with changes added, in its place.
-    fn append_for_review(&self, waiting: Stored, created: Vec<CreatedNode>) -> Submission {
+    /// Adds changes planned after `planned_on`, the agent's waiting proposal as it was read, to
+    /// that proposal as it is stored now, keeping the decisions the person made meanwhile.
+    /// Refused when the proposal stopped waiting or got other changes since it was read.
+    fn append_for_review(&self, planned_on: &Stored, added: Appended) -> Result<Submission> {
         let proposals = &self.agents.proposals;
-        let event = ProposalEvent::Updated {
-            resume: waiting.resume.clone(),
-            agent: waiting.agent.clone(),
-            version: waiting.version.clone(),
-            changes: waiting.changes.len(),
+        let (event, submission) = {
+            let mut state = proposals.state();
+            let stored = state
+                .by_resume
+                .get_mut(&planned_on.resume)
+                .filter(|stored| stored.id == planned_on.id && stored.agent == planned_on.agent)
+                .ok_or_else(|| {
+                    SessionError::NotApplicable(format!(
+                        "your proposal {} stopped waiting while these changes were planned; \
+                         get_proposal tells how it ended, then propose them again",
+                        planned_on.id
+                    ))
+                })?;
+            if stored.changes.len() != planned_on.changes.len() {
+                return Err(SessionError::NotApplicable(format!(
+                    "your proposal {} got other changes while these were planned; propose \
+                     them again",
+                    planned_on.id
+                )));
+            }
+            stored.changes.extend(
+                added
+                    .planned
+                    .into_iter()
+                    .map(|change| (change, Decision::Pending)),
+            );
+            stored.refs = added.refs;
+            if added.note.is_some() {
+                stored.note = added.note;
+            }
+            let changes = stored.changes.len();
+            (
+                ProposalEvent::Updated {
+                    resume: stored.resume.clone(),
+                    agent: stored.agent.clone(),
+                    version: stored.version.clone(),
+                    changes,
+                },
+                Submission::Pending {
+                    id: stored.id,
+                    changes,
+                    replaced: None,
+                    appended: true,
+                    created: added.created,
+                },
+            )
         };
-        let submission = Submission::Pending {
-            id: waiting.id,
-            changes: waiting.changes.len(),
-            replaced: None,
-            appended: true,
-            created,
-        };
-        proposals
-            .state()
-            .by_resume
-            .insert(waiting.resume.clone(), waiting);
         proposals.emit(&[event]);
-        submission
+        Ok(submission)
     }
 
     /// Keeps `stored` for the person's review in place of its agent's pending proposal for the

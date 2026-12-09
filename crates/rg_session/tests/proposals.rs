@@ -1680,3 +1680,34 @@ fn a_text_change_reads_as_the_text_now_and_the_text_proposed_on_its_block() {
     );
     assert_eq!(page.marks[0].place, Placement::Blocks);
 }
+
+#[test]
+fn appending_keeps_the_decisions_made_on_the_waiting_proposal() {
+    let env = env();
+    let sample = sample(&env);
+    env.workspace
+        .submit_proposal(request(
+            &sample,
+            vec![
+                set_bullet(&sample, "Cut cost by 85%"),
+                add_bullet_to(&sample, &env, "Extra"),
+            ],
+        ))
+        .unwrap();
+    env.workspace
+        .decide_change(&sample.resume, 0, Decision::Accepted)
+        .unwrap();
+    let mut more = request(&sample, vec![add_bullet_to(&sample, &env, "More")]);
+    more.append = true;
+    env.workspace.submit_proposal(more).unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let decisions: Vec<Decision> = review.changes.iter().map(|c| c.decision).collect();
+    assert_eq!(
+        decisions,
+        [Decision::Accepted, Decision::Pending, Decision::Pending]
+    );
+}
