@@ -73,7 +73,7 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
   and whether the title matches.
 
 ### Fill a form
-A small window, kept above other apps' windows unless its pin is turned off, lists every field (name, contacts, each job, each school) in the order
+A small window lists every field (name, contacts, each job, each school) in the order
 employer forms ask for them. Clicking a value copies it; "Copy all as text" copies the plain text.
 
 ### Agents (MCP)

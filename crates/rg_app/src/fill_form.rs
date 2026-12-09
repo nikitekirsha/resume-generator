@@ -24,7 +24,6 @@ use rg_session::{FillForm, FormField, FormFields};
 use rg_ui::Choice;
 
 use crate::data::AppData;
-use crate::platform::keep_on_top;
 
 /// The window's size when it opens.
 const WINDOW_SIZE: (f32, f32) = (400., 760.);
@@ -62,7 +61,6 @@ pub struct FillFormWindow {
     /// The row whose value was copied last, while "Copied" shows.
     copied: Option<SharedString>,
     copied_timer: Task<()>,
-    on_top: bool,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -131,14 +129,6 @@ impl FillFormWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        keep_on_top(window, true);
-        // The level is set again whenever the window gains or loses the keyboard, so nothing
-        // the system does on switching apps or desktops leaves it behind.
-        let kept = cx.observe_window_activation(window, |this, window, _| {
-            if this.on_top {
-                keep_on_top(window, true);
-            }
-        });
         let versions = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let chosen = cx.subscribe_in(&versions, window, |this, _, event, window, cx| {
             if let SelectEvent::Confirm(Some(id)) = event {
@@ -164,9 +154,8 @@ impl FillFormWindow {
             school: 0,
             copied: None,
             copied_timer: Task::ready(()),
-            on_top: true,
             _poll: poll,
-            _subscriptions: vec![chosen, kept],
+            _subscriptions: vec![chosen],
         };
         this.read(window, cx);
         this
@@ -180,11 +169,6 @@ impl FillFormWindow {
     /// Why the resume cannot be read, when it cannot.
     pub fn problem(&self) -> Option<&str> {
         self.shown.as_ref().err().map(String::as_str)
-    }
-
-    /// Whether the window is kept above the windows of other apps.
-    pub fn on_top(&self) -> bool {
-        self.on_top
     }
 
     /// Reads the resume and shows its fields.
@@ -277,13 +261,6 @@ impl FillFormWindow {
             })
             .ok();
         });
-        cx.notify();
-    }
-
-    /// Keeps the window above other apps' windows, or stops keeping it there.
-    fn toggle_on_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.on_top = !self.on_top;
-        keep_on_top(window, self.on_top);
         cx.notify();
     }
 
@@ -507,27 +484,12 @@ impl FillFormWindow {
 
 impl Render for FillFormWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let pin = Button::new("keep-on-top")
-            .ghost()
-            .small()
-            .icon(if self.on_top {
-                IconName::PinOff
-            } else {
-                IconName::Pin
-            })
-            .tooltip(if self.on_top {
-                tr("Stop keeping above other windows")
-            } else {
-                tr("Keep above other windows")
-            })
-            .on_click(cx.listener(|this, _, window, cx| this.toggle_on_top(window, cx)));
         let title_bar = TitleBar::new().child(
             h_flex()
                 .w_full()
                 .pr_3()
                 .items_center()
-                .child(div().flex_1().font_medium().child(tr("Fill a form")))
-                .child(pin),
+                .child(div().flex_1().font_medium().child(tr("Fill a form"))),
         );
         let body = self.body(cx);
         v_flex()

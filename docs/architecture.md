@@ -198,9 +198,7 @@ below it.
   on a background thread and carry no user data. A build checks the releases of the repository
   in the workspace manifest, or of `UPDATE_FEED=owner/repository` when it was built with one; an
   empty `UPDATE_FEED` builds without update checks.
-- **Unsafe code.** The workspace denies `unsafe_code`. The one exception is
-  `platform/keep_on_top.rs`, which reaches the `NSWindow` of the Fill a form window through its
-  raw handle to keep it above other apps' windows on macOS.
+- **Unsafe code.** The workspace denies `unsafe_code`.
 
 ## Interface languages
 

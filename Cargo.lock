@@ -6667,8 +6667,6 @@ dependencies = [
  "gpui-kit",
  "image",
  "jiff 1.0.1",
- "objc2-app-kit 0.3.2",
- "raw-window-handle",
  "rg_i18n",
  "rg_mcp",
  "rg_model",

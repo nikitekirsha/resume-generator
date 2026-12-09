@@ -16,7 +16,6 @@ pub mod menus;
 pub mod notices;
 pub mod onboarding;
 pub mod palette;
-pub mod platform;
 pub mod settings;
 pub mod shell;
 pub mod updates;
