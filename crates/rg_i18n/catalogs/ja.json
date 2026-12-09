@@ -761,6 +761,7 @@
   "The same entries and look": "同じ項目と見た目",
   "The same texts with a different set of entries and look. Nothing to retype.": "同じテキストを、別の項目セットと見た目で使います。打ち直す必要はありません。",
   "The saved state could not be restored exactly, so nothing changed.": "保存した状態を正確に復元できなかったため、何も変更していません。",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "設定ファイルを読み込めなかったため、Resume Generator は既定の設定で起動しました。壊れたファイルは {path} として保管されています。履歴書が別のフォルダーにあった場合は、設定 → ストレージ でもう一度選んでください。",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "アップデートを自動でインストールできませんでした（{reason}）。ディスクイメージを開きました。Resume Generator を「アプリケーション」にドラッグしてください。",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "このバージョンは削除されますが、テキストと他のバージョンは残ります。{keys} で取り消せます。",
   "Theme": "テーマ",
@@ -864,6 +865,7 @@
   "Your resume, part by part": "履歴書を部分ごとに確認",
   "Your resumes": "あなたの履歴書",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "履歴書、写真、バージョン履歴を新しいフォルダにコピーして検証します。その後、古いコピーを削除し、Resume Generator は新しいフォルダから開きます。設定とバックアップは元の場所に残ります。そのフォルダにすでにライブラリがある場合は、何もコピーせず、代わりにそのライブラリを開けます。",
+  "Your settings were reset": "設定がリセットされました",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "見出しに次の語がありません：{words}。見出しは最も重視されます。バージョンごとに異なる見出しを設定できます。",
   "ZIP, {count} PDFs": {
     "other": "ZIP、PDF {count}件"

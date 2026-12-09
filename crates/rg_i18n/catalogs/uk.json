@@ -787,6 +787,7 @@
   "The same entries and look": "Ті самі записи й вигляд",
   "The same texts with a different set of entries and look. Nothing to retype.": "Ті самі тексти з іншим набором записів і виглядом. Нічого не треба передруковувати.",
   "The saved state could not be restored exactly, so nothing changed.": "Збережений стан не вдалося відновити точно, тому нічого не змінилося.",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "Не вдалося прочитати файл налаштувань, тож Resume Generator запустився з типовими налаштуваннями. Пошкоджений файл збережено як {path}. Якщо ваші резюме були в іншій папці, виберіть її знову в Налаштування → Сховище.",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "Не вдалося встановити оновлення автоматично ({reason}). Образ диска відкрито. Перетягніть Resume Generator до «Програм».",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "Версія зникне; тексти та інші версії лишаться. Це можна скасувати через {keys}.",
   "Theme": "Тема",
@@ -894,6 +895,7 @@
   "Your resume, part by part": "Ваше резюме по частинах",
   "Your resumes": "Ваші резюме",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "Ваші резюме, фото та історія версій копіюються до нової папки і перевіряються. Потім старі копії видаляються, і Resume Generator відкривається з нової папки. Налаштування та копії лишаються на місці. Якщо в цій папці вже є бібліотека, нічого не копіюється, і її можна відкрити натомість.",
+  "Your settings were reset": "Налаштування скинуто",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "У заголовку бракує: {words}. Він важить найбільше; у кожної версії може бути свій заголовок.",
   "ZIP, {count} PDFs": {
     "few": "ZIP, {count} PDF",

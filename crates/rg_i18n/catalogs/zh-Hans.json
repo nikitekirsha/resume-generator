@@ -761,6 +761,7 @@
   "The same entries and look": "相同的条目和外观",
   "The same texts with a different set of entries and look. Nothing to retype.": "相同的文本，但条目集合和外观不同。无需重新输入。",
   "The saved state could not be restored exactly, so nothing changed.": "无法精确恢复已保存的状态，因此未做任何更改。",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "无法读取设置文件，因此 Resume Generator 以默认设置启动。损坏的文件已保存为 {path}。如果你的简历在另一个文件夹中，请在 设置 → 存储 中重新选择它。",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "无法自动安装更新（{reason}）。磁盘映像已打开。请将 Resume Generator 拖到「应用程序」。",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "该版本将被移除；文本和其他版本保留。你可以用 {keys} 撤销。",
   "Theme": "主题",
@@ -864,6 +865,7 @@
   "Your resume, part by part": "你的简历，逐部分查看",
   "Your resumes": "你的简历",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "简历、照片和版本历史将被复制到新文件夹并进行检查。然后删除旧副本，Resume Generator 从新文件夹打开。设置和备份保持原位。如果该文件夹已有资料库，则不会复制任何内容，你可以改为打开它。",
+  "Your settings were reset": "你的设置已重置",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "你的标题缺少：{words}。标题权重最高；每个版本都可以有自己的标题。",
   "ZIP, {count} PDFs": {
     "other": "ZIP，{count} 个 PDF"

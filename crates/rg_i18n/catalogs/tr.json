@@ -774,6 +774,7 @@
   "The same entries and look": "Aynı kayıtlar ve görünüm",
   "The same texts with a different set of entries and look. Nothing to retype.": "Aynı metinler, farklı kayıt kümesi ve görünümle. Yeniden yazmaya gerek yok.",
   "The saved state could not be restored exactly, so nothing changed.": "Kaydedilen durum tam olarak geri yüklenemedi, bu yüzden hiçbir şey değişmedi.",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "Ayarlar dosyası okunamadı, bu yüzden Resume Generator varsayılan ayarlarla açıldı. Bozuk dosya {path} olarak saklandı. Özgeçmişleriniz başka bir klasördeyse onu Ayarlar → Depolama bölümünde yeniden seçin.",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "Güncelleme otomatik yüklenemedi ({reason}). Disk görüntüsü açıldı. Resume Generator’ı Uygulamalar klasörüne sürükleyin.",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "Sürüm kaldırılır; metinler ve diğer sürümler kalır. Bunu {keys} ile geri alabilirsiniz.",
   "Theme": "Tema",
@@ -879,6 +880,7 @@
   "Your resume, part by part": "Özgeçmişiniz, parça parça",
   "Your resumes": "Özgeçmişleriniz",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "Özgeçmişleriniz, fotoğraflarınız ve sürüm geçmişiniz yeni klasöre kopyalanıp denetlenir. Ardından eski kopyalar silinir ve Resume Generator yeni klasörden açılır. Ayarlar ve yedekler olduğu yerde kalır. O klasörde zaten bir kitaplık varsa hiçbir şey kopyalanmaz ve bunun yerine onu açabilirsiniz.",
+  "Your settings were reset": "Ayarlarınız sıfırlandı",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "Başlığınızda şunlar eksik: {words}. En çok ağırlığı taşır; her sürümün kendi başlığı olabilir.",
   "ZIP, {count} PDFs": {
     "one": "ZIP, {count} PDF",

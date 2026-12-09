@@ -787,6 +787,7 @@
   "The same entries and look": "Te same wpisy i wygląd",
   "The same texts with a different set of entries and look. Nothing to retype.": "Te same teksty z innym zestawem wpisów i wyglądem. Nic nie trzeba przepisywać.",
   "The saved state could not be restored exactly, so nothing changed.": "Nie udało się dokładnie przywrócić zapisanego stanu, więc nic się nie zmieniło.",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "Nie udało się odczytać pliku ustawień, więc Resume Generator uruchomił się z ustawieniami domyślnymi. Uszkodzony plik zachowano jako {path}. Jeśli CV były w innym folderze, wybierz go ponownie w Ustawienia → Pamięć.",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "Nie udało się zainstalować aktualizacji automatycznie ({reason}). Otwarto obraz dysku. Przeciągnij Resume Generator do Programów.",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "Wersja zostanie usunięta; teksty i pozostałe wersje pozostaną. Możesz to cofnąć za pomocą {keys}.",
   "Theme": "Motyw",
@@ -894,6 +895,7 @@
   "Your resume, part by part": "Twoje CV, część po części",
   "Your resumes": "Twoje CV",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "CV, zdjęcia i historia wersji zostaną skopiowane do nowego folderu i sprawdzone. Następnie stare kopie zostaną usunięte, a Resume Generator otworzy się z nowego folderu. Ustawienia i kopie zapasowe pozostaną na miejscu. Jeśli ten folder zawiera już bibliotekę, nic nie zostanie skopiowane i zamiast tego można ją otworzyć.",
+  "Your settings were reset": "Ustawienia zostały zresetowane",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "W nagłówku brakuje: {words}. Ma on największe znaczenie; każda wersja może mieć własny nagłówek.",
   "ZIP, {count} PDFs": {
     "few": "ZIP, {count} PDF",

@@ -78,6 +78,13 @@ impl Shell {
         } else {
             shell.show_onboarding(window, cx);
         }
+        if let Some(copy) = cx.global::<AppData>().damaged_settings() {
+            let copy = copy.to_path_buf();
+            let owner = shell.library.focus_handle(cx);
+            window.defer(cx, move |window, cx| {
+                crate::dialogs::tell_settings_reset(&owner, copy, window, cx);
+            });
+        }
         shell
     }
 

@@ -178,6 +178,9 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
 - A resume with an agent's proposal waiting has a "Proposal" tag on its card, and the sidebar's
   Agents row counts the proposals waiting. Proposals live while the app runs: quitting with some
   waiting asks first (Quit anyway / Cancel).
+- A settings file that cannot be read is put aside beside it, and the app starts with the default
+  settings. A notice says so, where the damaged file went, and that a data folder chosen before
+  has to be chosen again in Settings â†’ Storage.
 - A resume whose file is damaged keeps its card. Opening it says why it can't, and its menu offers
   "Restore a saved state...": a list of its saved states, one of which takes the file's place
   (the damaged file is kept beside the history).

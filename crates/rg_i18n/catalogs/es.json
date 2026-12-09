@@ -774,6 +774,7 @@
   "The same entries and look": "Las mismas entradas y aspecto",
   "The same texts with a different set of entries and look. Nothing to retype.": "Los mismos textos con otro conjunto de entradas y aspecto. Nada que volver a escribir.",
   "The saved state could not be restored exactly, so nothing changed.": "El estado guardado no se pudo restaurar con exactitud, así que no cambió nada.",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "No se pudo leer el archivo de ajustes, así que Resume Generator se abrió con los ajustes predeterminados. El archivo dañado se guardó como {path}. Si tus currículums estaban en otra carpeta, vuelve a elegirla en Ajustes → Almacenamiento.",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "No se pudo instalar la actualización automáticamente ({reason}). Se abrió la imagen de disco. Arrastra Resume Generator a Aplicaciones.",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "La versión desaparece; los textos y las demás versiones se quedan. Puedes deshacerlo con {keys}.",
   "Theme": "Tema",
@@ -879,6 +880,7 @@
   "Your resume, part by part": "Tu currículum, parte por parte",
   "Your resumes": "Tus currículums",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "Tus currículums, fotos e historial de versiones se copiarán a la nueva carpeta y se comprobarán. Después se eliminarán las copias antiguas y Resume Generator se abrirá desde la nueva carpeta. Los ajustes y las copias de seguridad se quedan donde están. Si esa carpeta ya contiene una biblioteca, no se copia nada y puedes abrirla en su lugar.",
+  "Your settings were reset": "Se restablecieron tus ajustes",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "Tu titular no incluye: {words}. Es lo más importante; cada versión puede tener su propio titular.",
   "ZIP, {count} PDFs": {
     "one": "ZIP, {count} PDF",

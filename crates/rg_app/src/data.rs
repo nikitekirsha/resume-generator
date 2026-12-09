@@ -26,6 +26,8 @@ pub struct AppData {
     home: PathBuf,
     backups: PathBuf,
     system_locale: String,
+    /// Where the settings file went when it could not be read and the settings started over.
+    damaged_settings: Option<PathBuf>,
 }
 
 impl Global for AppData {}
@@ -44,7 +46,8 @@ impl AppData {
         clock: impl Clock,
     ) -> Result<Self, StartError> {
         let settings_file = folders.settings_file();
-        let settings = Settings::load(&settings_file, &clock)?.settings;
+        let loaded = Settings::load(&settings_file, &clock)?;
+        let settings = loaded.settings;
         let root = folders.data_folder(settings.storage.data_folder.as_deref());
         let workspace = Workspace::open(root, clock)?;
         workspace.set_settings(&settings);
@@ -54,6 +57,7 @@ impl AppData {
             home: folders.home().to_path_buf(),
             backups: folders.backups().to_path_buf(),
             system_locale,
+            damaged_settings: loaded.damaged_copy,
         })
     }
 
@@ -72,6 +76,12 @@ impl AppData {
             .storage
             .backup_folder
             .map_or_else(|| self.backups.clone(), PathBuf::from)
+    }
+
+    /// Where the settings file was put aside when it could not be read at the start, so the
+    /// settings started over.
+    pub fn damaged_settings(&self) -> Option<&Path> {
+        self.damaged_settings.as_deref()
     }
 
     /// The data folder.

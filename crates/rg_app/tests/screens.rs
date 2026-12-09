@@ -26,8 +26,8 @@ mod screens {
 
     use gpui_kit::test::{ClickOptions, TestEventExt as _, TestInput, TestWindowExt as _};
     use gpui_kit::{
-        AnyWindowHandle, AppContext as _, Bounds, ElementInputHandler, Entity, HeadlessAppContext,
-        ScrollDelta, Task, WindowBounds, WindowOptions, point, px, size,
+        AnyWindowHandle, AppContext as _, Bounds, ElementInputHandler, Entity, Focusable as _,
+        HeadlessAppContext, ScrollDelta, Task, WindowBounds, WindowOptions, point, px, size,
     };
     use rg_app::data::AppData;
     use rg_app::editor::Editor;
@@ -1229,6 +1229,19 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.take("library-damaged-toast");
         pictures.click("toast-action");
         pictures.take("library-restore-saved-state");
+        pictures.press("escape");
+
+        let owner = pictures.cx.update(|cx| library.read(cx).focus_handle(cx));
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                let copy = std::path::PathBuf::from(
+                    "/Users/you/Library/Application Support/Resume Generator/.settings-damaged-20261210-0915.json",
+                );
+                rg_app::dialogs::tell_settings_reset(&owner, copy, window, cx);
+            })
+            .unwrap();
+        pictures.take("settings-reset");
         pictures.press("escape");
         std::fs::write(&file, intact).unwrap();
         pictures

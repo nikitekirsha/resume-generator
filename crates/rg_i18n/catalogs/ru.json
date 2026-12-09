@@ -787,6 +787,7 @@
   "The same entries and look": "Те же записи и оформление",
   "The same texts with a different set of entries and look. Nothing to retype.": "Те же тексты с другим набором записей и оформлением. Ничего не нужно набирать заново.",
   "The saved state could not be restored exactly, so nothing changed.": "Сохранённое состояние не удалось восстановить в точности, поэтому ничего не изменилось.",
+  "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "Не удалось прочитать файл настроек, поэтому Resume Generator запустился с настройками по умолчанию. Повреждённый файл сохранён как {path}. Если ваши резюме были в другой папке, выберите её снова в Настройки → Хранилище.",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "Обновление не удалось установить автоматически ({reason}). Образ диска открыт. Перетащите Resume Generator в «Программы».",
   "The version goes away; the texts and the other versions stay. You can undo this with {keys}.": "Версия будет удалена; тексты и другие версии останутся. Это можно отменить: {keys}.",
   "Theme": "Тема",
@@ -894,6 +895,7 @@
   "Your resume, part by part": "Ваше резюме по частям",
   "Your resumes": "Ваши резюме",
   "Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.": "Ваши резюме, фото и история версий копируются в новую папку и проверяются. Затем старые копии удаляются, и Resume Generator открывается из новой папки. Настройки и резервные копии остаются на месте. Если в этой папке уже есть библиотека, ничего не копируется, и её можно открыть вместо этого.",
+  "Your settings were reset": "Настройки сброшены",
   "Your title lacks {words}. It weighs most; each version can have its own title.": "В заголовке не хватает: {words}. Он важнее всего; у каждой версии может быть свой заголовок.",
   "ZIP, {count} PDFs": {
     "few": "ZIP, {count} PDF",

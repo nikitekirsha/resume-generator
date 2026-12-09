@@ -3214,6 +3214,22 @@ fn a_waiting_proposal_shows_in_the_library_and_quitting_asks_first(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn damaged_settings_start_over_and_say_where_the_damaged_file_went(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let settings = folders(&home).settings_file();
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, "not settings").unwrap();
+    let mut app = App::start_in(cx.clone(), home);
+    let copy = app.cx.update(|cx| {
+        cx.global::<AppData>()
+            .damaged_settings()
+            .map(std::path::Path::to_path_buf)
+    });
+    assert!(copy.is_some_and(|copy| copy.is_file()));
+    assert!(dialog_open(&mut app), "the reset is told");
+}
+
+#[gpui_kit::test]
 fn the_toasts_of_an_editor_go_when_it_closes(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
