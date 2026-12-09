@@ -125,6 +125,12 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   the proposed values, marking the ones that change. Accepting is one undo step and one history
   snapshot. Proposals are validated against the same schema as the editor and rejected with a
   readable reason.
+- Rejecting a change rejects the changes that build on it (the bullets of an entry it adds, the
+  design of a version it creates), accepted or not, since they cannot apply without it; such a
+  change cannot be accepted alone, and its card says which rejected change it needs. A change the
+  resume moved away from after it was proposed shows why and can only be rejected. If the resume
+  changes after a change was accepted so that it no longer applies, nothing is applied: that
+  change waits for a decision again and every other decision stays.
 
 ### Themes
 - 13 built-in themes: Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono,

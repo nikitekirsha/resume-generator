@@ -9,6 +9,7 @@
     "other": "«{path}» ya contiene una biblioteca con {count} currículums. No se copió nada. ¿Abrir esa biblioteca en su lugar? Tus currículums actuales se quedan donde están."
   },
   "\"{state} · {when} {time}\"": "«{state} · {when} {time}»",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "«{title}» ya no se puede aplicar: el currículum cambió después de que lo aceptaras. No se aplicó nada; recházalo para aplicar los demás cambios.",
   "\"{url}\" is not a web address.": "«{url}» no es una dirección web.",
   "A blank page": "Una página en blanco",
   "A copy of everything, as a ZIP, in the folder below.": "Una copia de todo, en un ZIP, en la carpeta de abajo.",
@@ -218,6 +219,7 @@
   "Delete version...": "Eliminar versión...",
   "Delete {thing}": "Eliminar {thing}",
   "Density": "Densidad",
+  "Depends on \"{title}\", which you rejected": "Depende de «{title}», que rechazaste",
   "Description": "Descripción",
   "Design": "Diseño",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "Diseño define el tema, el tamaño de página y el acento de esta versión. Contenido edita lo que seleccionaste. Comprobación puntúa la versión como la leen los sistemas de selección.",
@@ -712,6 +714,7 @@
     "one": "El currículum y su {count} versión se mueven a la papelera y pueden recuperarse durante 30 días.",
     "other": "El currículum y sus {count} versiones se mueven a la papelera y pueden recuperarse durante 30 días."
   },
+  "The resume changed since this was proposed, so it no longer applies": "El currículum cambió desde esta propuesta, así que ya no se puede aplicar",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "El currículum se mueve a la papelera y puede recuperarse desde ella durante 30 días.",
   "The resume runs to {count} pages": {
     "one": "El currículum ocupa {count} página",

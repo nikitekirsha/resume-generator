@@ -12,6 +12,8 @@ use jiff::Timestamp;
 use rg_model::{FieldRef, LangTag, NodeId, Op, Resume, apply_all, resolve};
 use rg_scene::{Document, Rect};
 
+use rg_i18n::{tr, trf};
+
 use crate::agent_names::agent_name;
 use crate::blocks::BlockMap;
 use crate::change_words;
@@ -514,8 +516,8 @@ impl ProposalStatus {
     }
 }
 
-/// The status of each change of `stored`, with the staleness against `current` when known.
-fn change_statuses(stored: &Stored, stale: Option<Vec<Option<String>>>) -> Vec<ChangeStatus> {
+/// The status of each change of `stored`, with why it no longer applies when that is known.
+fn change_statuses(stored: &Stored, stale: Option<Vec<Option<Stale>>>) -> Vec<ChangeStatus> {
     let mut stale = stale.map(Vec::into_iter);
     stored
         .changes
@@ -524,7 +526,11 @@ fn change_statuses(stored: &Stored, stale: Option<Vec<Option<String>>>) -> Vec<C
             kind: change.kind,
             title: change.title.clone(),
             decision: *decision,
-            stale: stale.as_mut().and_then(Iterator::next).flatten(),
+            stale: stale
+                .as_mut()
+                .and_then(Iterator::next)
+                .flatten()
+                .map(|stale| stale.for_agent(&stored.changes)),
         })
         .collect()
 }
@@ -569,26 +575,114 @@ fn proposal_version(
     }
 }
 
-/// Which changes of a proposal no longer apply to `current`: each undecided or accepted change
-/// is tried in order on a copy, after the ones before it; a rejected change is not tried.
-fn staleness(current: &Resume, changes: &[(PlannedChange, Decision)]) -> Vec<Option<String>> {
-    let mut document = current.clone();
+/// Why a change that is not rejected no longer applies.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Stale {
+    /// It builds on the change at this index, which the person rejected: it adds to what that
+    /// change creates.
+    NeedsRejected(usize),
+    /// The resume changed since the change was proposed; the error says what is missing.
+    ResumeChanged(String),
+}
+
+impl Stale {
+    /// The reason in words for the agent, which names changes by their index.
+    fn for_agent(&self, changes: &[(PlannedChange, Decision)]) -> String {
+        match self {
+            Self::NeedsRejected(index) => format!(
+                "it depends on change {index} ({:?}), which the person rejected",
+                title_of(changes, *index)
+            ),
+            Self::ResumeChanged(error) => format!("the resume changed since: {error}"),
+        }
+    }
+
+    /// The reason in words for the person, who knows changes by their titles.
+    fn for_person(&self, changes: &[(PlannedChange, Decision)]) -> String {
+        match self {
+            Self::NeedsRejected(index) => trf(
+                "Depends on \"{title}\", which you rejected",
+                &[("title", &title_of(changes, *index))],
+            ),
+            Self::ResumeChanged(_) => {
+                tr("The resume changed since this was proposed, so it no longer applies")
+                    .into_owned()
+            }
+        }
+    }
+}
+
+fn title_of(changes: &[(PlannedChange, Decision)], index: usize) -> &str {
     changes
-        .iter()
-        .map(|(change, decision)| {
-            if *decision == Decision::Rejected {
-                return None;
+        .get(index)
+        .map_or_default(|(change, _)| change.title.as_str())
+}
+
+/// Which changes of a proposal no longer apply to `current`, and why: each undecided or
+/// accepted change is tried in order on a copy, after the ones before it; a rejected change is
+/// not tried.
+fn staleness(current: &Resume, changes: &[(PlannedChange, Decision)]) -> Vec<Option<Stale>> {
+    let mut document = current.clone();
+    let mut found: Vec<Option<Stale>> = Vec::with_capacity(changes.len());
+    for (index, (change, decision)) in changes.iter().enumerate() {
+        if *decision == Decision::Rejected {
+            found.push(None);
+            continue;
+        }
+        let mut trial = document.clone();
+        match apply_all(&mut trial, change.ops.clone()) {
+            Ok(_) => {
+                document = trial;
+                found.push(None);
             }
-            let mut trial = document.clone();
-            match apply_all(&mut trial, change.ops.clone()) {
-                Ok(_) => {
-                    document = trial;
-                    None
-                }
-                Err(error) => Some(format!("the resume changed since: {error}")),
-            }
-        })
-        .collect()
+            Err(error) => found.push(Some(
+                rejected_root(&document, changes, &found, index).map_or_else(
+                    || Stale::ResumeChanged(error.to_string()),
+                    Stale::NeedsRejected,
+                ),
+            )),
+        }
+    }
+    found
+}
+
+/// The rejected change that change `index` builds on: the changes before it that are left out
+/// (rejected, or stale as `found` says) are brought back one by one onto `document`, and the
+/// one after which change `index` applies is it, or the rejected change that one builds on.
+/// `None` when the change does not apply even so: the resume changed under it.
+fn rejected_root(
+    document: &Resume,
+    changes: &[(PlannedChange, Decision)],
+    found: &[Option<Stale>],
+    index: usize,
+) -> Option<usize> {
+    let ops = &changes.get(index)?.0.ops;
+    let mut restored = document.clone();
+    for (earlier, ((change, decision), stale)) in changes.iter().zip(found).enumerate() {
+        let left_out = *decision == Decision::Rejected || stale.is_some();
+        if !left_out || apply_all(&mut restored, change.ops.clone()).is_err() {
+            continue;
+        }
+        if apply_all(&mut restored.clone(), ops.clone()).is_ok() {
+            return match stale {
+                None => Some(earlier),
+                Some(Stale::NeedsRejected(root)) => Some(*root),
+                Some(Stale::ResumeChanged(_)) => None,
+            };
+        }
+    }
+    None
+}
+
+/// Rejects the undecided and accepted changes that build on a rejected one: without it they
+/// cannot apply, so they go with it.
+fn reject_dependents(current: &Resume, changes: &mut [(PlannedChange, Decision)]) {
+    let stale = staleness(current, changes);
+    for ((_, decision), stale) in changes.iter_mut().zip(stale) {
+        if matches!(stale, Some(Stale::NeedsRejected(_))) {
+            *decision = Decision::Rejected;
+        }
+    }
 }
 
 impl Workspace {
@@ -986,7 +1080,7 @@ impl Workspace {
                         details: change_words::details(change, &proposed),
                         shows_design: change.kind == ChangeKind::SetDesign && exists,
                         decision: *decision,
-                        stale,
+                        stale: stale.map(|stale| stale.for_person(&stored.changes)),
                     }
                 })
                 .collect(),
@@ -1002,8 +1096,9 @@ impl Workspace {
         Ok(Some(Self::review_of(&stored, &current)))
     }
 
-    /// Accepts or rejects one change. Once every change is decided the accepted ones are
-    /// applied together as one undo step. A change the document no longer allows cannot be
+    /// Accepts or rejects one change. Rejecting a change rejects the changes that build on it
+    /// (a bullet for the entry it adds) with it. Once every change is decided the accepted ones
+    /// are applied together as one undo step. A change the document no longer allows cannot be
     /// accepted.
     pub fn decide_change(
         &self,
@@ -1024,12 +1119,16 @@ impl Workspace {
                     "the proposal has no change {index}"
                 )));
             }
-            if decision == Decision::Accepted
-                && let Some(reason) = staleness(&current, &stored.changes)[index].clone()
-            {
-                return Err(SessionError::StaleChange(reason));
+            if decision == Decision::Accepted {
+                // Tried as undecided, so a change rejected before is checked too.
+                let mut tried = stored.changes.clone();
+                tried[index].1 = Decision::Pending;
+                if let Some(stale) = staleness(&current, &tried)[index].clone() {
+                    return Err(SessionError::StaleChange(stale.for_person(&stored.changes)));
+                }
             }
             stored.changes[index].1 = decision;
+            reject_dependents(&current, &mut stored.changes);
             stored.clone()
         };
         self.after_decision(&stored, &current)
@@ -1055,12 +1154,14 @@ impl Workspace {
                     };
                 }
             }
+            reject_dependents(&current, &mut stored.changes);
             stored.clone()
         };
         self.after_decision(&stored, &current)
     }
 
-    /// Rejects every change that is not decided yet; accepted ones are still applied.
+    /// Rejects every change that is not decided yet; accepted ones are still applied, unless
+    /// they build on a change rejected now.
     pub fn reject_all(&self, resume: &NodeId) -> Result<ReviewOutcome> {
         let current = self.resume_copy(resume)?;
         let stored = {
@@ -1074,6 +1175,7 @@ impl Workspace {
                     *decision = Decision::Rejected;
                 }
             }
+            reject_dependents(&current, &mut stored.changes);
             stored.clone()
         };
         self.after_decision(&stored, &current)
@@ -1097,31 +1199,56 @@ impl Workspace {
                 review: Some(Self::review_of(stored, current)),
             });
         }
-        let applied = self.apply_stored(stored);
-        match &applied {
-            Ok(_) => {
-                let decided = ProposalStatus::Decided {
-                    changes: change_statuses(stored, None),
-                };
-                let mut state = proposals.state();
-                state.by_resume.remove(&stored.resume);
-                state
-                    .ended
-                    .insert(stored.id, (stored.agent.clone(), decided));
-            }
-            Err(_) => {
-                // Keep it for review: the person can decide again.
-                if let Some(kept) = proposals.state().by_resume.get_mut(&stored.resume) {
-                    for (_, decision) in &mut kept.changes {
-                        *decision = Decision::Pending;
-                    }
+        self.refuse_stale_accepted(stored, current)?;
+        // A failure leaves the proposal as decided, so deciding again (Accept all, Reject all)
+        // tries again.
+        let applied = self.apply_stored(stored)?;
+        let decided = ProposalStatus::Decided {
+            changes: change_statuses(stored, None),
+        };
+        let mut state = proposals.state();
+        state.by_resume.remove(&stored.resume);
+        state
+            .ended
+            .insert(stored.id, (stored.agent.clone(), decided));
+        drop(state);
+        Ok(ReviewOutcome {
+            applied,
+            review: None,
+        })
+    }
+
+    /// Refuses to apply `stored` when an accepted change of it no longer applies to `current`
+    /// (the resume changed after it was accepted): the error names the first one, and those
+    /// changes wait for a decision again, so the person can reject them and apply the rest.
+    /// Every other decision stays.
+    fn refuse_stale_accepted(&self, stored: &Stored, current: &Resume) -> Result<()> {
+        let stale: Vec<(usize, Stale)> = staleness(current, &stored.changes)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, stale)| stale.map(|stale| (index, stale)))
+            .filter(|(index, _)| stored.changes[*index].1 == Decision::Accepted)
+            .collect();
+        let Some((first, _)) = stale.first() else {
+            return Ok(());
+        };
+        if let Some(kept) = self
+            .agents
+            .proposals
+            .state()
+            .by_resume
+            .get_mut(&stored.resume)
+        {
+            for (index, _) in &stale {
+                if let Some((_, decision)) = kept.changes.get_mut(*index) {
+                    *decision = Decision::Pending;
                 }
             }
         }
-        Ok(ReviewOutcome {
-            applied: applied?,
-            review: None,
-        })
+        Err(SessionError::StaleChange(trf(
+            "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.",
+            &[("title", &title_of(&stored.changes, *first))],
+        )))
     }
 
     /// Applies the accepted changes of a proposal to its resume as one undo step and reports

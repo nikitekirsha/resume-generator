@@ -10,6 +10,7 @@
     "one": "У «{path}» уже є бібліотека з {count} резюме. Нічого не скопійовано. Відкрити її натомість? Поточні резюме лишаться на місці."
   },
   "\"{state} · {when} {time}\"": "«{state} · {when} {time}»",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "«{title}» більше не застосовна: резюме змінилося після того, як ви її прийняли. Нічого не застосовано; відхиліть її, щоб застосувати інші зміни.",
   "\"{url}\" is not a web address.": "«{url}» не є веб-адресою.",
   "A blank page": "Порожня сторінка",
   "A copy of everything, as a ZIP, in the folder below.": "Копія всього у вигляді ZIP у папці нижче.",
@@ -220,6 +221,7 @@
   "Delete version...": "Видалити версію...",
   "Delete {thing}": "Видалити {thing}",
   "Density": "Щільність",
+  "Depends on \"{title}\", which you rejected": "Залежить від «{title}», яку ви відхилили",
   "Description": "Опис",
   "Design": "Дизайн",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "В «Оформленні» задаються тема, розмір сторінки й акцент цієї версії. «Зміст» редагує вибране. «Перевірка» оцінює версію так, як її читають системи відбору.",
@@ -719,6 +721,7 @@
     "many": "Резюме та його {count} версій переміщуються до Кошика. Їх можна повернути протягом 30 днів.",
     "one": "Резюме та його {count} версія переміщуються до Кошика. Їх можна повернути протягом 30 днів."
   },
+  "The resume changed since this was proposed, so it no longer applies": "Резюме змінилося після цієї пропозиції, і вона більше не застосовна",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Резюме переміститься до Кошика; його можна повернути з Кошика протягом 30 днів.",
   "The resume runs to {count} pages": {
     "few": "Резюме займає {count} сторінки",

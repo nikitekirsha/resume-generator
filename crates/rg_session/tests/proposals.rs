@@ -1681,6 +1681,199 @@ fn a_text_change_reads_as_the_text_now_and_the_text_proposed_on_its_block() {
     assert_eq!(page.marks[0].place, Placement::Blocks);
 }
 
+/// A proposal that adds an entry to the experience (`ref` "job") and then a bullet to it.
+fn entry_and_its_bullet(sample: &Sample) -> Vec<ProposedChange> {
+    vec![
+        named(
+            change(
+                "Add the Acme job",
+                ChangeAction::AddEntry {
+                    section: sample.experience.to_string(),
+                    position: None,
+                    fields: EntryFields {
+                        title: Some("Engineer".to_owned()),
+                        organization: Some("Acme".to_owned()),
+                        ..EntryFields::default()
+                    },
+                    bullets: Vec::new(),
+                },
+            ),
+            "job",
+        ),
+        change(
+            "Say what you shipped",
+            ChangeAction::AddBullet {
+                entry: "ref:job".to_owned(),
+                position: None,
+                text: "Shipped the billing service".to_owned(),
+            },
+        ),
+    ]
+}
+
+#[test]
+fn rejecting_a_change_rejects_the_accepted_changes_that_build_on_it_and_applies_nothing() {
+    let env = env();
+    let sample = sample(&env);
+    let Submission::Pending { id, .. } = env
+        .workspace
+        .submit_proposal(request(&sample, entry_and_its_bullet(&sample)))
+        .unwrap()
+    else {
+        panic!("expected it to wait");
+    };
+    let before = env.workspace.resume_copy(&sample.resume).unwrap();
+    env.workspace
+        .decide_change(&sample.resume, 1, Decision::Accepted)
+        .unwrap();
+    let outcome = env
+        .workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    assert_eq!(outcome.applied, None);
+    assert_eq!(outcome.review, None, "every change is decided");
+    let status = env.workspace.proposal_status(AGENT, id).unwrap();
+    assert!(
+        matches!(&status, ProposalStatus::Decided { .. }),
+        "{status:?}"
+    );
+    assert_eq!(status.decided(), (0, 2));
+    assert_eq!(env.workspace.resume_copy(&sample.resume).unwrap(), before);
+}
+
+#[test]
+fn rejecting_a_change_rejects_the_waiting_changes_that_build_on_it() {
+    let env = env();
+    let sample = sample(&env);
+    let mut changes = entry_and_its_bullet(&sample);
+    changes.push(set_bullet(&sample, "Cut cost by 85%"));
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let outcome = env
+        .workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    let review = outcome.review.expect("the bullet text still waits");
+    let decisions: Vec<Decision> = review.changes.iter().map(|c| c.decision).collect();
+    assert_eq!(
+        decisions,
+        [Decision::Rejected, Decision::Rejected, Decision::Pending]
+    );
+}
+
+#[test]
+fn rejecting_an_entry_rejects_what_later_changes_add_to_it_and_they_cannot_be_accepted_alone() {
+    let env = env();
+    let sample = sample(&env);
+    let Submission::Pending { id, .. } = env
+        .workspace
+        .submit_proposal(request(&sample, entry_and_its_bullet(&sample)))
+        .unwrap()
+    else {
+        panic!("expected it to wait");
+    };
+    let keyword = change(
+        "Name the stack",
+        ChangeAction::AddItem {
+            parent: "ref:job".to_owned(),
+            text: "Rust".to_owned(),
+            level: None,
+        },
+    );
+    let mut appended = request(
+        &sample,
+        vec![keyword, set_bullet(&sample, "Cut cost by 85%")],
+    );
+    appended.append = true;
+    env.workspace.submit_proposal(appended).unwrap();
+    env.workspace
+        .decide_change(&sample.resume, 2, Decision::Accepted)
+        .unwrap();
+    let outcome = env
+        .workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    let review = outcome.review.expect("the bullet text still waits");
+    let decisions: Vec<Decision> = review.changes.iter().map(|c| c.decision).collect();
+    assert_eq!(
+        decisions,
+        [
+            Decision::Rejected,
+            Decision::Rejected,
+            Decision::Rejected,
+            Decision::Pending
+        ]
+    );
+    let refused = env
+        .workspace
+        .decide_change(&sample.resume, 2, Decision::Accepted)
+        .unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "Depends on \"Add the Acme job\", which you rejected"
+    );
+    env.workspace
+        .decide_change(&sample.resume, 3, Decision::Rejected)
+        .unwrap();
+    let Some(ProposalStatus::Decided { changes }) = env.workspace.proposal_status(AGENT, id) else {
+        panic!("every change is decided");
+    };
+    assert!(changes.iter().all(|c| c.decision == Decision::Rejected));
+}
+
+#[test]
+fn an_accepted_change_the_resume_moved_away_from_waits_again_and_the_others_stay_decided() {
+    let env = env();
+    let sample = sample(&env);
+    let editor = env.workspace.open_shared_session(&sample.resume).unwrap();
+    let remove_other = change(
+        "Drop the second bullet",
+        ChangeAction::Remove {
+            node: sample.other_bullet.to_string(),
+        },
+    );
+    env.workspace
+        .submit_proposal(request(
+            &sample,
+            vec![set_bullet(&sample, "Cut cost by 85%"), remove_other],
+        ))
+        .unwrap();
+    env.workspace
+        .decide_change(&sample.resume, 0, Decision::Accepted)
+        .unwrap();
+    editor
+        .lock()
+        .unwrap()
+        .apply(Intent::Remove {
+            node: sample.bullet.clone(),
+        })
+        .unwrap();
+    let failed = env
+        .workspace
+        .decide_change(&sample.resume, 1, Decision::Rejected)
+        .unwrap_err();
+    assert!(
+        failed
+            .to_string()
+            .contains("\"Lead with the result\" no longer applies"),
+        "{failed}"
+    );
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    assert_eq!(review.changes[0].decision, Decision::Pending);
+    assert!(review.changes[0].stale.is_some());
+    assert_eq!(review.changes[1].decision, Decision::Rejected, "kept");
+    let outcome = env
+        .workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    assert_eq!(outcome.review, None);
+}
+
 #[test]
 fn appending_keeps_the_decisions_made_on_the_waiting_proposal() {
     let env = env();

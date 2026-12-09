@@ -9,6 +9,7 @@
     "other": "«{path}» já tem uma biblioteca com {count} currículos. Nada foi copiado. Abrir essa biblioteca no lugar? Seus currículos atuais continuam onde estão."
   },
   "\"{state} · {when} {time}\"": "«{state} · {when} {time}»",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "«{title}» não se aplica mais: o currículo mudou depois que você aceitou. Nada foi aplicado; rejeite para aplicar as outras alterações.",
   "\"{url}\" is not a web address.": "«{url}» não é um endereço web.",
   "A blank page": "Uma página em branco",
   "A copy of everything, as a ZIP, in the folder below.": "Uma cópia de tudo, em ZIP, na pasta abaixo.",
@@ -218,6 +219,7 @@
   "Delete version...": "Excluir versão...",
   "Delete {thing}": "Excluir {thing}",
   "Density": "Densidade",
+  "Depends on \"{title}\", which you rejected": "Depende de «{title}», que você rejeitou",
   "Description": "Descrição",
   "Design": "Design",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "Design define o tema, o tamanho da página e o destaque desta versão. Conteúdo edita o que você selecionou. Verificação pontua a versão do jeito que as ferramentas de triagem a leem.",
@@ -712,6 +714,7 @@
     "one": "O currículo e sua {count} versão vão para a Lixeira e podem ser restaurados por 30 dias.",
     "other": "O currículo e suas {count} versões vão para a Lixeira e podem ser restaurados por 30 dias."
   },
+  "The resume changed since this was proposed, so it no longer applies": "O currículo mudou desde esta proposta, então ela não se aplica mais",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "O currículo vai para a Lixeira e pode ser restaurado de lá por 30 dias.",
   "The resume runs to {count} pages": {
     "one": "O currículo tem {count} página",

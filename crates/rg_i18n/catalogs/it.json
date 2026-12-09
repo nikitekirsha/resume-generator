@@ -9,6 +9,7 @@
     "other": "«{path}» contiene già una libreria con {count} curriculum. Non è stato copiato nulla. Aprire quella libreria? I tuoi curriculum attuali restano dove sono."
   },
   "\"{state} · {when} {time}\"": "«{state} · {when} {time}»",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "«{title}» non si può più applicare: il curriculum è cambiato dopo che l’hai accettato. Non è stato applicato nulla; rifiutalo per applicare le altre modifiche.",
   "\"{url}\" is not a web address.": "«{url}» non è un indirizzo web.",
   "A blank page": "Una pagina vuota",
   "A copy of everything, as a ZIP, in the folder below.": "Una copia di tutto, in formato ZIP, nella cartella sottostante.",
@@ -218,6 +219,7 @@
   "Delete version...": "Elimina versione...",
   "Delete {thing}": "Elimina {thing}",
   "Density": "Densità",
+  "Depends on \"{title}\", which you rejected": "Dipende da «{title}», che hai rifiutato",
   "Description": "Descrizione",
   "Design": "Design",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "Design imposta tema, formato pagina e accento di questa versione. Contenuto modifica ciò che hai selezionato. Verifica valuta la versione come la leggono gli strumenti di selezione.",
@@ -712,6 +714,7 @@
     "one": "Il curriculum e la sua {count} versione vengono spostati nel Cestino e possono essere ripristinati per 30 giorni.",
     "other": "Il curriculum e le sue {count} versioni vengono spostati nel Cestino e possono essere ripristinati per 30 giorni."
   },
+  "The resume changed since this was proposed, so it no longer applies": "Il curriculum è cambiato dopo questa proposta, quindi non si può più applicare",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Il curriculum viene spostato nel Cestino e può essere ripristinato da lì per 30 giorni.",
   "The resume runs to {count} pages": {
     "one": "Il curriculum occupa {count} pagina",

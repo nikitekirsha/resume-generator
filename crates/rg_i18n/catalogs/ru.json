@@ -10,6 +10,7 @@
     "one": "В «{path}» уже есть библиотека с {count} резюме. Ничего не скопировано. Открыть её вместо текущей? Текущие резюме останутся на месте."
   },
   "\"{state} · {when} {time}\"": "«{state} · {when} {time}»",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "«{title}» больше не применимо: резюме изменилось после того, как вы приняли это изменение. Ничего не применено; отклоните его, чтобы применить остальные изменения.",
   "\"{url}\" is not a web address.": "«{url}» не является веб-адресом.",
   "A blank page": "Пустая страница",
   "A copy of everything, as a ZIP, in the folder below.": "Копия всего в виде ZIP в папке ниже.",
@@ -220,6 +221,7 @@
   "Delete version...": "Удалить версию...",
   "Delete {thing}": "Удалить {thing}",
   "Density": "Плотность",
+  "Depends on \"{title}\", which you rejected": "Зависит от «{title}», которое вы отклонили",
   "Description": "Описание",
   "Design": "Дизайн",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "В «Оформлении» задаются тема, размер страницы и акцент этой версии. «Содержание» правит выбранное. «Проверка» оценивает версию так, как её читают системы отбора.",
@@ -719,6 +721,7 @@
     "many": "Резюме и его {count} версий перемещаются в Корзину. Их можно вернуть оттуда в течение 30 дней.",
     "one": "Резюме и его {count} версия перемещаются в Корзину. Их можно вернуть оттуда в течение 30 дней."
   },
+  "The resume changed since this was proposed, so it no longer applies": "Резюме изменилось после этого предложения, и оно больше не применимо",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Резюме переместится в Корзину; его можно вернуть из Корзины в течение 30 дней.",
   "The resume runs to {count} pages": {
     "few": "Резюме занимает {count} страницы",

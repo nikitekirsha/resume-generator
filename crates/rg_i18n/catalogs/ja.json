@@ -8,6 +8,7 @@
     "other": "「{path}」にはすでに{count}件の履歴書を含むライブラリがあります。何もコピーされていません。代わりにそのライブラリを開きますか？現在の履歴書はそのままです。"
   },
   "\"{state} · {when} {time}\"": "「{state} · {when} {time}」",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "「{title}」は適用できなくなりました。承認した後に履歴書が変わりました。何も適用されていません。却下すると、ほかの変更を適用できます。",
   "\"{url}\" is not a web address.": "「{url}」はウェブアドレスではありません。",
   "A blank page": "空のページ",
   "A copy of everything, as a ZIP, in the folder below.": "すべてのコピーを ZIP 形式で、下のフォルダに保存します。",
@@ -216,6 +217,7 @@
   "Delete version...": "バージョンを削除...",
   "Delete {thing}": "{thing}を削除",
   "Density": "密度",
+  "Depends on \"{title}\", which you rejected": "却下した「{title}」に依存しています",
   "Description": "説明",
   "Design": "デザイン",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "デザインでは、このバージョンのテーマ、用紙サイズ、アクセントを設定します。内容では選択した部分を編集します。チェックでは、選考ツールの読み取り方に沿ってバージョンを採点します。",
@@ -705,6 +707,7 @@
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
     "other": "履歴書とそのバージョン{count}件はゴミ箱に移動され、30日間はゴミ箱から元に戻せます。"
   },
+  "The resume changed since this was proposed, so it no longer applies": "提案の後に履歴書が変わったため、この変更は適用できません",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "履歴書はゴミ箱に移動され、30日間はゴミ箱から元に戻せます。",
   "The resume runs to {count} pages": {
     "other": "履歴書は{count}ページにわたります"

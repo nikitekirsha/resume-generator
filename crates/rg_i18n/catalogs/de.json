@@ -9,6 +9,7 @@
     "other": "„{path}“ enthält bereits eine Bibliothek mit {count} Lebensläufen. Nichts wurde kopiert. Stattdessen diese Bibliothek öffnen? Ihre aktuellen Lebensläufe bleiben, wo sie sind."
   },
   "\"{state} · {when} {time}\"": "„{state} · {when} {time}“",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "„{title}“ passt nicht mehr: Der Lebenslauf hat sich geändert, nachdem Sie die Änderung angenommen haben. Es wurde nichts übernommen; lehnen Sie sie ab, um die übrigen Änderungen zu übernehmen.",
   "\"{url}\" is not a web address.": "„{url}“ ist keine Web-Adresse.",
   "A blank page": "Eine leere Seite",
   "A copy of everything, as a ZIP, in the folder below.": "Eine Kopie von allem als ZIP im Ordner unten.",
@@ -218,6 +219,7 @@
   "Delete version...": "Version löschen...",
   "Delete {thing}": "{thing} löschen",
   "Density": "Dichte",
+  "Depends on \"{title}\", which you rejected": "Hängt von „{title}“ ab, das Sie abgelehnt haben",
   "Description": "Beschreibung",
   "Design": "Gestaltung",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "Gestaltung legt Design, Seitenformat und Akzent dieser Version fest. Inhalt bearbeitet, was Sie ausgewählt haben. Prüfung bewertet die Version so, wie Bewerbermanagement-Software sie liest.",
@@ -712,6 +714,7 @@
     "one": "Der Lebenslauf und seine {count} Version werden in den Papierkorb verschoben und können 30 Tage lang wiederhergestellt werden.",
     "other": "Der Lebenslauf und seine {count} Versionen werden in den Papierkorb verschoben und können 30 Tage lang wiederhergestellt werden."
   },
+  "The resume changed since this was proposed, so it no longer applies": "Der Lebenslauf hat sich seit diesem Vorschlag geändert, daher passt die Änderung nicht mehr",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Der Lebenslauf wird in den Papierkorb verschoben und kann 30 Tage lang von dort wiederhergestellt werden.",
   "The resume runs to {count} pages": {
     "one": "Der Lebenslauf umfasst {count} Seite",

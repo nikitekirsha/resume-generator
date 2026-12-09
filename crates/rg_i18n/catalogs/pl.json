@@ -10,6 +10,7 @@
     "one": "„{path}” zawiera już bibliotekę z {count} CV. Nic nie zostało skopiowane. Otworzyć ją zamiast tego? Obecne CV pozostaną na miejscu."
   },
   "\"{state} · {when} {time}\"": "„{state} · {when} {time}”",
+  "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.": "„{title}” nie da się już zastosować: CV zmieniło się po akceptacji. Nic nie zastosowano; odrzuć tę zmianę, aby zastosować pozostałe.",
   "\"{url}\" is not a web address.": "„{url}” nie jest adresem www.",
   "A blank page": "Pusta strona",
   "A copy of everything, as a ZIP, in the folder below.": "Kopia wszystkiego w formacie ZIP w folderze poniżej.",
@@ -220,6 +221,7 @@
   "Delete version...": "Usuń wersję...",
   "Delete {thing}": "Usuń {thing}",
   "Density": "Gęstość",
+  "Depends on \"{title}\", which you rejected": "Zależy od „{title}”, które odrzucono",
   "Description": "Opis",
   "Design": "Wygląd",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "Wygląd ustawia motyw, rozmiar strony i akcent tej wersji. Treść edytuje zaznaczone elementy. Sprawdzenie ocenia wersję tak, jak czytają ją systemy selekcji.",
@@ -719,6 +721,7 @@
     "many": "CV i jego {count} wersji trafią do Kosza. Można je z niego przywrócić przez 30 dni.",
     "one": "CV i jego {count} wersja trafią do Kosza. Można je z niego przywrócić przez 30 dni."
   },
+  "The resume changed since this was proposed, so it no longer applies": "CV zmieniło się od tej propozycji, więc nie da się jej już zastosować",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "CV trafi do Kosza i można je z niego przywrócić przez 30 dni.",
   "The resume runs to {count} pages": {
     "few": "CV ma {count} strony",
