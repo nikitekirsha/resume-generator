@@ -2,9 +2,9 @@
 //! the screening score, which opens the check.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::{Context, IntoElement, ParentElement as _, Styled as _};
 use rg_i18n::{tr, trf, trn};
 use rg_session::{SaveStatus, ScoreBand};
@@ -37,9 +37,13 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
         ScoreBand::Poor => chip.danger(),
     };
     let save = match &editor.save_status {
-        SaveStatus::CouldNotSave { reason } => rg_ui::caption(save_text(&editor.save_status), cx)
-            .text_color(cx.theme().danger)
-            .child(format!(": {reason}"))
+        // The reason can be a long path, so it waits in the tooltip.
+        status @ SaveStatus::CouldNotSave { reason } => Button::new("could-not-save")
+            .danger()
+            .xsmall()
+            .icon(IconName::TriangleAlert)
+            .label(save_text(status))
+            .tooltip(reason.clone())
             .into_any_element(),
         status @ SaveStatus::ChangedElsewhere { .. } => Button::new("changed-elsewhere")
             .warning()
