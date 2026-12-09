@@ -39,8 +39,22 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
     let save = match &editor.save_status {
         SaveStatus::CouldNotSave { reason } => rg_ui::caption(save_text(&editor.save_status), cx)
             .text_color(cx.theme().danger)
-            .child(format!(": {reason}")),
-        status => rg_ui::caption(save_text(status), cx),
+            .child(format!(": {reason}"))
+            .into_any_element(),
+        status @ SaveStatus::ChangedElsewhere { .. } => Button::new("changed-elsewhere")
+            .warning()
+            .xsmall()
+            .icon(IconName::TriangleAlert)
+            .label(save_text(status))
+            .tooltip(tr("Choose which copy stays"))
+            .on_click(cx.listener(|_, _, window, cx| {
+                let editor = cx.entity();
+                window.defer(cx, move |window, cx| {
+                    super::ask_which_copy(&editor, None, window, cx);
+                });
+            }))
+            .into_any_element(),
+        status => rg_ui::caption(save_text(status), cx).into_any_element(),
     };
     StatusBar::new()
         .px_3()

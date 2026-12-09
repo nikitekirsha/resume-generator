@@ -159,6 +159,7 @@
   "Choose another file...": "Andere Datei auswählen...",
   "Choose file...": "Datei auswählen...",
   "Choose what's included": "Inhalt auswählen",
+  "Choose which copy stays": "Wählen, welche Kopie bleibt",
   "City": "Stadt",
   "City, country or a short note": "Stadt, Land oder eine kurze Notiz",
   "Classic": "Klassisch",
@@ -407,6 +408,7 @@
   "KB": "KB",
   "Keep": "Behalten",
   "Keep the original file": "Originaldatei behalten",
+  "Keep this one": "Diese behalten",
   "Keep this state in the history": "Diesen Zustand im Verlauf behalten",
   "Keyboard": "Tastatur",
   "Keyboard shortcuts...": "Tastaturkurzbefehle...",
@@ -725,6 +727,7 @@
   "Switch to the next language": "Zur nächsten Sprache wechseln",
   "TB": "TB",
   "Take the interface tour": "Oberflächen-Rundgang starten",
+  "Take the other copy": "Andere Kopie übernehmen",
   "Target a job": "Für eine Stelle",
   "Teal": "Petrol",
   "Text": "Text",
@@ -740,6 +743,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "Der Befehl fügt die Brücke zur Datei ~/.codex/config.toml hinzu, die Codex CLI, IDE-Erweiterung und App gemeinsam nutzen. Die App muss geöffnet sein, damit Agenten bearbeiten können.",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "Der Befehl startet eine kleine Brücke, die mit dieser App spricht. Die App muss geöffnet sein, damit Agenten bearbeiten können.",
   "The copy of {file} did not match the original, so nothing was moved.": "Die Kopie von {file} stimmte nicht mit dem Original überein, daher wurde nichts verschoben.",
+  "The copy you don't keep stays in the version history.": "Die Kopie, die Sie nicht behalten, bleibt im Versionsverlauf.",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "Das Disk-Image wurde geöffnet. Ziehen Sie Resume Generator in den Ordner „Programme“, um zu aktualisieren.",
   "The end cannot come before the start.": "Das Ende kann nicht vor dem Beginn liegen.",
   "The file was changed outside the app. Open the resume again to see it.": "Die Datei wurde außerhalb der App geändert. Öffnen Sie den Lebenslauf erneut, um die Änderung zu sehen.",
@@ -747,6 +751,10 @@
   "The import is thrown away. The original file is not touched.": "Der Import wird verworfen. Die Originaldatei bleibt unverändert.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Das Installationsprogramm wurde geöffnet. Diese Kopie ist portabel und bleibt unverändert; das Installationsprogramm richtet eine separate, installierte Kopie ein.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Das neue AppImage liegt bereit in {folder}. Starten Sie es und löschen Sie danach das alte.",
+  "The other copy was saved {when} with {count} changes.": {
+    "one": "Die andere Kopie wurde {when} mit {count} Änderung gespeichert.",
+    "other": "Die andere Kopie wurde {when} mit {count} Änderungen gespeichert."
+  },
   "The phone number has no country code": "Die Telefonnummer hat keine Ländervorwahl",
   "The resume already has this section. Only text and list sections can be added more than once.": "Der Lebenslauf hat diesen Abschnitt bereits. Nur Text- und Listenabschnitte lassen sich mehrfach hinzufügen.",
   "The resume and its version history are deleted. This cannot be undone.": "Der Lebenslauf und sein Versionsverlauf werden gelöscht. Das lässt sich nicht rückgängig machen.",
@@ -789,6 +797,10 @@
   "This resume can't be read: {reason}": "Dieser Lebenslauf kann nicht gelesen werden: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Dieser Lebenslauf hat keine gespeicherten Zustände, die seine Datei ersetzen könnten.",
   "This version has no sections yet": "Diese Version hat noch keine Abschnitte",
+  "This window has {count} changes of its own.": {
+    "one": "Dieses Fenster hat {count} eigene Änderung.",
+    "other": "Dieses Fenster hat {count} eigene Änderungen."
+  },
   "Tick some in What's included.": "Markieren Sie einige unter „Enthalten“.",
   "Tightens spacing": "Verringert die Abstände",
   "Timeline": "Zeitleiste",

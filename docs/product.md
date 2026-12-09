@@ -179,6 +179,13 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
   "Restore a saved state...": a list of its saved states, one of which takes the file's place
   (the damaged file is kept beside the history).
 
+### Saving in two places
+A resume edited in two windows of the app (or changed on disk by something else) is not
+overwritten: saving stops and the status bar reads "Changed in another window". Its button asks
+which copy stays, saying when the other copy was saved and how much each one changed: "Keep this
+one" or "Take the other copy". The copy not kept stays in the version history, and saving goes
+on. Closing the resume, opening another one or quitting asks the same question first.
+
 ### Example resumes
 A new library starts with three filled-in resumes named "Example: ...": an English one with two
 versions for different jobs, a German one translated to English, and a Spanish one. They are added

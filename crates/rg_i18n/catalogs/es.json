@@ -159,6 +159,7 @@
   "Choose another file...": "Elegir otro archivo...",
   "Choose file...": "Elegir archivo...",
   "Choose what's included": "Elegir el contenido",
+  "Choose which copy stays": "Elegir qué copia se queda",
   "City": "Ciudad",
   "City, country or a short note": "Ciudad, país o una nota breve",
   "Classic": "Clásico",
@@ -407,6 +408,7 @@
   "KB": "KB",
   "Keep": "Conservar",
   "Keep the original file": "Conservar el archivo original",
+  "Keep this one": "Conservar esta",
   "Keep this state in the history": "Guardar este estado en el historial",
   "Keyboard": "Teclado",
   "Keyboard shortcuts...": "Atajos de teclado...",
@@ -725,6 +727,7 @@
   "Switch to the next language": "Cambiar al siguiente idioma",
   "TB": "TB",
   "Take the interface tour": "Hacer el recorrido por la interfaz",
+  "Take the other copy": "Usar la otra copia",
   "Target a job": "Apuntar a un puesto",
   "Teal": "Verde azulado",
   "Text": "Texto",
@@ -740,6 +743,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "El comando añade el puente a ~/.codex/config.toml, que comparten Codex CLI, la extensión para IDE y la app. La app debe estar abierta para que los agentes puedan editar.",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "El comando inicia un pequeño puente que se comunica con esta app. La app debe estar abierta para que los agentes puedan editar.",
   "The copy of {file} did not match the original, so nothing was moved.": "La copia de {file} no coincidía con el original, así que no se movió nada.",
+  "The copy you don't keep stays in the version history.": "La copia que no conserves queda en el historial de versiones.",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "Se abrió la imagen de disco. Arrastra Resume Generator a Aplicaciones para actualizar.",
   "The end cannot come before the start.": "El fin no puede ser anterior al inicio.",
   "The file was changed outside the app. Open the resume again to see it.": "El archivo se cambió fuera de la app. Abre el currículum de nuevo para verlo.",
@@ -747,6 +751,10 @@
   "The import is thrown away. The original file is not touched.": "La importación se descarta. El archivo original no se modifica.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Se abrió el instalador. Esta copia es portátil y se queda como está; el instalador crea una copia instalada aparte.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "El nuevo AppImage está listo en {folder}. Ejecútalo y luego elimina el antiguo.",
+  "The other copy was saved {when} with {count} changes.": {
+    "one": "La otra copia se guardó {when} con {count} cambio.",
+    "other": "La otra copia se guardó {when} con {count} cambios."
+  },
   "The phone number has no country code": "El número de teléfono no tiene prefijo de país",
   "The resume already has this section. Only text and list sections can be added more than once.": "El currículum ya tiene esta sección. Solo las secciones de texto y de lista se pueden añadir más de una vez.",
   "The resume and its version history are deleted. This cannot be undone.": "Se eliminan el currículum y su historial de versiones. No se puede deshacer.",
@@ -789,6 +797,10 @@
   "This resume can't be read: {reason}": "No se puede leer este currículum: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Este currículum no tiene estados guardados, así que no hay nada que pueda ocupar el lugar de su archivo.",
   "This version has no sections yet": "Esta versión aún no tiene secciones",
+  "This window has {count} changes of its own.": {
+    "one": "Esta ventana tiene {count} cambio propio.",
+    "other": "Esta ventana tiene {count} cambios propios."
+  },
   "Tick some in What's included.": "Marca algunas en «Qué incluir».",
   "Tightens spacing": "Reduce el espaciado",
   "Timeline": "Cronología",

@@ -6,7 +6,10 @@
 //! method takes the time it is told about, so tests move time by hand.
 
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use rg_i18n::{trf, trn};
 
+use crate::library_card::day_and_month;
 use crate::time::millis_between;
 
 /// A save starts when nothing changed for this long.
@@ -25,6 +28,43 @@ pub struct DiskCopy {
     pub disk_changes: usize,
     /// How many things differ between that copy and this window's.
     pub my_changes: usize,
+}
+
+impl DiskCopy {
+    /// What the question about the conflict says of the two copies: when the other one was
+    /// saved and how much each one changed.
+    pub fn explain(&self, now: Timestamp, zone: &TimeZone) -> String {
+        let when = saved_when(self.modified, now, zone);
+        let theirs = trn(
+            self.disk_changes as u64,
+            "The other copy was saved {when} with {count} change.",
+            "The other copy was saved {when} with {count} changes.",
+            &[("when", &when)],
+        );
+        let mine = trn(
+            self.my_changes as u64,
+            "This window has {count} change of its own.",
+            "This window has {count} changes of its own.",
+            &[],
+        );
+        format!("{theirs} {mine}")
+    }
+}
+
+/// "today at 14:05", "yesterday at 9:30" or "on 12 Nov at 14:05", in `zone`.
+fn saved_when(saved: Timestamp, now: Timestamp, zone: &TimeZone) -> String {
+    let saved = saved.to_zoned_datetime(zone.clone());
+    let today = now.to_zoned_datetime(zone.clone()).date();
+    let time = saved.strftime("%H:%M").to_string();
+    let day = saved.date();
+    if day == today {
+        trf("today at {time}", &[("time", &time)])
+    } else if today.yesterday().ok() == Some(day) {
+        trf("yesterday at {time}", &[("time", &time)])
+    } else {
+        let date = day_and_month(day, today);
+        trf("on {date} at {time}", &[("date", &date), ("time", &time)])
+    }
 }
 
 /// The save status the status bar shows.
@@ -178,6 +218,29 @@ mod tests {
 
     fn start() -> Timestamp {
         "2026-11-21T12:00:00Z".parse().unwrap()
+    }
+
+    #[test]
+    fn the_conflict_question_says_when_the_other_copy_was_saved_and_what_each_changed() {
+        let copy = DiskCopy {
+            modified: "2026-11-21T09:05:00Z".parse().unwrap(),
+            mine_modified: start(),
+            disk_changes: 3,
+            my_changes: 1,
+        };
+        assert_eq!(
+            copy.explain(start(), &TimeZone::UTC),
+            "The other copy was saved today at 09:05 with 3 changes. This window has 1 change of its own."
+        );
+        let older = DiskCopy {
+            modified: "2026-11-02T18:00:00Z".parse().unwrap(),
+            ..copy
+        };
+        assert!(
+            older
+                .explain(start(), &TimeZone::UTC)
+                .starts_with("The other copy was saved on 2 Nov at 18:00")
+        );
     }
 
     #[test]

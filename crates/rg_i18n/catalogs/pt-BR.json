@@ -159,6 +159,7 @@
   "Choose another file...": "Escolher outro arquivo...",
   "Choose file...": "Escolher arquivo...",
   "Choose what's included": "Escolher o conteúdo",
+  "Choose which copy stays": "Escolher qual cópia fica",
   "City": "Cidade",
   "City, country or a short note": "Cidade, país ou uma nota curta",
   "Classic": "Clássico",
@@ -407,6 +408,7 @@
   "KB": "KB",
   "Keep": "Manter",
   "Keep the original file": "Manter o arquivo original",
+  "Keep this one": "Manter esta",
   "Keep this state in the history": "Guardar este estado no histórico",
   "Keyboard": "Teclado",
   "Keyboard shortcuts...": "Atalhos de teclado...",
@@ -725,6 +727,7 @@
   "Switch to the next language": "Mudar para o próximo idioma",
   "TB": "TB",
   "Take the interface tour": "Fazer o tour pela interface",
+  "Take the other copy": "Usar a outra cópia",
   "Target a job": "Mirar uma vaga",
   "Teal": "Verde-azulado",
   "Text": "Texto",
@@ -740,6 +743,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "O comando adiciona a ponte ao ~/.codex/config.toml, que são usados pela Codex CLI, pela extensão de IDE e pelo app. O app precisa estar aberto para que os agentes possam editar.",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "O comando inicia uma pequena ponte que se comunica com este app. O app precisa estar aberto para que os agentes possam editar.",
   "The copy of {file} did not match the original, so nothing was moved.": "A cópia de {file} não correspondeu ao original, então nada foi movido.",
+  "The copy you don't keep stays in the version history.": "A cópia que você não mantiver fica no histórico de versões.",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "A imagem de disco foi aberta. Arraste o Resume Generator para Aplicativos para atualizar.",
   "The end cannot come before the start.": "O fim não pode vir antes do início.",
   "The file was changed outside the app. Open the resume again to see it.": "O arquivo foi alterado fora do app. Abra o currículo de novo para ver.",
@@ -747,6 +751,10 @@
   "The import is thrown away. The original file is not touched.": "A importação será descartada. O arquivo original não é alterado.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "O instalador foi aberto. Esta cópia é portátil e fica como está; o instalador cria uma cópia instalada separada.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "O novo AppImage está pronto em {folder}. Execute-o e depois apague o antigo.",
+  "The other copy was saved {when} with {count} changes.": {
+    "one": "A outra cópia foi salva {when} com {count} alteração.",
+    "other": "A outra cópia foi salva {when} com {count} alterações."
+  },
   "The phone number has no country code": "O número de telefone não tem código do país",
   "The resume already has this section. Only text and list sections can be added more than once.": "O currículo já tem esta seção. Só seções de texto e de lista podem ser adicionadas mais de uma vez.",
   "The resume and its version history are deleted. This cannot be undone.": "O currículo e seu histórico de versões são excluídos. Não é possível desfazer.",
@@ -789,6 +797,10 @@
   "This resume can't be read: {reason}": "Não foi possível ler este currículo: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Este currículo não tem estados salvos, então não há nada para substituir o arquivo.",
   "This version has no sections yet": "Esta versão ainda não tem seções",
+  "This window has {count} changes of its own.": {
+    "one": "Esta janela tem {count} alteração própria.",
+    "other": "Esta janela tem {count} alterações próprias."
+  },
   "Tick some in What's included.": "Marque alguns em «O que incluir».",
   "Tightens spacing": "Reduz o espaçamento",
   "Timeline": "Linha do tempo",

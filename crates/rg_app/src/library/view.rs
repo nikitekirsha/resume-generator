@@ -8,9 +8,7 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{
-    ActiveTheme as _, Icon, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex,
-};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -29,7 +27,7 @@ const SEARCH_WIDTH: f32 = 320.;
 
 impl Render for Library {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let title_bar = TitleBar::new().child(
+        let title_bar = crate::app_actions::main_title_bar().child(
             h_flex().w_full().pr_3().justify_center().child(
                 div().w(px(SEARCH_WIDTH)).child(
                     Input::new(&self.search)

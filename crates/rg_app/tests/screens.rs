@@ -305,6 +305,7 @@ mod screens {
         inspector_screens(&mut pictures);
         version_screens(&mut pictures);
         dialog_screens(&mut pictures);
+        conflict_screens(&mut pictures);
         agent_screens(&mut pictures);
         fill_form_screen(&mut pictures);
         import_screens(&mut pictures);
@@ -1225,6 +1226,42 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
             .unwrap();
         pictures.take("library-search-empty");
         pictures.click("clear-search");
+    }
+
+    /// The status bar and the question after the resume's file changed in another window.
+    fn conflict_screens(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let rename = |name: &str| rg_session::Intent::RenameResume {
+            name: name.to_owned(),
+        };
+        let name = pictures.cx.update(|cx| {
+            let id = editor.read(cx).id().clone();
+            let name = editor.read(cx).session().resume().name.clone();
+            let mut other = cx
+                .global::<AppData>()
+                .workspace()
+                .open_session(&id)
+                .unwrap();
+            other.apply(rename("Elsewhere")).unwrap();
+            other.apply(rename(&name)).unwrap();
+            let now = other.now();
+            other.save_now(now);
+            editor.update(cx, |editor, _| {
+                editor.session().apply(rename("Here")).unwrap();
+            });
+            name
+        });
+        pictures.settle();
+        pictures.take("editor-changed-elsewhere");
+        pictures.click("changed-elsewhere");
+        pictures.take("editor-changed-elsewhere-question");
+        pictures.click("keep-this-copy");
+        pictures.cx.update(|cx| {
+            editor.update(cx, |editor, _| {
+                editor.session().apply(rename(&name)).unwrap();
+            });
+        });
+        pictures.settle();
     }
 
     /// The resume's rename, deleting a version, About and the quick preview.

@@ -672,6 +672,70 @@ fn a_trashed_resume_comes_back_with_the_toasts_undo_or_from_the_trash(cx: &mut T
     assert!(app.keys().contains(&first));
 }
 
+impl App {
+    /// Opens an example and renames it here to "Here" after another copy, renamed
+    /// "Elsewhere", was saved to its file, so that the editor's save finds the file changed.
+    fn conflicted_editor(&mut self) -> Entity<Editor> {
+        let editor = self.open_example(|_| true);
+        let rename = |name: &str| rg_session::Intent::RenameResume {
+            name: name.to_owned(),
+        };
+        self.cx.update(|cx| {
+            let id = editor.read(cx).id().clone();
+            let mut other = cx
+                .global::<AppData>()
+                .workspace()
+                .open_session(&id)
+                .unwrap();
+            other.apply(rename("Elsewhere")).unwrap();
+            let now = other.now();
+            assert_eq!(other.save_now(now), rg_session::Flush::Saved);
+            editor.update(cx, |editor, _| {
+                editor.session().apply(rename("Here")).unwrap();
+            });
+        });
+        self.clock.advance_seconds(1);
+        self.wait(200);
+        let conflicted = self.cx.update(|cx| editor.read(cx).in_conflict());
+        assert!(conflicted, "the save found the other copy");
+        editor
+    }
+}
+
+#[gpui_kit::test]
+fn the_status_bar_asks_which_copy_stays_after_the_file_changed_elsewhere(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.conflicted_editor();
+    app.act(|window, cx| window.click("changed-elsewhere", cx));
+    app.act(|window, cx| window.click("keep-this-copy", cx));
+    let conflicted = app.cx.update(|cx| editor.read(cx).in_conflict());
+    assert!(!conflicted);
+    app.act(|window, cx| window.click("back", cx));
+    assert!(app.names().contains(&"Here".to_owned()));
+}
+
+#[gpui_kit::test]
+fn leaving_a_resume_whose_file_changed_elsewhere_asks_which_copy_stays_first(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.conflicted_editor();
+    app.act(|window, cx| window.click("back", cx));
+    assert!(app.editor().is_some(), "the editor waits for the answer");
+    app.act(|window, cx| window.click("take-other-copy", cx));
+    assert!(app.editor().is_none(), "the library shows after the choice");
+    assert!(app.names().contains(&"Elsewhere".to_owned()));
+}
+
+#[gpui_kit::test]
+fn quitting_with_a_resume_changed_elsewhere_asks_which_copy_stays_first(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.conflicted_editor();
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::Quit), cx));
+    assert!(app.shows("keep-this-copy"));
+    assert!(app.editor().is_some());
+}
+
 #[gpui_kit::test]
 fn a_damaged_resume_comes_back_from_a_saved_state(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());

@@ -156,6 +156,7 @@
   "Choose another file...": "选择其他文件...",
   "Choose file...": "选择文件...",
   "Choose what's included": "选择内容",
+  "Choose which copy stays": "选择保留哪个副本",
   "City": "城市",
   "City, country or a short note": "城市、国家或简短备注",
   "Classic": "经典",
@@ -401,6 +402,7 @@
   "KB": "KB",
   "Keep": "保留",
   "Keep the original file": "保留原始文件",
+  "Keep this one": "保留此副本",
   "Keep this state in the history": "将此状态保存到历史记录",
   "Keyboard": "键盘",
   "Keyboard shortcuts...": "键盘快捷键...",
@@ -715,6 +717,7 @@
   "Switch to the next language": "切换到下一种语言",
   "TB": "TB",
   "Take the interface tour": "浏览界面导览",
+  "Take the other copy": "使用另一个副本",
   "Target a job": "针对职位",
   "Teal": "青绿",
   "Text": "文本",
@@ -730,6 +733,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "该命令会把桥接程序添加到 ~/.codex/config.toml，Codex CLI、IDE 扩展和应用共用此文件。代理要编辑内容，应用必须处于打开状态。",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "该命令会启动一个与本应用通信的小型桥接程序。代理要编辑内容，应用必须处于打开状态。",
   "The copy of {file} did not match the original, so nothing was moved.": "{file} 的副本与原文件不一致，因此未移动任何内容。",
+  "The copy you don't keep stays in the version history.": "未保留的副本会留在版本历史中。",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "磁盘映像已打开。将 Resume Generator 拖到「应用程序」即可更新。",
   "The end cannot come before the start.": "结束时间不能早于开始时间。",
   "The file was changed outside the app. Open the resume again to see it.": "文件在应用之外被更改了。请重新打开简历查看。",
@@ -737,6 +741,9 @@
   "The import is thrown away. The original file is not touched.": "导入内容将被丢弃。原始文件不会改动。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "安装程序已打开。此副本为便携版，保持不变；安装程序会另外设置一个已安装的副本。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新的 AppImage 已在 {folder} 中准备好。运行它，然后删除旧版本。",
+  "The other copy was saved {when} with {count} changes.": {
+    "other": "另一个副本于{when}保存，有 {count} 处更改。"
+  },
   "The phone number has no country code": "电话号码没有国家代码",
   "The resume already has this section. Only text and list sections can be added more than once.": "简历中已有此部分。只有文本和列表部分可以添加多次。",
   "The resume and its version history are deleted. This cannot be undone.": "简历及其版本历史将被删除，且无法撤销。",
@@ -777,6 +784,9 @@
   "This resume can't be read: {reason}": "无法读取此简历：{reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "此简历没有已保存的状态，无法替换它的文件。",
   "This version has no sections yet": "此版本还没有章节",
+  "This window has {count} changes of its own.": {
+    "other": "此窗口有 {count} 处自己的更改。"
+  },
   "Tick some in What's included.": "请在「包含的内容」中勾选一些。",
   "Tightens spacing": "收紧间距",
   "Timeline": "时间线",

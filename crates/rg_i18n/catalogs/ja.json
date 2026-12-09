@@ -156,6 +156,7 @@
   "Choose another file...": "別のファイルを選択...",
   "Choose file...": "ファイルを選択...",
   "Choose what's included": "含める内容を選ぶ",
+  "Choose which copy stays": "残すコピーを選ぶ",
   "City": "市区町村",
   "City, country or a short note": "都市、国、または短いメモ",
   "Classic": "クラシック",
@@ -401,6 +402,7 @@
   "KB": "KB",
   "Keep": "保持数",
   "Keep the original file": "元のファイルを保持",
+  "Keep this one": "このコピーを残す",
   "Keep this state in the history": "この状態を履歴に残す",
   "Keyboard": "キーボード",
   "Keyboard shortcuts...": "キーボードショートカット...",
@@ -715,6 +717,7 @@
   "Switch to the next language": "次の言語に切り替える",
   "TB": "TB",
   "Take the interface tour": "画面の紹介を見る",
+  "Take the other copy": "もう一方のコピーを使う",
   "Target a job": "求人に合わせる",
   "Teal": "ティール",
   "Text": "テキスト",
@@ -730,6 +733,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "このコマンドは、Codex CLI・IDE拡張機能・アプリが共有する ~/.codex/config.toml にブリッジを追加します。エージェントが編集するには、アプリを開いておく必要があります。",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "このコマンドは、このアプリと通信する小さなブリッジを起動します。エージェントが編集するには、アプリを開いておく必要があります。",
   "The copy of {file} did not match the original, so nothing was moved.": "{file} のコピーが元のファイルと一致しなかったため、何も移動していません。",
+  "The copy you don't keep stays in the version history.": "残さなかったコピーはバージョン履歴に保存されます。",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "ディスクイメージを開きました。アップデートするには、Resume Generator を「アプリケーション」にドラッグしてください。",
   "The end cannot come before the start.": "終了を開始より前にはできません。",
   "The file was changed outside the app. Open the resume again to see it.": "ファイルがアプリの外で変更されました。確認するには履歴書を開き直してください。",
@@ -737,6 +741,9 @@
   "The import is thrown away. The original file is not touched.": "インポートは破棄されます。元のファイルは変更されません。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "インストーラーを開きました。この複製はポータブル版でそのまま残ります。インストーラーは別にインストール済みのコピーを作成します。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新しい AppImage が {folder} にあります。実行してから、古いものを削除してください。",
+  "The other copy was saved {when} with {count} changes.": {
+    "other": "もう一方のコピーは{when}に保存され、変更は{count}件です。"
+  },
   "The phone number has no country code": "電話番号に国番号がありません",
   "The resume already has this section. Only text and list sections can be added more than once.": "履歴書にはすでにこのセクションがあります。複数追加できるのはテキストとリストのセクションだけです。",
   "The resume and its version history are deleted. This cannot be undone.": "履歴書とそのバージョン履歴が削除されます。元に戻せません。",
@@ -777,6 +784,9 @@
   "This resume can't be read: {reason}": "この履歴書を読み取れません：{reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "この履歴書には保存した状態がないため、ファイルを置き換えられません。",
   "This version has no sections yet": "このバージョンにはまだセクションがありません",
+  "This window has {count} changes of its own.": {
+    "other": "このウィンドウ独自の変更は{count}件です。"
+  },
   "Tick some in What's included.": "「含める項目」でいくつか選択してください。",
   "Tightens spacing": "間隔を詰めます",
   "Timeline": "タイムライン",

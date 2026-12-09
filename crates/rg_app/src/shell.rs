@@ -13,7 +13,7 @@ use rg_session::{agent_name, untitled_import};
 use crate::agents::{AgentNews, Agents};
 use crate::app_actions::MainWindow;
 use crate::data::AppData;
-use crate::editor::{Editor, EditorEvent};
+use crate::editor::{AfterChoice, Editor, EditorEvent, ask_which_copy};
 use crate::library::{self, Library, LibraryEvent};
 use crate::notices::{ToastAction, Topic, show_failure, toast};
 use crate::onboarding::{Onboarding, OnboardingEvent, Start};
@@ -59,6 +59,11 @@ impl Shell {
         });
         let updates = cx.observe(&Updates::of(cx), |_, _, cx| cx.notify());
         MainWindow::set(window.window_handle(), &cx.entity(), cx);
+        // Closing the main window quits, after the same questions as Quit.
+        window.on_window_should_close(cx, |_, cx| {
+            crate::app_actions::quit(cx);
+            false
+        });
         let mut shell = Self {
             library,
             screen: Screen::Library,
@@ -92,9 +97,45 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens the resume `id` in the editor; when it cannot be read, the library stays and says
-    /// why.
+    /// Opens the resume `id` in the editor, once the open one may close; when it cannot be
+    /// read, the library stays and says why.
     pub fn open(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        let id = id.clone();
+        self.once_settled(
+            move |shell, window, cx| shell.open_now(&id, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    /// Runs `then` once the open resume may close: at once, or after the person chose which
+    /// copy stays when its file changed in another window.
+    pub fn once_settled(
+        &mut self,
+        then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Screen::Editor(editor) = &self.screen
+            && editor.read(cx).in_conflict()
+        {
+            let shell = cx.entity();
+            let then: AfterChoice = Box::new(move |window, cx| {
+                shell.update(cx, |shell, cx| then(shell, window, cx));
+            });
+            ask_which_copy(&editor.clone(), Some(then), window, cx);
+            return;
+        }
+        then(self, window, cx);
+    }
+
+    /// Quits once nothing open asks to wait.
+    pub fn quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.activate_window();
+        self.once_settled(|_, _, cx| cx.quit(), window, cx);
+    }
+
+    fn open_now(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
         if let Screen::Editor(editor) = &self.screen {
             editor.update(cx, |editor, _| editor.save_before_closing());
         }
@@ -108,7 +149,7 @@ impl Shell {
         let editor = cx.new(|cx| Editor::new(id.clone(), &session, window, cx));
         let subscription =
             cx.subscribe_in(&editor, window, |shell, _, event, window, cx| match event {
-                EditorEvent::Back => shell.show_library(window, cx),
+                EditorEvent::Back => shell.once_settled(Shell::show_library, window, cx),
                 EditorEvent::Open(id) => shell.open(id, window, cx),
             });
         self.subscriptions.push(subscription);

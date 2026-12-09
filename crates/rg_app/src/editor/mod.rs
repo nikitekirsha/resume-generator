@@ -4,6 +4,7 @@
 
 mod block_toolbar;
 mod bullet_hints;
+mod conflict;
 mod desk;
 mod empty_version;
 mod flows;
@@ -63,6 +64,7 @@ use pickers::OpenPicker;
 
 use page_editing::CaretState;
 
+pub use conflict::{AfterChoice, ask_which_copy};
 pub use history::HistoryBrowser;
 pub use inspector::InspectorTab;
 pub use outline::{section_icon, section_kind_name};

@@ -159,6 +159,7 @@
   "Choose another file...": "Scegli un altro file...",
   "Choose file...": "Scegli file...",
   "Choose what's included": "Scegli il contenuto",
+  "Choose which copy stays": "Scegli quale copia resta",
   "City": "Città",
   "City, country or a short note": "Città, paese o una breve nota",
   "Classic": "Classico",
@@ -407,6 +408,7 @@
   "KB": "KB",
   "Keep": "Conserva",
   "Keep the original file": "Conserva il file originale",
+  "Keep this one": "Tieni questa",
   "Keep this state in the history": "Conserva questo stato nella cronologia",
   "Keyboard": "Tastiera",
   "Keyboard shortcuts...": "Scorciatoie da tastiera...",
@@ -725,6 +727,7 @@
   "Switch to the next language": "Passa alla lingua successiva",
   "TB": "TB",
   "Take the interface tour": "Fai il giro dell’interfaccia",
+  "Take the other copy": "Usa l’altra copia",
   "Target a job": "Punta a un lavoro",
   "Teal": "Verde petrolio",
   "Text": "Testo",
@@ -740,6 +743,7 @@
   "The command adds the bridge to ~/.codex/config.toml, which the Codex CLI, IDE extension and app share. The app must be open for agents to edit.": "Il comando aggiunge il ponte a ~/.codex/config.toml, condiviso da Codex CLI, dall’estensione per IDE e dall’app. L’app deve essere aperta perché gli agenti possano modificare.",
   "The command starts a small bridge that talks to this app. The app must be open for agents to edit.": "Il comando avvia un piccolo ponte che comunica con questa app. L’app deve essere aperta perché gli agenti possano modificare.",
   "The copy of {file} did not match the original, so nothing was moved.": "La copia di {file} non corrispondeva all’originale, quindi non è stato spostato nulla.",
+  "The copy you don't keep stays in the version history.": "La copia che non tieni resta nella cronologia delle versioni.",
   "The disk image was opened. Drag Resume Generator to Applications to update.": "È stata aperta l’immagine disco. Trascina Resume Generator in Applicazioni per aggiornare.",
   "The end cannot come before the start.": "La fine non può precedere l’inizio.",
   "The file was changed outside the app. Open the resume again to see it.": "Il file è stato modificato fuori dall’app. Riapri il curriculum per vederlo.",
@@ -747,6 +751,10 @@
   "The import is thrown away. The original file is not touched.": "L’importazione viene scartata. Il file originale non viene modificato.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "È stato aperto il programma di installazione. Questa copia è portatile e resta com’è; il programma di installazione crea una copia installata separata.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Il nuovo AppImage è pronto in {folder}. Avvialo, poi elimina quello vecchio.",
+  "The other copy was saved {when} with {count} changes.": {
+    "one": "L’altra copia è stata salvata {when} con {count} modifica.",
+    "other": "L’altra copia è stata salvata {when} con {count} modifiche."
+  },
   "The phone number has no country code": "Il numero di telefono non ha il prefisso internazionale",
   "The resume already has this section. Only text and list sections can be added more than once.": "Il curriculum ha già questa sezione. Solo le sezioni di testo ed elenco si possono aggiungere più volte.",
   "The resume and its version history are deleted. This cannot be undone.": "Il curriculum e la sua cronologia delle versioni vengono eliminati. Non si può annullare.",
@@ -789,6 +797,10 @@
   "This resume can't be read: {reason}": "Impossibile leggere questo curriculum: {reason}",
   "This resume has no saved states, so there is nothing to put in place of its file.": "Questo curriculum non ha stati salvati, quindi non c’è nulla con cui sostituire il file.",
   "This version has no sections yet": "Questa versione non ha ancora sezioni",
+  "This window has {count} changes of its own.": {
+    "one": "Questa finestra ha {count} modifica propria.",
+    "other": "Questa finestra ha {count} modifiche proprie."
+  },
   "Tick some in What's included.": "Selezionane alcuni in «Cosa includere».",
   "Tightens spacing": "Riduce la spaziatura",
   "Timeline": "Cronologia",

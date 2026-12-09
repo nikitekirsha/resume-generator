@@ -146,8 +146,10 @@ languages. The review screen settles the doubts through the core.
   the checkout instead and never touch those folders (`rg_store::AppFolders`).
 - Every file carries a schema version; migrations are pure functions on the JSON value.
 - Autosave writes within a second (a GPUI timer asks the session whether a save is due), atomically (temporary file, fsync, rename). A save names the
-  revision it is based on; when the file changed on disk the user picks which copy stays and the
-  other goes to history.
+  revision it is based on. When the file changed on disk, saving stops and the status bar says
+  "Changed in another window"; its button asks which copy stays (the session's
+  `resolve_keep_mine` or `resolve_take_disk`), and the other goes to history. The shell asks the
+  same before the resume closes, another one opens or the app quits.
 - History snapshots are gzip-compressed and kept 90 days, the trash 30 days. Backups are ZIP
   files of the data folder in a folder the user chooses, named with the local date and time;
   they leave out the trash and `exports/`, whose files can be made again. Restoring a backup

@@ -2,7 +2,7 @@
 //! and quitting. They run wherever they are chosen: from the keys, the menu bar or the palette.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, TitleBar, WindowExt as _, v_flex};
 use gpui_kit::{
     AnyWindowHandle, App, Entity, Global, ParentElement as _, Styled as _, WeakEntity, Window, div,
     px,
@@ -94,13 +94,44 @@ pub fn handle(cx: &mut App) {
             body.replace(' ', "+")
         ));
     });
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Quit, cx| quit(cx));
     cx.on_action(|_: &Hide, cx| cx.hide());
     cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(|_: &Minimize, cx| in_front(cx, |window| window.minimize_window()));
     cx.on_action(|_: &Zoom, cx| in_front(cx, |window| window.zoom_window()));
-    cx.on_action(|_: &CloseWindow, cx| in_front(cx, Window::remove_window));
+    cx.on_action(|_: &CloseWindow, cx| {
+        let main = cx.try_global::<MainWindow>().map(|main| main.window);
+        if main.is_some() && cx.active_window() == main {
+            quit(cx);
+        } else {
+            in_front(cx, Window::remove_window);
+        }
+    });
+}
+
+/// The title bar of the main window, whose close button quits as Quit does.
+pub fn main_title_bar() -> TitleBar {
+    TitleBar::new().on_close_window(|_, _, cx| quit(cx))
+}
+
+/// Quits the application, after the main window asked what it has to: which copy stays of a
+/// resume changed in another window.
+pub fn quit(cx: &mut App) {
+    let Some(main) = cx.try_global::<MainWindow>() else {
+        cx.quit();
+        return;
+    };
+    let (handle, shell) = (main.window, main.shell.clone());
+    // Deferred: the question opens in the main window, which may be the one being updated.
+    cx.defer(move |cx| {
+        let asked = handle.update(cx, |_, window, cx| {
+            shell.update(cx, |shell, cx| shell.quit(window, cx))
+        });
+        if !matches!(asked, Ok(Ok(()))) {
+            cx.quit();
+        }
+    });
 }
 
 /// Runs `act` on the library of the main window, unless the onboarding still shows.
