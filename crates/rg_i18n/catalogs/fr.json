@@ -230,7 +230,7 @@
   "Done": "OK",
   "Download": "Télécharger",
   "Download JSON copy": "Télécharger une copie JSON",
-  "Downloaded: {file}": "Téléchargé : {file}",
+  "Downloaded": "Téléchargé",
   "Downloading version {version}...": "Téléchargement de la version {version}...",
   "Downloading version {version}... {percent}%": "Téléchargement de la version {version}... {percent} %",
   "Drag to move": "Faites glisser pour déplacer",

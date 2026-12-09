@@ -8,6 +8,8 @@ pub const FONT_SIZE: f32 = 15.;
 
 /// How far toasts sit from the window's bottom edge: a status bar's height plus a gap.
 const TOAST_BOTTOM: f32 = 48.;
+/// How wide toasts are: room for a file name beside a button such as "Show in Finder".
+const TOAST_WIDTH: f32 = 460.;
 
 const THEME_FILE: &str = include_str!("../assets/theme.json");
 const THEME_NAME: &str = "Resume Generator Dark";
@@ -29,6 +31,7 @@ pub fn init(cx: &mut App) {
         // Toasts rise from the bottom, above a status bar, so they never cover the title bar.
         kit.notification.placement = Anchor::BottomCenter;
         kit.notification.margins.bottom = px(TOAST_BOTTOM);
+        kit.notification.width = px(TOAST_WIDTH);
     });
 }
 

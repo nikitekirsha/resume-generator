@@ -16,7 +16,7 @@ use gpui_kit::{
     App, Global, InteractiveElement as _, IntoElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div,
 };
-use rg_i18n::{tr, trf};
+use rg_i18n::tr;
 use rg_model::NodeId;
 
 /// How long a toast without a button shows while the pointer is not on it.
@@ -218,7 +218,7 @@ pub fn show_downloaded(file: PathBuf, window: &mut Window, cx: &mut App) {
         .map_or_default(|name| name.to_string_lossy().into_owned());
     toast(
         &Topic::File,
-        Notification::success(trf("Downloaded: {file}", &[("file", &name)])),
+        Notification::success(name).title(tr("Downloaded")),
         Some(ToastAction::new(show_file_label(), move |_, cx| {
             cx.reveal_path(&file);
         })),

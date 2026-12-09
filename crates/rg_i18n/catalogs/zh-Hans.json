@@ -228,7 +228,7 @@
   "Done": "完成",
   "Download": "下载",
   "Download JSON copy": "下载 JSON 副本",
-  "Downloaded: {file}": "已下载：{file}",
+  "Downloaded": "已下载",
   "Downloading version {version}...": "正在下载版本 {version}...",
   "Downloading version {version}... {percent}%": "正在下载版本 {version}... {percent}%",
   "Drag to move": "拖动以移动",

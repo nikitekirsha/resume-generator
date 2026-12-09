@@ -232,7 +232,7 @@
   "Done": "Gotowe",
   "Download": "Pobierz",
   "Download JSON copy": "Pobierz kopię JSON",
-  "Downloaded: {file}": "Pobrano: {file}",
+  "Downloaded": "Pobrano",
   "Downloading version {version}...": "Pobieranie wersji {version}...",
   "Downloading version {version}... {percent}%": "Pobieranie wersji {version}... {percent}%",
   "Drag to move": "Przeciągnij, aby przenieść",

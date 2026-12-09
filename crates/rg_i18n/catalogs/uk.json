@@ -232,7 +232,7 @@
   "Done": "Готово",
   "Download": "Завантажити",
   "Download JSON copy": "Завантажити копію JSON",
-  "Downloaded: {file}": "Завантажено: {file}",
+  "Downloaded": "Завантажено",
   "Downloading version {version}...": "Завантажуємо версію {version}...",
   "Downloading version {version}... {percent}%": "Завантажуємо версію {version}... {percent}%",
   "Drag to move": "Перетягніть, щоб перемістити",

@@ -232,7 +232,7 @@
   "Done": "Готово",
   "Download": "Скачать",
   "Download JSON copy": "Скачать копию JSON",
-  "Downloaded: {file}": "Скачано: {file}",
+  "Downloaded": "Скачано",
   "Downloading version {version}...": "Скачиваем версию {version}...",
   "Downloading version {version}... {percent}%": "Скачиваем версию {version}... {percent}%",
   "Drag to move": "Перетащите, чтобы переместить",

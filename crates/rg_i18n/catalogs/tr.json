@@ -230,7 +230,7 @@
   "Done": "Bitti",
   "Download": "İndir",
   "Download JSON copy": "JSON kopyasını indir",
-  "Downloaded: {file}": "İndirildi: {file}",
+  "Downloaded": "İndirildi",
   "Downloading version {version}...": "{version} sürümü indiriliyor...",
   "Downloading version {version}... {percent}%": "{version} sürümü indiriliyor... %{percent}",
   "Drag to move": "Taşımak için sürükleyin",

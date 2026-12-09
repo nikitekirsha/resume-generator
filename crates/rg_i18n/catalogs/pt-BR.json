@@ -230,7 +230,7 @@
   "Done": "Concluído",
   "Download": "Baixar",
   "Download JSON copy": "Baixar cópia em JSON",
-  "Downloaded: {file}": "Baixado: {file}",
+  "Downloaded": "Baixado",
   "Downloading version {version}...": "Baixando a versão {version}...",
   "Downloading version {version}... {percent}%": "Baixando a versão {version}... {percent}%",
   "Drag to move": "Arraste para mover",

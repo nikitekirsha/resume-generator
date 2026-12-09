@@ -228,7 +228,7 @@
   "Done": "完了",
   "Download": "ダウンロード",
   "Download JSON copy": "JSON コピーをダウンロード",
-  "Downloaded: {file}": "ダウンロード済み：{file}",
+  "Downloaded": "ダウンロード済み",
   "Downloading version {version}...": "バージョン {version} をダウンロードしています...",
   "Downloading version {version}... {percent}%": "バージョン {version} をダウンロードしています... {percent}%",
   "Drag to move": "ドラッグして移動",
