@@ -1,6 +1,6 @@
 //! Pictures of the screens for review: `cargo test -p rg_app --test screens -- --ignored` writes
-//! PNG files of the onboarding, the library, a card's menu, the dialogs and the editor to
-//! `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
+//! PNG files of the onboarding, the library, a card's menu, the dialogs, the editor, its palette,
+//! menus and Customize panel to `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
 
 fn main() {
     let wanted = std::env::args().any(|arg| arg == "--ignored" || arg == "--include-ignored");
@@ -71,6 +71,24 @@ mod screens {
                 std::thread::sleep(Duration::from_millis(50));
             }
             self.cx.run_until_parked();
+        }
+
+        fn press(&mut self, keys: &str) {
+            self.cx
+                .update_window(self.window, |_, window, cx| window.press(keys, cx))
+                .unwrap();
+        }
+
+        fn click(&mut self, id: &'static str) {
+            self.cx
+                .update_window(self.window, |_, window, cx| window.click(id, cx))
+                .unwrap();
+        }
+
+        fn right_click(&mut self, id: &'static str) {
+            self.cx
+                .update_window(self.window, |_, window, cx| window.right_click(id, cx))
+                .unwrap();
         }
 
         fn take(&mut self, name: &str) {
@@ -207,6 +225,55 @@ mod screens {
             })
             .unwrap();
         pictures.take("editor");
+        editor_screens(&mut pictures);
+    }
+
+    /// The open editor with the outline narrowed to icons, the palette, the Customize panel, the
+    /// menus and the export's toast.
+    fn editor_screens(pictures: &mut Pictures) {
+        let window = pictures.window;
+        let shell = pictures.shell.clone();
+        let editor = pictures.cx.update(|cx| match shell.read(cx).screen() {
+            Screen::Editor(editor) => editor.clone(),
+            _ => panic!("Return opens the selected card"),
+        });
+        let panels = pictures.cx.update(|cx| editor.read(cx).panels().clone());
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                panels.update(cx, |panels, cx| {
+                    panels.resize_panel(0, px(100.), window, cx);
+                });
+            })
+            .unwrap();
+        pictures.take("editor-compact-outline");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                panels.update(cx, |panels, cx| {
+                    panels.resize_panel(0, px(240.), window, cx);
+                });
+            })
+            .unwrap();
+
+        pictures.press("secondary-k");
+        pictures.take("editor-palette");
+        pictures.press("escape");
+
+        pictures.click("customize");
+        pictures.take("editor-customize");
+        pictures.click("customize-back");
+
+        pictures.right_click("section-1");
+        pictures.take("editor-section-menu");
+        pictures.press("escape");
+
+        pictures.click("more");
+        pictures.take("editor-more-menu");
+        pictures.press("escape");
+
+        pictures.click("export");
+        pictures.take("editor-export-toast");
     }
 
     fn trash_keys() -> &'static str {

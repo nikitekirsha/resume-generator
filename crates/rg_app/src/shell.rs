@@ -11,6 +11,7 @@ use crate::agents::{self, Agents, AgentsHandle};
 use crate::data::AppData;
 use crate::editor::{Editor, EditorEvent};
 use crate::library::{self, Library, LibraryEvent};
+use crate::notices::show_failure;
 use crate::onboarding::{Onboarding, OnboardingEvent, Start};
 
 /// What the window shows.
@@ -71,13 +72,22 @@ impl Shell {
         cx.notify();
     }
 
-    /// Opens the resume `id` in the editor.
+    /// Opens the resume `id` in the editor; when it cannot be read, the library stays and says
+    /// why.
     pub fn open(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        let editor = cx.new(|cx| Editor::open(id, cx));
-        let subscription = cx.subscribe_in(&editor, window, |shell, _, event, window, cx| {
-            let EditorEvent::Back = event;
-            shell.show_library(window, cx);
-        });
+        let session = match cx.global::<AppData>().workspace().open_session(id) {
+            Ok(session) => session,
+            Err(error) => {
+                show_failure(&error.to_string(), window, cx);
+                return;
+            }
+        };
+        let editor = cx.new(|cx| Editor::new(id.clone(), session, window, cx));
+        let subscription =
+            cx.subscribe_in(&editor, window, |shell, _, event, window, cx| match event {
+                EditorEvent::Back => shell.show_library(window, cx),
+                EditorEvent::Open(id) => shell.open(id, window, cx),
+            });
         self.subscriptions.push(subscription);
         self.screen = Screen::Editor(editor);
         cx.notify();

@@ -65,8 +65,10 @@ fn restoring_a_state_brings_its_content_back_as_one_undoable_change() {
     assert!(change.document_changed && change.layout_invalidated);
     assert_eq!(content(session.resume()), original);
     assert_eq!(session.undo_label(), Some("Restore state"));
+    assert_eq!(session.undo_tooltip(), "Undo restore state");
 
     session.undo().unwrap();
+    assert_eq!(session.redo_tooltip(), "Redo restore state");
     assert_eq!(
         content(session.resume()),
         scrambled,

@@ -9,7 +9,6 @@ use rg_theme::Theme;
 use crate::change::Change;
 use crate::error::{Result, SessionError};
 use crate::intent::{DesignPatch, Intent};
-use crate::pipeline::base_theme;
 use crate::session::Session;
 
 impl Session {
@@ -48,15 +47,6 @@ impl Session {
             theme: Some(ThemeRef::Custom(value)),
             ..DesignPatch::default()
         }))
-    }
-
-    /// The open version's theme with its customizations.
-    fn open_theme(&self) -> Theme {
-        let design = self
-            .resume()
-            .version(self.version())
-            .map_or_default(|version| version.design.clone());
-        base_theme(&design)
     }
 }
 

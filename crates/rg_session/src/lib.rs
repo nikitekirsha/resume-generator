@@ -22,6 +22,7 @@ mod autosave;
 mod blocks;
 mod bullets;
 mod change;
+mod design;
 mod diff;
 mod edit;
 mod editing;
@@ -38,6 +39,7 @@ mod library_exports;
 mod library_state;
 mod library_view;
 mod names;
+mod navigation;
 mod pending;
 mod pickers;
 mod pipeline;
@@ -62,6 +64,7 @@ pub use agent_access::SharedSession;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use blocks::{BlockKind, PageBlock, PageBlocks};
 pub use change::Change;
+pub use design::{Customization, ThemeChoice, built_in_themes, font_families};
 pub use diff::DiffSummary;
 pub use edit::Draft;
 pub use editing::EditableField;
@@ -77,6 +80,7 @@ pub use library_card::{CardAction, edited_when, source_name};
 pub use library_exports::EXPORTS_FOLDER;
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
+pub use navigation::drop_before;
 pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
@@ -88,6 +92,7 @@ pub use proposals::{
     ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
     ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
+pub use rg_check::language_name;
 pub use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
     ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,
@@ -95,6 +100,11 @@ pub use rg_import::{
 pub use rg_store::{
     BackupRestore, Clock, MoveOutcome, RestoredResume, SnapshotId, SnapshotInfo, SnapshotReason,
     SystemClock,
+};
+/// The Customize panel's choices and the accent swatches, as the theme crate defines them.
+pub use rg_theme::{
+    Accent as AccentSwatch, BulletGlyph, HeadingChoice, LINE_HEIGHT_RANGE, SECTION_GAP_RANGE,
+    ThemeCustomization,
 };
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
 pub use session::Session;
@@ -107,7 +117,7 @@ pub use settings::{
 pub use states::StatePreview;
 pub use storage::{BackupReport, backup_due};
 pub use views::{
-    ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, SectionRow, StatusBar,
-    Untranslated, VersionRow,
+    ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, ScoreBand, SectionRow,
+    StatusBar, Untranslated, VersionRow,
 };
 pub use workspace::{CleanUp, LibraryItem, ResumeListing, VersionListing, Workspace};

@@ -2,12 +2,17 @@
 //! the editor, and the `mcp` bridge an agent starts to reach it.
 
 pub mod agents;
+pub mod commands;
 pub mod data;
+pub mod dialogs;
 pub mod editor;
 pub mod library;
 pub mod notices;
 pub mod onboarding;
 pub mod shell;
+
+// The kit's action derive names its paths through `gpui`.
+extern crate gpui_kit as gpui;
 
 use std::process::ExitCode;
 
@@ -95,6 +100,7 @@ pub fn init(data: AppData, cx: &mut App) {
         eprintln!("{error}");
     }
     library::bind_keys(cx);
+    commands::bind_keys(cx);
     Agents::init(cx);
 }
 

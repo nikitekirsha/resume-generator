@@ -1,0 +1,515 @@
+//! The editor: one open resume with its outline, the page on the desk, the inspector and the
+//! status bar. Every change goes to the session as an intent and the views are read back from
+//! it.
+
+mod desk;
+mod flows;
+mod inspector;
+mod outline;
+mod palette;
+mod status_bar;
+mod title_bar;
+mod zoom;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::alert::Alert;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{
+    ActiveTheme as _, ResizablePanelEvent, ResizableState, Sizable as _, WindowExt as _, h_flex,
+    h_resizable, resizable_panel, v_flex,
+};
+use gpui_kit::{
+    AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Subscription,
+    Task, Window, div, px,
+};
+use rg_i18n::{tr, trf};
+use rg_model::{LangTag, NodeId};
+use rg_scene::Page;
+use rg_session::{Flush, Intent, Outline, SaveStatus, Session, StatusBar};
+
+use crate::commands::{self, CONTEXT};
+use crate::notices::show_failure;
+use desk::Desk;
+use inspector::DesignControls;
+
+pub use zoom::Zoom;
+
+/// How often the autosave looks whether a save is due.
+const AUTOSAVE_TICK: Duration = Duration::from_millis(100);
+/// The outline's width when the editor opens.
+const OUTLINE_WIDTH: f32 = 240.;
+/// The outline's widest.
+const OUTLINE_MAX_WIDTH: f32 = 320.;
+/// The outline's width with icons only.
+const OUTLINE_COMPACT_WIDTH: f32 = 48.;
+/// Narrower than this the outline shows icons only, and when let go it snaps to that width.
+const OUTLINE_COMPACT_BELOW: f32 = 160.;
+/// The inspector's width when the editor opens, and its narrowest.
+const INSPECTOR_WIDTH: f32 = 280.;
+/// The inspector's widest.
+const INSPECTOR_MAX_WIDTH: f32 = 480.;
+
+/// What the inspector shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum InspectorView {
+    /// The version's design.
+    Design,
+    /// The theme's customization.
+    Customize,
+}
+
+/// Something the editor asks the window to do.
+pub enum EditorEvent {
+    /// Go back to the library.
+    Back,
+    /// Open another resume in the editor.
+    Open(NodeId),
+}
+
+/// An open resume.
+pub struct Editor {
+    id: NodeId,
+    session: Session,
+    focus: FocusHandle,
+    outline: Outline,
+    pages: Vec<Arc<Page>>,
+    status: StatusBar,
+    save_status: SaveStatus,
+    export_blocked: Option<Vec<String>>,
+    zoom: Zoom,
+    desk: Desk,
+    panels: Entity<ResizableState>,
+    outline_shown: bool,
+    inspector_shown: bool,
+    previewing: bool,
+    inspector_view: InspectorView,
+    controls: DesignControls,
+    _autosave: Task<()>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<EditorEvent> for Editor {}
+
+impl Focusable for Editor {
+    fn focus_handle(&self, _: &gpui_kit::App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Editor {
+    /// The editor of the resume `id` open in `session`, saving on its own while it is open and
+    /// when the application quits.
+    pub fn new(
+        id: NodeId,
+        mut session: Session,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let panels = cx.new(|_| ResizableState::default());
+        let (controls, mut subscriptions) = DesignControls::new(&session, window, cx);
+        subscriptions.push(
+            cx.subscribe_in(&panels, window, |editor, _, event, window, cx| {
+                let ResizablePanelEvent::Resized = event;
+                editor.snap_outline(window, cx);
+            }),
+        );
+        subscriptions.push(cx.on_app_quit(|editor, _| {
+            editor.save_now();
+            async {}
+        }));
+        let autosave = cx.spawn(async move |editor, cx| {
+            loop {
+                cx.background_executor().timer(AUTOSAVE_TICK).await;
+                if editor.update(cx, Self::autosave).is_err() {
+                    break;
+                }
+            }
+        });
+        let now = session.now();
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let editor = Self {
+            id,
+            outline: session.outline(),
+            pages: pages_of(&mut session),
+            status: session.status_bar(now),
+            save_status: session.save_status(now),
+            export_blocked: None,
+            session,
+            focus,
+            zoom: Zoom::FitWidth,
+            desk: Desk::default(),
+            panels,
+            outline_shown: true,
+            inspector_shown: true,
+            previewing: false,
+            inspector_view: InspectorView::Design,
+            controls,
+            _autosave: autosave,
+            _subscriptions: subscriptions,
+        };
+        editor.controls.sync(&editor.session, window, cx);
+        editor
+    }
+
+    /// The resume's name and the open version's, as the breadcrumb shows them.
+    pub fn location(&self) -> (&str, &str) {
+        let version = self
+            .outline
+            .versions
+            .iter()
+            .find(|version| version.open)
+            .map_or("", |version| version.name.as_str());
+        (&self.outline.resume_name, version)
+    }
+
+    /// The open resume.
+    pub fn session(&self) -> &Session {
+        &self.session
+    }
+
+    /// The outline as it shows.
+    pub fn outline(&self) -> &Outline {
+        &self.outline
+    }
+
+    /// The widths of the outline, the desk and the inspector.
+    pub fn panels(&self) -> &Entity<ResizableState> {
+        &self.panels
+    }
+
+    /// The page's zoom.
+    pub fn zoom(&self) -> Zoom {
+        self.zoom
+    }
+
+    /// The scale the page shows at now; 1 is its printed size.
+    pub fn scale(&self) -> f32 {
+        let page_width = self.pages.first().map_or(0., |page| page.size.width);
+        self.zoom.scale(self.desk.width(), page_width)
+    }
+
+    /// Whether the page shows alone, without the panels.
+    pub fn previewing(&self) -> bool {
+        self.previewing
+    }
+
+    /// Whether the outline shows icons only.
+    pub fn outline_compact(&self, cx: &gpui_kit::App) -> bool {
+        self.panels
+            .read(cx)
+            .sizes()
+            .first()
+            .is_some_and(|width| *width < px(OUTLINE_COMPACT_BELOW))
+    }
+
+    /// The save status the status bar shows.
+    pub fn save_status(&self) -> &SaveStatus {
+        &self.save_status
+    }
+
+    /// Saves now whatever the timing says, as when the editor closes.
+    pub fn save_now(&mut self) {
+        let now = self.session.now();
+        self.session.save_now(now);
+        self.save_status = self.session.save_status(now);
+    }
+
+    /// Sends `intent` to the session and shows what it changed, or why it could not.
+    fn apply(&mut self, intent: Intent, window: &mut Window, cx: &mut Context<Self>) {
+        match self.session.apply(intent) {
+            Ok(_) => self.refresh(window, cx),
+            Err(error) => show_failure(&error.to_string(), window, cx),
+        }
+    }
+
+    /// Reads the views back from the session after a change and shows them.
+    fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.outline = self.session.outline();
+        self.pages = pages_of(&mut self.session);
+        let now = self.session.now();
+        self.status = self.session.status_bar(now);
+        self.save_status = self.session.save_status(now);
+        self.controls.sync(&self.session, window, cx);
+        cx.notify();
+    }
+
+    /// Saves when a save is due and shows the new status.
+    fn autosave(&mut self, cx: &mut Context<Self>) {
+        let now = self.session.now();
+        let flushed = self.session.flush_if_due(now);
+        let status = self.session.save_status(now);
+        if flushed != Flush::NotDue || status != self.save_status {
+            self.save_status = status;
+            cx.notify();
+        }
+    }
+
+    fn undo(&mut self, _: &commands::Undo, window: &mut Window, cx: &mut Context<Self>) {
+        if self.session.can_undo() {
+            let undone = self.session.undo();
+            self.after(undone, window, cx);
+        }
+    }
+
+    fn redo(&mut self, _: &commands::Redo, window: &mut Window, cx: &mut Context<Self>) {
+        if self.session.can_redo() {
+            let redone = self.session.redo();
+            self.after(redone, window, cx);
+        }
+    }
+
+    /// Shows the outcome of a step the session took.
+    fn after<T>(
+        &mut self,
+        done: rg_session::Result<T>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match done {
+            Ok(_) => self.refresh(window, cx),
+            Err(error) => show_failure(&error.to_string(), window, cx),
+        }
+    }
+
+    /// Opens the version `id`.
+    fn open_version(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        let opened = self.session.select_version(id);
+        self.after(opened, window, cx);
+    }
+
+    /// Switches to the language `lang`.
+    fn open_language(&mut self, lang: &LangTag, window: &mut Window, cx: &mut Context<Self>) {
+        let opened = self.session.select_language(lang);
+        self.after(opened, window, cx);
+    }
+
+    fn previous_version(
+        &mut self,
+        _: &commands::PreviousVersion,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(id) = self.session.neighbour_version(-1) {
+            self.open_version(&id, window, cx);
+        }
+    }
+
+    fn next_version(
+        &mut self,
+        _: &commands::NextVersion,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(id) = self.session.neighbour_version(1) {
+            self.open_version(&id, window, cx);
+        }
+    }
+
+    fn next_language(
+        &mut self,
+        _: &commands::NextLanguage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(lang) = self.session.neighbour_language(1) {
+            self.open_language(&lang, window, cx);
+        }
+    }
+
+    fn mark_state(&mut self, _: &commands::MarkState, window: &mut Window, cx: &mut Context<Self>) {
+        match self.session.mark_state() {
+            Ok(_) => window.push_notification(
+                Notification::success(tr("Saved to the version history")),
+                cx,
+            ),
+            Err(error) => show_failure(&error.to_string(), window, cx),
+        }
+    }
+
+    /// Saves and leaves for the library.
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.save_now();
+        cx.emit(EditorEvent::Back);
+    }
+
+    fn go_to_library(&mut self, _: &commands::GoToLibrary, _: &mut Window, cx: &mut Context<Self>) {
+        self.leave(cx);
+    }
+
+    fn toggle_outline(
+        &mut self,
+        _: &commands::ToggleOutline,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.outline_shown = !self.outline_shown;
+        cx.notify();
+    }
+
+    fn toggle_inspector(
+        &mut self,
+        _: &commands::ToggleInspector,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.inspector_shown = !self.inspector_shown;
+        cx.notify();
+    }
+
+    fn preview(&mut self, _: &commands::Preview, _: &mut Window, cx: &mut Context<Self>) {
+        self.previewing = true;
+        cx.notify();
+    }
+
+    fn close_preview(
+        &mut self,
+        _: &commands::ClosePreview,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.previewing = false;
+        cx.notify();
+    }
+
+    /// An outline let go between the icon width and the label width snaps to the icon width.
+    fn snap_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let panels = self.panels.clone();
+        let Some(width) = panels.read(cx).sizes().first().copied() else {
+            return;
+        };
+        if width > px(OUTLINE_COMPACT_WIDTH) && width < px(OUTLINE_COMPACT_BELOW) {
+            panels.update(cx, |panels, cx| {
+                panels.resize_panel(0, px(OUTLINE_COMPACT_WIDTH), window, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    fn open_palette(
+        &mut self,
+        _: &commands::OpenPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        palette::open(self, window, cx);
+    }
+
+    fn export_pdf(&mut self, _: &commands::ExportPdf, window: &mut Window, cx: &mut Context<Self>) {
+        flows::export_pdf(self, window, cx);
+    }
+}
+
+/// Why the PDF cannot be exported yet, until the next export or until it is closed.
+fn export_banner(problems: &[String], cx: &mut Context<Editor>) -> impl IntoElement {
+    let text = trf(
+        "Fix these before exporting: {problems}",
+        &[("problems", &problems.join("; "))],
+    );
+    h_flex()
+        .w_full()
+        .relative()
+        .child(Alert::warning("export-blocked", text).small().banner())
+        .child(
+            h_flex()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_3()
+                .items_center()
+                .child(
+                    Button::new("export-blocked-close")
+                        .ghost()
+                        .small()
+                        .icon(IconName::X)
+                        .tooltip(tr("Close"))
+                        .on_click(cx.listener(|editor, _, _, cx| {
+                            editor.export_blocked = None;
+                            cx.notify();
+                        })),
+                ),
+        )
+}
+
+/// Every page of the open version.
+fn pages_of(session: &mut Session) -> Vec<Arc<Page>> {
+    session
+        .page()
+        .document
+        .pages
+        .iter()
+        .cloned()
+        .map(Arc::new)
+        .collect()
+}
+
+impl Render for Editor {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let actions = div()
+            .id("editor")
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .size_full()
+            .on_action(cx.listener(Self::undo))
+            .on_action(cx.listener(Self::redo))
+            .on_action(cx.listener(Self::previous_version))
+            .on_action(cx.listener(Self::next_version))
+            .on_action(cx.listener(Self::next_language))
+            .on_action(cx.listener(Self::mark_state))
+            .on_action(cx.listener(Self::go_to_library))
+            .on_action(cx.listener(Self::toggle_outline))
+            .on_action(cx.listener(Self::toggle_inspector))
+            .on_action(cx.listener(Self::preview))
+            .on_action(cx.listener(Self::close_preview))
+            .on_action(cx.listener(Self::open_palette))
+            .on_action(cx.listener(Self::export_pdf))
+            .on_action(cx.listener(Self::zoom_in))
+            .on_action(cx.listener(Self::zoom_out))
+            .on_action(cx.listener(Self::actual_size))
+            .on_action(cx.listener(Self::fit_width))
+            .on_action(cx.listener(Self::go_to_numbered_section))
+            .on_key_down(cx.listener(Self::key_down))
+            .on_key_up(cx.listener(Self::key_up));
+        if self.previewing {
+            return actions.child(self.render_desk(true, window, cx));
+        }
+        let compact = self.outline_compact(cx);
+        let panels = h_resizable("editor-panels")
+            .with_state(&self.panels)
+            .child(
+                resizable_panel()
+                    .size(px(OUTLINE_WIDTH))
+                    .size_range(px(OUTLINE_COMPACT_WIDTH)..px(OUTLINE_MAX_WIDTH))
+                    .fixed()
+                    .visible(self.outline_shown)
+                    .child(outline::render(self, compact, cx)),
+            )
+            .child(resizable_panel().child(self.render_desk(false, window, cx)))
+            .child(
+                resizable_panel()
+                    .size(px(INSPECTOR_WIDTH))
+                    .size_range(px(INSPECTOR_WIDTH)..px(INSPECTOR_MAX_WIDTH))
+                    .fixed()
+                    .visible(self.inspector_shown)
+                    .child(inspector::render(self, cx)),
+            );
+        actions.child(
+            v_flex()
+                .size_full()
+                .bg(cx.theme().background)
+                .child(title_bar::render(self, window, cx))
+                .children(
+                    self.export_blocked
+                        .as_ref()
+                        .map(|problems| export_banner(problems, cx)),
+                )
+                .child(div().flex_1().min_h_0().child(panels))
+                .child(status_bar::render(self, cx)),
+        )
+    }
+}

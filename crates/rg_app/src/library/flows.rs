@@ -4,23 +4,15 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::{
-    AppContext as _, Context, Entity, ParentElement as _, PathPromptOptions, Window, px,
-};
-use rg_i18n::{tr, trf, trn};
+use gpui_kit::{AppContext as _, Context, PathPromptOptions, Window};
+use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{CardAction, LibraryItem, PendingItem, SessionError, review_summary};
 
 use super::{Library, LibraryEvent};
 use crate::data::AppData;
+use crate::dialogs;
 use crate::notices::{show_downloaded, show_failure};
-
-/// The width of a dialog that asks for a value.
-const FORM_DIALOG_WIDTH: f32 = 440.;
 
 /// Does `action` with the card of `item`.
 pub fn run(
@@ -176,58 +168,15 @@ fn review(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
 }
 
 fn rename(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Library>) {
-    let input = cx.new(|cx| InputState::new(window, cx).default_value(name.to_owned()));
-    let new_name = |input: &Entity<InputState>, cx: &gpui_kit::App| {
-        let name = input.read(cx).value().trim().to_owned();
-        (!name.is_empty()).then_some(name)
-    };
-    let save = {
-        let (id, input, library) = (id.clone(), input.clone(), cx.entity());
-        move |window: &mut Window, cx: &mut gpui_kit::App| {
-            let Some(name) = new_name(&input, cx) else {
-                return false;
-            };
-            library.update(cx, |library, cx| save_name(library, &id, &name, window, cx));
-            true
-        }
-    };
     let id = id.clone();
-    cx.subscribe_in(&input, window, move |library, input, event, window, cx| {
-        if matches!(event, InputEvent::PressEnter { .. })
-            && let Some(name) = new_name(input, cx)
-        {
-            save_name(library, &id, &name, window, cx);
-            window.close_dialog(cx);
-        }
-    })
-    .detach();
-    input.update(cx, |input, cx| input.focus(window, cx));
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let save = save.clone();
-        dialog
-            .title(tr("Rename resume"))
-            .w(px(FORM_DIALOG_WIDTH))
-            .child(
-                rg_ui::dialog_body(None, cx).child(
-                    v_form().child(
-                        field()
-                            .label(tr("Resume name").into_owned())
-                            .child(Input::new(&input)),
-                    ),
-                ),
-            )
-            .on_ok(move |_, window, cx| save(window, cx))
-            .footer(
-                DialogFooter::new()
-                    .child(
-                        DialogClose::new().trigger(|button| button.outline().label(tr("Cancel"))),
-                    )
-                    .child(
-                        DialogAction::new()
-                            .child(Button::new("rename-save").primary().label(tr("Save"))),
-                    ),
-            )
-    });
+    dialogs::ask_name(
+        tr("Rename resume").into_owned(),
+        tr("Resume name").into_owned(),
+        name,
+        move |library, name, window, cx| save_name(library, &id, name, window, cx),
+        window,
+        cx,
+    );
 }
 
 fn save_name(
@@ -245,7 +194,7 @@ fn save_name(
 
 fn discard(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Library>) {
     let title = trf("Discard \"{name}\"?", &[("name", &name)]);
-    confirm(
+    dialogs::confirm(
         title,
         tr("The import is thrown away. The original file is not touched.").into_owned(),
         tr("Discard").into_owned(),
@@ -270,18 +219,8 @@ fn trash(id: &NodeId, item: &LibraryItem, window: &mut Window, cx: &mut Context<
         LibraryItem::Resume(resume) => resume.versions.len(),
         _ => 0,
     };
-    let message = if versions == 0 {
-        tr("The resume is moved to the Trash and can be put back from the Trash for 30 days.")
-            .into_owned()
-    } else {
-        trn(
-            versions as u64,
-            "The resume and its {count} version is moved to the Trash and can be put back from the Trash for 30 days.",
-            "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.",
-            &[],
-        )
-    };
-    confirm(
+    let message = dialogs::trash_message(versions);
+    dialogs::confirm(
         trf("Delete \"{name}\"?", &[("name", &item.name())]),
         message,
         tr("Move to Trash").into_owned(),
@@ -299,33 +238,6 @@ fn trash(id: &NodeId, item: &LibraryItem, window: &mut Window, cx: &mut Context<
         window,
         cx,
     );
-}
-
-/// Asks before a destructive step; `then` runs when the person confirms.
-fn confirm(
-    title: String,
-    message: String,
-    confirm_label: String,
-    then: impl Fn(&mut Library, &mut Window, &mut Context<Library>) + 'static,
-    window: &mut Window,
-    cx: &mut Context<Library>,
-) {
-    let library: Entity<Library> = cx.entity();
-    let then = std::rc::Rc::new(then);
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let (library, then) = (library.clone(), then.clone());
-        alert
-            .confirm()
-            .title(title.clone())
-            .description(message.clone())
-            .ok_text(confirm_label.clone())
-            .ok_variant(ButtonVariant::Danger)
-            .cancel_text(tr("Cancel"))
-            .on_ok(move |_, window, cx| {
-                library.update(cx, |library, cx| then(library, window, cx));
-                true
-            })
-    });
 }
 
 /// Writes a file away from the window's thread, then says where it went.

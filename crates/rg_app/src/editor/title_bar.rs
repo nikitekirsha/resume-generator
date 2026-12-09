@@ -1,0 +1,201 @@
+//! The editor's title bar: the panels, the way back, where the resume is, its language, the
+//! palette, undo and redo, the resume's menu and the export.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::kbd::Kbd;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{Disableable as _, Sizable as _, TitleBar, h_flex};
+use gpui_kit::{Context, IntoElement, ParentElement as _, Styled as _, Window, div};
+use rg_i18n::{tr, trf};
+use rg_session::{LanguageStatus, language_name};
+
+use super::{Editor, flows};
+use crate::commands::{
+    CONTEXT, ExportPdf, GoToLibrary, OpenPalette, Redo, ToggleInspector, ToggleOutline, Undo,
+};
+
+/// The title bar of `editor`.
+pub(super) fn render(
+    editor: &Editor,
+    window: &mut Window,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement {
+    let (resume, version) = editor.location();
+    let outline_tip = if editor.outline_shown {
+        tr("Hide the outline")
+    } else {
+        tr("Show the outline")
+    };
+    let inspector_tip = if editor.inspector_shown {
+        tr("Hide the inspector")
+    } else {
+        tr("Show the inspector")
+    };
+    TitleBar::new().child(
+        h_flex()
+            .w_full()
+            .pr_3()
+            .gap_2()
+            .items_center()
+            .child(
+                Button::new("toggle-outline")
+                    .ghost()
+                    .small()
+                    .icon(IconName::PanelLeft)
+                    .tooltip_with_action(outline_tip, &ToggleOutline, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        editor.toggle_outline(&ToggleOutline, window, cx);
+                    })),
+            )
+            .child(
+                Button::new("back")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ChevronLeft)
+                    .tooltip_with_action(tr("Back to the library"), &GoToLibrary, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, _, cx| editor.leave(cx))),
+            )
+            .child(
+                Breadcrumb::new()
+                    .child(BreadcrumbItem::new(resume.to_owned()))
+                    .child(BreadcrumbItem::new(version.to_owned())),
+            )
+            .child(language_chip(editor, cx))
+            .child(div().flex_1())
+            .child(
+                rg_ui::buttons()
+                    .child(
+                        Button::new("search")
+                            .outline()
+                            .small()
+                            .label(tr("Search or run a command"))
+                            .on_click(cx.listener(|editor, _, window, cx| {
+                                editor.open_palette(&OpenPalette, window, cx);
+                            })),
+                    )
+                    .children(Kbd::binding_for_action(&OpenPalette, Some(CONTEXT), window)),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("undo")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Undo2)
+                    .disabled(!editor.session.can_undo())
+                    .tooltip_with_action(editor.session.undo_tooltip(), &Undo, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, window, cx| editor.undo(&Undo, window, cx))),
+            )
+            .child(
+                Button::new("redo")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Redo2)
+                    .disabled(!editor.session.can_redo())
+                    .tooltip_with_action(editor.session.redo_tooltip(), &Redo, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, window, cx| editor.redo(&Redo, window, cx))),
+            )
+            .child(
+                Button::new("toggle-inspector")
+                    .ghost()
+                    .small()
+                    .icon(IconName::PanelRight)
+                    .tooltip_with_action(inspector_tip, &ToggleInspector, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        editor.toggle_inspector(&ToggleInspector, window, cx);
+                    })),
+            )
+            .child(resume_menu(cx))
+            .child(
+                Button::new("export")
+                    .primary()
+                    .small()
+                    .label(tr("Export PDF"))
+                    .tooltip_with_action(tr("Export PDF"), &ExportPdf, Some(CONTEXT))
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        flows::export_pdf(editor, window, cx);
+                    })),
+            ),
+    )
+}
+
+/// The language being written, with a menu of the resume's languages.
+fn language_chip(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    let open = editor.session.language().clone();
+    let statuses = editor.session.language_statuses();
+    let this = cx.entity();
+    Button::new("language")
+        .outline()
+        .small()
+        .label(open.as_str().to_uppercase())
+        .dropdown_caret(true)
+        .tooltip(trf(
+            "Resume language: {language}. Switch to see the other translation",
+            &[("language", &language_name(&open))],
+        ))
+        .dropdown_menu(move |menu, _, _| {
+            statuses.iter().fold(menu, |menu, status| {
+                let (this, lang) = (this.clone(), status.lang.clone());
+                menu.item(
+                    PopupMenuItem::new(language_label(status))
+                        .checked(status.lang == open)
+                        .on_click(move |_, window, cx| {
+                            this.update(cx, |editor, cx| editor.open_language(&lang, window, cx));
+                        }),
+                )
+            })
+        })
+}
+
+/// "Deutsch", or "Deutsch · 3 not translated" while texts wait for their translation.
+fn language_label(status: &LanguageStatus) -> String {
+    let name = language_name(&status.lang);
+    if status.untranslated == 0 {
+        return name;
+    }
+    trf(
+        "{name} · {count} not translated",
+        &[("name", &name), ("count", &status.untranslated)],
+    )
+}
+
+/// The resume's own menu: a new one, its name, a copy, the trash.
+fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
+    let this = cx.entity();
+    Button::new("more")
+        .ghost()
+        .small()
+        .icon(IconName::Ellipsis)
+        .tooltip(tr("More actions"))
+        .dropdown_menu(move |menu, _, _| {
+            let run = |flow: fn(&mut Editor, &mut Window, &mut Context<Editor>)| {
+                let this = this.clone();
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {
+                    this.update(cx, |editor, cx| flow(editor, window, cx));
+                }
+            };
+            menu.item(
+                PopupMenuItem::new(tr("New resume"))
+                    .icon(IconName::Plus)
+                    .on_click(run(flows::new_resume)),
+            )
+            .item(
+                PopupMenuItem::new(tr("Rename resume..."))
+                    .icon(IconName::Pencil)
+                    .on_click(run(flows::rename_resume)),
+            )
+            .item(
+                PopupMenuItem::new(tr("Duplicate resume"))
+                    .icon(IconName::Copy)
+                    .on_click(run(flows::duplicate_resume)),
+            )
+            .separator()
+            .item(
+                PopupMenuItem::new(tr("Move to Trash"))
+                    .icon(IconName::Trash)
+                    .danger()
+                    .on_click(run(flows::trash_resume)),
+            )
+        })
+}

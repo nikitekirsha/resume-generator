@@ -1,11 +1,12 @@
-//! Exports from the library: a resume's PDF and its JSON copy written into the export folders,
-//! without opening it in the editor.
+//! Exports into the export folders: a resume's PDF and its JSON copy from the library, and the
+//! PDF of what the editor shows.
 
 use std::path::PathBuf;
 
 use rg_model::NodeId;
 
 use crate::error::Result;
+use crate::session::Session;
 use crate::workspace::Workspace;
 
 /// The folder inside the data folder exports go to unless the settings name another.
@@ -29,7 +30,14 @@ impl Workspace {
     /// name the export template gives it and returns its path. Fails with
     /// [`SessionError::NotReady`](crate::SessionError::NotReady) while the check has errors.
     pub fn export_pdf(&self, id: &NodeId) -> Result<PathBuf> {
-        let mut session = self.load_session(id)?;
+        self.export_open_pdf(&mut self.load_session(id)?)
+    }
+
+    /// Writes the PDF of the version and language open in `session` into
+    /// [`Workspace::pdf_folder`] under the name the export template gives it and returns its
+    /// path. Fails with [`SessionError::NotReady`](crate::SessionError::NotReady) while the
+    /// check has errors.
+    pub fn export_open_pdf(&self, session: &mut Session) -> Result<PathBuf> {
         let options = session.export_options();
         let path = self.pdf_folder().join(session.pdf_file_name(&options));
         session.export_pdf_to(&path, &options)?;
@@ -80,6 +88,16 @@ mod tests {
         workspace.set_settings(&settings);
         let path = workspace.export_pdf(&id).unwrap();
         assert_eq!(path.parent().unwrap(), dir.path().join("pdfs"));
+    }
+
+    #[test]
+    fn the_editors_pdf_is_named_after_the_open_version() {
+        let (_dir, workspace, id) = workspace();
+        let mut session = workspace.open_session(&id).unwrap();
+        let name = session.pdf_file_name(&session.export_options());
+        let path = workspace.export_open_pdf(&mut session).unwrap();
+        assert_eq!(path, workspace.pdf_folder().join(name));
+        assert!(std::fs::read(&path).unwrap().starts_with(b"%PDF"));
     }
 
     #[test]

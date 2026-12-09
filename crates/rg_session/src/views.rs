@@ -113,6 +113,28 @@ pub struct StatusBar {
     pub screening_score: u8,
 }
 
+/// How a screening score reads: good from 80, fair from 60, poor below.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScoreBand {
+    /// 80 and up.
+    Good,
+    /// 60 to 79.
+    Fair,
+    /// Below 60.
+    Poor,
+}
+
+impl ScoreBand {
+    /// The band of `score`.
+    pub fn of(score: u8) -> Self {
+        match score {
+            80.. => Self::Good,
+            60..=79 => Self::Fair,
+            _ => Self::Poor,
+        }
+    }
+}
+
 /// How often the derived views were computed in a session, for tests and diagnostics: a view is
 /// computed once per document revision, version and language, however often it is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -292,5 +314,18 @@ pub(crate) fn included_tree(resume: &Resume, version: &NodeId, lang: &LangTag) -
         shown,
         total,
         sections,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scores_fall_into_good_fair_and_poor() {
+        assert_eq!(ScoreBand::of(80), ScoreBand::Good);
+        assert_eq!(ScoreBand::of(79), ScoreBand::Fair);
+        assert_eq!(ScoreBand::of(60), ScoreBand::Fair);
+        assert_eq!(ScoreBand::of(59), ScoreBand::Poor);
     }
 }

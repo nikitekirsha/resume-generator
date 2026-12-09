@@ -1,0 +1,656 @@
+//! The inspector's design of the open version: its theme, page, font and accent, and the
+//! theme's customization in place of them while customizing.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
+use gpui_kit::component::form::{Field, field, v_form};
+use gpui_kit::component::searchable_list::SearchableListItem;
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{
+    ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex, v_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
+    Window, div, px, rgb,
+};
+use rg_i18n::{tr, trf};
+use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
+use rg_session::{
+    AccentSwatch, BulletGlyph, DesignPatch, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
+    SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
+};
+
+use super::{Editor, InspectorView, flows};
+
+/// The width of the number beside a slider.
+const SLIDER_VALUE_WIDTH: f32 = 48.;
+/// The size of an accent swatch.
+const SWATCH_SIZE: f32 = 24.;
+/// The ring between a selected swatch and its border.
+const SWATCH_RING: f32 = 3.;
+/// One step of the section gap slider, in points.
+const SECTION_GAP_STEP: f32 = 1.;
+/// One step of the line height slider.
+const LINE_HEIGHT_STEP: f32 = 0.05;
+
+/// A value of a select with its label.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choice<V> {
+    value: V,
+    label: SharedString,
+}
+
+impl<V: Clone + PartialEq + 'static> SearchableListItem for Choice<V> {
+    type Value = V;
+
+    fn title(&self) -> SharedString {
+        self.label.clone()
+    }
+
+    fn value(&self) -> &V {
+        &self.value
+    }
+}
+
+/// A theme of the select: a built-in theme's id, or `None` for the version's customized or
+/// imported theme.
+type ThemeChoices = Vec<Choice<Option<String>>>;
+/// A font of the select: a family's name, or `None` for the theme's font.
+type FontChoices = Vec<Choice<Option<String>>>;
+
+/// The inspector's controls that keep a state of their own.
+pub struct DesignControls {
+    theme: Entity<SelectState<ThemeChoices>>,
+    font: Entity<SelectState<FontChoices>>,
+    bullet: Entity<SelectState<Vec<Choice<BulletGlyph>>>>,
+    section_gap: Entity<SliderState>,
+    line_height: Entity<SliderState>,
+    accent: Entity<ColorPickerState>,
+}
+
+impl DesignControls {
+    /// The controls with the open version's design, and what makes their changes intents.
+    pub fn new(
+        session: &Session,
+        window: &mut Window,
+        cx: &mut Context<Editor>,
+    ) -> (Self, Vec<Subscription>) {
+        let theme = cx.new(|cx| SelectState::new(theme_choices(session), None, window, cx));
+        let font = cx.new(|cx| SelectState::new(font_choices(), None, window, cx));
+        let bullets = vec![
+            Choice {
+                value: BulletGlyph::Dot,
+                label: tr("• Dot").into(),
+            },
+            Choice {
+                value: BulletGlyph::Dash,
+                label: tr("– Dash").into(),
+            },
+        ];
+        let bullet = cx.new(|cx| SelectState::new(bullets, None, window, cx));
+        let section_gap = cx.new(|_| {
+            SliderState::new()
+                .min(*SECTION_GAP_RANGE.start())
+                .max(*SECTION_GAP_RANGE.end())
+                .step(SECTION_GAP_STEP)
+        });
+        let line_height = cx.new(|_| {
+            SliderState::new()
+                .min(*LINE_HEIGHT_RANGE.start())
+                .max(*LINE_HEIGHT_RANGE.end())
+                .step(LINE_HEIGHT_STEP)
+        });
+        let accent = cx.new(|cx| ColorPickerState::new(window, cx));
+        let controls = Self {
+            theme,
+            font,
+            bullet,
+            section_gap,
+            line_height,
+            accent,
+        };
+        let mut subscriptions = controls.design_subscriptions(window, cx);
+        subscriptions.extend(controls.customize_subscriptions(window, cx));
+        (controls, subscriptions)
+    }
+
+    /// Turns the theme, font and accent choices into design changes.
+    fn design_subscriptions(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Editor>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe_in(&self.theme, window, |editor, _, event, window, cx| {
+                let SelectEvent::Confirm(Some(Some(id))) = event else {
+                    return;
+                };
+                let theme = Some(ThemeRef::Builtin(id.clone()));
+                editor.set_design(
+                    DesignPatch {
+                        theme,
+                        ..DesignPatch::default()
+                    },
+                    window,
+                    cx,
+                );
+            }),
+            cx.subscribe_in(&self.font, window, |editor, _, event, window, cx| {
+                let SelectEvent::Confirm(Some(family)) = event else {
+                    return;
+                };
+                let font = Some(
+                    family
+                        .clone()
+                        .map_or(FontChoice::ThemeDefault, FontChoice::Family),
+                );
+                editor.set_design(
+                    DesignPatch {
+                        font,
+                        ..DesignPatch::default()
+                    },
+                    window,
+                    cx,
+                );
+            }),
+            cx.subscribe_in(&self.accent, window, |editor, _, event, window, cx| {
+                let ColorPickerEvent::Change(Some(color)) = event else {
+                    return;
+                };
+                let hex = Hsla { a: 1., ..*color }.to_hex();
+                let accent = Some(Accent::Custom(hex));
+                editor.set_design(
+                    DesignPatch {
+                        accent,
+                        ..DesignPatch::default()
+                    },
+                    window,
+                    cx,
+                );
+            }),
+        ]
+    }
+
+    /// Turns the bullet, section gap and line height choices into customizations of the theme.
+    fn customize_subscriptions(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Editor>,
+    ) -> Vec<Subscription> {
+        vec![
+            cx.subscribe_in(&self.bullet, window, |editor, _, event, window, cx| {
+                let SelectEvent::Confirm(Some(glyph)) = event else {
+                    return;
+                };
+                editor.customize(
+                    ThemeCustomization {
+                        bullet: Some(*glyph),
+                        ..ThemeCustomization::default()
+                    },
+                    window,
+                    cx,
+                );
+            }),
+            cx.subscribe_in(
+                &self.section_gap,
+                window,
+                |editor, _, event, window, cx| match event {
+                    SliderEvent::Change(_) => cx.notify(),
+                    SliderEvent::Release(value) => editor.customize(
+                        ThemeCustomization {
+                            section_gap: Some(value.start()),
+                            ..ThemeCustomization::default()
+                        },
+                        window,
+                        cx,
+                    ),
+                },
+            ),
+            cx.subscribe_in(
+                &self.line_height,
+                window,
+                |editor, _, event, window, cx| match event {
+                    SliderEvent::Change(_) => cx.notify(),
+                    SliderEvent::Release(value) => editor.customize(
+                        ThemeCustomization {
+                            line_height: Some(value.start()),
+                            ..ThemeCustomization::default()
+                        },
+                        window,
+                        cx,
+                    ),
+                },
+            ),
+        ]
+    }
+
+    /// Shows the open version's design in the controls.
+    pub fn sync(&self, session: &Session, window: &mut Window, cx: &mut gpui_kit::App) {
+        let design = session.design();
+        let theme = match &design.theme {
+            ThemeRef::Builtin(id) => Some(id.clone()),
+            ThemeRef::Custom(_) => None,
+        };
+        let choices = theme_choices(session);
+        self.theme.update(cx, |select, cx| {
+            select.set_items(choices, window, cx);
+            select.set_selected_value(&theme, window, cx);
+        });
+        let font = match design.font {
+            FontChoice::ThemeDefault => None,
+            FontChoice::Family(family) => Some(family),
+        };
+        self.font.update(cx, |select, cx| {
+            select.set_selected_value(&font, window, cx);
+        });
+        let choices = session.customization().choices;
+        if let Some(glyph) = choices.bullet {
+            self.bullet.update(cx, |select, cx| {
+                select.set_selected_value(&glyph, window, cx);
+            });
+        }
+        if let Some(gap) = choices.section_gap {
+            self.section_gap
+                .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+        }
+        if let Some(height) = choices.line_height {
+            self.line_height
+                .update(cx, |slider, cx| slider.set_value(height, window, cx));
+        }
+        self.accent.update(cx, |picker, cx| match &design.accent {
+            Accent::Custom(hex) => match Hsla::parse_hex(hex) {
+                Ok(color) => picker.set_value(color, window, cx),
+                Err(_) => picker.clear_value(window, cx),
+            },
+            _ => picker.clear_value(window, cx),
+        });
+    }
+}
+
+/// The built-in themes, after the version's own theme when it has one.
+fn theme_choices(session: &Session) -> ThemeChoices {
+    let custom = matches!(session.design().theme, ThemeRef::Custom(_)).then(|| Choice {
+        value: None,
+        label: trf("{name} (custom)", &[("name", &session.theme_name())]).into(),
+    });
+    custom
+        .into_iter()
+        .chain(built_in_themes().into_iter().map(|theme| Choice {
+            value: Some(theme.id),
+            label: theme.name.into(),
+        }))
+        .collect()
+}
+
+/// The theme's font, then every family.
+fn font_choices() -> FontChoices {
+    std::iter::once(Choice {
+        value: None,
+        label: tr("Theme default").into(),
+    })
+    .chain(font_families().into_iter().map(|family| Choice {
+        value: Some(family.to_owned()),
+        label: family.into(),
+    }))
+    .collect()
+}
+
+impl Editor {
+    fn set_design(&mut self, patch: DesignPatch, window: &mut Window, cx: &mut Context<Self>) {
+        self.apply(Intent::SetDesign(patch), window, cx);
+    }
+
+    fn customize(
+        &mut self,
+        choices: ThemeCustomization,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.apply(Intent::CustomizeTheme(choices), window, cx);
+    }
+
+    fn show(&mut self, view: InspectorView, cx: &mut Context<Self>) {
+        self.inspector_view = view;
+        cx.notify();
+    }
+}
+
+/// The inspector of `editor`.
+pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    let body = match editor.inspector_view {
+        InspectorView::Design => design(editor, cx).into_any_element(),
+        InspectorView::Customize => customize(editor, cx).into_any_element(),
+    };
+    v_flex()
+        .id("inspector")
+        .size_full()
+        .border_l_1()
+        .border_color(cx.theme().border)
+        .overflow_y_scroll()
+        .child(body)
+}
+
+/// The theme, the page, the font and the accent.
+fn design(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    let design = editor.session.design();
+    let controls = &editor.controls;
+    rg_ui::panel()
+        .child(
+            rg_ui::section(tr("Theme"), cx)
+                .child(Select::new(&controls.theme).small())
+                .child(
+                    h_flex().child(
+                        Button::new("customize")
+                            .outline()
+                            .small()
+                            .label(tr("Customize theme"))
+                            .on_click(cx.listener(|editor, _, _, cx| {
+                                editor.show(InspectorView::Customize, cx);
+                            })),
+                    ),
+                ),
+        )
+        .child(rg_ui::section(tr("Page"), cx).child(page_fields(&design, cx)))
+        .child(
+            rg_ui::section(tr("Type"), cx).child(
+                v_form().child(
+                    field()
+                        .label(tr("Font").into_owned())
+                        .child(Select::new(&controls.font).small()),
+                ),
+            ),
+        )
+        .child(rg_ui::section(tr("Accent"), cx).child(swatches(&design.accent, controls, cx)))
+}
+
+/// The paper size, the density and fitting to one page.
+fn page_fields(design: &VersionDesign, cx: &mut Context<Editor>) -> impl IntoElement {
+    let page = usize::from(design.page == PageSize::UsLetter);
+    let density = usize::from(design.density == Density::Compact);
+    v_form()
+        .child(
+            field().label(tr("Paper size").into_owned()).child(
+                TabBar::new("paper-size")
+                    .segmented()
+                    .small()
+                    .selected_index(page)
+                    .on_click(cx.listener(|editor, index: &usize, window, cx| {
+                        let page = Some(if *index == 1 {
+                            PageSize::UsLetter
+                        } else {
+                            PageSize::A4
+                        });
+                        editor.set_design(
+                            DesignPatch {
+                                page,
+                                ..DesignPatch::default()
+                            },
+                            window,
+                            cx,
+                        );
+                    }))
+                    .child(Tab::new().label("A4").flex_1())
+                    .child(Tab::new().label(tr("US Letter")).flex_1()),
+            ),
+        )
+        .child(
+            field().label(tr("Density").into_owned()).child(
+                TabBar::new("density")
+                    .segmented()
+                    .small()
+                    .selected_index(density)
+                    .on_click(cx.listener(|editor, index: &usize, window, cx| {
+                        let density = Some(if *index == 1 {
+                            Density::Compact
+                        } else {
+                            Density::Regular
+                        });
+                        editor.set_design(
+                            DesignPatch {
+                                density,
+                                ..DesignPatch::default()
+                            },
+                            window,
+                            cx,
+                        );
+                    }))
+                    .child(Tab::new().label(tr("Regular")).flex_1())
+                    .child(Tab::new().label(tr("Compact")).flex_1()),
+            ),
+        )
+        .child(
+            field()
+                .label(tr("Fit to one page").into_owned())
+                .description(tr("Tightens spacing").into_owned())
+                .child(
+                    Switch::new("fit-one-page")
+                        .checked(design.fit_to_one_page)
+                        .accessibility_label(tr("Fit to one page"))
+                        .on_click(cx.listener(|editor, on: &bool, window, cx| {
+                            let fit_to_one_page = Some(*on);
+                            editor.set_design(
+                                DesignPatch {
+                                    fit_to_one_page,
+                                    ..DesignPatch::default()
+                                },
+                                window,
+                                cx,
+                            );
+                        })),
+                ),
+        )
+}
+
+/// The accent swatches: the theme's own color, the named colors and a color of one's own.
+fn swatches(
+    chosen: &Accent,
+    controls: &DesignControls,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement {
+    let named = [
+        (AccentName::Violet, AccentSwatch::Violet, tr("Violet")),
+        (AccentName::Blue, AccentSwatch::Blue, tr("Blue")),
+        (AccentName::Teal, AccentSwatch::Teal, tr("Teal")),
+        (AccentName::Orange, AccentSwatch::Orange, tr("Orange")),
+    ];
+    let ring = cx.theme().foreground;
+    let border = cx.theme().border;
+    let swatch = |index: usize,
+                  accent: Accent,
+                  color: Option<Hsla>,
+                  label: SharedString,
+                  cx: &mut Context<Editor>| {
+        let selected = &accent == chosen;
+        div()
+            .id(("accent", index))
+            .size(px(SWATCH_SIZE))
+            .rounded_full()
+            .p(px(SWATCH_RING))
+            .cursor_pointer()
+            .when(selected, |swatch| swatch.border_2().border_color(ring))
+            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+            .on_click(cx.listener(move |editor, _, window, cx| {
+                let accent = Some(accent.clone());
+                editor.set_design(
+                    DesignPatch {
+                        accent,
+                        ..DesignPatch::default()
+                    },
+                    window,
+                    cx,
+                );
+            }))
+            .child(div().size_full().rounded_full().map(|dot| match color {
+                Some(color) => dot.bg(color),
+                None => dot.border_1().border_color(border),
+            }))
+    };
+    let mut row = h_flex().gap_2().items_center().child(swatch(
+        0,
+        Accent::ThemeDefault,
+        None,
+        tr("Theme default").into(),
+        cx,
+    ));
+    for (index, (name, swatch_color, label)) in named.into_iter().enumerate() {
+        let color = swatch_color.color();
+        let hex = (u32::from(color.r) << 16) | (u32::from(color.g) << 8) | u32::from(color.b);
+        row = row.child(swatch(
+            index + 1,
+            Accent::Named(name),
+            Some(rgb(hex).into()),
+            label.into(),
+            cx,
+        ));
+    }
+    row.child(
+        ColorPicker::new(&controls.accent)
+            .small()
+            .icon(IconName::Palette)
+            .accessibility_label(tr("Custom...")),
+    )
+}
+
+/// The theme's customization: headings, bullets, spacing, and the theme as a file.
+fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    let customization = editor.session.customization();
+    let choices = customization.choices;
+    let controls = &editor.controls;
+    let gap = controls.section_gap.read(cx).value().start();
+    let line_height = controls.line_height.read(cx).value().start();
+    rg_ui::panel()
+        .child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    Button::new("customize-back")
+                        .ghost()
+                        .small()
+                        .icon(IconName::ChevronLeft)
+                        .tooltip(tr("Back to the design"))
+                        .on_click(
+                            cx.listener(|editor, _, _, cx| editor.show(InspectorView::Design, cx)),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_semibold()
+                        .child(trf(
+                            "{name} · customizing",
+                            &[("name", &customization.theme_name)],
+                        )),
+                )
+                .child(
+                    Button::new("save-theme")
+                        .outline()
+                        .small()
+                        .label(tr("Save as"))
+                        .on_click(cx.listener(|editor, _, window, cx| {
+                            flows::save_theme(editor, window, cx);
+                        })),
+                ),
+        )
+        .child(rg_ui::section(tr("Section headings"), cx).child(heading_tabs(choices.heading, cx)))
+        .child(
+            rg_ui::section(tr("Bullets"), cx).child(
+                v_form().child(
+                    field()
+                        .label(tr("Bullet").into_owned())
+                        .child(Select::new(&controls.bullet).small()),
+                ),
+            ),
+        )
+        .child(
+            rg_ui::section(tr("Spacing"), cx).child(
+                v_form()
+                    .child(slider_field(
+                        tr("Section gap").into_owned(),
+                        &controls.section_gap,
+                        trf("{value} pt", &[("value", &gap.round())]),
+                        cx,
+                    ))
+                    .child(slider_field(
+                        tr("Line height").into_owned(),
+                        &controls.line_height,
+                        format!("{line_height:.2}"),
+                        cx,
+                    )),
+            ),
+        )
+        .child(
+            h_flex().child(
+                Button::new("import-theme")
+                    .outline()
+                    .small()
+                    .label(tr("Import theme"))
+                    .on_click(cx.listener(|editor, _, window, cx| {
+                        flows::import_theme(editor, window, cx);
+                    })),
+            ),
+        )
+}
+
+/// The heading styles of the Customize panel, `heading` selected.
+fn heading_tabs(heading: Option<HeadingChoice>, cx: &mut Context<Editor>) -> impl IntoElement {
+    const CHOICES: [HeadingChoice; 4] = [
+        HeadingChoice::Rule,
+        HeadingChoice::Caps,
+        HeadingChoice::Standard,
+        HeadingChoice::Chip,
+    ];
+    let selected = CHOICES
+        .iter()
+        .position(|choice| Some(*choice) == heading)
+        .unwrap_or(usize::MAX);
+    TabBar::new("heading-style")
+        .segmented()
+        .small()
+        .selected_index(selected)
+        .on_click(cx.listener(|editor, index: &usize, window, cx| {
+            let heading = CHOICES.get(*index).copied();
+            editor.customize(
+                ThemeCustomization {
+                    heading,
+                    ..ThemeCustomization::default()
+                },
+                window,
+                cx,
+            );
+        }))
+        .child(Tab::new().label(tr("Rule")).flex_1())
+        .child(Tab::new().label(tr("Caps")).flex_1())
+        .child(Tab::new().label(tr("Standard")).flex_1())
+        .child(Tab::new().label(tr("Chip")).flex_1())
+}
+
+/// A slider with its value beside it.
+fn slider_field(
+    label: String,
+    slider: &Entity<SliderState>,
+    value: String,
+    cx: &mut Context<Editor>,
+) -> Field {
+    field().label(label).child(
+        h_flex()
+            .gap_3()
+            .items_center()
+            .child(div().flex_1().child(Slider::new(slider)))
+            .child(
+                div()
+                    .w(px(SLIDER_VALUE_WIDTH))
+                    .text_right()
+                    .child(rg_ui::caption(value, cx)),
+            ),
+    )
+}

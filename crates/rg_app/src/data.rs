@@ -6,7 +6,7 @@ use std::sync::Arc;
 use gpui_kit::Global;
 use rg_model::LangTag;
 use rg_session::{SessionError, Settings, SystemClock, Workspace, region_of_locale};
-use rg_store::{AppFolderError, AppFolders};
+use rg_store::{AppFolderError, AppFolders, Clock};
 
 /// Why the application cannot start.
 #[derive(Debug, thiserror::Error)]
@@ -33,10 +33,19 @@ impl AppData {
     /// Reads the settings from the application's home folder and opens the data folder they
     /// choose. `system_locale` is the system's locale tag, such as `de-AT`.
     pub fn open(folders: &AppFolders, system_locale: String) -> Result<Self, StartError> {
+        Self::open_with_clock(folders, system_locale, SystemClock)
+    }
+
+    /// [`AppData::open`] with the time taken from `clock`, which tests move by hand.
+    pub fn open_with_clock(
+        folders: &AppFolders,
+        system_locale: String,
+        clock: impl Clock,
+    ) -> Result<Self, StartError> {
         let settings_file = folders.settings_file();
-        let settings = Settings::load(&settings_file, &SystemClock)?.settings;
+        let settings = Settings::load(&settings_file, &clock)?.settings;
         let root = folders.data_folder(settings.storage.data_folder.as_deref());
-        let workspace = Workspace::open(root, SystemClock)?;
+        let workspace = Workspace::open(root, clock)?;
         workspace.set_settings(&settings);
         Ok(Self {
             workspace: Arc::new(workspace),

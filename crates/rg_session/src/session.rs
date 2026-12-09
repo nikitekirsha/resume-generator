@@ -9,7 +9,7 @@ use rg_model::{FieldRef, History, Issue, LangTag, NodeId, Op, Resume, apply_all}
 use rg_store::{Clock, Loaded, Revision, SnapshotId, SnapshotInfo, SnapshotReason, Store};
 
 use crate::autosave::{Autosave, SaveStatus};
-use crate::change::Change;
+use crate::change::{Change, tooltip};
 use crate::edit::{self, Context, Draft, DraftChange, Edit};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
@@ -307,6 +307,22 @@ impl Session {
     /// The label of the step redo would reapply.
     pub fn redo_label(&self) -> Option<&str> {
         self.history.redo_label()
+    }
+
+    /// The undo button's tooltip: "Undo move section", or "Undo" with nothing to undo.
+    pub fn undo_tooltip(&self) -> String {
+        self.undo_label().map_or_else(
+            || tr("Undo").into_owned(),
+            |label| tooltip(&tr("Undo {action}"), label),
+        )
+    }
+
+    /// The redo button's tooltip: "Redo move section", or "Redo" with nothing to redo.
+    pub fn redo_tooltip(&self) -> String {
+        self.redo_label().map_or_else(
+            || tr("Redo").into_owned(),
+            |label| tooltip(&tr("Redo {action}"), label),
+        )
     }
 
     /// Values that cannot be stored yet, such as a date that is not a date. They live outside

@@ -32,6 +32,11 @@ pub fn title(text: impl Into<SharedString>) -> Div {
     div().text_base().font_semibold().child(text.into())
 }
 
+/// The body of a side panel or an inspector tab: padding 16, sections 24 apart.
+pub fn panel() -> Div {
+    v_flex().w_full().p_4().gap_6()
+}
+
 /// A titled group of rows or fields: the heading, then the children 12 apart.
 pub fn section(heading_text: impl Into<SharedString>, cx: &App) -> Div {
     v_flex().w_full().gap_3().child(heading(heading_text, cx))

@@ -261,7 +261,7 @@ fn check_translation(resume: &Resume, resolved: &ResolvedResume, out: &mut Findi
 
 /// The name of a language tag in the interface language; the tag itself when it is not a
 /// common language.
-fn language_name(tag: &LangTag) -> String {
+pub fn language_name(tag: &LangTag) -> String {
     let base = tag.as_str().split('-').next().unwrap_or("");
     match base {
         "en" => tr("English"),

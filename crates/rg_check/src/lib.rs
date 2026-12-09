@@ -25,7 +25,7 @@ mod skills;
 mod tokens;
 mod vocabulary;
 
-pub use check::{check, check_at};
+pub use check::{check, check_at, language_name};
 pub use content::Place;
 pub use finding::{Finding, Rule, Severity, Target};
 pub use fit::fit_to_job;
