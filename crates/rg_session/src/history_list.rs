@@ -88,6 +88,7 @@ pub fn snapshot_title(reason: SnapshotReason) -> String {
         SnapshotReason::Marked => tr("Saved"),
         SnapshotReason::BeforeRestore => tr("Before restoring a state"),
         SnapshotReason::ChangedElsewhere => tr("Changed in another window"),
+        SnapshotReason::Autosaved => tr("Autosaved"),
     }
     .into_owned()
 }

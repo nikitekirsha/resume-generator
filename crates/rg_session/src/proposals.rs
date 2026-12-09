@@ -38,6 +38,9 @@ pub struct ProposalRequest {
     pub note: Option<String>,
     /// Only checks the changes: they are planned and validated, and nothing is kept or applied.
     pub dry_run: bool,
+    /// Adds the changes to the agent's waiting proposal for the resume, after its changes,
+    /// instead of replacing it. Without a waiting proposal the changes make a new one.
+    pub append: bool,
 }
 
 /// What the person decided about a change.
@@ -61,6 +64,8 @@ struct Stored {
     note: Option<String>,
     created: Timestamp,
     changes: Vec<(PlannedChange, Decision)>,
+    /// The nodes its changes create, by the `ref` names they were given.
+    refs: HashMap<String, NodeId>,
 }
 
 /// One change as the review shows it.
@@ -137,7 +142,7 @@ pub struct Applied {
     pub proposed: usize,
     /// The document revision of the open session after the change.
     pub revision: u64,
-    /// The label of the undo step, as the snapshot names it: "6 changes from Claude Code".
+    /// The label of the undo step, as the snapshot names it: "Claude Code: 6 changes".
     pub undo_label: Option<String>,
 }
 
@@ -165,6 +170,8 @@ pub enum Submission {
         changes: usize,
         /// The proposal of the same agent for the resume it replaced, which no longer waits.
         replaced: Option<u64>,
+        /// Whether the changes were added to the agent's waiting proposal, which kept its id.
+        appended: bool,
         /// The nodes its changes create.
         created: Vec<CreatedNode>,
     },
@@ -184,24 +191,31 @@ pub enum Submission {
     },
 }
 
+/// Where one change of a proposal stands, as its agent can ask.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChangeStatus {
+    /// What the change does.
+    pub kind: ChangeKind,
+    /// The agent's title.
+    pub title: String,
+    /// What the person decided so far.
+    pub decision: Decision,
+    /// Why the change can no longer be accepted, while it waits: the resume changed under it.
+    pub stale: Option<String>,
+}
+
 /// Where a proposal stands, as its agent can ask.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProposalStatus {
     /// It waits for the person; some changes may be decided already.
     Waiting {
-        /// How many changes it has.
-        changes: usize,
-        /// How many the person accepted so far.
-        accepted: usize,
-        /// How many the person rejected so far.
-        rejected: usize,
+        /// Each change, in order.
+        changes: Vec<ChangeStatus>,
     },
     /// The person decided every change; the accepted ones were applied, if any.
     Decided {
-        /// How many changes were applied.
-        accepted: usize,
-        /// How many were left out.
-        rejected: usize,
+        /// Each change, in order.
+        changes: Vec<ChangeStatus>,
     },
     /// A newer proposal of the same agent for the resume took its place.
     Replaced {
@@ -443,6 +457,73 @@ fn created_nodes(planned: &[PlannedChange], references: Vec<Option<String>>) -> 
         .collect()
 }
 
+impl ProposalStatus {
+    /// How many changes the person accepted and rejected so far, in that order.
+    pub fn decided(&self) -> (usize, usize) {
+        let changes = match self {
+            Self::Waiting { changes } | Self::Decided { changes } => changes.as_slice(),
+            Self::Replaced { .. } | Self::Withdrawn => &[],
+        };
+        let count = |wanted| changes.iter().filter(|c| c.decision == wanted).count();
+        (count(Decision::Accepted), count(Decision::Rejected))
+    }
+}
+
+/// The status of each change of `stored`, with the staleness against `current` when known.
+fn change_statuses(stored: &Stored, stale: Option<Vec<Option<String>>>) -> Vec<ChangeStatus> {
+    let mut stale = stale.map(Vec::into_iter);
+    stored
+        .changes
+        .iter()
+        .map(|(change, decision)| ChangeStatus {
+            kind: change.kind,
+            title: change.title.clone(),
+            decision: *decision,
+            stale: stale.as_mut().and_then(Iterator::next).flatten(),
+        })
+        .collect()
+}
+
+/// `current` with the changes of `changes` that are not rejected and still apply, in order.
+fn with_changes(current: &Resume, changes: &[(PlannedChange, Decision)]) -> Resume {
+    let mut document = current.clone();
+    for (change, decision) in changes {
+        if *decision == Decision::Rejected {
+            continue;
+        }
+        let mut trial = document.clone();
+        if apply_all(&mut trial, change.ops.clone()).is_ok() {
+            document = trial;
+        }
+    }
+    document
+}
+
+/// The version a proposal is for: the one it names, else the waiting proposal's it is appended
+/// to, else the resume's first. An appended proposal cannot name another version.
+fn proposal_version(
+    named: Option<NodeId>,
+    appending: Option<&Stored>,
+    resume: &Resume,
+) -> Result<NodeId> {
+    match (named, appending) {
+        (Some(version), Some(waiting)) if version != waiting.version => {
+            Err(SessionError::NotApplicable(format!(
+                "your waiting proposal {} is for version {}; append changes for that version, \
+                 or name another version on each change",
+                waiting.id, waiting.version
+            )))
+        }
+        (Some(version), _) => Ok(version),
+        (None, Some(waiting)) => Ok(waiting.version.clone()),
+        (None, None) => resume
+            .versions
+            .first()
+            .map(|v| v.id.clone())
+            .ok_or_else(|| SessionError::NotApplicable("the resume has no version".into())),
+    }
+}
+
 /// Which changes of a proposal no longer apply to `current`: each undecided or accepted change
 /// is tried in order on a copy, after the ones before it; a rejected change is not tried.
 fn staleness(current: &Resume, changes: &[(PlannedChange, Decision)]) -> Vec<Option<String>> {
@@ -508,14 +589,13 @@ impl Workspace {
             ));
         }
         let resume = self.resume_copy(&request.resume)?;
-        let version = match request.version {
-            Some(version) => version,
-            None => resume
-                .versions
-                .first()
-                .map(|v| v.id.clone())
-                .ok_or_else(|| SessionError::NotApplicable("the resume has no version".into()))?,
+        let appending = if request.append && mode == AgentMode::AskFirst {
+            self.stored_for(&request.resume)
+                .filter(|stored| stored.agent == request.agent)
+        } else {
+            None
         };
+        let version = proposal_version(request.version, appending.as_ref(), &resume)?;
         let lang = request
             .language
             .unwrap_or_else(|| resume.languages.primary.clone());
@@ -525,12 +605,21 @@ impl Workspace {
             .iter()
             .map(|change| change.reference.clone())
             .collect();
-        let planned = plan(
-            &resume,
+        // Appended changes are planned after the waiting ones and may address what they create.
+        let (base, refs) = match &appending {
+            Some(waiting) => (
+                with_changes(&resume, &waiting.changes),
+                waiting.refs.clone(),
+            ),
+            None => (resume, HashMap::new()),
+        };
+        let (planned, refs) = plan(
+            &base,
             &version,
             &lang,
             today(now),
             self.ids.clone(),
+            refs,
             request.changes,
         )?;
         let created = created_nodes(&planned, references);
@@ -540,18 +629,30 @@ impl Workspace {
                 created,
             });
         }
+        let note = request.note.filter(|n| !n.trim().is_empty());
+        if let Some(mut waiting) = appending {
+            waiting
+                .changes
+                .extend(planned.into_iter().map(|c| (c, Decision::Pending)));
+            waiting.refs = refs;
+            if note.is_some() {
+                waiting.note = note;
+            }
+            return Ok(self.append_for_review(waiting, created));
+        }
         let mut stored = Stored {
             id: 0,
             agent: request.agent,
             resume: request.resume,
             version,
             lang,
-            note: request.note.filter(|n| !n.trim().is_empty()),
+            note,
             created: now,
             changes: planned
                 .into_iter()
                 .map(|c| (c, Decision::Pending))
                 .collect(),
+            refs,
         };
         if mode == AgentMode::ApplyAutomatically {
             for (_, decision) in &mut stored.changes {
@@ -569,6 +670,30 @@ impl Workspace {
             });
         }
         self.keep_for_review(stored, created)
+    }
+
+    /// Keeps `waiting`, the agent's pending proposal with changes added, in its place.
+    fn append_for_review(&self, waiting: Stored, created: Vec<CreatedNode>) -> Submission {
+        let proposals = &self.agents.proposals;
+        let event = ProposalEvent::Updated {
+            resume: waiting.resume.clone(),
+            agent: waiting.agent.clone(),
+            version: waiting.version.clone(),
+            changes: waiting.changes.len(),
+        };
+        let submission = Submission::Pending {
+            id: waiting.id,
+            changes: waiting.changes.len(),
+            replaced: None,
+            appended: true,
+            created,
+        };
+        proposals
+            .state()
+            .by_resume
+            .insert(waiting.resume.clone(), waiting);
+        proposals.emit(&[event]);
+        submission
     }
 
     /// Keeps `stored` for the person's review in place of its agent's pending proposal for the
@@ -621,6 +746,7 @@ impl Workspace {
                     id,
                     changes,
                     replaced,
+                    appended: false,
                     created,
                 },
             )
@@ -653,30 +779,56 @@ impl Workspace {
     /// Where proposal `id` of `agent` stands; `None` for a proposal this agent did not make
     /// while the app ran.
     pub fn proposal_status(&self, agent: &str, id: u64) -> Option<ProposalStatus> {
-        let state = self.agents.proposals.state();
-        if let Some(stored) = state
-            .by_resume
-            .values()
-            .find(|stored| stored.id == id && stored.agent == agent)
-        {
-            let count = |wanted| {
-                stored
-                    .changes
-                    .iter()
-                    .filter(|(_, decision)| *decision == wanted)
-                    .count()
-            };
+        if let Some(stored) = self.waiting_of(agent, id) {
+            let stale = self
+                .resume_copy(&stored.resume)
+                .ok()
+                .map(|current| staleness(&current, &stored.changes));
             return Some(ProposalStatus::Waiting {
-                changes: stored.changes.len(),
-                accepted: count(Decision::Accepted),
-                rejected: count(Decision::Rejected),
+                changes: change_statuses(&stored, stale),
             });
         }
-        state
+        self.agents
+            .proposals
+            .state()
             .ended
             .get(&id)
             .filter(|(owner, _)| owner == agent)
             .map(|(_, status)| status.clone())
+    }
+
+    /// The waiting proposal `id` of `agent`.
+    fn waiting_of(&self, agent: &str, id: u64) -> Option<Stored> {
+        self.agents
+            .proposals
+            .state()
+            .by_resume
+            .values()
+            .find(|stored| stored.id == id && stored.agent == agent)
+            .cloned()
+    }
+
+    /// The waiting proposal for `resume` whose changes create `node`, by its id.
+    pub fn proposal_creating(&self, resume: &NodeId, node: &NodeId) -> Option<u64> {
+        let stored = self.stored_for(resume)?;
+        stored
+            .changes
+            .iter()
+            .any(|(change, _)| change.created.as_ref() == Some(node))
+            .then_some(stored.id)
+    }
+
+    /// The resume as waiting proposal `id` of `agent` would leave it, with its version and the
+    /// language of its texts: the current resume with every change that is not rejected and
+    /// still applies. Lets the agent check the result before the person reviews it.
+    pub fn proposal_result(&self, agent: &str, id: u64) -> Result<(Resume, NodeId, LangTag)> {
+        let stored = self.waiting_of(agent, id).ok_or(SessionError::NoProposal)?;
+        let current = self.resume_copy(&stored.resume)?;
+        Ok((
+            with_changes(&current, &stored.changes),
+            stored.version,
+            stored.lang,
+        ))
     }
 
     /// Withdraws a waiting proposal of `agent`: it leaves the review and nothing of it is
@@ -853,14 +1005,8 @@ impl Workspace {
         let applied = self.apply_stored(stored);
         match &applied {
             Ok(_) => {
-                let accepted = stored
-                    .changes
-                    .iter()
-                    .filter(|(_, decision)| *decision == Decision::Accepted)
-                    .count();
                 let decided = ProposalStatus::Decided {
-                    accepted,
-                    rejected: stored.changes.len() - accepted,
+                    changes: change_statuses(stored, None),
                 };
                 let mut state = proposals.state();
                 state.by_resume.remove(&stored.resume);

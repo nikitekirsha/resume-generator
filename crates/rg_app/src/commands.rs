@@ -15,6 +15,8 @@ pub const PAGE_CONTEXT: &str = "PageEditor";
 pub const TOUR_CONTEXT: &str = "Tour";
 /// The key context of the outline while it has the keyboard.
 pub const OUTLINE_CONTEXT: &str = "Outline";
+/// The key context of the version history dialog.
+pub const HISTORY_CONTEXT: &str = "History";
 
 /// The keys of "Go to section" 1 to 9.
 const SECTION_KEYS: [&str; 9] = [
@@ -225,6 +227,8 @@ pub struct Command {
     pub in_palette: bool,
     /// Where its keys work.
     pub scope: Scope,
+    /// A key context outside its scope where its keys work too.
+    pub also_in: Option<&'static str>,
     /// The action it dispatches.
     pub action: Box<dyn Action>,
 }
@@ -245,8 +249,22 @@ impl Command {
             rebindable: true,
             in_palette: true,
             scope: Scope::Editor,
+            also_in: None,
             action: Box::new(action),
         }
+    }
+
+    /// The key contexts its keys work in: its scope's, and the one it also works in.
+    pub fn contexts(&self) -> Vec<Option<&'static str>> {
+        std::iter::once(self.scope.context())
+            .chain(self.also_in.map(Some))
+            .collect()
+    }
+
+    /// A command whose keys work in the key context `context` too.
+    fn also_in(mut self, context: &'static str) -> Self {
+        self.also_in = Some(context);
+        self
     }
 
     /// A command of the field being edited on the page, which the palette does not list.
@@ -437,7 +455,8 @@ fn document_commands() -> Vec<Command> {
             IconName::RotateCcwClock,
             &["secondary-s"],
             MarkState,
-        ),
+        )
+        .also_in(HISTORY_CONTEXT),
         Command::new(
             "version-history",
             tr("Version history..."),

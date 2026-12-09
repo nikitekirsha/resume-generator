@@ -97,6 +97,11 @@ pub enum ChangeAction {
         /// versions) as they are; false changes the text of every version.
         #[serde(default)]
         own_to_version: bool,
+        /// The version whose own text this is, by id or `ref:`, when it is not the proposal's
+        /// version: one proposal can write a text for each version. Naming a version writes its
+        /// own text, as `own_to_version` does.
+        #[serde(default)]
+        version: Option<String>,
     },
     /// Adds an entry (a job, a school, a project) to a section of entries.
     AddEntry {
@@ -358,15 +363,17 @@ pub struct PlannedChange {
 
 /// Plans `changes` against `resume` for `version` in `lang`. All changes are applied to a scratch
 /// copy in order, so a later change sees the earlier ones. The first change that does not apply
-/// fails the whole list.
+/// fails the whole list. `refs` names nodes earlier changes created; the names the changes give
+/// are added, and every name comes back with the plan.
 pub(crate) fn plan(
     resume: &Resume,
     version: &NodeId,
     lang: &LangTag,
     today: PartialDate,
     ids: SharedIds,
+    refs: HashMap<String, NodeId>,
     changes: Vec<ProposedChange>,
-) -> Result<Vec<PlannedChange>> {
+) -> Result<(Vec<PlannedChange>, HashMap<String, NodeId>)> {
     if resume.version(version).is_none() {
         return Err(SessionError::UnknownVersion(version.clone()));
     }
@@ -379,9 +386,9 @@ pub(crate) fn plan(
         lang: lang.clone(),
         today,
         ids,
-        refs: HashMap::new(),
+        refs,
     };
-    changes
+    let list = changes
         .into_iter()
         .enumerate()
         .map(|(index, change)| {
@@ -394,7 +401,8 @@ pub(crate) fn plan(
                     reason: error.to_string(),
                 })
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    Ok((list, planner.refs))
 }
 
 struct Planner {
@@ -434,8 +442,8 @@ impl Planner {
         self.run(&version, intent)
     }
 
-    fn text_of(&self, field: &FieldRef) -> Option<String> {
-        resolve(&self.scratch, &self.version, &self.lang)
+    fn text_of(&self, version: &NodeId, field: &FieldRef) -> Option<String> {
+        resolve(&self.scratch, version, &self.lang)
             .texts()
             .into_iter()
             .find(|text| &text.field == field)
@@ -547,9 +555,14 @@ impl Planner {
                 field,
                 text,
                 own_to_version,
+                version,
             } => {
                 let id = self.node(&id)?;
                 let field = field.trim();
+                let version = version.as_deref().map(|v| self.version_of(v)).transpose()?;
+                let own_to_version = own_to_version || version.is_some();
+                let version = version.unwrap_or_else(|| self.version.clone());
+                planned.version = version.clone();
                 let edit = if field == "link" {
                     planned.before = self.link_of(&id)?;
                     let link = entry_link(&text)?;
@@ -559,17 +572,20 @@ impl Planner {
                     })
                 } else {
                     let field: FieldRef = format!("{id}.{field}").parse()?;
-                    planned.before = self.text_of(&field);
+                    planned.before = self.text_of(&version, &field);
                     let target = if own_to_version {
                         TextTarget::OwnToVersion
                     } else {
                         TextTarget::Shared
                     };
-                    self.run_here(Intent::SetText {
-                        field,
-                        value: text.clone(),
-                        target,
-                    })
+                    self.run(
+                        &version,
+                        Intent::SetText {
+                            field,
+                            value: text.clone(),
+                            target,
+                        },
+                    )
                 };
                 let edit = edit.map_err(|error| match error {
                     SessionError::NotApplicable(reason) if reason == NOTHING_CHANGES => {

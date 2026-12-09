@@ -210,7 +210,9 @@ impl Editor {
                 }))
             }
             PickerKind::Contact { contact, draft } => {
-                let region = Self::phone_region(cx);
+                let region = self
+                    .session()
+                    .phone_region(contact.as_ref(), &Self::settings_phone_region(cx));
                 let opened = contact
                     .as_ref()
                     .and_then(|id| self.session().contact(id))
@@ -329,13 +331,15 @@ impl Editor {
     }
 
     /// Takes the open picker away; the keyboard it had goes back to the editor, so the
-    /// editor's keys (undo, the palette) work at once.
+    /// editor's keys (undo, the palette) work at once. A list inside the picker (a country, a
+    /// year) may hold the keyboard too: it comes back once the picker is gone from the screen.
     fn take_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<OpenPicker> {
         let open = self.picker.take()?;
         let had_keys = open.focus.contains_focused(window, cx) || window.focused(cx).is_none();
         if had_keys {
             self.focus.focus(window, cx);
         }
+        self.reclaim_keyboard(window);
         cx.notify();
         Some(open)
     }
@@ -373,8 +377,9 @@ impl Editor {
         self.picker.as_ref().map(|open| &open.kind)
     }
 
-    /// The region phone numbers are read in: the settings', or the system's.
-    fn phone_region(cx: &gpui_kit::App) -> String {
+    /// The region phone numbers are read in when nothing else names one: the settings', or
+    /// the system's.
+    fn settings_phone_region(cx: &gpui_kit::App) -> String {
         let data = cx.global::<crate::data::AppData>();
         let system = data.system_region().unwrap_or_default();
         data.settings().phone_region(&system)

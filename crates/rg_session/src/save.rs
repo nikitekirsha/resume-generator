@@ -238,6 +238,7 @@ impl Session {
         self.history = rg_model::History::new();
         self.conflict = None;
         self.autosave.reset();
+        self.kept_states.kept(&self.resume);
         self.document_revision += 1;
         if self.resume.version(&self.version).is_none() {
             self.version = self

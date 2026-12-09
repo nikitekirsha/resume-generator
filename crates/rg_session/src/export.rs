@@ -95,10 +95,11 @@ impl Session {
         )
     }
 
-    fn snapshot_before_export(&self, detail: String) -> Result<()> {
+    fn snapshot_before_export(&mut self, detail: String) -> Result<()> {
         self.shared
             .store
             .snapshot(&self.resume, SnapshotReason::BeforeExport, Some(detail))?;
+        self.kept_states.kept(&self.resume);
         Ok(())
     }
 
@@ -214,7 +215,7 @@ impl Session {
     }
 
     /// A JSON copy of the whole resume, with every version and language, as it is now.
-    pub fn export_json(&self) -> Result<ExportedFile> {
+    pub fn export_json(&mut self) -> Result<ExportedFile> {
         self.snapshot_before_export("JSON".to_owned())?;
         let mut json = self.resume.to_json_pretty()?;
         json.push('\n');
@@ -230,7 +231,7 @@ impl Session {
     }
 
     /// Writes the JSON copy to `path`.
-    pub fn export_json_to(&self, path: &Path) -> Result<()> {
+    pub fn export_json_to(&mut self, path: &Path) -> Result<()> {
         let file = self.export_json()?;
         write_file(path, &file.bytes)
     }

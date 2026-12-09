@@ -1,22 +1,21 @@
 //! The window's content: the onboarding on the first start, then the library and the editor.
 
-use gpui_kit::component::button::Button;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _};
 use gpui_kit::{
     AppContext as _, Context, Entity, ExternalPaths, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
-use rg_session::untitled_import;
+use rg_session::{agent_name, untitled_import};
 
 use crate::agents::{AgentNews, Agents};
 use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::editor::{Editor, EditorEvent};
 use crate::library::{self, Library, LibraryEvent};
-use crate::notices::show_failure;
+use crate::notices::{ToastAction, Topic, show_failure, toast};
 use crate::onboarding::{Onboarding, OnboardingEvent, Start};
 use crate::updates::Updates;
 
@@ -96,6 +95,9 @@ impl Shell {
     /// Opens the resume `id` in the editor; when it cannot be read, the library stays and says
     /// why.
     pub fn open(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Editor(editor) = &self.screen {
+            editor.update(cx, |editor, _| editor.save_before_closing());
+        }
         let session = match cx.global::<AppData>().workspace().open_shared_session(id) {
             Ok(session) => session,
             Err(error) => {
@@ -124,7 +126,7 @@ impl Shell {
     /// Saves and closes the open resume, and shows the library.
     pub fn close_resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Screen::Editor(editor) = &self.screen {
-            editor.update(cx, |editor, _| editor.save_now());
+            editor.update(cx, |editor, _| editor.save_before_closing());
             self.show_library(window, cx);
         }
     }
@@ -189,35 +191,23 @@ impl Shell {
                     .map_or_default(|review| review.resume_name);
                 let text = trf(
                     "{agent} proposed changes to \"{name}\"",
-                    &[("agent", agent), ("name", &name)],
+                    &[("agent", &agent_name(agent)), ("name", &name)],
                 );
+                let topic = Topic::Resume(resume.clone());
                 let resume = resume.clone();
-                notify(
-                    text,
-                    tr("Open").into_owned(),
-                    window,
-                    cx,
-                    move |window, cx| {
-                        this.update(cx, |shell, cx| shell.open(&resume, window, cx));
-                    },
-                );
+                let open = ToastAction::new(tr("Open"), move |window, cx| {
+                    this.update(cx, |shell, cx| shell.open(&resume, window, cx));
+                });
+                toast(&topic, Notification::info(text), Some(open), window, cx);
             }
             AgentNews::ResumeCreated { resume, agent } => {
-                let text = if agent.is_empty() {
-                    tr("An agent created a resume").into_owned()
-                } else {
-                    trf("{agent} created a resume", &[("agent", agent)])
-                };
+                let text = trf("{agent} created a resume", &[("agent", &agent_name(agent))]);
+                let topic = Topic::Resume(resume.clone());
                 let resume = resume.clone();
-                notify(
-                    text,
-                    tr("Open").into_owned(),
-                    window,
-                    cx,
-                    move |window, cx| {
-                        this.update(cx, |shell, cx| shell.open(&resume, window, cx));
-                    },
-                );
+                let open = ToastAction::new(tr("Open"), move |window, cx| {
+                    this.update(cx, |shell, cx| shell.open(&resume, window, cx));
+                });
+                toast(&topic, Notification::info(text), Some(open), window, cx);
             }
             AgentNews::ImportCreated { id, agent } => {
                 let name = workspace
@@ -225,27 +215,16 @@ impl Shell {
                     .ok()
                     .and_then(|pending| pending.file_name)
                     .unwrap_or_else(untitled_import);
-                let text = if agent.is_empty() {
-                    trf(
-                        "An agent added \"{name}\" to the library for review",
-                        &[("name", &name)],
-                    )
-                } else {
-                    trf(
-                        "{agent} added \"{name}\" to the library for review",
-                        &[("agent", agent), ("name", &name)],
-                    )
-                };
-                let (id, library) = (id.clone(), self.library.clone());
-                notify(
-                    text,
-                    tr("Review").into_owned(),
-                    window,
-                    cx,
-                    move |window, cx| {
-                        crate::import::open_review(&id, false, library.clone(), window, cx);
-                    },
+                let text = trf(
+                    "{agent} added \"{name}\" to the library for review",
+                    &[("agent", &agent_name(agent)), ("name", &name)],
                 );
+                let topic = Topic::Import(id.to_string());
+                let (id, library) = (id.clone(), self.library.clone());
+                let review = ToastAction::new(tr("Review"), move |window, cx| {
+                    crate::import::open_review(&id, false, library.clone(), window, cx);
+                });
+                toast(&topic, Notification::info(text), Some(review), window, cx);
             }
             _ => {}
         }
@@ -258,28 +237,6 @@ impl Shell {
         }
         crate::import::read_dropped(self.library.clone(), paths.paths(), window, cx);
     }
-}
-
-/// Shows `text` in a toast with a button `label` that does `act`.
-fn notify(
-    text: String,
-    label: String,
-    window: &mut Window,
-    cx: &mut Context<Shell>,
-    act: impl Fn(&mut Window, &mut gpui_kit::App) + 'static,
-) {
-    let act = std::rc::Rc::new(act);
-    window.push_notification(
-        Notification::info(text).action(move |_, _, _| {
-            let act = act.clone();
-            Button::new("notice-action")
-                .outline()
-                .small()
-                .label(label.clone())
-                .on_click(move |_, window, cx| act(window, cx))
-        }),
-        cx,
-    );
 }
 
 impl Render for Shell {

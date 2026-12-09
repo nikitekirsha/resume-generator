@@ -12,6 +12,7 @@ use rg_i18n::{tr, trn};
 
 use super::Editor;
 use crate::commands;
+use crate::notices::{Topic, toast};
 
 /// The width of the dialog.
 const DIALOG_WIDTH: f32 = 640.;
@@ -29,7 +30,7 @@ impl Editor {
             &[],
         );
         let field = cx.new(|cx| TextareaState::new(window, cx).default_value(text.clone()));
-        window.open_dialog(cx, move |dialog, _, cx| {
+        crate::dialogs::open(&self.focus, window, cx, move |dialog, _, cx| {
             let text = text.clone();
             dialog
                 .title(tr("What a parser receives"))
@@ -64,7 +65,7 @@ impl Editor {
                                 .on_click(move |_, window, cx| {
                                     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
                                     window.close_dialog(cx);
-                                    window.push_notification(Notification::success(tr("Copied")), cx);
+                                    toast(&Topic::Copied, Notification::success(tr("Copied")), None, window, cx);
                                 }),
                         ),
                 )
@@ -88,6 +89,12 @@ impl Editor {
     ) {
         let text = self.session().plain_text();
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        window.push_notification(Notification::success(tr("Copied")), cx);
+        toast(
+            &Topic::Copied,
+            Notification::success(tr("Copied")),
+            None,
+            window,
+            cx,
+        );
     }
 }

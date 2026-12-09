@@ -9,7 +9,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _, WindowExt as _, h_flex,
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _, h_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -23,7 +23,7 @@ use rg_session::{ChangeMark, ChangeReview, Decision, Mark, ProposalPage, ReviewO
 use super::Editor;
 use crate::agents::review_outcome_text;
 use crate::data::AppData;
-use crate::notices::show_failure;
+use crate::notices::{Topic, show_failure, toast};
 
 /// The width of the bar along the left of a marked block.
 const MARK_BAR: f32 = 3.;
@@ -202,7 +202,13 @@ impl Editor {
                 }
                 let text = review_outcome_text(accepted, total.saturating_sub(accepted));
                 if !text.is_empty() {
-                    window.push_notification(Notification::success(text), cx);
+                    toast(
+                        &Topic::Resume(self.id().clone()),
+                        Notification::success(text),
+                        None,
+                        window,
+                        cx,
+                    );
                 }
                 cx.notify();
             }
@@ -275,7 +281,10 @@ impl Editor {
             count as u64,
             "{agent} proposed {count} change to \"{name}\"",
             "{agent} proposed {count} changes to \"{name}\"",
-            &[("agent", &review.agent), ("name", &review.version_name)],
+            &[
+                ("agent", &rg_session::agent_name(&review.agent)),
+                ("name", &review.version_name),
+            ],
         );
         Some(
             h_flex()

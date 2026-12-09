@@ -337,3 +337,64 @@ fn clearing_the_history_removes_every_snapshot_of_every_resume() {
     assert_eq!(env.store.stats().unwrap().snapshots, 0);
     assert!(env.root().join("history").is_dir());
 }
+
+#[test]
+fn an_autosaved_state_is_listed_with_its_reason_and_a_versioned_sidecar() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let id = env
+        .store
+        .snapshot(&loaded.resume, SnapshotReason::Autosaved, None)
+        .unwrap();
+    assert_eq!(id.as_str(), "20261121T120000Z-autosaved");
+    let sidecar = fs::read_to_string(path_of(
+        &env,
+        &format!("history/{}/{id}.meta.json", loaded.resume.id),
+    ))
+    .unwrap();
+    assert!(
+        sidecar.contains("\"version\": 1") && sidecar.contains("\"reason\": \"autosaved\""),
+        "{sidecar}"
+    );
+    let history = env.store.history(&loaded.resume.id).unwrap();
+    assert_eq!(history[0].reason, SnapshotReason::Autosaved);
+}
+
+#[test]
+fn a_sidecar_written_before_sidecars_had_a_version_is_still_read() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let id = env
+        .store
+        .snapshot(&loaded.resume, SnapshotReason::Marked, None)
+        .unwrap();
+    let sidecar = format!("history/{}/{id}.meta.json", loaded.resume.id);
+    fs::write(
+        path_of(&env, &sidecar),
+        r#"{ "reason": "agent_changes", "detail": "2 of 3 changes", "created": "2026-11-20T08:00:00Z" }"#,
+    )
+    .unwrap();
+    let history = env.store.history(&loaded.resume.id).unwrap();
+    assert_eq!(history[0].reason, SnapshotReason::AgentChanges);
+    assert_eq!(history[0].detail.as_deref(), Some("2 of 3 changes"));
+    assert_eq!(history[0].created, "2026-11-20T08:00:00Z".parse().unwrap());
+}
+
+#[test]
+fn a_sidecar_of_a_later_format_gives_way_to_the_file_name() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let id = env
+        .store
+        .snapshot(&loaded.resume, SnapshotReason::Autosaved, Some("x".into()))
+        .unwrap();
+    let sidecar = format!("history/{}/{id}.meta.json", loaded.resume.id);
+    fs::write(
+        path_of(&env, &sidecar),
+        r#"{ "version": 2, "reason": "marked", "detail": "y", "created": "2030-01-01T00:00:00Z" }"#,
+    )
+    .unwrap();
+    let history = env.store.history(&loaded.resume.id).unwrap();
+    assert_eq!(history[0].reason, SnapshotReason::Autosaved);
+    assert_eq!(history[0].detail, None);
+}

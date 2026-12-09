@@ -7,8 +7,8 @@ use std::sync::Arc;
 use jiff::Timestamp;
 use rg_model::{LangTag, NodeId};
 use rg_session::{
-    AgentMode, CreatedNode, ImportSource, LibraryItem, ProposalRequest, ProposalStatus,
-    SessionError, Submission, Workspace, review_summary,
+    AgentMode, ChangeStatus, CreatedNode, Decision, ImportSource, LibraryItem, ProposalRequest,
+    ProposalStatus, ProposedChange, SessionError, Submission, Workspace, review_summary,
 };
 use serde_json::{Value, json};
 
@@ -17,7 +17,7 @@ use crate::args::{
     CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
     ProposalArgs, ProposeChangesArgs, SearchVocabularyArgs,
 };
-use crate::describe::describe;
+use crate::describe::{describe, describe_section};
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
 
 /// What a tool returns: the JSON the agent reads and the line the activity log keeps.
@@ -56,6 +56,104 @@ fn created_json(created: &[CreatedNode]) -> Value {
             })
         })
         .collect()
+}
+
+/// Where each change of a proposal stands, as the agent reads it.
+fn change_statuses_json(changes: &[ChangeStatus]) -> Value {
+    changes
+        .iter()
+        .enumerate()
+        .map(|(index, change)| {
+            let status = match (change.decision, &change.stale) {
+                (Decision::Accepted, _) => "accepted",
+                (Decision::Rejected, _) => "rejected",
+                (Decision::Pending, Some(_)) => "stale",
+                (Decision::Pending, None) => "pending",
+            };
+            let mut value = json!({
+                "change": index,
+                "kind": change.kind.name(),
+                "title": change.title,
+                "status": status,
+            });
+            if let Some(reason) = &change.stale {
+                value["reason"] = json!(reason);
+            }
+            value
+        })
+        .collect()
+}
+
+/// Reads the changes an agent sent. A change that cannot be read refuses them all, with its
+/// index, its kind and, where it can be told, the field at fault.
+fn read_changes(changes: Vec<Value>) -> Result<Vec<ProposedChange>, ToolError> {
+    changes
+        .into_iter()
+        .enumerate()
+        .map(|(index, value)| {
+            serde_json::from_value::<ProposedChange>(value.clone()).map_err(|error| {
+                let kind = value
+                    .get("kind")
+                    .and_then(Value::as_str)
+                    .map_or_default(|kind| format!(" ({kind})"));
+                let field =
+                    field_at_fault(&value).map_or_default(|field| format!(" in field `{field}`"));
+                ToolError(format!(
+                    "change {index}{kind} cannot be read{field}: {error}. Nothing was proposed."
+                ))
+            })
+        })
+        .collect()
+}
+
+/// The field of a change that keeps it from being read. The title and the reason are at fault
+/// when they are not texts; another field when the change reads without it, or when leaving it
+/// out makes it the field that is missing. `None` when no single field is at fault, as when
+/// one is missing or the kind is unknown.
+fn field_at_fault(value: &Value) -> Option<String> {
+    const OWN_TEXTS: [&str; 2] = ["title", "reason"];
+    let object = value.as_object()?;
+    if let Some(key) = OWN_TEXTS
+        .iter()
+        .find(|key| object.get(**key).is_some_and(|v| !v.is_string()))
+    {
+        return Some((*key).to_owned());
+    }
+    object
+        .keys()
+        .filter(|key| *key != "kind" && !OWN_TEXTS.contains(&key.as_str()))
+        .find(|key| {
+            let mut without = object.clone();
+            without.remove(*key);
+            match serde_json::from_value::<ProposedChange>(Value::Object(without)) {
+                Ok(_) => true,
+                Err(error) => error
+                    .to_string()
+                    .contains(&format!("missing field `{key}`")),
+            }
+        })
+        .cloned()
+}
+
+/// The places a finding of the screening check points at: a text's node and field, a node, or
+/// a contact the resume lacks.
+fn finding_json(finding: &rg_check::Finding) -> Value {
+    let targets: Vec<Value> = finding
+        .targets
+        .iter()
+        .map(|target| match target {
+            rg_check::Target::Field(field) => {
+                json!({ "node": field.node, "field": field.field.as_str() })
+            }
+            rg_check::Target::Node(node) => json!({ "node": node }),
+            rg_check::Target::NewContact(kind) => json!({ "missing_contact": kind }),
+        })
+        .collect();
+    let mut value = json!({ "title": finding.title, "detail": finding.detail });
+    if !targets.is_empty() {
+        value["nodes"] = json!(targets);
+    }
+    value
 }
 
 const DEFAULT_VOCABULARY_LIMIT: usize = 20;
@@ -120,17 +218,26 @@ impl Tools {
         .transpose()
     }
 
+    /// The version `version` names in `resume`, else its first. A version a waiting proposal
+    /// creates is named as such.
     fn version_of(
+        &self,
         resume: &rg_model::Resume,
         version: Option<&str>,
     ) -> Result<rg_model::Version, ToolError> {
         match version {
             Some(text) => {
                 let id = Self::id(text, "version_id")?;
-                resume
-                    .version(&id)
-                    .cloned()
-                    .ok_or_else(|| ToolError(format!("the resume has no version {id}")))
+                resume.version(&id).cloned().ok_or_else(|| {
+                    match self.workspace.proposal_creating(&resume.id, &id) {
+                        Some(proposal) => ToolError(format!(
+                            "version {id} is in proposal {proposal}, waiting for review: it \
+                             exists once the person accepts it. check_screening reads it with \
+                             proposal_id {proposal}."
+                        )),
+                        None => ToolError(format!("the resume has no version {id}")),
+                    }
+                })
             }
             None => resume
                 .versions
@@ -189,17 +296,28 @@ impl Tools {
         })
     }
 
-    /// `get_resume`.
+    /// `get_resume`: the whole resume, or one section; the plain text only when asked for.
     pub fn get_resume(&self, args: &GetResumeArgs) -> ToolResult {
         let id = Self::id(&args.resume_id, "resume_id")?;
         let resume = self.workspace.resume_copy(&id)?;
-        let version = Self::version_of(&resume, args.version_id.as_deref())?;
+        let version = self.version_of(&resume, args.version_id.as_deref())?;
         let lang = Self::language_of(&resume, args.language.as_deref())?;
-        let plain = self
-            .workspace
-            .plain_text_copy(&resume, &version.id, &lang)?;
+        let mut value = match args.section_id.as_deref() {
+            Some(text) => {
+                let section = Self::id(text, "section_id")?;
+                describe_section(&resume, &version, &lang, &section)
+                    .ok_or_else(|| ToolError(format!("the resume has no section {section}")))?
+            }
+            None => describe(&resume, &version, &lang),
+        };
+        if args.plain_text {
+            let plain = self
+                .workspace
+                .plain_text_copy(&resume, &version.id, &lang)?;
+            value["plain_text"] = json!(plain);
+        }
         Ok(ToolOutput {
-            value: describe(&resume, &version, &lang, &plain),
+            value,
             summary: format!("get_resume {}", version.name),
         })
     }
@@ -226,15 +344,17 @@ impl Tools {
             .map(|text| Self::id(text, "version_id"))
             .transpose()?;
         let language = Self::language(args.language.as_deref())?;
-        let count = args.changes.len();
+        let changes = read_changes(args.changes)?;
+        let count = changes.len();
         let submission = self.workspace.submit_proposal(ProposalRequest {
             agent: agent.to_owned(),
             resume,
             version,
             language,
-            changes: args.changes,
+            changes,
             note: args.note,
             dry_run: args.dry_run,
+            append: args.append,
         })?;
         let plural = |n: usize| if n == 1 { "change" } else { "changes" };
         let (value, summary) = match submission {
@@ -242,15 +362,26 @@ impl Tools {
                 id,
                 changes,
                 replaced,
+                appended,
                 created,
             } => {
-                let replaced_note = replaced.map_or_default(|old| {
-                    format!(" This proposal replaced your proposal {old}, which no longer waits.")
-                });
+                let replaced_note = match (replaced, appended) {
+                    (Some(old), _) => format!(
+                        " This proposal replaced your proposal {old}, which no longer waits; \
+                         send `append: true` to add to a waiting proposal instead."
+                    ),
+                    (None, true) => format!(
+                        " The {count} new {} joined your waiting proposal {id}; `change` in \
+                         `created` counts from the first change of this call.",
+                        plural(count)
+                    ),
+                    (None, false) => String::new(),
+                };
                 let message = format!(
                     "{changes} {} waiting for review in the app. Nothing has changed in the \
-                     resume yet; the ids in `created` exist once the person accepts. \
-                     get_proposal tells how the review went.{replaced_note}",
+                     resume yet; the ids in `created` exist once the person accepts, and \
+                     check_screening with proposal_id {id} reads the resume as the proposal \
+                     would leave it. get_proposal tells how the review went.{replaced_note}",
                     plural(changes)
                 );
                 (
@@ -303,21 +434,19 @@ impl Tools {
                 "there is no proposal {id} of yours; proposals are kept only while the app runs"
             ))
         })?;
-        let value = match status {
-            ProposalStatus::Waiting {
-                changes,
-                accepted,
-                rejected,
-            } => json!({
+        let (accepted, rejected) = status.decided();
+        let value = match &status {
+            ProposalStatus::Waiting { changes } => json!({
                 "status": "waiting_for_review",
-                "changes": changes,
                 "accepted_so_far": accepted,
                 "rejected_so_far": rejected,
+                "changes": change_statuses_json(changes),
             }),
-            ProposalStatus::Decided { accepted, rejected } => json!({
+            ProposalStatus::Decided { changes } => json!({
                 "status": "decided",
                 "accepted": accepted,
                 "rejected": rejected,
+                "changes": change_statuses_json(changes),
                 "message": format!(
                     "The person applied {accepted} and left out {rejected}. Read the resume \
                      again with get_resume before proposing more."
@@ -354,28 +483,67 @@ impl Tools {
         })
     }
 
-    /// `check_screening`.
-    pub fn check_screening(&self, args: &CheckScreeningArgs) -> ToolResult {
+    /// The resume and version `check_screening` reads: as they are, or as waiting proposal
+    /// `proposal_id` of `agent` would leave them.
+    fn resume_to_check(
+        &self,
+        agent: &str,
+        id: &NodeId,
+        args: &CheckScreeningArgs,
+    ) -> Result<(rg_model::Resume, rg_model::Version), ToolError> {
+        let Some(proposal) = args.proposal_id else {
+            let resume = self.workspace.resume_copy(id)?;
+            let version = self.version_of(&resume, args.version_id.as_deref())?;
+            return Ok((resume, version));
+        };
+        let (resume, version, _) = self
+            .workspace
+            .proposal_result(agent, proposal)
+            .ok()
+            .filter(|(resume, _, _)| &resume.id == id)
+            .ok_or_else(|| {
+                ToolError(format!(
+                    "proposal {proposal} is not one of yours waiting for review for this \
+                     resume; get_proposal tells where it stands"
+                ))
+            })?;
+        let version = match args.version_id.as_deref() {
+            Some(text) => self.version_of(&resume, Some(text))?,
+            None => resume
+                .version(&version)
+                .cloned()
+                .ok_or_else(|| ToolError(format!("the proposal's version {version} is gone")))?,
+        };
+        Ok((resume, version))
+    }
+
+    /// `check_screening`: on the resume as it is, or as a waiting proposal of this agent
+    /// would leave it.
+    pub fn check_screening(&self, agent: &str, args: &CheckScreeningArgs) -> ToolResult {
         let id = Self::id(&args.resume_id, "resume_id")?;
-        let resume = self.workspace.resume_copy(&id)?;
-        let version = Self::version_of(&resume, args.version_id.as_deref())?;
+        let (resume, version) = self.resume_to_check(agent, &id, args)?;
         let lang = Self::language_of(&resume, args.language.as_deref())?;
         let report = self.workspace.check_copy(&resume, &version.id, &lang)?;
-        let findings = |list: &[rg_check::Finding]| {
-            list.iter()
-                .map(|f| json!({ "title": f.title, "detail": f.detail }))
-                .collect::<Vec<_>>()
-        };
+        let findings =
+            |list: &[rg_check::Finding]| list.iter().map(finding_json).collect::<Vec<_>>();
+        let mut value = json!({
+            "version": { "id": version.id, "name": version.name },
+            "language": lang,
+            "score": report.score,
+            "ready_to_export": report.ready,
+            "errors": findings(&report.errors),
+            "hints": findings(&report.hints),
+            "passed": report.passes.iter().map(|f| f.title.clone()).collect::<Vec<_>>(),
+        });
+        if let Some(proposal) = args.proposal_id {
+            value["proposal_id"] = json!(proposal);
+            value["message"] = json!(format!(
+                "The resume as proposal {proposal} would leave it, with every change that is not \
+                 rejected. Nothing was applied."
+            ));
+        }
         Ok(ToolOutput {
-            value: json!({
-                "version": { "id": version.id, "name": version.name },
-                "language": lang,
-                "score": report.score,
-                "ready_to_export": report.ready,
-                "errors": findings(&report.errors),
-                "hints": findings(&report.hints),
-                "passed": report.passes.iter().map(|f| f.title.clone()).collect::<Vec<_>>(),
-            }),
+            value,
             summary: format!("check_screening {}", version.name),
         })
     }
@@ -384,7 +552,7 @@ impl Tools {
     pub fn export_pdf(&self, args: &ExportPdfArgs) -> ToolResult {
         let id = Self::id(&args.resume_id, "resume_id")?;
         let resume = self.workspace.resume_copy(&id)?;
-        let version = Self::version_of(&resume, args.version_id.as_deref())?;
+        let version = self.version_of(&resume, args.version_id.as_deref())?;
         let lang = Self::language_of(&resume, args.language.as_deref())?;
         let folder = self
             .workspace
@@ -448,7 +616,7 @@ impl Tools {
         }
         let pending = self.workspace.read_import(
             ImportSource::Text(args.text),
-            Some(&format!("Text from {agent}")),
+            Some(&format!("Text from {}", rg_session::agent_name(agent))),
             &mut |_| {},
         )?;
         let summary = review_summary(pending.draft.stats.sections, pending.draft.rows_to_check());
@@ -457,14 +625,10 @@ impl Tools {
             agent: agent.to_owned(),
         });
         let draft = &pending.draft.resume;
-        let parsed = draft.versions.first().map(|version| {
-            let lang = &draft.languages.primary;
-            let plain = self
-                .workspace
-                .plain_text_copy(draft, &version.id, lang)
-                .unwrap_or_default();
-            describe(draft, version, lang, &plain)
-        });
+        let parsed = draft
+            .versions
+            .first()
+            .map(|version| describe(draft, version, &draft.languages.primary));
         let doubts: Vec<Value> = pending
             .draft
             .review

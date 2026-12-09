@@ -1,5 +1,7 @@
 //! A resume as an agent reads it: every node with its id and the name of each text field, so a
-//! change can address it.
+//! change can address it. A text is `{ "field", "text" }`, and its node is the id of the object
+//! that holds it; `"own_text": true` marks a version's own text and `"translated": false` a text
+//! shown in the main language for want of a translation. Other flags are left out.
 
 use rg_model::{
     Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, Text,
@@ -17,7 +19,7 @@ struct Reader<'a> {
 /// bullets and skills, the versions and what each hides. Texts are what the version shows in
 /// `lang` (its own text, else the shared one, else the main language's). Nodes the version hides
 /// are listed with `"included": false` so they can be shown again.
-pub fn describe(resume: &Resume, version: &Version, lang: &LangTag, plain_text: &str) -> Value {
+pub fn describe(resume: &Resume, version: &Version, lang: &LangTag) -> Value {
     let reader = Reader {
         resume,
         version,
@@ -43,8 +45,30 @@ pub fn describe(resume: &Resume, version: &Version, lang: &LangTag, plain_text: 
         },
         "sections": resume.sections.iter().map(|s| reader.section(s)).collect::<Vec<_>>(),
         "versions": resume.versions.iter().map(|v| version_summary(resume, v)).collect::<Vec<_>>(),
-        "plain_text": plain_text,
     })
+}
+
+/// Section `id` alone, as [`describe`] lists it, with the resume and version it belongs to;
+/// `None` when the resume has no such section.
+pub fn describe_section(
+    resume: &Resume,
+    version: &Version,
+    lang: &LangTag,
+    id: &NodeId,
+) -> Option<Value> {
+    let section = resume.sections.iter().find(|s| &s.id == id)?;
+    let reader = Reader {
+        resume,
+        version,
+        lang,
+    };
+    Some(json!({
+        "id": resume.id,
+        "name": resume.name,
+        "version": { "id": version.id, "name": version.name },
+        "language": lang,
+        "section": reader.section(section),
+    }))
 }
 
 fn version_summary(resume: &Resume, version: &Version) -> Value {
@@ -75,15 +99,16 @@ impl Reader<'_> {
                 .or_else(|| shared.get(lang).map(|t| (t.to_owned(), false)))
         };
         let found = pick(self.lang);
-        let translated = found.is_some();
+        let translated = found.is_some() || self.lang == primary;
         let (text, own_text) = found.or_else(|| pick(primary)).unwrap_or_default();
-        json!({
-            "node": node,
-            "field": kind.as_str(),
-            "text": text,
-            "own_text": own_text,
-            "translated": translated,
-        })
+        let mut value = json!({ "field": kind.as_str(), "text": text });
+        if own_text {
+            value["own_text"] = json!(true);
+        }
+        if !translated {
+            value["translated"] = json!(false);
+        }
+        value
     }
 
     fn included(&self, node: &NodeId, parent_included: bool) -> bool {

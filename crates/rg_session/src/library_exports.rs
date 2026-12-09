@@ -59,7 +59,7 @@ impl Workspace {
     /// Writes a JSON copy of the whole resume, every version and language, into
     /// [`Workspace::exports_folder`] and returns its path.
     pub fn export_json(&self, id: &NodeId) -> Result<PathBuf> {
-        let session = self.load_session(id)?;
+        let mut session = self.load_session(id)?;
         let path = self.exports_folder().join(session.json_file_name());
         session.export_json_to(&path)?;
         Ok(path)

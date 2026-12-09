@@ -42,7 +42,10 @@ pub use input::{
 pub use lang::{LangTag, Languages};
 pub use node::{NodeData, NodeKind, ParentRef};
 pub use op::{NodeValue, Op, TextScope, apply, apply_all};
-pub use phone_regions::{PhoneRegion, calling_code, phone_regions};
+pub use phone_regions::{
+    PhoneRegion, calling_code, example_national_phone, leading_calling_code,
+    main_region_of_calling_code, phone_regions,
+};
 pub use resolve::{ResolvedResume, resolve, untranslated_fields};
 pub use resume::{
     Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION, SourceFile, SourceKind,

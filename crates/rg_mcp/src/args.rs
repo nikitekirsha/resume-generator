@@ -5,6 +5,7 @@
 use rg_session::ProposedChange;
 use schemars::JsonSchema;
 use serde::Deserialize;
+use serde_json::Value;
 
 /// Input of `get_resume`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -17,6 +18,14 @@ pub struct GetResumeArgs {
     /// The language to read, such as `en`; the main language when absent.
     #[serde(default)]
     pub language: Option<String>,
+    /// The id of one section to read alone, with its entries, bullets and skills; the whole
+    /// resume when absent.
+    #[serde(default)]
+    pub section_id: Option<String>,
+    /// True to add the plain text the version reads as, which repeats every text of the node
+    /// tree; left out when absent.
+    #[serde(default)]
+    pub plain_text: bool,
 }
 
 /// Input of `search_vocabulary`.
@@ -43,8 +52,10 @@ pub struct ProposeChangesArgs {
     #[serde(default)]
     pub language: Option<String>,
     /// The changes, in order. Each has a short `title` and a `reason`, which the person reads
-    /// in the review. If one change does not apply, none is kept and the error names its index.
-    pub changes: Vec<ProposedChange>,
+    /// in the review. If one change cannot be read or does not apply, none is kept and the
+    /// error names its index and, where it can, its field.
+    #[schemars(with = "Vec<ProposedChange>")]
+    pub changes: Vec<Value>,
     /// A note for the person about the whole proposal.
     #[serde(default)]
     pub note: Option<String>,
@@ -52,6 +63,11 @@ pub struct ProposeChangesArgs {
     /// nothing is kept or shown to the person. Allowed in read-only mode too.
     #[serde(default)]
     pub dry_run: bool,
+    /// True to add the changes to your proposal for the resume that waits for review, after
+    /// its changes (they may address its `ref:` names), instead of replacing it. Without a
+    /// waiting proposal the changes make a new one.
+    #[serde(default)]
+    pub append: bool,
 }
 
 /// Input of `get_proposal` and `withdraw_proposal`.
@@ -61,21 +77,37 @@ pub struct ProposalArgs {
     pub proposal_id: u64,
 }
 
-/// Input of `check_screening` and `export_pdf` (with a language).
+/// Input of `check_screening`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct CheckScreeningArgs {
     /// The resume's id from `list_resumes`.
     pub resume_id: String,
-    /// The version to check; the first version when absent.
+    /// The version to check; the first version when absent (the proposal's version with
+    /// `proposal_id`).
     #[serde(default)]
     pub version_id: Option<String>,
     /// The language to check, such as `en`; the main language when absent.
     #[serde(default)]
     pub language: Option<String>,
+    /// One of your proposals for the resume that waits for review: the check reads the resume
+    /// as the proposal would leave it, so the score after it can be told before the person
+    /// decides. A version the proposal creates can be checked this way.
+    #[serde(default)]
+    pub proposal_id: Option<u64>,
 }
 
 /// Input of `export_pdf`.
-pub type ExportPdfArgs = CheckScreeningArgs;
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ExportPdfArgs {
+    /// The resume's id from `list_resumes`.
+    pub resume_id: String,
+    /// The version to export; the first version when absent.
+    #[serde(default)]
+    pub version_id: Option<String>,
+    /// The language to export, such as `en`; the main language when absent.
+    #[serde(default)]
+    pub language: Option<String>,
+}
 
 /// Input of `import_text`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]

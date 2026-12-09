@@ -224,6 +224,7 @@ impl Editor {
         });
         self.desk.pages_stale = true;
         self.text_focus.focus(window, cx);
+        self.sync_pointer_hiding(cx);
         self.caret_moved(window, cx);
     }
 
@@ -238,6 +239,7 @@ impl Editor {
         if self.text_focus.is_focused(window) {
             self.focus.focus(window, cx);
         }
+        self.sync_pointer_hiding(cx);
         cx.notify();
     }
 

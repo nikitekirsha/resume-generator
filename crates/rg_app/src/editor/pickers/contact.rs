@@ -1,23 +1,32 @@
 //! A contact of the header: an email address, a phone number formatted as it is typed, or a
-//! link. What is not a value of its kind says why; a contact is kept when the popover closes.
+//! link. A phone number is read in the country chosen beside it, which a number typed with
+//! its calling code chooses itself. What is not a value of its kind says why; a contact is
+//! kept when the popover closes.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement as _,
-    Render, Styled as _, Subscription, WeakEntity, Window, div,
+    Render, SharedString, Styled as _, Subscription, WeakEntity, Window, div, px,
 };
 use rg_i18n::{tr, trf};
-use rg_model::NodeId;
+use rg_model::{NodeId, example_national_phone};
 use rg_session::{ContactInput, ContactKind, Intent, phone_region_choices};
 
 use super::super::Editor;
+use crate::editor::inspector::Choice;
 
 /// The kinds the popover offers, in the order of its tabs.
 const KINDS: [ContactKind; 3] = [ContactKind::Email, ContactKind::Phone, ContactKind::Link];
+/// The width of the country list beside a phone number.
+const COUNTRY_WIDTH: f32 = 112.;
+
+/// The countries a phone number can be read in, by name with their calling codes.
+type Countries = Vec<Choice<SharedString>>;
 
 /// The contact popover.
 pub struct ContactPicker {
@@ -25,7 +34,9 @@ pub struct ContactPicker {
     contact: Option<NodeId>,
     kind: ContactKind,
     input: Entity<InputState>,
+    /// The country a phone number is read in, an ISO 3166 code.
     region: String,
+    country: Entity<SelectState<Countries>>,
     /// What the popover showed when it opened; nothing is stored while it is unchanged, so a
     /// new contact's start alone is not kept.
     opened: Option<ContactInput>,
@@ -39,7 +50,7 @@ pub struct ContactPicker {
 impl ContactPicker {
     /// The popover for the contact `contact`, or for a new one, showing `opened`: the stored
     /// contact, or what a new one starts as. Phone numbers without a country code are read in
-    /// `region`.
+    /// `region` until another country is chosen.
     pub fn new(
         editor: WeakEntity<Editor>,
         contact: Option<NodeId>,
@@ -59,24 +70,47 @@ impl ContactPicker {
             field.set_value(value, window, cx);
             field
         });
-        let subscriptions = vec![cx.subscribe_in(
-            &input,
-            window,
-            |picker, _, event: &InputEvent, window, cx| match event {
-                InputEvent::Change => picker.typed(window, cx),
-                InputEvent::PressEnter { .. } => picker.done(window, cx),
-                _ => {}
-            },
-        )];
+        let region = opened
+            .as_ref()
+            .and_then(|input| input.region.clone())
+            .unwrap_or(region);
+        let country = cx.new(|cx| {
+            let countries: Countries = phone_region_choices()
+                .into_iter()
+                .map(|region| Choice::new(SharedString::from(region.code), region.label))
+                .collect();
+            let mut select = SelectState::new(countries, None, window, cx).searchable(true);
+            select.set_selected_value(&SharedString::from(region.clone()), window, cx);
+            select
+        });
+        let subscriptions = vec![
+            cx.subscribe_in(
+                &input,
+                window,
+                |picker, _, event: &InputEvent, window, cx| match event {
+                    InputEvent::Change => picker.typed(window, cx),
+                    InputEvent::PressEnter { .. } => picker.done(window, cx),
+                    _ => {}
+                },
+            ),
+            cx.subscribe_in(
+                &country,
+                window,
+                |picker, _, event: &SelectEvent<Countries>, window, cx| {
+                    let SelectEvent::Confirm(Some(code)) = event else {
+                        return;
+                    };
+                    picker.choose_country(code.to_string(), window, cx);
+                },
+            ),
+        ];
         Self {
             editor,
             contact,
             kind,
             input,
-            region: opened
-                .as_ref()
-                .and_then(|input| input.region.clone())
-                .unwrap_or(region),
+            region,
+            country,
             opened,
             checked: false,
             removed: false,
@@ -103,10 +137,18 @@ impl ContactPicker {
         (!self.removed && !unchanged && !input.is_blank()).then(|| (self.contact.clone(), input))
     }
 
-    /// The text changed: a phone number takes its international form once it is a number.
+    /// The text changed: a number typed with its calling code chooses its country, and a phone
+    /// number takes its international form once it is a number.
     fn typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.checked = false;
-        let input = self.typed_input(cx);
+        let mut input = self.typed_input(cx);
+        if let Some(named) = input.named_region() {
+            self.country.update(cx, |select, cx| {
+                select.set_selected_value(&SharedString::from(named.clone()), window, cx);
+            });
+            input.region = Some(named.clone());
+            self.region = named;
+        }
         if let Some(formatted) = input.formatted()
             && formatted != input.value
         {
@@ -114,6 +156,23 @@ impl ContactPicker {
                 .update(cx, |field, cx| field.set_value(formatted, window, cx));
         }
         cx.notify();
+    }
+
+    /// Another country was chosen: what was typed is read again as a number there, and the
+    /// keyboard goes back to the number once the list has closed.
+    fn choose_country(&mut self, region: String, window: &mut Window, cx: &mut Context<Self>) {
+        let reread = self.typed_input(cx).in_region(&region);
+        self.region = region;
+        self.input.update(cx, |field, cx| {
+            if field.value() != reread.value.as_str() {
+                field.set_value(reread.value, window, cx);
+            }
+        });
+        self.typed(window, cx);
+        let input = self.input.clone();
+        window.defer(cx, move |window, cx| {
+            input.update(cx, |field, cx| field.focus(window, cx));
+        });
     }
 
     /// Another kind was chosen.
@@ -188,10 +247,8 @@ impl Render for ContactPicker {
             .iter()
             .position(|kind| *kind == self.kind)
             .unwrap_or(0);
-        let region = phone_region_choices()
-            .into_iter()
-            .find(|region| region.code.eq_ignore_ascii_case(&self.region))
-            .map_or_else(|| self.region.clone(), |region| region.name);
+        let phone = self.kind == ContactKind::Phone;
+        let example = example_national_phone(&self.region);
         v_flex()
             .gap_3()
             .child(
@@ -212,19 +269,38 @@ impl Render for ContactPicker {
                 v_flex()
                     .gap_2()
                     .child(
-                        Input::new(&self.input)
-                            .small()
-                            .when(problem.is_some(), |field| field.border_color(danger)),
+                        h_flex()
+                            .gap_2()
+                            .when(phone, |row| {
+                                row.child(
+                                    div()
+                                        .w(px(COUNTRY_WIDTH))
+                                        .flex_none()
+                                        .child(Select::new(&self.country).small()),
+                                )
+                            })
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    Input::new(&self.input)
+                                        .small()
+                                        .when(problem.is_some(), |field| {
+                                            field.border_color(danger)
+                                        }),
+                                ),
+                            ),
                     )
                     .children(
                         problem.map(|problem| div().text_xs().text_color(danger).child(problem)),
                     )
-                    .when(self.kind == ContactKind::Phone, |body| {
+                    .when(phone, |body| {
                         body.child(rg_ui::caption(
-                            trf(
-                                "{region} · formatted as international. Typing 0151... also works.",
-                                &[("region", &region)],
-                            ),
+                            match example {
+                                Some(example) => trf(
+                                    "Formatted as international. Typing {example} also works.",
+                                    &[("example", &example)],
+                                ),
+                                None => tr("Formatted as international.").into_owned(),
+                            },
                             cx,
                         ))
                     }),

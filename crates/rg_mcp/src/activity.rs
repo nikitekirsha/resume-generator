@@ -13,7 +13,7 @@ pub const ACTIVITY_LIMIT: usize = 200;
 /// An agent the server has seen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AgentInfo {
-    /// The name from its `initialize` request.
+    /// The client name from its `initialize` request; empty when it gave none.
     pub name: String,
     /// How many of its connections are open.
     pub connections: usize,

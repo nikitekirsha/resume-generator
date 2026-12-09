@@ -166,7 +166,7 @@ fn a_language_can_be_added_once() {
 #[test]
 fn the_history_lists_a_marked_state_under_today() {
     let env = env();
-    let session = env.open_sample();
+    let mut session = env.open_sample();
     session.mark_state().unwrap();
     let days = session.history_days(&jiff::tz::TimeZone::UTC).unwrap();
     assert_eq!(days.len(), 1);

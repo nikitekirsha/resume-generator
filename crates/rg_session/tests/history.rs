@@ -41,7 +41,7 @@ fn scramble(session: &mut rg_session::Session) {
 #[test]
 fn marking_a_state_keeps_it_in_the_history_with_its_label() {
     let env = env();
-    let session = env.open_sample();
+    let mut session = env.open_sample();
     let id = session.mark_state().unwrap();
     let states = session.history().unwrap();
     assert_eq!(states.len(), 1);
@@ -150,4 +150,71 @@ fn restoring_a_state_that_does_not_exist_changes_nothing() {
     assert_eq!(content(session.resume()), before);
     assert!(!session.can_undo());
     assert_eq!(session.history().unwrap(), vec![]);
+}
+
+fn rename(session: &mut rg_session::Session, name: &str) {
+    session
+        .apply(Intent::RenameResume { name: name.into() })
+        .unwrap();
+}
+
+#[test]
+fn ten_minutes_of_editing_keep_the_state_on_its_own_once() {
+    let env = env();
+    let mut session = env.open_sample();
+    rename(&mut session, "First");
+    let started = env.now();
+    env.advance_ms(9 * 60 * 1000);
+    rename(&mut session, "Second");
+    assert_eq!(session.keep_state_if_due(env.now()).unwrap(), None);
+    env.advance_ms(60 * 1000);
+    let kept = session.keep_state_if_due(env.now()).unwrap();
+    assert!(kept.is_some(), "ten minutes after {started}");
+    let states = session.history().unwrap();
+    assert_eq!(states.len(), 1);
+    assert_eq!(states[0].reason, SnapshotReason::Autosaved);
+    assert_eq!(
+        session.keep_state_if_due(env.now()).unwrap(),
+        None,
+        "nothing changed since"
+    );
+    rename(&mut session, "Third");
+    env.advance_ms(rg_session::AUTOSAVED_EVERY_MS - 1);
+    assert_eq!(session.keep_state_if_due(env.now()).unwrap(), None);
+}
+
+#[test]
+fn closing_keeps_the_state_only_when_it_changed_since_the_state_kept_last() {
+    let env = env();
+    let mut session = env.open_sample();
+    assert_eq!(session.keep_state_on_close().unwrap(), None, "unchanged");
+
+    rename(&mut session, "Marked");
+    session.mark_state().unwrap();
+    assert_eq!(
+        session.keep_state_on_close().unwrap(),
+        None,
+        "⌘S kept it already"
+    );
+
+    session
+        .apply(Intent::AddLanguage { lang: lang("fr") })
+        .unwrap();
+    session.undo().unwrap();
+    assert_eq!(
+        session.keep_state_on_close().unwrap(),
+        None,
+        "undo brought the kept state back"
+    );
+
+    env.advance_ms(1000);
+    rename(&mut session, "Changed");
+    assert!(session.keep_state_on_close().unwrap().is_some());
+    let reasons: Vec<_> = session
+        .history()
+        .unwrap()
+        .iter()
+        .map(|state| state.reason)
+        .collect();
+    assert_eq!(reasons, [SnapshotReason::Autosaved, SnapshotReason::Marked]);
 }

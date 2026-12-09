@@ -10,7 +10,7 @@ use rg_model::NodeId;
 pub struct ActivityEntry {
     /// When the call happened.
     pub time: Timestamp,
-    /// The agent's name from its `initialize` request.
+    /// The client name from the agent's `initialize` request; empty when it gave none.
     pub agent: String,
     /// The tool: `get_resume`.
     pub tool: String,

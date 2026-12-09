@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{AppContext as _, Context, Window};
+use gpui_kit::{AppContext as _, Context, FocusHandle, Window};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{CardAction, LibraryItem, PendingItem, SessionError};
@@ -40,7 +40,7 @@ pub fn run(
             Ok(())
         }
         CardAction::Rename => {
-            rename(&id, &item.name(), window, cx);
+            rename(&library.focus.clone(), &id, &item.name(), window, cx);
             Ok(())
         }
         CardAction::Duplicate => workspace.duplicate(&id).map(|copy| {
@@ -59,11 +59,11 @@ pub fn run(
             .set_archived(&id, action == CardAction::Archive)
             .map(|()| library.reload(cx)),
         CardAction::DiscardImport => {
-            discard(&id, &item.name(), window, cx);
+            discard(&library.focus.clone(), &id, &item.name(), window, cx);
             Ok(())
         }
         CardAction::MoveToTrash => {
-            trash(&id, item, window, cx);
+            trash(&library.focus.clone(), &id, item, window, cx);
             Ok(())
         }
         CardAction::ShowFile => Ok(()),
@@ -116,9 +116,16 @@ fn review(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
     crate::import::open_review(&listing.id, false, cx.entity(), window, cx);
 }
 
-fn rename(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Library>) {
+fn rename(
+    owner: &FocusHandle,
+    id: &NodeId,
+    name: &str,
+    window: &mut Window,
+    cx: &mut Context<Library>,
+) {
     let id = id.clone();
     dialogs::ask_name(
+        owner,
         tr("Rename resume").into_owned(),
         tr("Resume name").into_owned(),
         name,
@@ -141,9 +148,16 @@ fn save_name(
     }
 }
 
-fn discard(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Library>) {
+fn discard(
+    owner: &FocusHandle,
+    id: &NodeId,
+    name: &str,
+    window: &mut Window,
+    cx: &mut Context<Library>,
+) {
     let title = trf("Discard \"{name}\"?", &[("name", &name)]);
     dialogs::confirm(
+        owner,
         title,
         tr("The import is thrown away. The original file is not touched.").into_owned(),
         tr("Discard").into_owned(),
@@ -163,13 +177,20 @@ fn discard(id: &NodeId, name: &str, window: &mut Window, cx: &mut Context<Librar
     );
 }
 
-fn trash(id: &NodeId, item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
+fn trash(
+    owner: &FocusHandle,
+    id: &NodeId,
+    item: &LibraryItem,
+    window: &mut Window,
+    cx: &mut Context<Library>,
+) {
     let versions = match item {
         LibraryItem::Resume(resume) => resume.versions.len(),
         _ => 0,
     };
     let message = dialogs::trash_message(versions);
     dialogs::confirm(
+        owner,
         trf("Delete \"{name}\"?", &[("name", &item.name())]),
         message,
         tr("Move to Trash").into_owned(),

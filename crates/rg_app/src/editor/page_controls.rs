@@ -315,6 +315,7 @@ impl Editor {
         };
         let node = block.node.clone();
         dialogs::confirm(
+            &self.focus.clone(),
             title.into_owned(),
             message,
             tr("Delete").into_owned(),

@@ -76,12 +76,9 @@ pub fn bind_keys(cx: &mut App) {
     let mut bindings = Vec::new();
     for command in commands::commands() {
         for keys in keys_in_force(&command, &overrides) {
-            bindings.extend(binding(
-                &keys,
-                command.action.boxed_clone(),
-                command.scope.context(),
-                cx,
-            ));
+            for context in command.contexts() {
+                bindings.extend(binding(&keys, command.action.boxed_clone(), context, cx));
+            }
         }
     }
     let fixed = [
@@ -146,13 +143,14 @@ fn rebind(before: &Overrides, after: &Overrides, cx: &mut App) {
         if old == new {
             continue;
         }
-        let context = command.scope.context();
-        for keys in old {
-            let unbind = Unbind(command.action.name().into());
-            bindings.extend(binding(&keys, Box::new(unbind), context, cx));
-        }
-        for keys in new {
-            bindings.extend(binding(&keys, command.action.boxed_clone(), context, cx));
+        for context in command.contexts() {
+            for keys in &old {
+                let unbind = Unbind(command.action.name().into());
+                bindings.extend(binding(keys, Box::new(unbind), context, cx));
+            }
+            for keys in &new {
+                bindings.extend(binding(keys, command.action.boxed_clone(), context, cx));
+            }
         }
     }
     cx.bind_keys(bindings);

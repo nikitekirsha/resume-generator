@@ -39,6 +39,59 @@ pub fn calling_code(code: &str) -> Option<u16> {
         .map(|region| region.calling_code)
 }
 
+/// The calling code typed text with `+` begins with ("+7 912" is 7, "+3804" is 380), or `None`
+/// for text without `+` or whose digits do not begin with a known code yet ("+38").
+pub fn leading_calling_code(text: &str) -> Option<u16> {
+    let digits: String = text
+        .trim()
+        .strip_prefix('+')?
+        .chars()
+        .filter(|c| !c.is_whitespace() && !"-().".contains(*c))
+        .take_while(char::is_ascii_digit)
+        .take(3)
+        .collect();
+    (1..=digits.len()).find_map(|len| {
+        let code: u16 = digits.get(..len)?.parse().ok()?;
+        phonenumber::metadata::DATABASE
+            .region(&code)
+            .is_some()
+            .then_some(code)
+    })
+}
+
+/// The main region of the calling code `code` (`1` is `US`, `7` is `RU`), or `None` for a code
+/// no region has.
+pub fn main_region_of_calling_code(code: u16) -> Option<&'static str> {
+    let main = phonenumber::metadata::DATABASE
+        .region(&code)?
+        .into_iter()
+        .next()?
+        .to_owned();
+    REGION_NAMES
+        .iter()
+        .map(|&(region, _)| region)
+        .find(|region| *region == main)
+}
+
+/// An example mobile number of the region `code` as it is written there, without the country
+/// code ("8 (912) 345-67-89" in Russia), or `None` for an unknown region.
+pub fn example_national_phone(code: &str) -> Option<String> {
+    let id: phonenumber::country::Id = code.to_uppercase().parse().ok()?;
+    let metadata = phonenumber::metadata::DATABASE.by_id(id.as_ref())?;
+    let example = metadata
+        .descriptors()
+        .mobile()
+        .or_else(|| metadata.descriptors().fixed_line())?
+        .example()?;
+    let number = phonenumber::parse(Some(id), example).ok()?;
+    Some(
+        number
+            .format()
+            .mode(phonenumber::Mode::National)
+            .to_string(),
+    )
+}
+
 fn compare_names(a: &str, b: &str) -> Ordering {
     a.to_lowercase().cmp(&b.to_lowercase())
 }
@@ -331,5 +384,28 @@ mod tests {
     fn the_calling_code_of_an_unknown_region_is_none() {
         assert_eq!(calling_code("de"), Some(49));
         assert_eq!(calling_code("ZZ"), None);
+    }
+
+    #[test]
+    fn typed_digits_after_plus_name_their_calling_code_once_it_is_complete() {
+        assert_eq!(leading_calling_code("+7 912"), Some(7));
+        assert_eq!(leading_calling_code("+380 44"), Some(380));
+        assert_eq!(leading_calling_code("+38"), None);
+        assert_eq!(leading_calling_code("8 912"), None);
+    }
+
+    #[test]
+    fn a_calling_code_belongs_to_its_main_region() {
+        assert_eq!(main_region_of_calling_code(7), Some("RU"));
+        assert_eq!(main_region_of_calling_code(1), Some("US"));
+        assert_eq!(main_region_of_calling_code(995), Some("GE"));
+        assert_eq!(main_region_of_calling_code(999), None);
+    }
+
+    #[test]
+    fn an_example_number_is_written_as_in_its_region() {
+        let russian = example_national_phone("ru").expect("an example");
+        assert!(russian.starts_with('8'), "{russian}");
+        assert_eq!(example_national_phone("ZZ"), None);
     }
 }

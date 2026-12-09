@@ -785,7 +785,7 @@ fn export_writes_the_pdf_into_the_pdf_folder_and_says_so(cx: &mut TestAppContext
     let toast = app
         .cx
         .update_window(app.window.into(), |_, window, _| {
-            window.try_find("show-file").is_some()
+            window.try_find("toast-action").is_some()
         })
         .unwrap();
     assert!(toast, "the toast offers to show the file");
@@ -1201,6 +1201,33 @@ fn a_phone_number_added_to_the_contacts_is_formatted_and_kept(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_calling_code_typed_for_a_phone_chooses_the_country_later_numbers_are_read_in(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.hover_block(&NodeId::contacts());
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    app.act(|window, cx| window.within("contact-kind").click(1usize, cx));
+    app.act(|window, cx| window.input("+995", cx));
+    app.act(|window, cx| window.press("cmd-a", cx));
+    app.act(|window, cx| window.press("backspace", cx));
+    app.act(|window, cx| window.input("555 12 34 56", cx));
+    app.act(|window, cx| window.press("enter", cx));
+
+    let stored = app.read(|editor, _| editor.session().resume().contacts.clone());
+    assert!(
+        matches!(
+            stored.last(),
+            Some(Contact::Phone { number, region, .. })
+                if number == "+995555123456" && region.as_deref() == Some("GE")
+        ),
+        "{:?}",
+        stored.last()
+    );
+}
+
+#[gpui_kit::test]
 fn hiding_a_section_from_its_settings_hides_it_in_this_version_only(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
@@ -1556,6 +1583,51 @@ fn command_s_keeps_the_state_in_the_history(cx: &mut TestAppContext) {
 
     app.act(|window, cx| window.press("secondary-s", cx));
     assert_eq!(kept(&mut app), before + 1);
+}
+
+#[gpui_kit::test]
+fn command_s_in_the_open_history_keeps_the_state_and_lists_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let kept = |app: &mut App| app.read(|editor, _| editor.session().history().unwrap().len());
+    let rows = |app: &mut App| {
+        let mut count = 0;
+        app.act(|window, _| {
+            while window.try_find(("history-state", count)).is_some() {
+                count += 1;
+            }
+        });
+        count
+    };
+    let before = kept(&mut app);
+    run_command(&mut app, "Version history");
+    assert_eq!(rows(&mut app), before);
+
+    app.act(|window, cx| window.press("secondary-s", cx));
+    assert_eq!(kept(&mut app), before + 1);
+    assert_eq!(rows(&mut app), before + 1, "the open list shows it");
+}
+
+#[gpui_kit::test]
+fn closing_an_edited_resume_keeps_its_state_in_the_history(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let id = app.read(|editor, _| editor.session().resume().id.clone());
+    app.act(|window, cx| window.click("section-eye-0", cx));
+    app.act(|window, cx| window.press("secondary-shift-l", cx));
+    assert!(app.shows_library());
+    let reasons = app.cx.update(|cx| {
+        cx.global::<AppData>()
+            .workspace()
+            .open_session(&id)
+            .unwrap()
+            .history()
+            .unwrap()
+            .into_iter()
+            .map(|state| state.reason)
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(reasons, [rg_store::SnapshotReason::Autosaved]);
 }
 
 #[gpui_kit::test]
@@ -2470,4 +2542,241 @@ fn the_settings_of_a_list_turned_into_a_text_stay_open_on_the_text_and_close_whe
         "undo takes the text away and its settings with it"
     );
     assert!(app.read(|editor, _| editor.session().has_node(&list)));
+}
+
+/// Whether a dialog of the window is open.
+fn dialog_open(app: &mut App) -> bool {
+    app.cx
+        .update_window(app.window.into(), |_, window, cx| {
+            gpui_kit::component::WindowExt::has_active_dialog(window, cx)
+        })
+        .unwrap()
+}
+
+/// Whether ⌘K opens the palette once what closed last has faded out, with nothing else open;
+/// it is closed again after.
+fn palette_opens(app: &mut App) -> bool {
+    app.wait(500);
+    assert!(!dialog_open(app), "nothing is open before ⌘K");
+    app.act(|window, cx| window.press("secondary-k", cx));
+    let open = dialog_open(app);
+    app.act(|window, cx| window.press("escape", cx));
+    app.wait(500);
+    open
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_version_is_created(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::NewVersion), cx));
+    app.act(|window, cx| window.input("Tailored", cx));
+    let before = app.read(|editor, _| editor.session().resume().versions.len());
+    app.act(|window, cx| window.press("enter", cx));
+    let after = app.read(|editor, _| editor.session().resume().versions.len());
+    assert_eq!(after, before + 1, "Return creates one version");
+    assert!(palette_opens(&mut app));
+
+    run_command(&mut app, "New version");
+    app.act(|window, cx| window.input("From the palette", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(palette_opens(&mut app));
+    let versions = app.read(|editor, _| editor.session().resume().versions.len());
+    assert_eq!(versions, before + 2);
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_dialog_is_closed_with_escape(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    for name in [
+        "Version history",
+        "Edit languages",
+        "New version",
+        "View as a parser",
+    ] {
+        run_command(&mut app, name);
+        assert!(dialog_open(&mut app), "{name} opens");
+        app.act(|window, cx| window.press("escape", cx));
+        app.wait(500);
+        assert!(!dialog_open(&mut app), "Esc closes {name}");
+        assert!(palette_opens(&mut app), "after {name}");
+    }
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_confirmation_is_cancelled(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    app.hover_block(&entry.id);
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::DeleteBlock), cx));
+    assert!(dialog_open(&mut app), "the deletion asks first");
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(palette_opens(&mut app));
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_picker_closes(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    app.click_value(&entry.id, ValueKind::Dates);
+    assert!(app.read(|editor, _| editor.picker().is_some()));
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(app.read(|editor, _| editor.picker().is_none()));
+    assert!(palette_opens(&mut app));
+
+    app.hover_block(&NodeId::contacts());
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    app.act(|window, cx| window.input("a@b.example", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(palette_opens(&mut app));
+}
+
+#[gpui_kit::test]
+fn command_k_works_in_the_library_after_a_rename(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let first = app.keys()[0].clone();
+    app.act(|window, cx| window.click(format!("card-{first}"), cx));
+    let library = app.library();
+    app.act(|window, cx| {
+        library.update(cx, |library, cx| {
+            library.act_on_selected(CardAction::Rename, window, cx);
+        });
+    });
+    app.act(|window, cx| window.input("Renamed", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(palette_opens(&mut app));
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_rename_from_the_resume_menu(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.click("more", cx));
+    let mut item = None;
+    app.act(|window, _| item = Some(window.find_by_label("Rename resume...").bounds().center()));
+    let at = item.unwrap();
+    app.act(|window, cx| {
+        window.pointer_down(at, gpui_kit::MouseButton::Left, cx);
+        window.pointer_up(at, gpui_kit::MouseButton::Left, cx);
+    });
+    assert!(dialog_open(&mut app), "the name is asked for");
+    app.act(|window, cx| window.press("secondary-a", cx));
+    app.act(|window, cx| window.input("From the menu", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(
+        app.read(|editor, _| editor.session().resume().name.clone()),
+        "From the menu"
+    );
+    assert!(palette_opens(&mut app));
+}
+
+#[gpui_kit::test]
+fn command_k_works_after_a_year_is_picked_and_the_dates_close(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    app.click_value(&entry.id, ValueKind::Dates);
+    app.act(|window, cx| window.press("tab", cx));
+    app.act(|window, cx| window.press("tab", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    app.act(|window, cx| window.press("down", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(app.read(|editor, _| editor.picker().is_none()));
+    assert!(palette_opens(&mut app));
+}
+
+#[gpui_kit::test]
+fn space_over_the_desk_shows_an_open_hand_a_closed_one_while_dragging_and_the_pointer_on_release(
+    cx: &mut TestAppContext,
+) {
+    use gpui_kit::{CursorStyle, MouseButton};
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    let over_text = app.block_point(&entry.id, |bounds| {
+        bounds.origin + point(bounds.size.width / 2., px(3.))
+    });
+    app.point_at(over_text);
+    assert_eq!(app.read(|editor, _| editor.pan_cursor()), None);
+
+    app.act(|window, cx| window.key_down("space", false, cx));
+    app.act(|window, cx| window.key_down("space", true, cx));
+    assert_eq!(
+        app.read(|editor, _| editor.pan_cursor()),
+        Some(CursorStyle::OpenHand)
+    );
+
+    app.act(|window, cx| window.pointer_down(over_text, MouseButton::Left, cx));
+    let dragged = over_text + point(px(0.), px(-40.));
+    app.act(|window, cx| window.pointer_move(dragged, Some(MouseButton::Left), cx));
+    assert_eq!(
+        app.read(|editor, _| editor.pan_cursor()),
+        Some(CursorStyle::ClosedHand)
+    );
+    assert!(app.read(|editor, _| editor.editing().is_none()));
+
+    app.act(|window, cx| window.pointer_up(dragged, MouseButton::Left, cx));
+    assert_eq!(
+        app.read(|editor, _| editor.pan_cursor()),
+        Some(CursorStyle::OpenHand)
+    );
+    app.act(|window, cx| window.key_up("space", cx));
+    assert_eq!(app.read(|editor, _| editor.pan_cursor()), None);
+}
+
+/// How many toasts the window shows.
+fn toasts(app: &mut App) -> usize {
+    let mut count = 0;
+    app.act(|window, cx| {
+        count = gpui_kit::component::WindowExt::notifications(window, cx).len();
+    });
+    count
+}
+
+#[gpui_kit::test]
+fn a_toast_hides_on_its_own_and_a_newer_one_about_the_same_thing_takes_its_place(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let copy = || Box::new(rg_app::commands::CopyPlainText);
+    app.act(|window, cx| window.dispatch_action(copy(), cx));
+    app.act(|window, cx| window.dispatch_action(copy(), cx));
+    assert_eq!(toasts(&mut app), 1);
+    app.wait(4000);
+    assert_eq!(toasts(&mut app), 1);
+    app.wait(2000);
+    assert_eq!(toasts(&mut app), 0);
+}
+
+#[gpui_kit::test]
+fn a_toast_with_a_button_shows_longer_and_not_while_the_pointer_is_on_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.press("secondary-s", cx));
+    app.act(|window, cx| window.click("section-eye-0", cx));
+    run_command(&mut app, "Version history");
+    app.act(|window, cx| window.click("restore-state", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(
+        toasts(&mut app),
+        1,
+        "the toast that ⌘S showed gave way to the Undo toast"
+    );
+    app.wait(6000);
+    assert_eq!(toasts(&mut app), 1, "the Undo toast is still shown");
+
+    let mut on_toast = None;
+    app.act(|window, _| on_toast = Some(window.find("toast-action").bounds().center()));
+    app.point_at(on_toast.unwrap());
+    app.wait(10_000);
+    assert_eq!(toasts(&mut app), 1, "the pointer holds the toast");
+
+    app.point_at(point(px(5.), px(5.)));
+    app.wait(5000);
+    assert_eq!(toasts(&mut app), 0);
 }

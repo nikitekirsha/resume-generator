@@ -132,6 +132,13 @@ impl FillFormWindow {
         cx: &mut Context<Self>,
     ) -> Self {
         keep_on_top(window, true);
+        // The level is set again whenever the window gains or loses the keyboard, so nothing
+        // the system does on switching apps or desktops leaves it behind.
+        let kept = cx.observe_window_activation(window, |this, window, _| {
+            if this.on_top {
+                keep_on_top(window, true);
+            }
+        });
         let versions = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let chosen = cx.subscribe_in(&versions, window, |this, _, event, window, cx| {
             if let SelectEvent::Confirm(Some(id)) = event {
@@ -159,7 +166,7 @@ impl FillFormWindow {
             copied_timer: Task::ready(()),
             on_top: true,
             _poll: poll,
-            _subscriptions: vec![chosen],
+            _subscriptions: vec![chosen, kept],
         };
         this.read(window, cx);
         this
@@ -503,7 +510,11 @@ impl Render for FillFormWindow {
             } else {
                 IconName::Pin
             })
-            .tooltip(tr("Keep this window above the browser"))
+            .tooltip(if self.on_top {
+                tr("Stop keeping above other windows")
+            } else {
+                tr("Keep above other windows")
+            })
             .on_click(cx.listener(|this, _, window, cx| this.toggle_on_top(window, cx)));
         let title_bar = TitleBar::new().child(
             h_flex()

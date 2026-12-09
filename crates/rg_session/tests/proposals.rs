@@ -62,6 +62,7 @@ fn request(sample: &Sample, changes: Vec<ProposedChange>) -> ProposalRequest {
         changes,
         note: None,
         dry_run: false,
+        append: false,
     }
 }
 
@@ -73,6 +74,7 @@ fn set_bullet(sample: &Sample, text: &str) -> ProposedChange {
             field: "bullet".to_owned(),
             text: text.to_owned(),
             own_to_version: false,
+            version: None,
         },
     )
 }
@@ -207,6 +209,7 @@ fn a_change_to_the_headline_is_marked_on_its_line_across_the_column() {
                     field: "headline".to_owned(),
                     text: headline.to_owned(),
                     own_to_version: false,
+                    version: None,
                 },
             )],
         ))
@@ -253,6 +256,7 @@ fn accepting_some_and_rejecting_some_is_one_undo_step_and_one_snapshot() {
                         field: "name".to_owned(),
                         text: "Alex Morgan, PhD".to_owned(),
                         own_to_version: false,
+                        version: None,
                     },
                 ),
                 add_bullet_to(&sample, &env, "Mentored two engineers"),
@@ -277,12 +281,12 @@ fn accepting_some_and_rejecting_some_is_one_undo_step_and_one_snapshot() {
     assert_eq!(last.review, None);
     assert_eq!(text_of(&env, &sample), "Cut warehouse cost by 85%");
     let mut session = editor.lock().unwrap();
-    assert_eq!(session.undo_label(), Some("2 of 3 changes from Test Agent"));
+    assert_eq!(session.undo_label(), Some("Test Agent: 2 of 3 changes"));
     let states = session.history().unwrap();
     assert_eq!(states.len(), 1);
     assert_eq!(
         states[0].detail.as_deref(),
-        Some("2 of 3 changes from Test Agent")
+        Some("Test Agent: 2 of 3 changes")
     );
     session.undo().unwrap();
     assert_eq!(session.undo_label(), None, "one undo step");
@@ -319,10 +323,7 @@ fn accept_all_applies_everything_at_once_and_names_the_count() {
     let outcome = env.workspace.accept_all(&sample.resume).unwrap();
     assert_eq!(outcome.applied.unwrap().accepted, 2);
     let states = env.workspace.saved_states(&sample.resume).unwrap();
-    assert_eq!(
-        states[0].detail.as_deref(),
-        Some("2 changes from Test Agent")
-    );
+    assert_eq!(states[0].detail.as_deref(), Some("Test Agent: 2 changes"));
     assert_eq!(env.workspace.proposal_review(&sample.resume).unwrap(), None);
 }
 
@@ -455,10 +456,7 @@ fn apply_automatically_accepts_at_once_as_one_undo_step_with_one_snapshot() {
     assert_eq!(env.workspace.pending_proposals(), vec![]);
     let states = env.workspace.saved_states(&sample.resume).unwrap();
     assert_eq!(states.len(), 1);
-    assert_eq!(
-        states[0].detail.as_deref(),
-        Some("2 changes from Test Agent")
-    );
+    assert_eq!(states[0].detail.as_deref(), Some("Test Agent: 2 changes"));
 }
 
 #[test]
@@ -484,6 +482,7 @@ fn an_invalid_change_rejects_the_proposal_naming_its_index() {
             field: "bullet".to_owned(),
             text: "x".to_owned(),
             own_to_version: false,
+            version: None,
         },
     );
     let error = env
@@ -624,6 +623,7 @@ fn changes_cover_languages_contacts_sections_dates_items_and_the_name() {
             field: "name".to_owned(),
             text: "Алекс Морган".to_owned(),
             own_to_version: false,
+            version: None,
         },
     );
     russian_name.language = Some("ru".to_owned());
@@ -1006,25 +1006,16 @@ fn a_proposal_reads_as_waiting_then_decided_and_its_agent_can_withdraw_it() {
     env.workspace
         .decide_change(&sample.resume, 0, Decision::Rejected)
         .unwrap();
-    assert_eq!(
-        env.workspace.proposal_status(AGENT, first),
-        Some(ProposalStatus::Waiting {
-            changes: 2,
-            accepted: 0,
-            rejected: 1
-        })
-    );
+    let status = env.workspace.proposal_status(AGENT, first).unwrap();
+    assert!(matches!(&status, ProposalStatus::Waiting { .. }));
+    assert_eq!(status.decided(), (0, 1));
     assert_eq!(env.workspace.proposal_status("Another Agent", first), None);
     env.workspace
         .decide_change(&sample.resume, 1, Decision::Accepted)
         .unwrap();
-    assert_eq!(
-        env.workspace.proposal_status(AGENT, first),
-        Some(ProposalStatus::Decided {
-            accepted: 1,
-            rejected: 1
-        })
-    );
+    let status = env.workspace.proposal_status(AGENT, first).unwrap();
+    assert!(matches!(&status, ProposalStatus::Decided { .. }));
+    assert_eq!(status.decided(), (1, 1));
 
     let second = submit("Cut cost by 90%");
     let events = Arc::new(Mutex::new(Vec::new()));
@@ -1080,6 +1071,7 @@ fn an_entry_link_is_set_when_adding_the_entry_and_changed_like_a_field() {
             field: "link".to_owned(),
             text: "routes.example.com".to_owned(),
             own_to_version: false,
+            version: None,
         },
     );
     env.workspace
@@ -1096,6 +1088,7 @@ fn an_entry_link_is_set_when_adding_the_entry_and_changed_like_a_field() {
             field: "link".to_owned(),
             text: String::new(),
             own_to_version: false,
+            version: None,
         },
     );
     env.workspace
@@ -1111,6 +1104,7 @@ fn an_entry_link_is_set_when_adding_the_entry_and_changed_like_a_field() {
             field: "link".to_owned(),
             text: "my project".to_owned(),
             own_to_version: false,
+            version: None,
         },
     );
     let error = env
@@ -1157,4 +1151,151 @@ fn a_field_set_to_the_text_it_has_and_a_hidden_skill_are_refused_with_what_to_do
         error.to_string().contains("hide the skill's group"),
         "{error}"
     );
+}
+
+fn create_version(name: &str) -> ProposedChange {
+    change(
+        "A version for the job",
+        ChangeAction::CreateVersion {
+            name: name.to_owned(),
+            from: "everything".to_owned(),
+            job_post: None,
+        },
+    )
+}
+
+#[test]
+fn one_proposal_writes_the_shared_text_and_another_versions_own_text() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let tailored = change(
+        "Tailor the bullet",
+        ChangeAction::SetField {
+            node: sample.bullet.to_string(),
+            field: "bullet".to_owned(),
+            text: "Cut Acme's shipping cost by 85%".to_owned(),
+            own_to_version: false,
+            version: Some("ref:acme".to_owned()),
+        },
+    );
+    let changes = vec![
+        named(create_version("Acme"), "acme"),
+        set_bullet(&sample, "Cut shipping cost by 85%"),
+        tailored,
+    ];
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let acme = version_id(&resume, "Acme");
+    let shown = |version: &NodeId| {
+        rg_model::resolve(&resume, version, &lang("en"))
+            .texts()
+            .into_iter()
+            .find(|text| text.field.node == sample.bullet)
+            .map(|text| text.text.clone())
+            .unwrap()
+    };
+    assert_eq!(shown(&sample.senior), "Cut shipping cost by 85%");
+    assert_eq!(shown(&acme), "Cut Acme's shipping cost by 85%");
+}
+
+#[test]
+fn appended_changes_join_the_waiting_proposal_and_may_address_its_refs() {
+    let env = env();
+    let sample = sample(&env);
+    let first = request(&sample, vec![named(create_version("Acme"), "acme")]);
+    let Submission::Pending { id, .. } = env.workspace.submit_proposal(first).unwrap() else {
+        panic!("expected it to wait");
+    };
+    let mut more = request(
+        &sample,
+        vec![change(
+            "Tailor the bullet",
+            ChangeAction::SetField {
+                node: sample.bullet.to_string(),
+                field: "bullet".to_owned(),
+                text: "Cut Acme's shipping cost by 85%".to_owned(),
+                own_to_version: true,
+                version: Some("ref:acme".to_owned()),
+            },
+        )],
+    );
+    more.append = true;
+    let submission = env.workspace.submit_proposal(more).unwrap();
+    assert!(matches!(
+        submission,
+        Submission::Pending { id: same, changes: 2, replaced: None, appended: true, .. } if same == id
+    ));
+    let status = env.workspace.proposal_status(AGENT, id).unwrap();
+    let ProposalStatus::Waiting { changes } = status else {
+        panic!("expected it to wait");
+    };
+    let kinds: Vec<_> = changes.iter().map(|c| (c.kind, c.decision)).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            (ChangeKind::CreateVersion, Decision::Pending),
+            (ChangeKind::SetField, Decision::Pending)
+        ]
+    );
+}
+
+#[test]
+fn a_waiting_proposal_tells_each_change_and_what_the_resume_would_become() {
+    let env = env();
+    let sample = sample(&env);
+    let changes = vec![
+        named(create_version("Acme"), "acme"),
+        set_bullet(&sample, "Cut shipping cost by 85%"),
+    ];
+    let Submission::Pending { id, created, .. } = env
+        .workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap()
+    else {
+        panic!("expected it to wait");
+    };
+    let acme = created[0].id.clone();
+    assert_eq!(
+        env.workspace.proposal_creating(&sample.resume, &acme),
+        Some(id)
+    );
+    assert_eq!(
+        env.workspace
+            .proposal_creating(&sample.resume, &sample.senior),
+        None
+    );
+
+    let (result, version, _) = env.workspace.proposal_result(AGENT, id).unwrap();
+    assert_eq!(version, sample.senior);
+    assert!(
+        result.version(&acme).is_some(),
+        "the new version is in the result"
+    );
+    assert!(
+        env.workspace
+            .resume_copy(&sample.resume)
+            .unwrap()
+            .version(&acme)
+            .is_none(),
+        "and not in the resume"
+    );
+    assert!(matches!(
+        env.workspace.proposal_result("Another Agent", id),
+        Err(SessionError::NoProposal)
+    ));
+
+    env.workspace
+        .decide_change(&sample.resume, 0, Decision::Accepted)
+        .unwrap();
+    let ProposalStatus::Waiting { changes } = env.workspace.proposal_status(AGENT, id).unwrap()
+    else {
+        panic!("expected it to wait");
+    };
+    assert_eq!(changes[0].decision, Decision::Accepted);
+    assert_eq!(changes[1].decision, Decision::Pending);
+    assert_eq!(changes[1].title, "Lead with the result");
+    assert_eq!(changes[1].stale, None);
 }

@@ -1,17 +1,16 @@
 //! What the editor does with the open version's job post: showing how its keywords match, and
 //! "Fit to the job", which unticks the bullets without a keyword as one undo step.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::{Context, Window};
 use rg_i18n::{tr, trn};
 use rg_session::Intent;
 
 use super::Editor;
-use super::flows::with_undo;
+use super::flows::undo_action;
 use super::inspector::InspectorTab;
 use crate::commands;
-use crate::notices::show_failure;
+use crate::notices::{Topic, show_failure, toast};
 
 impl Editor {
     /// Shows the keyword match in the Content tab; without a job post, the post's field.
@@ -39,8 +38,11 @@ impl Editor {
         };
         self.refresh(window, cx);
         if change.affected == 0 {
-            window.push_notification(
+            toast(
+                &Topic::Job,
                 Notification::info(tr("Nothing to untick: every bullet has a keyword.")),
+                None,
+                window,
                 cx,
             );
             return;
@@ -51,7 +53,13 @@ impl Editor {
             "Fitted to the job: {count} points unticked.",
             &[],
         );
-        window.push_notification(with_undo(Notification::info(message), cx.entity()), cx);
+        toast(
+            &Topic::Job,
+            Notification::info(message),
+            Some(undo_action(cx.entity())),
+            window,
+            cx,
+        );
     }
 
     pub(super) fn match_keywords(

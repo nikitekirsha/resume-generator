@@ -18,6 +18,7 @@
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
 
 mod agent_access;
+mod agent_names;
 mod autosave;
 mod blocks;
 mod bullets;
@@ -38,6 +39,7 @@ mod ids;
 mod import_review;
 mod intent;
 mod job_actions;
+mod kept_states;
 mod languages;
 mod library_card;
 mod library_exports;
@@ -69,11 +71,12 @@ mod views;
 mod workspace;
 
 pub use agent_access::SharedSession;
+pub use agent_names::agent_name;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
 pub use bullets::pastes_as_bullets;
 pub use change::Change;
-pub use contacts::{ContactInput, ContactKind};
+pub use contacts::{ContactInput, ContactKind, country_of_language};
 pub use dates::{
     DateProblem, dates_text, month_name, read_date, read_dates, short_month_name, year_choices,
 };
@@ -90,6 +93,7 @@ pub use intent::{
     BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
     TextTarget, VersionStart,
 };
+pub use kept_states::AUTOSAVED_EVERY_MS;
 pub use languages::{LanguageStatus, UntranslatedText};
 pub use library_card::{CardAction, edited_when, source_name};
 pub use library_exports::EXPORTS_FOLDER;
@@ -104,8 +108,8 @@ pub use pickers::{FieldPicker, SectionInfo, Tag, TagKind, TagLine, TagSuggestion
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{
-    Applied, ChangeMark, ChangeReview, CreatedNode, Decision, Mark, MarkRect, ProposalEvent,
-    ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
+    Applied, ChangeMark, ChangeReview, ChangeStatus, CreatedNode, Decision, Mark, MarkRect,
+    ProposalEvent, ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
     ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
 pub use rg_check::{

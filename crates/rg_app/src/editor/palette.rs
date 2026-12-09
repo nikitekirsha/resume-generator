@@ -94,7 +94,7 @@ fn groups(editor: &Editor, cx: &mut Context<Editor>) -> Groups {
                     IconName::FileText,
                     move |_, cx| {
                         this.update(cx, |editor, cx| {
-                            editor.save_now();
+                            editor.save_before_closing();
                             cx.emit(EditorEvent::Open(id.clone()));
                         });
                     },

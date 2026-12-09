@@ -6,11 +6,11 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, ParentElement as _, Styled as _, Window, px,
+    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Styled as _, Window, px,
 };
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
@@ -107,28 +107,14 @@ impl Editor {
                 true
             })
         };
-        cx.subscribe_in(&form.name, window, {
-            let create = create.clone();
-            move |_, _, event, window, cx| {
-                if !matches!(event, InputEvent::PressEnter { .. }) {
-                    return;
-                }
-                // The step updates the editor, which is busy delivering this event.
-                let create = create.clone();
-                window.defer(cx, move |window, cx| {
-                    if create(window, cx) {
-                        window.close_dialog(cx);
-                    }
-                });
-            }
-        })
-        .detach();
-        form.name.update(cx, |name, cx| name.focus(window, cx));
-        window.open_dialog(cx, move |dialog, _, cx| {
+        let name = form.name.clone();
+        crate::dialogs::open(&self.focus, window, cx, move |dialog, _, cx| {
             let create = create.clone();
             let can_create = !form.name.read(cx).value().trim().is_empty();
             let start = match form.start.read(cx).selected_value() {
-                Some(VersionStart::Everything) => tr("All entries ticked, untick what you don't need"),
+                Some(VersionStart::Everything) => {
+                    tr("All entries ticked, untick what you don't need")
+                }
                 Some(VersionStart::Blank) => tr("Nothing ticked, you pick"),
                 _ => tr("The same entries and look"),
             };
@@ -177,6 +163,9 @@ impl Editor {
                         ),
                 )
         });
+        // Focused once the dialog is open, so that closing it gives the keyboard back to the
+        // editor.
+        name.update(cx, |name, cx| name.focus(window, cx));
     }
 
     /// Opens the version `id` with the keyword match of its job post, where "Fit to the job"
@@ -203,8 +192,10 @@ impl Editor {
     }
 }
 
-/// Asks for the version `id`'s new name; it can be deleted from there too.
+/// Asks for the version `id`'s new name; it can be deleted from there too. The keyboard goes
+/// back to `owner` after.
 pub(super) fn version_settings(
+    owner: &FocusHandle,
     id: &NodeId,
     name: &str,
     window: &mut Window,
@@ -232,25 +223,9 @@ pub(super) fn version_settings(
             true
         })
     };
-    cx.subscribe_in(&input, window, {
-        let save = save.clone();
-        move |_, _, event, window, cx| {
-            if !matches!(event, InputEvent::PressEnter { .. }) {
-                return;
-            }
-            // The step updates the editor, which is busy delivering this event.
-            let save = save.clone();
-            window.defer(cx, move |window, cx| {
-                if save(window, cx) {
-                    window.close_dialog(cx);
-                }
-            });
-        }
-    })
-    .detach();
-    input.update(cx, |input, cx| input.focus(window, cx));
+    let name_input = input.clone();
     let (editor, version, current) = (cx.entity(), id.clone(), name.to_owned());
-    window.open_dialog(cx, move |dialog, _, cx| {
+    crate::dialogs::open(owner, window, cx, move |dialog, _, cx| {
         let save = save.clone();
         let (editor, version, current) = (editor.clone(), version.clone(), current.clone());
         dialog
@@ -292,4 +267,7 @@ pub(super) fn version_settings(
                     ),
             )
     });
+    // Focused once the dialog is open, so that closing it gives the keyboard back to the
+    // editor.
+    name_input.update(cx, |input, cx| input.focus(window, cx));
 }

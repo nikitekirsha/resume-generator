@@ -18,8 +18,10 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
   they were.
 - **Language**: a translation of the same resume. The title bar chip switches the editing
   language. Untranslated texts are listed in a banner and in the check.
-- **History**: snapshots taken before exports, agent edits, restores and on request (⌘S).
-  Retention 90 days.
+- **History**: states kept on their own while a resume is edited (after every 10 minutes of
+  editing and when the editor closes it, only when it changed since the state kept last), before
+  exports, agent edits and restores, and on request (⌘S, also with the history open). Retention
+  90 days.
 - **Storage**: each resume is one JSON file with localized text; versions are stored as filters and
   overrides over shared content.
 
@@ -47,7 +49,9 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
 - Small values use pickers: a skill group (its name and skills), tools and items in a row are
   tag inputs with suggestions; a language and its level have their own popover; dates are a year
-  and a month to pick, with "now" for the end; phone numbers are formatted while typing.
+  and a month to pick, with "now" for the end; phone numbers are formatted while typing, read in
+  the country chosen beside them (the number's own, else the resume language's country, else the
+  region in Settings; typing + and a calling code chooses it).
 
 ### Import
 - Sources: PDF, DOCX, pasted or dropped plain text, a JSON backup. The library offers three ways
@@ -74,18 +78,27 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 ### Agents (MCP)
 - A local MCP server lets tools on the same computer read and edit resumes. Off by default,
   listens on 127.0.0.1 only. Modes: ask first (default), apply automatically, read-only.
-- Tools: `list_resumes`, `get_resume`, `search_vocabulary`, `create_resume` (a blank resume with
-  the person's name and a language, refused in read-only mode), `propose_changes` (typed changes:
-  `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`, `add_contact`,
-  `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_theme`,
-  `add_language`, `set_primary_language`, `rename_resume`; each with a title and a reason, and
-  optionally its own language), `get_proposal` (waiting, decided, replaced or withdrawn),
-  `withdraw_proposal`, `check_screening`, `export_pdf` (returns a path), `import_text` (returns
-  what it read and its doubts).
+- Tools: `list_resumes`, `get_resume` (compact: each text is its field and text, its node the
+  object that holds it; one section with `section_id`; the plain text only on request),
+  `search_vocabulary`, `create_resume` (a blank resume with the person's name and a language,
+  refused in read-only mode), `propose_changes` (typed changes: `set_field`, `set_dates`,
+  `add_entry`, `add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`,
+  `hide_in_version`, `show_in_version`, `create_version`, `set_theme`, `add_language`,
+  `set_primary_language`, `rename_resume`; each with a title and a reason, and optionally its own
+  language), `get_proposal` (waiting, decided, replaced or withdrawn, with each change's status:
+  pending, accepted, rejected or stale), `withdraw_proposal`, `check_screening` (each finding names
+  the nodes it is about; with `proposal_id` it scores the resume as a waiting proposal would leave
+  it), `export_pdf` (returns a path), `import_text` (returns what it read and its doubts).
 - A change that creates a node can name it with `ref`, and later changes of the same proposal
-  address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates.
-  `dry_run` checks a proposal without keeping it, in read-only mode too. One agent has one
-  proposal waiting per resume: a newer one replaces it, and the answer names the replaced one.
+  address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates. Those
+  ids exist once the person accepts; until then a tool given one says which proposal holds it.
+  `set_field` can write the own text of another version than the proposal's, so one proposal can
+  tailor several versions. `dry_run` checks a proposal without keeping it, in read-only mode too.
+  A change that cannot be read refuses the proposal, naming its index and field. One agent has one
+  proposal waiting per resume: a newer one replaces it, and the answer names the replaced one;
+  `append` adds to the waiting one instead.
+- The app names agents by their client: Claude Code, Codex, Cursor and other known clients by
+  their product names, others by the name they gave, and "An agent" when they gave none.
 - Agents never write to the document directly. A proposal is marked on the page (a bar and a
   tint on each changed block, with accept and reject beside it) and listed in the Agent tab;
   each change is accepted or rejected, or all at once. Accepting is one undo step and one history
@@ -115,6 +128,9 @@ their own languages.
 Command palette, own title bar, status bar, shortcuts shown inline, no Save button (everything is
 saved continuously and has history). Every command's shortcut can be changed in Settings →
 Keyboard. Export PDF saves at once with the export settings and a toast offers to show the file.
+Toasts hide on their own, those with a button later than the others, and wait while the pointer is
+on them; a toast about the same thing as the one shown takes its place. Holding Space over the
+page turns the pointer into a hand that drags the page.
 The editor's ⋯ menu holds the resume's own actions: version history, Fill a form, new resume,
 rename, duplicate and move to Trash. A quick preview (⇧⌘\ or the eye in the status bar) shows the
 page alone until Esc.

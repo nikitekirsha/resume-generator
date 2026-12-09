@@ -757,3 +757,26 @@ fn a_block_is_named_by_its_title_and_organization() {
     let skills = section_id(session.resume(), SectionKind::Skills);
     assert_ne!(session.block_name(&skills), "");
 }
+
+#[test]
+fn a_phone_is_read_in_its_own_country_else_the_resume_language_country_else_the_settings_region() {
+    let env = env();
+    let session = env.open_sample();
+    let phone = session
+        .resume()
+        .contacts
+        .iter()
+        .find(|c| matches!(c, Contact::Phone { .. }))
+        .unwrap()
+        .id()
+        .clone();
+    assert_eq!(session.phone_region(Some(&phone), "GE"), "DE");
+    assert_eq!(
+        session.phone_region(None, "GE"),
+        "GE",
+        "English belongs to no single country"
+    );
+    let russian = env.workspace.create_blank("Резюме", &lang("ru")).unwrap();
+    let session = env.workspace.open_session(&russian).unwrap();
+    assert_eq!(session.phone_region(None, "GE"), "RU");
+}

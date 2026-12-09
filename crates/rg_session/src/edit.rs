@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use rg_check::{fit_to_job, match_job};
-use rg_i18n::{tr, trf};
+use rg_i18n::{tr, trf, trn};
 use rg_model::{BodyKind, CoalesceKey, ItemsDisplay, NodeKind};
 use rg_model::{
     Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
@@ -864,10 +864,21 @@ fn apply_proposal(ops: Vec<Op>, accepted: usize, proposed: usize, source: &str) 
     if ops.is_empty() {
         return Prepared::unchanged();
     }
-    let detail = match (accepted == proposed, accepted) {
-        (true, 1) => format!("1 change from {source}"),
-        (true, _) => format!("{accepted} changes from {source}"),
-        (false, _) => format!("{accepted} of {proposed} changes from {source}"),
+    let source = crate::agent_name(source);
+    let detail = if accepted == proposed {
+        trn(
+            accepted as u64,
+            "{source}: {count} change",
+            "{source}: {count} changes",
+            &[("source", &source)],
+        )
+    } else {
+        trn(
+            proposed as u64,
+            "{source}: {accepted} of {count} change",
+            "{source}: {accepted} of {count} changes",
+            &[("source", &source), ("accepted", &accepted)],
+        )
     };
     let mut edit = Edit::new(detail.clone(), ops);
     edit.snapshot_before = Some(SnapshotBefore {

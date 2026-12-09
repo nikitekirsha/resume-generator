@@ -8,7 +8,7 @@ use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
     Styled as _, Window, div, px,
@@ -61,7 +61,7 @@ impl Editor {
         })
         .detach();
         let editor = cx.entity();
-        window.open_dialog(cx, move |dialog, _, cx| {
+        crate::dialogs::open(&self.focus, window, cx, move |dialog, _, cx| {
             let statuses = editor.read(cx).session().language_statuses();
             let rows = statuses
                 .iter()
@@ -206,7 +206,7 @@ fn language_actions(
 
 /// Asks before removing `lang` and everything written in it.
 fn remove_language(
-    _: &mut Editor,
+    editor: &mut Editor,
     lang: &LangTag,
     name: &str,
     window: &mut Window,
@@ -214,6 +214,7 @@ fn remove_language(
 ) {
     let lang = lang.clone();
     dialogs::confirm(
+        &editor.focus,
         trf("Remove {name}?", &[("name", &name)]),
         trf(
             "Everything written in {name} is removed from every version. You can undo this with ⌘Z.",

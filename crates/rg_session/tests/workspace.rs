@@ -145,7 +145,7 @@ fn opening_a_missing_or_damaged_file_says_which_it_is() {
 #[test]
 fn a_damaged_resume_can_be_brought_back_from_a_saved_state() {
     let env = env();
-    let session = env.open_sample();
+    let mut session = env.open_sample();
     let id = session.resume().id.clone();
     session.mark_state().unwrap();
     drop(session);

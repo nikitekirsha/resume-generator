@@ -662,8 +662,9 @@ fn version_row(
             let settings = {
                 let (this, version, name) = (this.clone(), id.clone(), name.clone());
                 move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
-                    this.update(cx, |_, cx| {
-                        versions::version_settings(&version, &name, window, cx);
+                    this.update(cx, |editor, cx| {
+                        let owner = editor.focus.clone();
+                        versions::version_settings(&owner, &version, &name, window, cx);
                     });
                 }
             };

@@ -1,8 +1,9 @@
 //! Version history: full snapshots of a resume, compressed, kept 90 days.
 //!
 //! A snapshot is `history/<resume id>/<UTC yyyymmddThhmmssZ>-<reason>.json.gz` (the resume's JSON,
-//! gzip) next to `<same name>.meta.json` with the reason, the detail line and the time. The file
-//! name alone is enough to list a snapshot, so a lost sidecar costs only the detail.
+//! gzip) next to `<same name>.meta.json` with the format version, the reason, the detail line and
+//! the time. The file name alone is enough to list a snapshot, so a lost sidecar costs only the
+//! detail.
 
 use std::fmt;
 use std::fs;
@@ -27,6 +28,8 @@ const SNAPSHOT_SUFFIX: &str = ".json.gz";
 /// Suffix of the kept bytes of a damaged file that a restore replaced.
 const DAMAGED_SUFFIX: &str = "-damaged.json";
 const SIDECAR_SUFFIX: &str = ".meta.json";
+/// The format of the sidecars written now. Sidecars without a version are of format 1.
+const SIDECAR_VERSION: u32 = 1;
 
 /// Why a snapshot was taken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,15 +45,18 @@ pub enum SnapshotReason {
     BeforeRestore,
     /// The losing copy of a conflict ("Changed in another window").
     ChangedElsewhere,
+    /// Kept on its own while the resume was edited, or as the editor closed it ("Autosaved").
+    Autosaved,
 }
 
 impl SnapshotReason {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::BeforeExport,
         Self::AgentChanges,
         Self::Marked,
         Self::BeforeRestore,
         Self::ChangedElsewhere,
+        Self::Autosaved,
     ];
 
     /// The word used in file names.
@@ -61,6 +67,7 @@ impl SnapshotReason {
             Self::Marked => "marked",
             Self::BeforeRestore => "before-restore",
             Self::ChangedElsewhere => "changed-elsewhere",
+            Self::Autosaved => "autosaved",
         }
     }
 }
@@ -96,7 +103,7 @@ pub struct SnapshotInfo {
     pub id: SnapshotId,
     /// Why it was taken.
     pub reason: SnapshotReason,
-    /// The line after the reason: "PDF, Senior", "5 of 6 changes from Claude Code".
+    /// The line after the reason: "PDF, Senior", "Claude Code: 5 of 6 changes".
     pub detail: Option<String>,
     /// When it was taken.
     pub created: Timestamp,
@@ -106,9 +113,15 @@ pub struct SnapshotInfo {
 
 #[derive(Serialize, Deserialize)]
 struct Sidecar {
+    #[serde(default = "first_sidecar_version")]
+    version: u32,
     reason: SnapshotReason,
     detail: Option<String>,
     created: Timestamp,
+}
+
+fn first_sidecar_version() -> u32 {
+    1
 }
 
 impl Store {
@@ -137,6 +150,7 @@ impl Store {
         write_atomic(&dir, &gz_name, &compressed).map_err(StoreError::io(&dir.join(&gz_name)))?;
 
         let sidecar = serde_json::to_string_pretty(&Sidecar {
+            version: SIDECAR_VERSION,
             reason,
             detail,
             created,
@@ -338,11 +352,13 @@ fn gzip(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
     encoder.finish()
 }
 
-/// Reads the sidecar of a snapshot, falling back to what the file name says.
+/// Reads the sidecar of a snapshot, falling back to what the file name says when it is lost,
+/// unreadable or of a later format.
 fn describe(dir: &Path, stem: &str, size: u64) -> Option<SnapshotInfo> {
     let sidecar = fs::read(dir.join(format!("{stem}{SIDECAR_SUFFIX}")))
         .ok()
-        .and_then(|bytes| serde_json::from_slice::<Sidecar>(&bytes).ok());
+        .and_then(|bytes| serde_json::from_slice::<Sidecar>(&bytes).ok())
+        .filter(|sidecar| sidecar.version <= SIDECAR_VERSION);
     if let Some(sidecar) = sidecar {
         return Some(SnapshotInfo {
             id: SnapshotId(stem.to_owned()),

@@ -8,11 +8,12 @@ use std::sync::Arc;
 use gpui_kit::component::{ActiveTheme as _, h_flex, kbd::Kbd, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler, HitboxBehavior,
-    InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, PinchEvent, Pixels, Point,
-    ScrollEvent, ScrollHandle, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _,
-    Window, canvas, div, point, px,
+    AnyElement, Bounds, Context, CursorHideMode, CursorStyle, DispatchPhase, ElementInputHandler,
+    HitboxBehavior, HoverListenerMode, InteractiveElement as _, IntoElement, KeyDownEvent,
+    KeyUpEvent, Keystroke, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement as _, PinchEvent, Pixels, Point, ScrollEvent, ScrollHandle,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, canvas, div, point,
+    px,
 };
 use rg_i18n::tr;
 use rg_model::NodeId;
@@ -40,13 +41,23 @@ const WHEEL_LINE: f32 = 20.;
 /// How much room the desk keeps above and below the caret when it scrolls to it.
 const CARET_MARGIN: f32 = 72.;
 
+/// How the desk is being panned with Space held.
+#[derive(Default)]
+struct Pan {
+    /// Whether Space is held while nothing is typed.
+    space_held: bool,
+    /// Where the pointer was at the last step of a drag that pans.
+    from: Option<Point<Pixels>>,
+    /// Whether the pointer is over the desk.
+    hovered: bool,
+}
+
 /// Where the desk is scrolled and how it is being panned.
 #[derive(Default)]
 pub struct Desk {
     scroll: ScrollHandle,
     width: f32,
-    space_held: bool,
-    pan_from: Option<Point<Pixels>>,
+    pan: Pan,
     /// Whether the pointer is over text it can edit.
     pub over_text: bool,
     /// The pages are laid out again before the next frame.
@@ -166,23 +177,27 @@ impl Editor {
         cx.stop_propagation();
     }
 
+    /// Space held while nothing is typed: the desk pans with the pointer.
     pub(super) fn key_down(
         &mut self,
         event: &KeyDownEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let typing = self.editing.is_some();
-        if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() && !typing {
-            self.desk.space_held = true;
+        // A field of the page or of a panel takes Space as text.
+        let keys_free = self.focus.is_focused(window) || self.outline_focus.is_focused(window);
+        let typing = self.editing.is_some() || !keys_free;
+        let space = event.keystroke.key == "space" && !event.keystroke.modifiers.modified();
+        if space && !typing && !self.desk.pan.space_held {
+            self.desk.pan.space_held = true;
             cx.notify();
         }
     }
 
     pub(super) fn key_up(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         if event.keystroke.key == "space" {
-            self.desk.space_held = false;
-            self.desk.pan_from = None;
+            self.desk.pan.space_held = false;
+            self.desk.pan.from = None;
             cx.notify();
         }
     }
@@ -190,8 +205,8 @@ impl Editor {
     /// A press on the desk outside the pages, or anywhere with Space held or the middle button:
     /// panning starts, or editing ends.
     fn start_pan(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.button == MouseButton::Middle || self.desk.space_held {
-            self.desk.pan_from = Some(event.position);
+        if event.button == MouseButton::Middle || self.desk.pan.space_held {
+            self.desk.pan.from = Some(event.position);
             cx.stop_propagation();
         } else {
             self.stop_editing(window, cx);
@@ -237,7 +252,7 @@ impl Editor {
     }
 
     fn pan(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(from) = self.desk.pan_from else {
+        let Some(from) = self.desk.pan.from else {
             return;
         };
         let lowest = self.desk.scroll.max_offset();
@@ -246,13 +261,44 @@ impl Editor {
             offset.x.clamp(-lowest.x.max(px(0.)), px(0.)),
             offset.y.clamp(-lowest.y.max(px(0.)), px(0.)),
         ));
-        self.desk.pan_from = Some(event.position);
+        self.desk.pan.from = Some(event.position);
         cx.notify();
     }
 
     fn end_pan(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.desk.pan_from.take().is_some() {
+        if self.desk.pan.from.take().is_some() {
             cx.notify();
+        }
+    }
+
+    /// The pointer came onto the desk or left it.
+    fn hover_desk(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        self.desk.pan.hovered = hovered;
+        self.sync_pointer_hiding(cx);
+    }
+
+    /// Keys hide the pointer only while text is typed on the page or outside the desk: over the
+    /// desk with nothing edited, Space pans, and the hand it shows must stay in sight.
+    pub(super) fn sync_pointer_hiding(&self, cx: &mut gpui_kit::App) {
+        let mode = if self.desk.pan.hovered && self.editing.is_none() {
+            CursorHideMode::Never
+        } else {
+            CursorHideMode::default()
+        };
+        if cx.cursor_hide_mode() != mode {
+            cx.set_cursor_hide_mode(mode);
+        }
+    }
+
+    /// While Space is held over the desk, the pointer is an open hand, and a closed one while
+    /// it drags the desk, whatever is under it.
+    pub fn pan_cursor(&self) -> Option<CursorStyle> {
+        if self.desk.pan.from.is_some() {
+            Some(CursorStyle::ClosedHand)
+        } else if self.desk.pan.space_held && self.desk.pan.hovered {
+            Some(CursorStyle::OpenHand)
+        } else {
+            None
         }
     }
 
@@ -277,7 +323,7 @@ impl Editor {
             .borrow_mut()
             .truncate(self.shown_pages().len());
         let pages = self.render_pages(quiet, marks.as_ref(), cx);
-        let panning = self.desk.space_held || self.desk.pan_from.is_some();
+        let pan_cursor = self.pan_cursor();
         let desk = div()
             .id("desk")
             .key_context(PAGE_CONTEXT)
@@ -300,13 +346,25 @@ impl Editor {
             .overflow_scroll()
             .track_scroll(&self.desk.scroll)
             .bg(cx.theme().background)
-            .when(panning, gpui_kit::Styled::cursor_grab)
+            // Space is a key: the desk stays hovered while it is held.
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+            .on_hover(cx.listener(|editor, hovered: &bool, _, cx| {
+                editor.hover_desk(*hovered, cx);
+            }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::start_pan))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::start_pan))
             .on_mouse_move(cx.listener(Self::pan))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::end_pan))
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::end_pan))
             .child(pages)
+            .children(pan_cursor.map(|style| {
+                canvas(
+                    |_, _, _| {},
+                    move |_, (), window, _| window.set_window_cursor_style(style),
+                )
+                .absolute()
+                .size_0()
+            }))
             .test_support();
         if self.proposal.is_some() && !previewing {
             return div().size_full().relative().child(desk).into_any_element();
@@ -412,7 +470,7 @@ impl Editor {
         let editor = cx.entity();
         let accent = cx.theme().primary;
         let caret_shown = self.caret.shown;
-        let text_cursor = self.desk.over_text && !self.desk.space_held && !previewing;
+        let text_cursor = self.desk.over_text && !self.desk.pan.space_held && !previewing;
         let painted = self.desk.pages.clone();
         canvas(
             move |bounds, window, _| {
@@ -454,7 +512,7 @@ impl Editor {
                     let ours = phase == DispatchPhase::Bubble
                         && event.button == MouseButton::Left
                         && pressed_hitbox.is_hovered(window)
-                        && !pressed.read(cx).desk.space_held;
+                        && !pressed.read(cx).desk.pan.space_held;
                     if ours {
                         pressed.update(cx, |editor, cx| {
                             editor.press(

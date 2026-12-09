@@ -79,7 +79,7 @@ fn list_resumes_gives_ids_versions_scores_and_languages() {
 }
 
 #[test]
-fn get_resume_lists_nodes_with_ids_field_names_and_the_plain_text() {
+fn get_resume_lists_nodes_with_ids_and_field_names_without_repeating_the_text() {
     let mut env = env();
     env.start();
     let mut agent = env.agent("Test Agent");
@@ -110,13 +110,37 @@ fn get_resume_lists_nodes_with_ids_field_names_and_the_plain_text() {
         .find(|e| e["organization"]["text"] == json!("Brightpath"))
         .unwrap();
     assert_eq!(brightpath["included"], json!(false), "Senior hides it");
+    assert_eq!(
+        entry["organization"],
+        json!({ "field": "organization", "text": "Northwind Logistics" }),
+        "a text names its field; its node is the entry"
+    );
+    assert_eq!(
+        resume["plain_text"],
+        Value::Null,
+        "left out unless asked for"
+    );
+    assert_eq!(resume["versions"].as_array().unwrap().len(), 3);
+
+    let (_, with_text) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "version_id": senior, "plain_text": true }),
+    );
     assert!(
-        resume["plain_text"]
+        with_text["plain_text"]
             .as_str()
             .unwrap()
             .contains("Northwind Logistics")
     );
-    assert_eq!(resume["versions"].as_array().unwrap().len(), 3);
+
+    let (failed, one) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "section_id": experience["id"] }),
+    );
+    assert!(!failed, "{one}");
+    assert_eq!(one["section"]["id"], experience["id"]);
+    assert_eq!(one["sections"], Value::Null);
+    assert_eq!(one["header"], Value::Null);
 }
 
 #[test]
@@ -298,6 +322,152 @@ fn an_invalid_change_is_rejected_with_its_index_and_nothing_is_stored() {
         "{error}"
     );
     assert_eq!(env.workspace.pending_proposals(), vec![]);
+}
+
+fn good_change(env: &common::Env) -> Value {
+    bullet_change(env, "fine").1
+}
+
+#[test]
+fn a_change_that_cannot_be_read_names_its_index_and_field() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (version, good) = bullet_change(&env, "fine");
+    let no_node = json!({ "kind": "remove", "title": "Drop it", "reason": "Not needed." });
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": version, "changes": [good, no_node] }),
+    );
+    assert!(failed);
+    let error = error.as_str().unwrap();
+    assert!(
+        error.starts_with("change 1 (remove) cannot be read") && error.contains("`node`"),
+        "{error}"
+    );
+
+    let bad_position = json!({
+        "kind": "add_bullet", "title": "More", "reason": "Why.", "entry": "abc",
+        "text": "x", "position": "first",
+    });
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [bad_position] }),
+    );
+    assert!(failed);
+    let error = error.as_str().unwrap();
+    assert!(
+        error.starts_with("change 0 (add_bullet) cannot be read in field `position`"),
+        "{error}"
+    );
+
+    let mut bad_text = good_change(&env);
+    bad_text["text"] = json!(5);
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [bad_text] }),
+    );
+    assert!(failed);
+    let error = error.as_str().unwrap();
+    assert!(
+        error.starts_with("change 0 (set_field) cannot be read in field `text`"),
+        "{error}"
+    );
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+}
+
+#[test]
+fn a_waiting_proposal_is_scored_before_review_and_its_new_version_is_named_as_waiting() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (_, change) = bullet_change(&env, "Cut warehouse cost by 85%");
+    let version = json!({
+        "kind": "create_version", "title": "For Acme", "reason": "The job post.",
+        "name": "Acme", "ref": "acme",
+    });
+    let (failed, proposed) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [version, change] }),
+    );
+    assert!(!failed, "{proposed}");
+    let proposal = proposed["proposal_id"].clone();
+    let acme = proposed["created"][0]["id"].clone();
+
+    for tool in ["export_pdf", "check_screening", "get_resume"] {
+        let (failed, error) =
+            agent.call(tool, json!({ "resume_id": env.resume, "version_id": acme }));
+        assert!(failed, "{tool}");
+        assert!(
+            error
+                .as_str()
+                .unwrap()
+                .contains(&format!("is in proposal {proposal}, waiting for review")),
+            "{tool}: {error}"
+        );
+    }
+
+    let (failed, report) = agent.call(
+        "check_screening",
+        json!({ "resume_id": env.resume, "version_id": acme, "proposal_id": proposal }),
+    );
+    assert!(!failed, "{report}");
+    assert_eq!(report["version"]["name"], json!("Acme"));
+    assert!(report["score"].as_u64().unwrap() > 0);
+    let pointed = report["hints"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(report["errors"].as_array().unwrap())
+        .any(|finding| finding["nodes"][0]["node"].is_string());
+    assert!(pointed, "findings name their nodes: {report}");
+
+    let mut other = env.agent("Other Agent");
+    let (failed, _) = other.call(
+        "check_screening",
+        json!({ "resume_id": env.resume, "proposal_id": proposal }),
+    );
+    assert!(failed, "another agent's proposal is not checked");
+}
+
+#[test]
+fn appended_changes_join_the_waiting_proposal_and_each_change_reports_its_status() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (version, change) = bullet_change(&env, "Cut warehouse cost by 85%");
+    let (_, first) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": version, "changes": [change] }),
+    );
+    let section = json!({
+        "kind": "add_section", "title": "Add certifications", "reason": "They count.",
+        "section_type": "certifications",
+    });
+    let (failed, second) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [section], "append": true }),
+    );
+    assert!(!failed, "{second}");
+    assert_eq!(second["proposal_id"], first["proposal_id"]);
+    assert_eq!(second["changes"], json!(2));
+    assert_eq!(second["replaced_proposal"], Value::Null);
+
+    env.workspace
+        .decide_change(&env.resume, 0, rg_session::Decision::Accepted)
+        .unwrap();
+    let (_, status) = agent.call(
+        "get_proposal",
+        json!({ "proposal_id": first["proposal_id"] }),
+    );
+    let statuses: Vec<&Value> = status["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| &change["status"])
+        .collect();
+    assert_eq!(statuses, [&json!("accepted"), &json!("pending")]);
+    assert_eq!(status["changes"][1]["kind"], json!("add_section"));
 }
 
 #[test]

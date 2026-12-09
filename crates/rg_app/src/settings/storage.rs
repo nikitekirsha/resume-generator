@@ -3,14 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    App, Context, Entity, IntoElement as _, ParentElement as _, PathPromptOptions, SharedString,
-    Styled as _, Window, div,
+    App, Context, Entity, FocusHandle, IntoElement as _, ParentElement as _, PathPromptOptions,
+    SharedString, Styled as _, Window, div,
 };
 use rg_i18n::{tr, trf, trn};
 use rg_session::{
@@ -25,7 +24,7 @@ use crate::app_actions::MainWindow;
 use crate::backups;
 use crate::data::AppData;
 use crate::dialogs;
-use crate::notices::show_failure;
+use crate::notices::{Topic, show_failure, toast};
 use crate::shell::Shell;
 
 /// The Storage pane; `stats` is what the data folder holds, when it could be counted.
@@ -92,7 +91,10 @@ pub(super) fn page(
                                 .small()
                                 .label(tr("Clear history..."))
                                 .on_click(move |_, window, cx| {
-                                    this.update(cx, |_, cx| ask_to_clear_history(window, cx));
+                                    this.update(cx, |settings, cx| {
+                                        let owner = settings.focus.clone();
+                                        ask_to_clear_history(&owner, window, cx);
+                                    });
                                 })
                         }
                     }),
@@ -238,7 +240,13 @@ fn backup_buttons(
 fn back_up(settings: &mut SettingsWindow, window: &mut Window, cx: &mut Context<SettingsWindow>) {
     match backups::back_up_now(cx) {
         Ok(_) => {
-            window.push_notification(Notification::success(tr("Backup saved")), cx);
+            toast(
+                &Topic::Storage,
+                Notification::success(tr("Backup saved")),
+                None,
+                window,
+                cx,
+            );
             settings.count(cx);
         }
         Err(error) => show_failure(&error.to_string(), window, cx),
@@ -263,7 +271,13 @@ fn choose_backup(window: &mut Window, cx: &mut Context<SettingsWindow>) {
             let restored = cx.global::<AppData>().workspace().restore_from_backup(&zip);
             match restored {
                 Ok(restore) => {
-                    window.push_notification(Notification::success(restore_summary(&restore)), cx);
+                    toast(
+                        &Topic::Storage,
+                        Notification::success(restore_summary(&restore)),
+                        None,
+                        window,
+                        cx,
+                    );
                     settings.count(cx);
                     MainWindow::with_shell(cx, Shell::reload);
                 }
@@ -274,8 +288,13 @@ fn choose_backup(window: &mut Window, cx: &mut Context<SettingsWindow>) {
     .detach();
 }
 
-fn ask_to_clear_history(window: &mut Window, cx: &mut Context<SettingsWindow>) {
+fn ask_to_clear_history(
+    owner: &FocusHandle,
+    window: &mut Window,
+    cx: &mut Context<SettingsWindow>,
+) {
     dialogs::confirm(
+        owner,
         tr("Clear the version history?").into_owned(),
         tr("Every saved state of every resume is deleted: the snapshots made before exports, agent edits and restores. Your resumes are not changed. This cannot be undone.").into_owned(),
         tr("Clear history").into_owned(),
@@ -288,7 +307,7 @@ fn ask_to_clear_history(window: &mut Window, cx: &mut Context<SettingsWindow>) {
                         "Cleared {count} history snapshots",
                         &[],
                     );
-                    window.push_notification(Notification::success(text), cx);
+                    toast(&Topic::Storage, Notification::success(text), None, window, cx);
                     settings.count(cx);
                 }
                 Err(error) => show_failure(&error.to_string(), window, cx),
@@ -313,17 +332,26 @@ fn choose_data_folder(window: &mut Window, cx: &mut Context<SettingsWindow>) {
         let Some(target) = paths.into_iter().next() else {
             return;
         };
-        let _ = settings.update_in(cx, |_, window, cx| ask_to_move(target, window, cx));
+        let _ = settings.update_in(cx, |settings, window, cx| {
+            let owner = settings.focus.clone();
+            ask_to_move(&owner, target, window, cx);
+        });
     })
     .detach();
 }
 
-fn ask_to_move(target: PathBuf, window: &mut Window, cx: &mut Context<SettingsWindow>) {
+fn ask_to_move(
+    owner: &FocusHandle,
+    target: PathBuf,
+    window: &mut Window,
+    cx: &mut Context<SettingsWindow>,
+) {
     if target == cx.global::<AppData>().workspace().root() {
         return;
     }
     let path = target.display().to_string();
     dialogs::ask_first(
+        owner,
         trf("Move your resumes to \"{path}\"?", &[("path", &path)]),
         tr("Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.").into_owned(),
         tr("Move").into_owned(),
@@ -351,12 +379,19 @@ fn move_to(
                 "Moved {count} files to {path}",
                 &[("path", &path)],
             );
-            window.push_notification(Notification::success(text), cx);
+            toast(
+                &Topic::Storage,
+                Notification::success(text),
+                None,
+                window,
+                cx,
+            );
             settings.count(cx);
         }
         Ok(MoveOutcome::TargetHoldsLibrary { resumes }) => {
             let target = target.to_path_buf();
             dialogs::ask_first(
+                &settings.focus.clone(),
                 tr("Open the library in that folder?").into_owned(),
                 trn(
                     resumes as u64,

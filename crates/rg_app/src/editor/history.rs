@@ -1,5 +1,5 @@
-//! The version history: keeping the current state with ⌘S, and the dialog that lists the
-//! saved states by day, previews one and goes back to it.
+//! The version history: keeping the current state with ⌘S, also while the dialog is open, and
+//! the dialog that lists the saved states by day, previews one and goes back to it.
 
 use std::sync::Arc;
 
@@ -9,8 +9,9 @@ use gpui_kit::component::list::ListItem;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
-    AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, px,
+    AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Window, canvas, div,
+    px,
 };
 use jiff::tz::TimeZone;
 use rg_i18n::{tr, trf};
@@ -19,10 +20,10 @@ use rg_session::{HistoryDay, HistoryState, Session};
 use rg_store::SnapshotId;
 
 use super::Editor;
-use super::flows::with_undo;
-use crate::commands;
+use super::flows::undo_action;
+use crate::commands::{self, HISTORY_CONTEXT};
 use crate::dialogs;
-use crate::notices::show_failure;
+use crate::notices::{Topic, show_failure, toast};
 
 /// The width of the dialog: a list and a preview.
 const DIALOG_WIDTH: f32 = 760.;
@@ -34,6 +35,8 @@ const PREVIEW_WIDTH: f32 = 240.;
 /// The saved states of the open resume, the one selected and its first page.
 pub struct HistoryBrowser {
     editor: Entity<Editor>,
+    /// Holds the keyboard while the dialog is open, so ⌘S keeps a state from it.
+    focus: FocusHandle,
     days: Vec<HistoryDay>,
     selected: Option<HistoryState>,
     /// The first page of the selected state and what it differs in from now.
@@ -42,20 +45,40 @@ pub struct HistoryBrowser {
 
 impl HistoryBrowser {
     /// The states of `session`'s resume, kept for `editor`, with the newest selected.
-    fn new(editor: Entity<Editor>, session: &Session) -> Self {
-        let days = session
+    fn new(editor: Entity<Editor>, session: &Session, cx: &mut Context<Self>) -> Self {
+        let mut browser = Self {
+            editor,
+            focus: cx.focus_handle(),
+            days: Vec::new(),
+            selected: None,
+            preview: None,
+        };
+        browser.read(session);
+        browser
+    }
+
+    /// Reads the states of `session`'s resume again and selects the newest.
+    fn read(&mut self, session: &Session) {
+        self.days = session
             .history_days(&TimeZone::system())
             .unwrap_or_default();
-        let selected = days.first().and_then(|day| day.states.first()).cloned();
-        let preview = selected
+        self.selected = self
+            .days
+            .first()
+            .and_then(|day| day.states.first())
+            .cloned();
+        self.preview = self
+            .selected
             .as_ref()
             .and_then(|state| preview_of(session, &state.id));
-        Self {
-            editor,
-            days,
-            selected,
-            preview,
-        }
+    }
+
+    /// ⌘S in the dialog: the current state is kept and shows at the top of the list.
+    fn mark_state(&mut self, _: &commands::MarkState, window: &mut Window, cx: &mut Context<Self>) {
+        let editor = self.editor.clone();
+        editor.update(cx, |editor, cx| editor.keep_state_now(window, cx));
+        self.read(&editor.read(cx).session());
+        cx.notify();
     }
 
     /// Selects `state` and lays out its first page.
@@ -80,11 +103,22 @@ fn preview_of(session: &Session, id: &SnapshotId) -> Option<(Arc<Page>, String)>
 
 impl Render for HistoryBrowser {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .track_focus(&self.focus)
+            .key_context(HISTORY_CONTEXT)
+            .on_action(cx.listener(Self::mark_state))
+            .child(self.states(cx))
+    }
+}
+
+impl HistoryBrowser {
+    /// The list of states beside the preview of the selected one, or why there is none yet.
+    fn states(&self, cx: &mut Context<Self>) -> gpui_kit::AnyElement {
         if self.days.is_empty() {
             return div()
                 .h(px(PANE_HEIGHT))
                 .child(tr(
-                    "Nothing has been kept yet. Press ⌘S to keep the current state.",
+                    "Nothing has been kept yet. A state is kept on its own after every 10 minutes of editing and when the resume closes. Press ⌘S to keep the current state now.",
                 ))
                 .into_any_element();
         }
@@ -152,9 +186,10 @@ impl Editor {
     /// Opens "Version history" with the saved states of the resume.
     pub(super) fn version_history_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editor = cx.entity();
-        let browser = cx.new(|_| HistoryBrowser::new(editor.clone(), &self.session()));
+        let browser = cx.new(|cx| HistoryBrowser::new(editor.clone(), &self.session(), cx));
+        let focus = browser.read(cx).focus.clone();
         let name = self.outline.resume_name.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
+        dialogs::open(&self.focus, window, cx, move |dialog, _, cx| {
             let (shown, editor) = (browser.read(cx), editor.clone());
             let difference = shown
                 .preview
@@ -195,11 +230,15 @@ impl Editor {
                                     let Some(state) = selected.clone() else {
                                         return;
                                     };
-                                    editor.update(cx, |_, cx| ask_to_restore(state, window, cx));
+                                    editor.update(cx, |editor, cx| {
+                                        let owner = editor.focus.clone();
+                                        ask_to_restore(&owner, state, window, cx);
+                                    });
                                 }),
                         ),
                 )
         });
+        focus.focus(window, cx);
     }
 
     pub(super) fn version_history(
@@ -217,10 +256,18 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.keep_state_now(window, cx);
+    }
+
+    /// ⌘S: keeps the current state in the version history and says so.
+    fn keep_state_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let found = self.session().mark_state();
         match found {
-            Ok(_) => window.push_notification(
+            Ok(_) => toast(
+                &Topic::History,
                 Notification::success(tr("Saved to the version history")),
+                None,
+                window,
                 cx,
             ),
             Err(error) => show_failure(&error.to_string(), window, cx),
@@ -229,8 +276,14 @@ impl Editor {
 }
 
 /// Asks before going back to `state`, then goes back as one undo step.
-fn ask_to_restore(state: HistoryState, window: &mut Window, cx: &mut Context<Editor>) {
+fn ask_to_restore(
+    owner: &FocusHandle,
+    state: HistoryState,
+    window: &mut Window,
+    cx: &mut Context<Editor>,
+) {
     dialogs::ask_first(
+        owner,
         tr("Go back to this state?").into_owned(),
         trf(
             "{state}. The current state is kept in the history, so you can come back to it.",
@@ -244,8 +297,11 @@ fn ask_to_restore(state: HistoryState, window: &mut Window, cx: &mut Context<Edi
                 Ok(_) => {
                     editor.refresh(window, cx);
                     let message = trf("Restored {state}", &[("state", &state.quoted)]);
-                    window.push_notification(
-                        with_undo(Notification::success(message), cx.entity()),
+                    toast(
+                        &Topic::History,
+                        Notification::success(message),
+                        Some(undo_action(cx.entity())),
+                        window,
                         cx,
                     );
                 }

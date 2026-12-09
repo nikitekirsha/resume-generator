@@ -407,7 +407,7 @@ pub enum Intent {
     /// theme stored in the version. Dragging a slider coalesces into one step.
     CustomizeTheme(ThemeCustomization),
     /// Applies the ops of an accepted agent proposal as one undo step. The history keeps a
-    /// snapshot of the state before it, "5 of 6 changes from Claude Code".
+    /// snapshot of the state before it, "Claude Code: 5 of 6 changes".
     ApplyProposal {
         /// The accepted ops.
         ops: Vec<Op>,

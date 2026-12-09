@@ -134,7 +134,7 @@ fn restoring_a_backup_adds_what_is_missing_and_replaces_what_differs_keeping_the
 #[test]
 fn clearing_the_history_deletes_every_snapshot() {
     let env = env();
-    let session = env.open_sample();
+    let mut session = env.open_sample();
     let id = session.resume().id.clone();
     session.mark_state().unwrap();
     drop(session);

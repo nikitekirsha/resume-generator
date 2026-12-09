@@ -5,8 +5,8 @@ use std::borrow::Cow;
 
 use rg_i18n::tr;
 use rg_model::{
-    Contact, LinkKind, NodeId, format_phone_international, is_email_address, is_web_address,
-    parse_phone_input,
+    Contact, LangTag, LinkKind, NodeId, calling_code, format_phone_international, is_email_address,
+    is_web_address, leading_calling_code, main_region_of_calling_code, parse_phone_input,
 };
 
 use crate::change::Change;
@@ -99,6 +99,64 @@ impl ContactInput {
         phone.number.map(|_| phone.display)
     }
 
+    /// The country a phone number typed with its calling code names, when it is not the region
+    /// already chosen: the number's own country once it is a valid number ("+7 727..." is
+    /// Kazakhstan), else the main country of its calling code ("+7 9" is Russia). `None` for
+    /// other kinds, for text without `+`, and for a code the chosen region shares.
+    pub fn named_region(&self) -> Option<String> {
+        if self.kind != ContactKind::Phone {
+            return None;
+        }
+        let chosen = self.region.as_deref();
+        let phone = parse_phone_input(self.value.trim(), None);
+        let named = if phone.number.is_some() {
+            phone.region?
+        } else {
+            let code = leading_calling_code(&self.value)?;
+            if chosen.and_then(calling_code) == Some(code) {
+                return None;
+            }
+            main_region_of_calling_code(code)?.to_owned()
+        };
+        (!chosen.is_some_and(|chosen| chosen.eq_ignore_ascii_case(&named))).then_some(named)
+    }
+
+    /// What was typed, read again as a number of `region`: a number written with the calling
+    /// code of the region chosen before loses that code, and the rest is read in `region`.
+    /// Text without the old code stays as typed.
+    pub fn in_region(&self, region: &str) -> Self {
+        let national = (self.kind == ContactKind::Phone)
+            .then(|| self.national_text())
+            .flatten();
+        let value = match national {
+            Some(national) => {
+                let phone = parse_phone_input(&national, Some(region));
+                if phone.number.is_some() {
+                    phone.display
+                } else {
+                    national
+                }
+            }
+            None => self.value.clone(),
+        };
+        Self {
+            kind: self.kind,
+            value,
+            region: Some(region.to_owned()),
+        }
+    }
+
+    /// The typed text after the calling code of the chosen region, when it begins with it.
+    fn national_text(&self) -> Option<String> {
+        let code = self.region.as_deref().and_then(calling_code)?;
+        let rest = self.value.trim().strip_prefix('+')?.trim_start();
+        let rest = rest.strip_prefix(&code.to_string())?;
+        Some(
+            rest.trim_start_matches(|c: char| c.is_whitespace() || c == '-')
+                .to_owned(),
+        )
+    }
+
     /// The contact to add, or `None` while the text is not a value of its kind.
     fn new_contact(&self) -> Option<NewContact> {
         if !self.is_valid() {
@@ -142,7 +200,79 @@ fn kind_of(contact: &Contact) -> Option<ContactKind> {
     }
 }
 
+/// The country of a resume written in `lang`: the region its tag names (`ru-RU`), or the one
+/// country the language belongs to (`ru` is Russia, `ka` Georgia). `None` for languages spoken
+/// in many countries, such as English, Spanish or German.
+pub fn country_of_language(lang: &LangTag) -> Option<String> {
+    let tag = lang.as_str();
+    if let Some((_, region)) = tag.split_once('-') {
+        return Some(region.to_owned());
+    }
+    LANGUAGE_COUNTRIES
+        .iter()
+        .find(|(language, _)| *language == tag)
+        .map(|(_, country)| (*country).to_owned())
+}
+
+/// Languages spoken mainly in one country, and that country.
+const LANGUAGE_COUNTRIES: &[(&str, &str)] = &[
+    ("az", "AZ"),
+    ("be", "BY"),
+    ("bg", "BG"),
+    ("bs", "BA"),
+    ("cs", "CZ"),
+    ("da", "DK"),
+    ("et", "EE"),
+    ("fi", "FI"),
+    ("he", "IL"),
+    ("hr", "HR"),
+    ("hu", "HU"),
+    ("hy", "AM"),
+    ("id", "ID"),
+    ("is", "IS"),
+    ("it", "IT"),
+    ("ja", "JP"),
+    ("ka", "GE"),
+    ("kk", "KZ"),
+    ("ko", "KR"),
+    ("ky", "KG"),
+    ("lt", "LT"),
+    ("lv", "LV"),
+    ("mk", "MK"),
+    ("mn", "MN"),
+    ("nb", "NO"),
+    ("nn", "NO"),
+    ("no", "NO"),
+    ("pl", "PL"),
+    ("ro", "RO"),
+    ("ru", "RU"),
+    ("sk", "SK"),
+    ("sl", "SI"),
+    ("sq", "AL"),
+    ("sr", "RS"),
+    ("th", "TH"),
+    ("tr", "TR"),
+    ("uk", "UA"),
+    ("uz", "UZ"),
+    ("vi", "VN"),
+];
+
 impl Session {
+    /// The country a phone number of the contact `contact` (a new one when `None`) is read in:
+    /// the one stored on it, else the country of the resume's language, else `fallback` (the
+    /// region from the settings).
+    pub fn phone_region(&self, contact: Option<&NodeId>, fallback: &str) -> String {
+        let stored = contact
+            .and_then(|id| self.contact(id))
+            .and_then(|contact| match contact {
+                Contact::Phone { region, .. } => region,
+                _ => None,
+            });
+        stored
+            .or_else(|| country_of_language(&self.resume().languages.primary))
+            .unwrap_or_else(|| fallback.to_owned())
+    }
+
     /// Stores what the contact popover holds: a new contact at the end of the contact line
     /// when `contact` is `None`, else the contact's new value, or a contact of another kind in
     /// its place. `None` when the text is not a value of its kind; nothing changes then.
@@ -246,5 +376,55 @@ mod tests {
             text: rg_model::Text::default(),
         };
         assert_eq!(ContactInput::of(&place), None);
+    }
+
+    fn phone(value: &str, region: &str) -> ContactInput {
+        ContactInput {
+            kind: ContactKind::Phone,
+            value: value.to_owned(),
+            region: Some(region.to_owned()),
+        }
+    }
+
+    #[test]
+    fn a_resume_language_names_its_country_when_it_belongs_to_one() {
+        let country = |tag: &str| country_of_language(&LangTag::parse(tag).expect("a tag"));
+        assert_eq!(country("ru").as_deref(), Some("RU"));
+        assert_eq!(country("uk").as_deref(), Some("UA"));
+        assert_eq!(country("ka").as_deref(), Some("GE"));
+        assert_eq!(country("en-GB").as_deref(), Some("GB"));
+        assert_eq!(country("en"), None);
+        assert_eq!(country("es"), None);
+        assert_eq!(country("de"), None);
+    }
+
+    #[test]
+    fn a_number_typed_with_its_calling_code_names_its_country() {
+        assert_eq!(phone("+7 9", "GE").named_region().as_deref(), Some("RU"));
+        assert_eq!(phone("+1 415", "RU").named_region().as_deref(), Some("US"));
+        assert_eq!(
+            phone("+7 9", "KZ").named_region(),
+            None,
+            "a country sharing the code stays chosen"
+        );
+        assert_eq!(
+            phone("+7 727 258 3333", "RU").named_region().as_deref(),
+            Some("KZ")
+        );
+        assert_eq!(phone("555 12", "GE").named_region(), None);
+        assert_eq!(phone("+995 555", "GE").named_region(), None);
+    }
+
+    #[test]
+    fn choosing_a_country_reads_the_typed_number_again() {
+        let georgian = phone("+995 912 345 678", "GE");
+        let russian = georgian.in_region("RU");
+        assert_eq!(russian.region.as_deref(), Some("RU"));
+        assert_eq!(russian.value, "912 345 678", "the old code is dropped");
+        let typed = phone("8 912 345 67 89", "GE").in_region("RU");
+        assert_eq!(typed.value, "8 912 345 67 89", "text without a code stays");
+        assert_eq!(typed.formatted().as_deref(), Some("+7 912 345-67-89"));
+        let complete = phone("+995 9123456789", "GE").in_region("RU");
+        assert_eq!(complete.value, "+7 912 345-67-89");
     }
 }

@@ -1,21 +1,58 @@
-//! Dialogs every screen asks with: confirming a step and asking for a name.
+//! Dialogs every screen asks with: confirming a step and asking for a name. Every dialog a
+//! screen opens gives the keyboard back to that screen when it closes.
 
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::dialog::{AlertDialog, Dialog};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::{App, AppContext as _, Context, Entity, ParentElement as _, Window, px};
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::{
+    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Window, px,
+};
 use rg_i18n::{tr, trn};
 
 /// The width of a dialog that asks for a value.
 const FORM_DIALOG_WIDTH: f32 = 440.;
 
+/// Opens a dialog that gives the keyboard back to `owner` when it closes, whatever had the
+/// keyboard as it opened: a menu that closes behind it, or a field it takes the place of. A
+/// dialog opened over another gives it back to that one.
+pub fn open(
+    owner: &FocusHandle,
+    window: &mut Window,
+    cx: &mut App,
+    build: impl Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static,
+) {
+    return_keyboard_to(owner, window, cx);
+    window.open_dialog(cx, build);
+}
+
+/// Opens an alert that gives the keyboard back to `owner` when it closes, as [`open`] does.
+pub fn open_alert(
+    owner: &FocusHandle,
+    window: &mut Window,
+    cx: &mut App,
+    build: impl Fn(AlertDialog, &mut Window, &mut App) -> AlertDialog + 'static,
+) {
+    return_keyboard_to(owner, window, cx);
+    window.open_alert_dialog(cx, build);
+}
+
+/// Over the screen, the keyboard moves to `owner` before a dialog opens, since a dialog gives
+/// it back to what had it as it opened; over another dialog it stays in that dialog.
+fn return_keyboard_to(owner: &FocusHandle, window: &mut Window, cx: &mut App) {
+    if !window.has_active_dialog(cx) {
+        owner.focus(window, cx);
+    }
+}
+
 /// Asks before a destructive step; `then` runs on the entity that asked when the person
-/// confirms.
+/// confirms. The keyboard goes back to `owner` after.
 pub fn confirm<T: 'static>(
+    owner: &FocusHandle,
     title: String,
     message: String,
     confirm_label: String,
@@ -23,20 +60,20 @@ pub fn confirm<T: 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
-    ask(
+    let question = Question {
         title,
         message,
         confirm_label,
-        ButtonVariant::Danger,
-        then,
-        window,
-        cx,
-    );
+        variant: ButtonVariant::Danger,
+    };
+    ask(owner, question, then, window, cx);
 }
 
 /// Asks before a step that changes much but can be taken back, such as going back to an
-/// earlier state; `then` runs on the entity that asked when the person confirms.
+/// earlier state; `then` runs on the entity that asked when the person confirms. The keyboard
+/// goes back to `owner` after.
 pub fn ask_first<T: 'static>(
+    owner: &FocusHandle,
     title: String,
     message: String,
     confirm_label: String,
@@ -44,30 +81,40 @@ pub fn ask_first<T: 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
-    ask(
+    let question = Question {
         title,
         message,
         confirm_label,
-        ButtonVariant::Primary,
-        then,
-        window,
-        cx,
-    );
+        variant: ButtonVariant::Primary,
+    };
+    ask(owner, question, then, window, cx);
 }
 
-/// Asks with a confirm button of `variant`.
-fn ask<T: 'static>(
+/// What a confirmation asks: its title, its message, and the label and look of its button.
+struct Question {
     title: String,
     message: String,
     confirm_label: String,
     variant: ButtonVariant,
+}
+
+/// Asks `question`; `then` runs on the entity that asked when the person confirms.
+fn ask<T: 'static>(
+    owner: &FocusHandle,
+    question: Question,
     then: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
+    let Question {
+        title,
+        message,
+        confirm_label,
+        variant,
+    } = question;
     let entity: Entity<T> = cx.entity();
     let then = Rc::new(then);
-    window.open_alert_dialog(cx, move |alert, _, _| {
+    open_alert(owner, window, cx, move |alert, _, _| {
         let (entity, then) = (entity.clone(), then.clone());
         alert
             .confirm()
@@ -84,8 +131,10 @@ fn ask<T: 'static>(
 }
 
 /// Asks for a new name in a dialog titled `title`, with `current` filled in; `save` runs on the
-/// entity that asked with the trimmed name when it is not empty.
+/// entity that asked with the trimmed name when it is not empty. The keyboard goes back to
+/// `owner` after.
 pub fn ask_name<T: 'static>(
+    owner: &FocusHandle,
     title: String,
     label: String,
     current: &str,
@@ -109,17 +158,8 @@ pub fn ask_name<T: 'static>(
             true
         }
     };
-    cx.subscribe_in(&input, window, move |entity, input, event, window, cx| {
-        if matches!(event, InputEvent::PressEnter { .. })
-            && let Some(name) = new_name(input, cx)
-        {
-            save(entity, &name, window, cx);
-            window.close_dialog(cx);
-        }
-    })
-    .detach();
-    input.update(cx, |input, cx| input.focus(window, cx));
-    window.open_dialog(cx, move |dialog, _, cx| {
+    let name_input = input.clone();
+    open(owner, window, cx, move |dialog, _, cx| {
         let on_ok = on_ok.clone();
         dialog
             .title(title.clone())
@@ -140,6 +180,9 @@ pub fn ask_name<T: 'static>(
                     ),
             )
     });
+    // Focused once the dialog is open, so that closing it gives the keyboard back to what had
+    // it before.
+    name_input.update(cx, |input, cx| input.focus(window, cx));
 }
 
 /// What moving a resume with `versions` versions to the trash does, for its confirmation.

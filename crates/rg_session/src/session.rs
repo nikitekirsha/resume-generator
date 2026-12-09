@@ -14,6 +14,7 @@ use crate::edit::{self, Context, Edit};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::Intent;
+use crate::kept_states::KeptStates;
 use crate::pipeline::SharedLayouter;
 use crate::restore::replace_content;
 use crate::views::ComputeCounts;
@@ -49,6 +50,8 @@ pub struct Session {
     pub(crate) lang: LangTag,
     pub(crate) document_revision: u64,
     pub(crate) autosave: Autosave,
+    /// What the version history holds of the resume, for the states it keeps on its own.
+    pub(crate) kept_states: KeptStates,
     pub(crate) conflict: Option<Conflict>,
     pub(crate) views: crate::view_cache::Views,
     pub(crate) counts: ComputeCounts,
@@ -74,6 +77,7 @@ impl Session {
             shared,
             lang: resume.languages.primary.clone(),
             base: resume.clone(),
+            kept_states: KeptStates::new(&resume),
             resume,
             history: History::new(),
             store_revision: revision,
@@ -196,6 +200,7 @@ impl Session {
             self.shared
                 .store
                 .snapshot(&self.resume, before.reason, Some(before.detail.clone()))?;
+            self.kept_states.kept(&self.resume);
         }
         let touches = Touches::of(&edit.ops);
         self.history.apply_group(
@@ -226,6 +231,7 @@ impl Session {
     fn document_changed(&mut self, now: Timestamp) -> bool {
         self.document_revision += 1;
         self.autosave.changed(now);
+        self.kept_states.changed(now);
         let mut moved = false;
         if self.resume.version(&self.version).is_none()
             && let Some(first) = self.resume.versions.first()
@@ -308,12 +314,14 @@ impl Session {
     }
 
     /// ⌘S: keeps the current state in the history as "Saved · Marked with ⌘S".
-    pub fn mark_state(&self) -> Result<SnapshotId> {
-        Ok(self.shared.store.snapshot(
+    pub fn mark_state(&mut self) -> Result<SnapshotId> {
+        let id = self.shared.store.snapshot(
             &self.resume,
             SnapshotReason::Marked,
             Some(trf("Marked with {shortcut}", &[("shortcut", &"\u{2318}S")])),
-        )?)
+        )?;
+        self.kept_states.kept(&self.resume);
+        Ok(id)
     }
 
     /// The saved states of this resume, newest first.
@@ -335,6 +343,7 @@ impl Session {
         self.shared
             .store
             .snapshot(&self.resume, SnapshotReason::BeforeRestore, None)?;
+        self.kept_states.kept(&self.resume);
         let now = self.shared.clock.now();
         self.commit(Edit::new(tr("Restore state"), ops), now)
     }

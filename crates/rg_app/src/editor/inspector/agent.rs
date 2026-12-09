@@ -125,7 +125,7 @@ fn connected(status: Option<&ServerStatus>, cx: &App) -> impl IntoElement {
                     .when(!connected, |name| {
                         name.text_color(cx.theme().muted_foreground)
                     })
-                    .child(agent.name.clone()),
+                    .child(rg_session::agent_name(&agent.name)),
             )
             .child(state)
     }))

@@ -183,8 +183,13 @@ impl Editor {
                 editor.start_tour(window, cx);
             }
         });
+        // Keys hide the pointer as usual again once the editor, which turns that off over its
+        // desk, is gone.
+        subscriptions.push(cx.on_release(|_, cx| {
+            cx.set_cursor_hide_mode(gpui_kit::CursorHideMode::default());
+        }));
         subscriptions.push(cx.on_app_quit(|editor, _| {
-            editor.save_now();
+            editor.save_before_closing();
             async {}
         }));
         let autosave = cx.spawn(async move |editor, cx| {
@@ -312,10 +317,28 @@ impl Editor {
         &self.save_status
     }
 
-    /// Saves now whatever the timing says, as when the editor closes.
-    pub fn save_now(&mut self) {
+    /// After an overlay of the editor closed: when what had the keyboard went with it, the
+    /// editor takes the keyboard back once the next frame shows, so its keys keep working.
+    fn reclaim_keyboard(&self, window: &mut Window) {
+        let focus = self.focus.clone();
+        window.on_next_frame(move |window, cx| {
+            let lost = window
+                .focused(cx)
+                .is_none_or(|focused| !focused.is_rendered(window));
+            if lost && !gpui_kit::component::WindowExt::has_active_dialog(window, cx) {
+                focus.focus(window, cx);
+            }
+        });
+    }
+
+    /// Saves now whatever the timing says and keeps the state in the version history when it
+    /// changed since the state kept last, as the editor closes the resume.
+    pub fn save_before_closing(&mut self) {
         let now = self.session().now();
         self.session().save_now(now);
+        // A state that could not be kept is not worth stopping the close for: the resume
+        // itself is saved, and the save status says when it is not.
+        let _ = self.session().keep_state_on_close();
         let read = self.session().save_status(now);
         self.save_status = read;
     }
@@ -363,10 +386,13 @@ impl Editor {
         }
     }
 
-    /// Saves when a save is due and shows the new status.
+    /// Saves when a save is due and shows the new status; keeps the state in the version
+    /// history after ten minutes of editing.
     fn autosave(&mut self, cx: &mut Context<Self>) {
         let now = self.session().now();
         let flushed = self.session().flush_if_due(now);
+        // The history is tried again after the next ten minutes of editing when this fails.
+        let _ = self.session().keep_state_if_due(now);
         let status = self.session().save_status(now);
         if flushed != Flush::NotDue || status != self.save_status {
             self.save_status = status;
@@ -478,7 +504,7 @@ impl Editor {
 
     /// Saves and leaves for the library.
     fn leave(&mut self, cx: &mut Context<Self>) {
-        self.save_now();
+        self.save_before_closing();
         cx.emit(EditorEvent::Back);
     }
 

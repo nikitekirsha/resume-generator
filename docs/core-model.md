@@ -113,7 +113,8 @@ Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add
 `rename_resume`) to these ops through the editor's intents, so they are validated the same way. A
 change may name its own language, so one proposal can carry several translations. Ids of new
 nodes are drawn while planning, so the ops a person accepts create exactly the ids the agent was
-told, and a later change can address an earlier change's node by its `ref`.
+told, and a later change can address an earlier change's node by its `ref`; a proposal keeps its
+refs, so changes appended to it later can too.
 
 ## Validation
 
