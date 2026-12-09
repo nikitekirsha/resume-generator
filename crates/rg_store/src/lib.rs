@@ -12,6 +12,7 @@
 //!   index.json                 resume id -> file name; rebuilt by scanning the root
 //!   library.json               archived and last opened per resume (written by the session layer)
 //!   imports/<draft id>/        imports waiting for review (written by the session layer)
+//!   exports/                   PDFs and JSON copies (written by the session layer; not backed up)
 //! ```
 //!
 //! The store is stateless apart from the root and a [`Clock`]: every call reads the disk, so
@@ -47,7 +48,7 @@ pub use app_folders::{
     APPLICATION_NAME, AppFolderError, AppFolders, Build, DEVELOPMENT_FOLDER, Environment,
     ReadVariable, SETTINGS_FILE,
 };
-pub use backup::prune_backups;
+pub use backup::{EXPORTS_DIR, prune_backups};
 pub use clock::{Clock, SystemClock, TestClock};
 pub use error::{Result, StoreError};
 pub use fsutil::write_atomic;

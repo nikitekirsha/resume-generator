@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use rg_store::{BackupRestore, MoveOutcome, prune_backups};
 
@@ -37,11 +38,12 @@ pub fn backup_due(settings: &Settings, now: Timestamp) -> bool {
 }
 
 impl Workspace {
-    /// Writes `Resume Generator backup <date time>.zip` into `folder`: every resume, asset,
-    /// history snapshot and pending import, not the trash. Then only the newest backups the
+    /// Writes `Resume Generator backup <date time>.zip`, the time as it reads in `zone`, into
+    /// `folder`: every resume, asset, history snapshot and pending import, not the trash or the
+    /// exports. Then only the newest backups the
     /// settings keep stay in the folder; only files named like backups are ever deleted.
-    pub fn back_up_now(&self, folder: &Path) -> Result<BackupReport> {
-        let path = self.store.backup_to(folder)?;
+    pub fn back_up_now(&self, folder: &Path, zone: &TimeZone) -> Result<BackupReport> {
+        let path = self.store.backup_to(folder, zone)?;
         let keep = self.settings().storage.keep_last as usize;
         let removed = prune_backups(folder, keep)?;
         Ok(BackupReport {

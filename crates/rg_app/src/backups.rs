@@ -17,7 +17,9 @@ const AUTOMATIC_TICK: Duration = Duration::from_hours(1);
 /// Backs everything up into the backup folder now and records when.
 pub fn back_up_now(cx: &mut App) -> Result<BackupReport, SessionError> {
     let data = cx.global::<AppData>();
-    let report = data.workspace().back_up_now(&data.backup_folder())?;
+    let report = data
+        .workspace()
+        .back_up_now(&data.backup_folder(), &jiff::tz::TimeZone::system())?;
     data.change_settings(|settings| settings.storage.last_backup = Some(report.taken))?;
     Ok(report)
 }

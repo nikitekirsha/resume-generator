@@ -149,7 +149,12 @@ languages. The review screen settles the doubts through the core.
   revision it is based on; when the file changed on disk the user picks which copy stays and the
   other goes to history.
 - History snapshots are gzip-compressed and kept 90 days, the trash 30 days. Backups are ZIP
-  files of the data folder in a folder the user chooses.
+  files of the data folder in a folder the user chooses, named with the local date and time;
+  they leave out the trash and `exports/`, whose files can be made again. Restoring a backup
+  takes a resume that is also in the trash out of it before replacing it, and trashing a resume
+  replaces an older trash entry of it. Trashing and moving the data folder undo a half-done
+  step: a failed trash leaves the resume and its assets in place, a failed move removes what it
+  copied.
 
 ## Agents (MCP)
 

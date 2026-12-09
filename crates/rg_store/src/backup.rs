@@ -4,6 +4,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use jiff::tz::TimeZone;
 use zip::CompressionMethod;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
@@ -15,17 +16,21 @@ use crate::timestamp::backup_stamp;
 
 const NAME_PREFIX: &str = "Resume Generator backup ";
 const NAME_SUFFIX: &str = ".zip";
+/// The folder inside the data folder that exports go to unless the settings name another. The
+/// files there are made from the resumes again at any time, so backups leave it out.
+pub const EXPORTS_DIR: &str = "exports";
 
 impl Store {
-    /// Writes `Resume Generator backup <yyyy-mm-dd hhmm>.zip` (UTC) into `dir`, creating the
-    /// folder when needed. The archive holds every resume file, the index, assets and history,
-    /// with paths relative to the root; the trash is left out. A backup made in the same minute
-    /// replaces the earlier one. Returns the path of the archive.
-    pub fn backup_to(&self, dir: &Path) -> Result<PathBuf> {
+    /// Writes `Resume Generator backup <yyyy-mm-dd hhmm>.zip`, the time as it reads in `zone`,
+    /// into `dir`, creating the folder when needed. The archive holds every resume file, the
+    /// index, assets and history, with paths relative to the root; the trash and the exports are
+    /// left out. A backup made in the same minute replaces the earlier one. Returns the path of
+    /// the archive.
+    pub fn backup_to(&self, dir: &Path, zone: &TimeZone) -> Result<PathBuf> {
         fs::create_dir_all(dir).map_err(StoreError::io(dir))?;
         let name = format!(
             "{NAME_PREFIX}{}{NAME_SUFFIX}",
-            backup_stamp(self.clock.now())
+            backup_stamp(self.clock.now(), zone)
         );
         let target = dir.join(&name);
         let partial = dir.join(format!(".{name}.part"));
@@ -75,15 +80,16 @@ fn zip_error(path: &Path, error: zip::result::ZipError) -> StoreError {
     }
 }
 
-/// Files below `root/relative`, relative to `root`, without temporary files, the trash and the
-/// folder the backup is written to.
+/// Files below `root/relative`, relative to `root`, without hidden and temporary files, the
+/// trash, the exports and the folder the backup is written to.
 fn collect_files(root: &Path, relative: &Path, skip: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
     let dir = root.join(relative);
     for entry in fs::read_dir(&dir).map_err(StoreError::io(&dir))? {
         let entry = entry.map_err(StoreError::io(&dir))?;
         let name = entry.file_name();
         let lossy = name.to_string_lossy();
-        if lossy.starts_with('.') || (relative.as_os_str().is_empty() && lossy == TRASH_DIR) {
+        let top = relative.as_os_str().is_empty();
+        if lossy.starts_with('.') || (top && (lossy == TRASH_DIR || lossy == EXPORTS_DIR)) {
             continue;
         }
         let child = relative.join(&name);

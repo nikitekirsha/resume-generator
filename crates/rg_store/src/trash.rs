@@ -44,10 +44,12 @@ impl Store {
         self.root().join(TRASH_DIR).join(id.as_str())
     }
 
-    /// Moves a resume (its file and its assets) to the trash. Works for a damaged file too.
+    /// Moves a resume (its file and its assets) to the trash. Works for a damaged file too. An
+    /// older trash entry of the same resume (one brought back by a backup, say) is replaced.
+    /// When a step fails, the steps before it are undone: the resume stays in the library with
+    /// its assets, and an older entry stays in the trash.
     pub fn trash(&self, id: &NodeId) -> Result<()> {
         let file = self.locate(id)?;
-        let source = self.path(&file);
         let bytes = self.read_file(&file)?;
         let name = serde_json::from_slice::<Value>(&bytes)
             .ok()
@@ -55,27 +57,60 @@ impl Store {
             .unwrap_or_else(|| file.trim_end_matches(".json").to_owned());
 
         let dir = self.trash_dir(id);
-        if dir.exists() {
-            return Err(StoreError::AlreadyExists(format!("trash entry {id}")));
+        // Hidden, so the trash does not list it while it waits.
+        let older = self.root().join(TRASH_DIR).join(format!(".{id}.older"));
+        remove_dir_all_if_exists(&older).map_err(StoreError::io(&older))?;
+        let had_older = dir.exists();
+        if had_older {
+            fs::rename(&dir, &older).map_err(StoreError::io(&dir))?;
         }
-        fs::create_dir_all(&dir).map_err(StoreError::io(&dir))?;
-        let meta = serde_json::to_string_pretty(&Meta {
+        let meta = Meta {
             deleted_at: self.clock.now(),
             file: file.clone(),
             name,
-        })?;
-        write_atomic(&dir, META_FILE, meta.as_bytes()).map_err(StoreError::io(&dir))?;
-        let assets = self.root().join(ASSETS_DIR).join(id.as_str());
-        if assets.exists() {
-            let target = dir.join(ASSETS_DIR);
-            fs::rename(&assets, &target).map_err(StoreError::io(&assets))?;
+        };
+        if let Err(error) = self.move_into_trash(id, &file, &meta) {
+            let _ = remove_dir_all_if_exists(&dir);
+            if had_older {
+                let _ = fs::rename(&older, &dir);
+            }
+            return Err(error);
         }
-        fs::rename(&source, dir.join(&file)).map_err(StoreError::io(&source))?;
-        sync_dir(self.root()).map_err(StoreError::io(self.root()))?;
-
+        if had_older {
+            // The new entry is complete; an older one left behind is only taking space.
+            let _ = remove_dir_all_if_exists(&older);
+        }
         let mut index = Index::read(self.root());
         index.remove(id);
         index.write(self.root())
+    }
+
+    /// Makes the trash entry of `id` and moves the resume's assets and then its file into it.
+    /// When moving the file fails, the assets go back.
+    fn move_into_trash(&self, id: &NodeId, file: &str, meta: &Meta) -> Result<()> {
+        let dir = self.trash_dir(id);
+        fs::create_dir_all(&dir).map_err(StoreError::io(&dir))?;
+        let meta = serde_json::to_string_pretty(meta)?;
+        write_atomic(&dir, META_FILE, meta.as_bytes()).map_err(StoreError::io(&dir))?;
+        let assets = self.root().join(ASSETS_DIR).join(id.as_str());
+        let trashed_assets = dir.join(ASSETS_DIR);
+        let moved_assets = assets.exists();
+        if moved_assets {
+            fs::rename(&assets, &trashed_assets).map_err(StoreError::io(&assets))?;
+        }
+        let source = self.path(file);
+        if let Err(error) = fs::rename(&source, dir.join(file)) {
+            if moved_assets {
+                let _ = fs::rename(&trashed_assets, &assets);
+            }
+            return Err(StoreError::io(&source)(error));
+        }
+        sync_dir(self.root()).map_err(StoreError::io(self.root()))
+    }
+
+    /// Whether the trash holds a resume with `id`.
+    pub(crate) fn is_trashed(&self, id: &NodeId) -> bool {
+        self.trash_dir(id).join(META_FILE).is_file()
     }
 
     /// The trash, newest deletion first. Folders without a readable `meta.json` are skipped.

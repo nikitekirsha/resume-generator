@@ -81,3 +81,31 @@ fn files_the_store_does_not_own_stay_in_the_old_folder() {
     assert!(env.root().join(".settings.json").exists());
     assert!(env.root().join("Backups").join("backup.zip").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_failed_copy_leaves_the_target_as_it_was_and_the_move_can_be_tried_again() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let env = env();
+    let sample = env.with_fixture().resume;
+    env.store
+        .put_asset(&sample.id, "photo.jpg", b"jpeg")
+        .unwrap();
+    let photo = env.store.asset_path(&sample.id, "photo.jpg").unwrap();
+    fs::set_permissions(&photo, fs::Permissions::from_mode(0o000)).unwrap();
+    let target = env.dir.path().join("New place");
+    fs::create_dir_all(&target).unwrap();
+
+    assert!(move_data_folder(env.root(), &target).is_err());
+    assert_eq!(
+        fs::read_dir(&target).unwrap().count(),
+        0,
+        "the target is empty again"
+    );
+    assert!(env.root().join("data-engineer.json").exists());
+
+    fs::set_permissions(&photo, fs::Permissions::from_mode(0o644)).unwrap();
+    let outcome = move_data_folder(env.root(), &target).unwrap();
+    assert!(matches!(outcome, MoveOutcome::Moved { .. }));
+    assert!(target.join("data-engineer.json").exists());
+}

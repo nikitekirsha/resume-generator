@@ -32,10 +32,12 @@ fn hidden(name: &str) -> bool {
 ///
 /// When `to` has no files (it may not exist yet), every file of the store in `from` is copied
 /// (the resume files, `index.json`, `library.json` and the assets, history, trash and imports
-/// folders; hidden files and anything else, such as backups or the application's settings, stay), each copy is
-/// compared byte for byte with its original, every resume is loaded from the copy, and only then
-/// the old files are removed (and the old folder, if nothing else is left in it). When any check
-/// fails, nothing is removed and [`StoreError::VerificationFailed`] is returned. When `to` holds
+/// folders; hidden files and anything else, such as backups, exports or the application's
+/// settings, stay), each copy is compared byte for byte with its original, every resume is loaded
+/// from the copy, and only then the old files are removed (and the old folder, if nothing else is
+/// left in it). When copying or a check fails, what the copy made in `to` is removed again, so a
+/// retry finds the folder as it was, nothing is removed from `from`, and the error is returned
+/// ([`StoreError::VerificationFailed`] for a check). When `to` holds
 /// resumes it is left alone and [`MoveOutcome::TargetHoldsLibrary`] says so. A folder with other
 /// files, the same folder, and nested folders are refused with [`StoreError::UnusableFolder`].
 pub fn move_data_folder(from: &Path, to: &Path) -> Result<MoveOutcome> {
@@ -61,20 +63,66 @@ pub fn move_data_folder(from: &Path, to: &Path) -> Result<MoveOutcome> {
     }
 
     let files = store_files(&source)?;
-    for relative in &files {
-        let to_path = target.join(relative);
-        if let Some(parent) = to_path.parent() {
-            fs::create_dir_all(parent).map_err(StoreError::io(parent))?;
-        }
-        fs::copy(source.join(relative), &to_path).map_err(StoreError::io(&to_path))?;
+    let mut copy = Copy::default();
+    if let Err(error) = copy
+        .run(&source, &target, &files)
+        .and_then(|()| verify(&source, &target, &files))
+    {
+        copy.undo();
+        return Err(error);
     }
-    verify(&source, &target, &files)?;
+    // The verified copy is the library from now on. An old file that cannot be removed stays
+    // behind rather than failing a move that has happened.
     for relative in &files {
-        let path = source.join(relative);
-        fs::remove_file(&path).map_err(StoreError::io(&path))?;
+        let _ = fs::remove_file(source.join(relative));
     }
     remove_empty_dirs(&source);
     Ok(MoveOutcome::Moved { files: files.len() })
+}
+
+/// What a copy into the target made, so that a failed move leaves the target as it was.
+#[derive(Default)]
+struct Copy {
+    files: Vec<PathBuf>,
+    folders: Vec<PathBuf>,
+}
+
+impl Copy {
+    /// Copies `files` from `source` to `target`, noting every file and folder it makes.
+    fn run(&mut self, source: &Path, target: &Path, files: &[PathBuf]) -> Result<()> {
+        for relative in files {
+            let to_path = target.join(relative);
+            if let Some(parent) = to_path.parent() {
+                self.make_folder(parent)?;
+            }
+            self.files.push(to_path.clone());
+            fs::copy(source.join(relative), &to_path).map_err(StoreError::io(&to_path))?;
+        }
+        Ok(())
+    }
+
+    /// Makes `folder` and the folders above it that are missing.
+    fn make_folder(&mut self, folder: &Path) -> Result<()> {
+        if folder.is_dir() {
+            return Ok(());
+        }
+        if let Some(parent) = folder.parent() {
+            self.make_folder(parent)?;
+        }
+        fs::create_dir(folder).map_err(StoreError::io(folder))?;
+        self.folders.push(folder.to_path_buf());
+        Ok(())
+    }
+
+    /// Removes what the copy made, newest folder first.
+    fn undo(self) {
+        for file in &self.files {
+            let _ = fs::remove_file(file);
+        }
+        for folder in self.folders.iter().rev() {
+            let _ = fs::remove_dir(folder);
+        }
+    }
 }
 
 /// Every copy equals its original, and every resume of the original loads from the copy.

@@ -17,6 +17,10 @@ use crate::revision::Revision;
 use crate::scan::{ScanState, parse_resume};
 use crate::store::{ASSETS_DIR, HISTORY_DIR, IMPORTS_DIR, LIBRARY_STATE_FILE, Store};
 
+/// The most a file of a backup may unpack to. Resumes, photos, kept originals and history are
+/// far smaller; a larger entry is a damaged or hostile archive, not a backup.
+const MAX_ENTRY_BYTES: u64 = 128 * 1024 * 1024;
+
 /// A resume a restore touched.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestoredResume {
@@ -91,9 +95,16 @@ impl Store {
     /// not have is added with its assets and history. A resume the library has is replaced when
     /// the backup's file differs, and only after its current state went to the history as
     /// [`SnapshotReason::BeforeRestore`] (the bytes of a damaged file are kept next to the
-    /// history). Pending imports the folder lacks come back too. Resume files that cannot be read
+    /// history). A resume that is in the trash comes out of it first and is then replaced the
+    /// same way. Pending imports the folder lacks come back too. Resume files that cannot be read
     /// are listed, not fatal.
     pub fn restore_from_backup(&self, zip_path: &Path) -> Result<BackupRestore> {
+        self.restore_within(zip_path, MAX_ENTRY_BYTES)
+    }
+
+    /// [`Store::restore_from_backup`], refusing the archive when a file in it unpacks to more
+    /// than `max_entry` bytes.
+    fn restore_within(&self, zip_path: &Path, max_entry: u64) -> Result<BackupRestore> {
         let file = File::open(zip_path).map_err(StoreError::io(zip_path))?;
         let mut archive = ZipArchive::new(file).map_err(|e| zip_error(zip_path, &e))?;
         let mut entries = Vec::new();
@@ -106,13 +117,15 @@ impl Store {
             }
         }
         let mut read = |index: usize| -> Result<Vec<u8>> {
-            let mut item = archive
+            let item = archive
                 .by_index(index)
                 .map_err(|e| zip_error(zip_path, &e))?;
-            let mut bytes = Vec::new();
-            item.read_to_end(&mut bytes)
-                .map_err(StoreError::io(zip_path))?;
-            Ok(bytes)
+            let name = String::from_utf8_lossy(item.name_raw()).into_owned();
+            match read_limited(item, max_entry) {
+                Ok(Some(bytes)) => Ok(bytes),
+                Ok(None) => Err(zip_error(zip_path, &format!("{name} is too large"))),
+                Err(error) => Err(StoreError::io(zip_path)(error)),
+            }
         };
 
         let mut current: BTreeMap<NodeId, Option<String>> = BTreeMap::new();
@@ -148,6 +161,19 @@ impl Store {
                 id: parsed.resume.id.clone(),
                 name: parsed.resume.name.clone(),
             };
+            if !current.contains_key(&restored.id) && self.is_trashed(&restored.id) {
+                // The library would hold the resume twice, once in the trash: the trashed copy
+                // comes back first and is then replaced like any other resume.
+                let file = self.restore_from_trash(&restored.id)?;
+                let readable = self.load_file(&file).is_ok().then_some(file);
+                if self.replace_with(readable.as_deref(), &parsed.resume, &bytes)? {
+                    report.replaced.push(restored.clone());
+                } else {
+                    report.added.push(restored.clone());
+                }
+                touched.insert(restored.id.clone(), false);
+                continue;
+            }
             match current.get(&restored.id) {
                 None => {
                     self.create(&parsed.resume)?;
@@ -202,7 +228,48 @@ impl Store {
     }
 }
 
+/// Everything `reader` gives, or `None` once it gives more than `limit` bytes.
+fn read_limited(reader: impl Read, limit: u64) -> std::io::Result<Option<Vec<u8>>> {
+    let mut bytes = Vec::new();
+    reader
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)?;
+    Ok((bytes.len() as u64 <= limit).then_some(bytes))
+}
+
 fn write_into(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
     fs::create_dir_all(dir).map_err(StoreError::io(dir))?;
     write_atomic(dir, name, bytes).map_err(StoreError::io(&PathBuf::from(dir).join(name)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_that_unpacks_past_the_limit_is_refused() {
+        let unpacked = std::io::repeat(0).take(10_000);
+        assert_eq!(read_limited(unpacked, 4096).unwrap(), None);
+        let small: &[u8] = b"resume";
+        assert_eq!(read_limited(small, 4096).unwrap(), Some(b"resume".to_vec()));
+    }
+
+    #[test]
+    fn a_hostile_backup_with_an_oversized_entry_restores_nothing() {
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().unwrap();
+        let zip_path = dir.path().join("hostile.zip");
+        let mut zip = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file("resume.json", options).unwrap();
+        zip.write_all(&vec![b' '; 64 * 1024]).unwrap();
+        zip.finish().unwrap();
+        let store = Store::open(dir.path().join("library"), crate::SystemClock).unwrap();
+        assert!(matches!(
+            store.restore_within(&zip_path, 4096),
+            Err(StoreError::Damaged { .. })
+        ));
+        assert!(store.scan().unwrap().is_empty());
+    }
 }

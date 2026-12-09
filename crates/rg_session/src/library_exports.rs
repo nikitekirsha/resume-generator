@@ -11,7 +11,7 @@ use crate::session::Session;
 use crate::workspace::Workspace;
 
 /// The folder inside the data folder exports go to unless the settings name another.
-pub const EXPORTS_FOLDER: &str = "exports";
+pub const EXPORTS_FOLDER: &str = rg_store::EXPORTS_DIR;
 
 impl Workspace {
     /// Where JSON copies go: `exports` in the data folder.

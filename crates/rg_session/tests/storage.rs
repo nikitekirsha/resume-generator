@@ -37,7 +37,10 @@ fn a_backup_is_a_zip_named_with_the_date_and_holds_resumes_and_pending_imports_b
         .unwrap();
     let folder = env.dir.path().join("Backups");
 
-    let report = env.workspace.back_up_now(&folder).unwrap();
+    let report = env
+        .workspace
+        .back_up_now(&folder, &jiff::tz::TimeZone::UTC)
+        .unwrap();
 
     assert_eq!(
         report.path.file_name().unwrap().to_string_lossy(),
@@ -80,7 +83,9 @@ fn only_the_newest_backups_the_settings_keep_stay_and_other_files_are_never_dele
 
     for _ in 0..12 {
         env.advance_ms(61_000);
-        env.workspace.back_up_now(&folder).unwrap();
+        env.workspace
+            .back_up_now(&folder, &jiff::tz::TimeZone::UTC)
+            .unwrap();
     }
 
     let names = backups_in(&folder);
@@ -104,7 +109,10 @@ fn restoring_a_backup_adds_what_is_missing_and_replaces_what_differs_keeping_the
     let changed = env.workspace.create_blank("Changed", &lang("en")).unwrap();
     let lost = env.workspace.create_blank("Lost", &lang("en")).unwrap();
     let folder = env.dir.path().join("Backups");
-    let report = env.workspace.back_up_now(&folder).unwrap();
+    let report = env
+        .workspace
+        .back_up_now(&folder, &jiff::tz::TimeZone::UTC)
+        .unwrap();
 
     env.advance_ms(1000);
     env.workspace.rename(&changed, "Changed later").unwrap();

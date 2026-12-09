@@ -208,3 +208,54 @@ fn asset_names_cannot_point_outside_the_asset_folder() {
         ));
     }
 }
+
+#[test]
+fn trashing_a_resume_again_replaces_its_older_trash_entry() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let id = loaded.resume.id.clone();
+    let backup = env.dir.path().join("Backups");
+    env.store
+        .backup_to(&backup, &jiff::tz::TimeZone::UTC)
+        .unwrap();
+    env.store.trash(&id).unwrap();
+    let zip = fs::read_dir(&backup)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    env.store.restore_from_backup(&zip).unwrap();
+    env.clock.advance_seconds(60);
+
+    env.store.trash(&id).unwrap();
+
+    let trashed = env.store.trashed().unwrap();
+    assert_eq!(trashed.len(), 1);
+    assert_eq!(
+        trashed[0].deleted_at,
+        "2026-11-21T12:01:00Z".parse().unwrap()
+    );
+    assert_eq!(env.store.list().unwrap(), []);
+    assert!(env.files().iter().all(|file| !file.contains(".older")));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_trash_leaves_the_resume_and_its_assets_in_the_library() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let env = env();
+    let id = env.with_fixture().resume.id;
+    env.store.put_asset(&id, "photo.jpg", b"jpeg").unwrap();
+    // The resume file cannot leave a folder that cannot be written.
+    fs::set_permissions(env.root(), fs::Permissions::from_mode(0o555)).unwrap();
+    let trashed = env.store.trash(&id);
+    fs::set_permissions(env.root(), fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(trashed.is_err());
+    assert!(env.store.load(&id).is_ok());
+    assert!(env.store.asset_path(&id, "photo.jpg").is_ok());
+    assert_eq!(env.store.trashed().unwrap(), []);
+    env.store.trash(&id).unwrap();
+    assert_eq!(env.store.trashed().unwrap().len(), 1);
+}

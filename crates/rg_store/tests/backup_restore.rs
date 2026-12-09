@@ -5,6 +5,7 @@ mod common;
 use std::fs;
 
 use common::{another, env};
+use jiff::tz::TimeZone;
 use pretty_assertions::assert_eq;
 use rg_store::{SnapshotReason, StoreError};
 
@@ -20,7 +21,7 @@ fn a_resume_the_library_lacks_is_added_with_its_assets_and_history() {
         .unwrap();
     let zip = env
         .store
-        .backup_to(&env.dir.path().join("Backups"))
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
         .unwrap();
 
     let other = env.dir.path().join("Other");
@@ -41,7 +42,7 @@ fn a_resume_that_differs_is_replaced_after_its_current_state_is_kept() {
     let mut sample = env.with_fixture();
     let zip = env
         .store
-        .backup_to(&env.dir.path().join("Backups"))
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
         .unwrap();
     sample
         .resume
@@ -78,7 +79,7 @@ fn a_resume_that_is_the_same_is_left_alone() {
     let sample = env.with_fixture().resume;
     let zip = env
         .store
-        .backup_to(&env.dir.path().join("Backups"))
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
         .unwrap();
     let report = env.store.restore_from_backup(&zip).unwrap();
     assert_eq!((report.added.len(), report.replaced.len()), (0, 0));
@@ -94,7 +95,7 @@ fn a_damaged_resume_in_the_backup_is_reported_and_the_rest_is_restored() {
     fs::write(env.root().join("backend.json"), "{ not json").unwrap();
     let zip = env
         .store
-        .backup_to(&env.dir.path().join("Backups"))
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
         .unwrap();
     let fresh = rg_store::Store::open(env.dir.path().join("Other"), env.clock.clone()).unwrap();
     let report = fresh.restore_from_backup(&zip).unwrap();
@@ -121,7 +122,7 @@ fn pending_imports_come_back_unless_the_folder_has_them() {
     fs::write(draft.join("draft.json"), "{}").unwrap();
     let zip = env
         .store
-        .backup_to(&env.dir.path().join("Backups"))
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
         .unwrap();
     let fresh = rg_store::Store::open(env.dir.path().join("Other"), env.clock.clone()).unwrap();
     fresh.restore_from_backup(&zip).unwrap();
@@ -134,5 +135,50 @@ fn pending_imports_come_back_unless_the_folder_has_them() {
     assert_eq!(
         fs::read(fresh.root().join("imports/draftdraft/draft.json")).unwrap(),
         b"mine"
+    );
+}
+
+#[test]
+fn a_resume_in_the_trash_comes_out_of_it_when_a_backup_brings_it_back() {
+    let env = env();
+    let sample = env.with_fixture().resume;
+    let zip = env
+        .store
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
+        .unwrap();
+    env.store.trash(&sample.id).unwrap();
+
+    let report = env.store.restore_from_backup(&zip).unwrap();
+
+    assert_eq!(report.added.len(), 1);
+    assert_eq!(env.store.trashed().unwrap(), []);
+    assert_eq!(env.store.load(&sample.id).unwrap().resume, sample);
+    env.store.trash(&sample.id).unwrap();
+    assert_eq!(env.store.trashed().unwrap().len(), 1);
+}
+
+#[test]
+fn a_resume_in_the_trash_that_differs_from_the_backup_goes_to_the_history_first() {
+    let env = env();
+    let mut sample = env.with_fixture();
+    let zip = env
+        .store
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
+        .unwrap();
+    sample.resume.name = "Changed later".to_owned();
+    env.store.save(&mut sample.resume, sample.revision).unwrap();
+    env.store.trash(&sample.resume.id).unwrap();
+
+    let report = env.store.restore_from_backup(&zip).unwrap();
+
+    assert_eq!(report.replaced.len(), 1);
+    assert_eq!(env.store.trashed().unwrap(), []);
+    let loaded = env.store.load(&sample.resume.id).unwrap().resume;
+    assert_eq!(loaded.name, "Data engineer");
+    let history = env.store.history(&sample.resume.id).unwrap();
+    assert!(
+        history
+            .iter()
+            .any(|state| state.reason == SnapshotReason::BeforeRestore)
     );
 }

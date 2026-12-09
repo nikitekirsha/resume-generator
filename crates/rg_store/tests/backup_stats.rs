@@ -7,6 +7,7 @@ use std::fs;
 use std::io::Read;
 
 use common::{another, env};
+use jiff::tz::TimeZone;
 use pretty_assertions::assert_eq;
 use rg_store::{SnapshotReason, StoreStats, prune_backups};
 
@@ -39,7 +40,7 @@ fn a_backup_zip_contains_every_resume_asset_and_snapshot_but_not_the_trash() {
     env.store.trash(&gone.id).unwrap();
 
     let target = env.dir.path().join("Backups");
-    let path = env.store.backup_to(&target).unwrap();
+    let path = env.store.backup_to(&target, &TimeZone::UTC).unwrap();
     assert_eq!(
         path.file_name().unwrap().to_string_lossy(),
         "Resume Generator backup 2026-11-21 1200.zip"
@@ -75,13 +76,27 @@ fn a_backup_zip_contains_every_resume_asset_and_snapshot_but_not_the_trash() {
 }
 
 #[test]
+fn exports_are_not_packed_into_the_backup() {
+    let env = env();
+    env.with_fixture();
+    let exports = env.root().join(rg_store::EXPORTS_DIR);
+    fs::create_dir_all(&exports).unwrap();
+    fs::write(exports.join("Alex Morgan.pdf"), "%PDF").unwrap();
+    let path = env
+        .store
+        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
+        .unwrap();
+    assert!(names_in(&path).iter().all(|n| !n.starts_with("exports/")));
+}
+
+#[test]
 fn a_backup_folder_inside_the_data_folder_is_not_packed_into_the_backup() {
     let env = env();
     env.with_fixture();
     let target = env.root().join("backups");
-    env.store.backup_to(&target).unwrap();
+    env.store.backup_to(&target, &TimeZone::UTC).unwrap();
     env.clock.advance_seconds(120);
-    let second = env.store.backup_to(&target).unwrap();
+    let second = env.store.backup_to(&target, &TimeZone::UTC).unwrap();
     assert!(names_in(&second).iter().all(|n| !n.starts_with("backups/")));
 }
 
@@ -92,7 +107,7 @@ fn pruning_backups_keeps_the_newest_ones_and_leaves_other_files_alone() {
     let target = env.dir.path().join("Backups");
     let mut made = Vec::new();
     for _ in 0..4 {
-        made.push(env.store.backup_to(&target).unwrap());
+        made.push(env.store.backup_to(&target, &TimeZone::UTC).unwrap());
         env.clock.advance_seconds(3600);
     }
     fs::write(target.join("notes.txt"), "mine").unwrap();
