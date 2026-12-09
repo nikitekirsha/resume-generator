@@ -190,7 +190,8 @@ pub fn taken_by<'a>(
 }
 
 /// The keys in force of the command `id` as this platform writes them ("⌘Z" on a Mac, "Ctrl+Z"
-/// elsewhere); empty when the command has none.
+/// elsewhere); empty when the command has none. The commands sentences name this way (undo,
+/// marking a state, search) have default keys, and a chosen shortcut only replaces them.
 pub fn keys_text(id: &str, cx: &App) -> String {
     let overrides = cx.global::<AppData>().settings().keyboard.overrides;
     commands::commands()
@@ -377,6 +378,19 @@ mod tests {
         );
         assert_eq!(keys_in_force(find("undo"), &overrides), ["secondary-z"]);
         assert_eq!(keys_in_force(find("zoom-out"), &overrides), ["secondary--"]);
+    }
+
+    #[test]
+    fn the_commands_sentences_name_by_their_keys_always_have_keys() {
+        // "You can undo this with {keys}.", "Marked with {shortcut}" and the tour's steps.
+        let all = commands::commands();
+        for id in ["undo", "mark-state", "search"] {
+            let command = all.iter().find(|c| c.id == id).unwrap();
+            assert!(
+                command.keys.iter().any(|keys| keystroke(keys).is_some()),
+                "{id} has no default keys"
+            );
+        }
     }
 
     #[test]

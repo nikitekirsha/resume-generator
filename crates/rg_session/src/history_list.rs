@@ -90,10 +90,10 @@ pub fn history_days(
     days
 }
 
-/// The line after the name of a state that was kept without one: how it was kept.
+/// The line after the name of a state that was kept without one: how it was kept. Marking a
+/// state always has keys, so `marked_with` names them.
 fn default_detail(reason: SnapshotReason, marked_with: &str) -> String {
     match reason {
-        SnapshotReason::Marked if marked_with.is_empty() => tr("by hand").into_owned(),
         SnapshotReason::Marked => trf("Marked with {shortcut}", &[("shortcut", &marked_with)]),
         _ => tr("automatic").into_owned(),
     }
@@ -254,23 +254,6 @@ mod tests {
         assert_eq!(today[1].meta, "09:12 · automatic");
         assert_eq!(days[1].states[0].quoted, "\"Saved · yesterday 18:15\"");
         assert_eq!(days[1].states[0].meta, "18:15 · Marked with Ctrl+S");
-    }
-
-    #[test]
-    fn a_state_marked_while_marking_has_no_keys_says_it_was_kept_by_hand() {
-        let states = [state(
-            "a",
-            "2026-12-09T08:00:00Z",
-            SnapshotReason::Marked,
-            None,
-        )];
-        let days = history_days(
-            &states,
-            "2026-12-09T10:00:00Z".parse().unwrap(),
-            &TimeZone::UTC,
-            "",
-        );
-        assert_eq!(days[0].states[0].meta, "08:00 · by hand");
     }
 
     #[test]
