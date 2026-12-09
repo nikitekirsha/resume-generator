@@ -1,7 +1,8 @@
 //! Finding and reading dates and date ranges in a line of text.
 //!
 //! Understood: `Mar 2021`, `March 2021`, `Mär 2021`, `мар 2021`, `3/2021`, `03.2021`, `2021-03`,
-//! `03/21` (reported as ambiguous), `2021`, the open ends `Present`, `now`, `heute`, `н. в.`, and
+//! `03/21` (reported as ambiguous), `13/2020` (a month that cannot be one: read as the year and
+//! reported), `2021`, the open ends `Present`, `now`, `heute`, `н. в.`, and
 //! ranges of two of them joined by a dash, `to`, `bis` or `до`, or an open start (`since 2020`).
 
 use rg_model::{DateEnd, DateInput, DateRange, PartialDate, parse_date};
@@ -120,6 +121,16 @@ struct Parsed {
     next: usize,
 }
 
+impl Parsed {
+    /// A date that ends before token `next`, `ambiguous` when the person should confirm it.
+    fn date(date: PartialDate, ambiguous: Option<String>, next: usize) -> Self {
+        Self {
+            atom: Atom::Date { date, ambiguous },
+            next,
+        }
+    }
+}
+
 fn year4(text: &str) -> Option<u16> {
     (text.len() == 4)
         .then(|| text.parse::<u16>().ok())
@@ -201,16 +212,14 @@ fn numeric_atom(tokens: &[Token<'_>], i: usize, today: PartialDate) -> Option<Pa
                 first.text, sep1.text, b.text, sep2.text, c.text
             );
             let ambiguous = (x <= 12 && y <= 12 && x != y).then_some(text);
-            return Some(Parsed {
-                atom: Atom::Date {
-                    date: PartialDate {
-                        year,
-                        month: Some(month),
-                    },
-                    ambiguous,
+            return Some(Parsed::date(
+                PartialDate {
+                    year,
+                    month: Some(month),
                 },
-                next: i + 5,
-            });
+                ambiguous,
+                i + 5,
+            ));
         }
     }
     if let (Some(sep), Some(b)) = (second, third)
@@ -226,32 +235,39 @@ fn numeric_atom(tokens: &[Token<'_>], i: usize, today: PartialDate) -> Option<Pa
             && (1..=12).contains(&month)
             && !(sep.kind == Kind::Dash && first.text.len() != 2)
         {
-            return Some(Parsed {
-                atom: Atom::Date {
-                    date: PartialDate {
-                        year,
-                        month: Some(month),
-                    },
-                    ambiguous: None,
+            return Some(Parsed::date(
+                PartialDate {
+                    year,
+                    month: Some(month),
                 },
-                next: i + 3,
-            });
+                None,
+                i + 3,
+            ));
+        }
+        // M/YYYY with a month that cannot be one ("13/2020"): the year, for the person to check,
+        // rather than a year that leaves "13/" behind in the title.
+        if let (Some(_), Some(year)) = (small(first.text), year4(b.text))
+            && sep.kind != Kind::Dash
+        {
+            return Some(Parsed::date(
+                PartialDate { year, month: None },
+                Some(format!("{}{}{}", first.text, sep.text, b.text)),
+                i + 3,
+            ));
         }
         // YYYY-MM, YYYY/MM, YYYY.MM
         if let (Some(year), Some(month)) = (year4(first.text), small(b.text))
             && b.text.len() == 2
             && (1..=12).contains(&month)
         {
-            return Some(Parsed {
-                atom: Atom::Date {
-                    date: PartialDate {
-                        year,
-                        month: Some(month),
-                    },
-                    ambiguous: None,
+            return Some(Parsed::date(
+                PartialDate {
+                    year,
+                    month: Some(month),
                 },
-                next: i + 3,
-            });
+                None,
+                i + 3,
+            ));
         }
         // MM/YY
         if let (Some(month), true) = (small(first.text), b.text.len() == 2)
@@ -260,23 +276,15 @@ fn numeric_atom(tokens: &[Token<'_>], i: usize, today: PartialDate) -> Option<Pa
             && let Ok(DateInput::Date(date)) =
                 parse_date(&format!("{}/{}", first.text, b.text), today)
         {
-            return Some(Parsed {
-                atom: Atom::Date {
-                    date,
-                    ambiguous: Some(format!("{}{}{}", first.text, sep.text, b.text)),
-                },
-                next: i + 3,
-            });
+            return Some(Parsed::date(
+                date,
+                Some(format!("{}{}{}", first.text, sep.text, b.text)),
+                i + 3,
+            ));
         }
     }
     let year = year4(first.text)?;
-    Some(Parsed {
-        atom: Atom::Date {
-            date: PartialDate { year, month: None },
-            ambiguous: None,
-        },
-        next: i + 1,
-    })
+    Some(Parsed::date(PartialDate { year, month: None }, None, i + 1))
 }
 
 fn is_range_word(text: &str) -> bool {
@@ -590,6 +598,21 @@ mod tests {
             parts,
             [(DatePart::Start, "06/18"), (DatePart::End, "02/21")]
         );
+    }
+
+    #[test]
+    fn a_month_that_cannot_be_one_is_read_as_its_year_and_reported() {
+        let found =
+            find_range("Engineer, Acme   13/2020 - 02/2021", Placement::Edge, TODAY).unwrap();
+        assert_eq!(
+            found.range,
+            DateRange {
+                start: Some(year(2020)),
+                end: DateEnd::Date(month(2021, 2)),
+            }
+        );
+        assert_eq!(found.ambiguities[0].text, "13/2020");
+        assert_eq!(found.start, "Engineer, Acme   ".len());
     }
 
     #[test]

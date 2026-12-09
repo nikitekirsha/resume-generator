@@ -366,6 +366,34 @@ fn dates_in_the_wrong_order_are_swapped_and_flagged() {
 }
 
 #[test]
+fn a_reversed_or_impossible_range_is_a_doubt_on_its_own_entry_and_stays_out_of_the_title() {
+    for dates in ["2020 - 2019", "13/2020 - 02/1999"] {
+        let draft = import_source(ImportSource::Text(format!(
+            "Alex Morgan\n\nEXPERIENCE\nData Engineer, Clinic Labs    {dates}\n- Built things\n\n\
+             Analyst, Brightpath    2016 - 2018\n- Wrote reports"
+        )));
+        let SectionBody::Entries(entries) = &draft.resume.sections[0].body else {
+            panic!("experience holds entries");
+        };
+        assert_eq!(
+            entries[0].title.get(&en()),
+            Some("Data Engineer"),
+            "{dates}"
+        );
+        assert_eq!(entries[0].organization.get(&en()), Some("Clinic Labs"));
+        let doubts: Vec<_> = draft
+            .doubts()
+            .filter(|d| d.kind == DoubtKind::DatesOutOfOrder)
+            .collect();
+        assert_eq!(doubts.len(), 1, "{dates}");
+        assert_eq!(
+            doubts[0].target,
+            rg_import::DoubtTarget::Node(entries[0].id.clone())
+        );
+    }
+}
+
+#[test]
 fn a_text_without_a_name_has_a_missing_name_doubt_that_setting_the_name_settles() {
     let mut draft = import_source(ImportSource::Text(
         "EXPERIENCE\nEngineer, Org    2020 – 2021".to_owned(),
