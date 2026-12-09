@@ -71,6 +71,26 @@ actions!(
         DuplicateEntry,
         /// Asks, then deletes the entry or the section being edited or under the pointer.
         DeleteBlock,
+        /// Asks how a new version starts, then creates and opens it.
+        NewVersion,
+        /// Shows the design of the open version in the inspector.
+        OpenDesignTab,
+        /// Shows the job post and what the open version includes in the inspector.
+        OpenContentTab,
+        /// Shows the screening check of the open version in the inspector.
+        OpenCheckTab,
+        /// Shows how the job post's keywords match the open version.
+        MatchKeywords,
+        /// Unticks the bullets without a keyword of the job post, as one undo step.
+        FitToJob,
+        /// Shows the open version as the plain text a parser receives.
+        ViewAsParser,
+        /// Copies the open version as plain text.
+        CopyPlainText,
+        /// Opens the saved states of the resume.
+        VersionHistory,
+        /// Opens the languages of the resume.
+        EditLanguages,
     ]
 );
 
@@ -163,6 +183,7 @@ pub fn commands() -> Vec<Command> {
     let mut commands = document_commands();
     commands.extend(view_commands());
     commands.extend(navigation_commands());
+    commands.extend(inspector_commands());
     commands.extend(section_commands());
     commands.extend(block_commands());
     commands.extend(page_commands());
@@ -202,6 +223,27 @@ fn document_commands() -> Vec<Command> {
             IconName::RotateCcwClock,
             &["secondary-s"],
             MarkState,
+        ),
+        Command::new(
+            "version-history",
+            tr("Version history..."),
+            IconName::RotateCcwClock,
+            &[],
+            VersionHistory,
+        ),
+        Command::new(
+            "new-version",
+            tr("New version..."),
+            IconName::CirclePlus,
+            &["secondary-shift-n"],
+            NewVersion,
+        ),
+        Command::new(
+            "edit-languages",
+            tr("Edit languages..."),
+            IconName::Globe,
+            &[],
+            EditLanguages,
         ),
     ]
 }
@@ -291,6 +333,62 @@ fn navigation_commands() -> Vec<Command> {
             IconName::LibraryBig,
             &["secondary-shift-l"],
             GoToLibrary,
+        ),
+    ]
+}
+
+/// The inspector's tabs and what its Content and Check tabs do.
+fn inspector_commands() -> Vec<Command> {
+    let tab = |name: std::borrow::Cow<'static, str>| trf("Open the {tab} tab", &[("tab", &name)]);
+    vec![
+        Command::new(
+            "open-design-tab",
+            tab(tr("Design")),
+            IconName::SlidersHorizontal,
+            &[],
+            OpenDesignTab,
+        ),
+        Command::new(
+            "open-content-tab",
+            tab(tr("Content")),
+            IconName::Target,
+            &[],
+            OpenContentTab,
+        ),
+        Command::new(
+            "open-check-tab",
+            tab(tr("Check")),
+            IconName::CircleCheck,
+            &[],
+            OpenCheckTab,
+        ),
+        Command::new(
+            "match-keywords",
+            tr("Match keywords of the job post"),
+            IconName::Target,
+            &[],
+            MatchKeywords,
+        ),
+        Command::new(
+            "fit-to-job",
+            tr("Fit to the job"),
+            IconName::Zap,
+            &[],
+            FitToJob,
+        ),
+        Command::new(
+            "parser-view",
+            tr("View as a parser sees it"),
+            IconName::ScanText,
+            &[],
+            ViewAsParser,
+        ),
+        Command::new(
+            "copy-plain-text",
+            tr("Copy the resume as plain text"),
+            IconName::ClipboardCopy,
+            &[],
+            CopyPlainText,
         ),
     ]
 }

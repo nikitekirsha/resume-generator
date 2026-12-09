@@ -32,6 +32,7 @@ mod error;
 mod examples;
 mod export;
 mod form;
+mod history_list;
 mod ids;
 mod intent;
 mod job_actions;
@@ -69,7 +70,7 @@ pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
 pub use bullets::pastes_as_bullets;
 pub use change::Change;
 pub use contacts::{ContactInput, ContactKind};
-pub use dates::{DateProblem, date_text, read_date, short_month_name};
+pub use dates::{DateProblem, date_text, month_name, read_date, short_month_name};
 pub use design::{Customization, ThemeChoice, built_in_themes, font_families};
 pub use diff::DiffSummary;
 pub use edit::Draft;
@@ -77,6 +78,7 @@ pub use editing::{BulletEnd, EditableField};
 pub use error::{Result, SessionError};
 pub use export::{ExportOptions, ExportedFile};
 pub use form::{FillForm, FormField, FormFields, form_fields};
+pub use history_list::{HistoryDay, HistoryState, history_days, snapshot_title};
 pub use intent::{
     BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
     TextTarget, VersionStart,
@@ -99,7 +101,7 @@ pub use proposals::{
     ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
     ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
-pub use rg_check::language_name;
+pub use rg_check::{CheckReport, Finding, KeywordHit, KeywordMatch, Target, language_name};
 pub use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
     ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,

@@ -58,6 +58,25 @@ pub fn date_text(month: Option<u8>, year: &str) -> String {
     }
 }
 
+/// The name of month `month` (1 to 12) in the interface language, like "January".
+pub fn month_name(month: u8) -> String {
+    match month {
+        1 => tr("January"),
+        2 => tr("February"),
+        3 => tr("March"),
+        4 => tr("April"),
+        5 => tr("May"),
+        6 => tr("June"),
+        7 => tr("July"),
+        8 => tr("August"),
+        9 => tr("September"),
+        10 => tr("October"),
+        11 => tr("November"),
+        _ => tr("December"),
+    }
+    .into_owned()
+}
+
 /// The short name of month `month` (1 to 12) in the interface language, like "Jan".
 pub fn short_month_name(month: u8) -> String {
     match month {

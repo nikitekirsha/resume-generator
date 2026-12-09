@@ -146,6 +146,35 @@ fn the_designs_job_post_lacks_staff_in_the_title() {
 }
 
 #[test]
+fn the_function_words_of_a_title_in_another_language_are_not_title_words() {
+    let cases: [(&str, &[&str]); 4] = [
+        (
+            "Analista de datos con SQL y Python. Buscamos a alguien.",
+            &["Analista", "datos", "SQL", "Python"],
+        ),
+        (
+            "Responsable des données et de la BI (H/F)",
+            &["Responsable", "données", "BI"],
+        ),
+        (
+            "Engenheiro de dados para a plataforma",
+            &["Engenheiro", "dados", "plataforma"],
+        ),
+        ("Аналитик данных и BI", &["Аналитик", "данных", "BI"]),
+    ];
+    for (job, words) in cases {
+        let m = match_in_senior(job);
+        assert_eq!(m.title.words, words, "{job}");
+        for filler in ["con", "de", "y", "des", "et", "la", "para", "a", "и"] {
+            assert!(
+                !m.title.missing.iter().any(|w| w == filler),
+                "{job}: {filler}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_headline_with_every_title_word_matches() {
     let (resume, version) = senior();
     let m = match_job(

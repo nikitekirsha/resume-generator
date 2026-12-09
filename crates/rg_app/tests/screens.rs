@@ -88,6 +88,24 @@ mod screens {
                 .unwrap();
         }
 
+        /// Runs the palette's command named `name`.
+        fn run(&mut self, name: &str) {
+            self.click("search");
+            self.settle();
+            self.cx
+                .update_window(self.window, |_, window, cx| window.input(name, cx))
+                .unwrap();
+            self.settle();
+            self.press("enter");
+        }
+
+        fn shows(&mut self, id: &str) -> bool {
+            let id = id.to_owned();
+            self.cx
+                .update_window(self.window, |_, window, _| window.try_find(id).is_some())
+                .unwrap()
+        }
+
         fn right_click(&mut self, id: &'static str) {
             self.cx
                 .update_window(self.window, |_, window, cx| window.right_click(id, cx))
@@ -231,6 +249,8 @@ mod screens {
         editing_screens(&mut pictures);
         page_control_screens(&mut pictures);
         editor_screens(&mut pictures);
+        inspector_screens(&mut pictures);
+        version_screens(&mut pictures);
     }
 
     /// The open editor's editor.
@@ -532,6 +552,73 @@ mod screens {
 
         pictures.click("export");
         pictures.take("editor-export-toast");
+    }
+
+    /// The Content and Check tabs, the parser's view and a hint's place on the page.
+    fn inspector_screens(pictures: &mut Pictures) {
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                gpui_kit::component::WindowExt::clear_notifications(window, cx);
+            })
+            .unwrap();
+        pictures.run("Open the Content tab");
+        pictures.take("editor-content-tab");
+        pictures.run("Match keywords of the job post");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.input(
+                    "Analista de datos con SQL, Python, Tableau y Looker. Modelos de previsión, pruebas A/B y paneles para equipos de producto.",
+                    cx,
+                );
+            })
+            .unwrap();
+        pictures.take("editor-content-match");
+
+        pictures.click("screening");
+        pictures.take("editor-check-tab");
+        if pictures.shows("hint-open-0") {
+            pictures.click("hint-open-0");
+            pictures.take("editor-check-hint-open");
+            pictures.press("escape");
+        }
+        pictures.click("parser-view");
+        pictures.take("editor-parser-view");
+        pictures.press("escape");
+    }
+
+    /// The version menu and dialogs, the languages and the history.
+    fn version_screens(pictures: &mut Pictures) {
+        pictures.press("secondary-shift-n");
+        pictures.take("editor-new-version");
+        pictures.press("escape");
+
+        pictures.right_click("version-0");
+        pictures.take("editor-version-menu");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.within("popup-menu").click(0usize, cx);
+            })
+            .unwrap();
+        pictures.take("editor-version-settings");
+        pictures.press("escape");
+
+        pictures.click("language");
+        pictures.take("editor-language-menu");
+        pictures.press("escape");
+        pictures.run("Edit languages");
+        pictures.take("editor-languages");
+        pictures.press("escape");
+
+        pictures.press("secondary-s");
+        pictures.run("Version history");
+        pictures.take("editor-history");
+        pictures.click("restore-state");
+        pictures.take("editor-history-restore");
+        pictures.press("escape");
+        pictures.press("escape");
     }
 
     fn trash_keys() -> &'static str {

@@ -69,6 +69,14 @@ impl Session {
             &places,
         )
     }
+
+    /// Where `node` shows first, to point it out on the page: the block it belongs to, else
+    /// the lines of its texts (the name, the headline). `None` when the page does not show it.
+    pub fn place_on_page(&mut self, node: &NodeId) -> Option<(usize, Rect)> {
+        let resolved = resolve(&self.resume, &self.version, &self.lang);
+        let map = BlockMap::of(self.page(), &resolved);
+        map.rects_of(node, None).into_iter().next()
+    }
 }
 
 /// The blocks of a laid-out document with a way to find the block a node belongs to.

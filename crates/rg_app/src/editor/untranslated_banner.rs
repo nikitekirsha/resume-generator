@@ -1,5 +1,5 @@
 //! The banner over the page while the open language lacks some texts: how many, and the first
-//! ones quoted. It can be closed for the language.
+//! ones quoted, and a way through them. It can be closed for the language.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::alert::Alert;
@@ -30,6 +30,17 @@ impl Editor {
                         .bottom_0()
                         .right_3()
                         .items_center()
+                        .gap_1()
+                        .child(
+                            Button::new("untranslated-review")
+                                .outline()
+                                .small()
+                                .label(tr("Review"))
+                                .tooltip(tr("Go to the next text without a translation"))
+                                .on_click(cx.listener(|editor, _, window, cx| {
+                                    editor.review_untranslated(window, cx);
+                                })),
+                        )
                         .child(
                             Button::new("untranslated-close")
                                 .ghost()

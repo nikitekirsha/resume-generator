@@ -1,4 +1,4 @@
-//! Dialogs every screen asks with: confirming a destructive step and asking for a name.
+//! Dialogs every screen asks with: confirming a step and asking for a name.
 
 use std::rc::Rc;
 
@@ -23,6 +23,48 @@ pub fn confirm<T: 'static>(
     window: &mut Window,
     cx: &mut Context<T>,
 ) {
+    ask(
+        title,
+        message,
+        confirm_label,
+        ButtonVariant::Danger,
+        then,
+        window,
+        cx,
+    );
+}
+
+/// Asks before a step that changes much but can be taken back, such as going back to an
+/// earlier state; `then` runs on the entity that asked when the person confirms.
+pub fn ask_first<T: 'static>(
+    title: String,
+    message: String,
+    confirm_label: String,
+    then: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
+    ask(
+        title,
+        message,
+        confirm_label,
+        ButtonVariant::Primary,
+        then,
+        window,
+        cx,
+    );
+}
+
+/// Asks with a confirm button of `variant`.
+fn ask<T: 'static>(
+    title: String,
+    message: String,
+    confirm_label: String,
+    variant: ButtonVariant,
+    then: impl Fn(&mut T, &mut Window, &mut Context<T>) + 'static,
+    window: &mut Window,
+    cx: &mut Context<T>,
+) {
     let entity: Entity<T> = cx.entity();
     let then = Rc::new(then);
     window.open_alert_dialog(cx, move |alert, _, _| {
@@ -32,7 +74,7 @@ pub fn confirm<T: 'static>(
             .title(title.clone())
             .description(message.clone())
             .ok_text(confirm_label.clone())
-            .ok_variant(ButtonVariant::Danger)
+            .ok_variant(variant)
             .cancel_text(tr("Cancel"))
             .on_ok(move |_, window, cx| {
                 entity.update(cx, |entity, cx| then(entity, window, cx));

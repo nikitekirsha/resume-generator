@@ -106,6 +106,31 @@ pub(crate) fn place_of(resume: &Resume, id: &NodeId) -> Option<Place> {
     None
 }
 
+/// The node whose list holds `id`: the section of an entry, the entry of a bullet or a keyword,
+/// the group of a skill, the contact block of a contact; `None` for a section and for what is
+/// not in a list.
+pub(crate) fn holder_of(resume: &Resume, id: &NodeId) -> Option<NodeId> {
+    match place_of(resume, id)?.parent {
+        ParentRef::SectionBody { section } => Some(section),
+        ParentRef::EntryBullets { entry } | ParentRef::EntryKeywords { entry } => Some(entry),
+        ParentRef::GroupSkills { group } => Some(group),
+        ParentRef::Contacts => Some(NodeId::contacts()),
+        ParentRef::Sections => None,
+    }
+}
+
+/// Whether `id` is `outer` or sits inside it.
+pub(crate) fn is_within(resume: &Resume, id: &NodeId, outer: &NodeId) -> bool {
+    let mut node = Some(id.clone());
+    while let Some(current) = node {
+        if &current == outer {
+            return true;
+        }
+        node = holder_of(resume, &current);
+    }
+    false
+}
+
 /// The nodes a version would have to show for `id` to be visible, outermost first: the section
 /// and the entry around a bullet, the section around an entry or a skill group, the contact
 /// block around a contact. Only nodes a version can hide are listed.

@@ -6,7 +6,7 @@ use common::{env, job, lang, section_id, version_id};
 use pretty_assertions::assert_eq;
 use rg_check::Rule;
 use rg_model::{
-    Accent, AccentName, FieldKind, FieldRef, NodeKind, PageSize, SectionKind, ThemeRef,
+    Accent, AccentName, FieldKind, FieldRef, NodeId, NodeKind, PageSize, SectionKind, ThemeRef,
 };
 use rg_scene::Size;
 use rg_session::{DesignPatch, Intent, NewContent, SaveStatus, TextTarget, VersionStart};
@@ -454,5 +454,56 @@ fn a_new_blank_version_changes_the_outline_rows() {
     assert!(
         outline.versions[3].score < 60,
         "a version without sections cannot be exported"
+    );
+}
+
+#[test]
+fn the_job_post_of_the_open_version_is_read_back() {
+    let env = env();
+    let mut session = env.open_sample();
+    assert_eq!(session.job_text(), "");
+    session
+        .apply(Intent::SetJobText {
+            text: "Rust and Terraform".into(),
+        })
+        .unwrap();
+    assert_eq!(session.job_text(), "Rust and Terraform");
+}
+
+#[test]
+fn open_on_a_finding_goes_to_its_field_or_the_first_field_of_its_node() {
+    let env = env();
+    let mut session = env.open_sample();
+    let entry = job(session.resume(), "Clinic Labs");
+    let bullet = FieldRef::new(entry.bullets[1].id.clone(), FieldKind::Bullet);
+    let entry_id = entry.id.clone();
+    assert_eq!(
+        session.field_to_open(&rg_session::Target::Field(bullet.clone())),
+        Some(bullet)
+    );
+    let first = session
+        .field_to_open(&rg_session::Target::Node(entry_id.clone()))
+        .expect("the entry shows a field");
+    assert_eq!(first.node, entry_id, "the entry's own title comes first");
+    let experience = section_id(session.resume(), SectionKind::Experience);
+    let first_entry = match &session
+        .resume()
+        .sections
+        .iter()
+        .find(|section| section.id == experience)
+        .unwrap()
+        .body
+    {
+        rg_model::SectionBody::Entries(entries) => entries[0].id.clone(),
+        _ => unreachable!("experience holds entries"),
+    };
+    let in_section = session
+        .field_to_open(&rg_session::Target::Node(experience))
+        .expect("the section shows fields");
+    assert_eq!(in_section.node, first_entry, "its first entry comes first");
+    assert!(session.place_on_page(&entry_id).is_some());
+    assert!(
+        session.place_on_page(&NodeId::header()).is_some(),
+        "the name has lines, no block"
     );
 }

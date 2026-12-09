@@ -129,6 +129,11 @@ impl Editor {
                     .map(|block| (block.page, block.rect.y))
             })
             .unwrap_or((0, 0.));
+        self.go_to_place(page, y, cx);
+    }
+
+    /// Scrolls the desk to `y` points down page `page`.
+    pub(super) fn go_to_place(&mut self, page: usize, y: f32, cx: &mut Context<Self>) {
         let pixels = self.scale() * PIXELS_PER_POINT;
         let above: f32 = self
             .pages
@@ -363,6 +368,7 @@ impl Editor {
                         shown
                             .children(self.value_hints_on(index, pixels))
                             .children(self.empty_version_on(index, pixels, cx))
+                            .children(self.highlight_on(index, pixels, cx))
                             .children(self.own_text_marks_on(index, pixels, cx))
                             .children(self.own_text_chip_on(index, marks, pixels, cx))
                             .children(self.block_controls_on(index, pixels, cx))

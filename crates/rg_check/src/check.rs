@@ -259,9 +259,19 @@ fn check_translation(resume: &Resume, resolved: &ResolvedResume, out: &mut Findi
     );
 }
 
-/// The name of a language tag in the interface language; the tag itself when it is not a
-/// common language.
+/// The name of a language tag in the interface language: "English (United Kingdom)" for
+/// `en-GB`, the base language's name for a region this list does not know, the tag itself for
+/// a language it does not know.
 pub fn language_name(tag: &LangTag) -> String {
+    let named = match tag.as_str() {
+        "en-GB" => Some(tr("English (United Kingdom)")),
+        "en-US" => Some(tr("English (United States)")),
+        "pt-BR" => Some(tr("Portuguese (Brazil)")),
+        _ => None,
+    };
+    if let Some(name) = named {
+        return name.into_owned();
+    }
     let base = tag.as_str().split('-').next().unwrap_or("");
     match base {
         "en" => tr("English"),
@@ -272,12 +282,32 @@ pub fn language_name(tag: &LangTag) -> String {
         "pt" => tr("Portuguese"),
         "nl" => tr("Dutch"),
         "pl" => tr("Polish"),
+        "cs" => tr("Czech"),
+        "sk" => tr("Slovak"),
+        "hu" => tr("Hungarian"),
+        "ro" => tr("Romanian"),
+        "bg" => tr("Bulgarian"),
+        "el" => tr("Greek"),
+        "tr" => tr("Turkish"),
+        "sv" => tr("Swedish"),
+        "da" => tr("Danish"),
+        "nb" => tr("Norwegian"),
+        "fi" => tr("Finnish"),
         "ru" => tr("Russian"),
         "uk" => tr("Ukrainian"),
-        "tr" => tr("Turkish"),
+        "ar" => tr("Arabic"),
+        "he" => tr("Hebrew"),
+        "hi" => tr("Hindi"),
         "zh" => tr("Chinese"),
         "ja" => tr("Japanese"),
+        "ko" => tr("Korean"),
         _ => return tag.to_string(),
     }
     .into_owned()
 }
+
+/// The languages a resume can add, as their tags, in the order the interface offers them.
+pub const RESUME_LANGUAGES: [&str; 30] = [
+    "en", "en-GB", "en-US", "de", "fr", "es", "it", "pt", "pt-BR", "nl", "pl", "cs", "sk", "hu",
+    "ro", "bg", "el", "tr", "sv", "da", "nb", "fi", "ru", "uk", "ar", "he", "hi", "zh", "ja", "ko",
+];

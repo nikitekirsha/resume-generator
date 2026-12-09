@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use rg_check::Target;
 use rg_model::resolve::{ResolvedBody, ResolvedResume, ResolvedText};
 use rg_model::{FieldKind, FieldRef, NodeId, NodeKind, resolve};
 use rg_scene::SourceTarget;
@@ -11,6 +12,7 @@ use rg_scene::hit::runs_of;
 use crate::error::{Result, SessionError};
 use crate::intent::{BulletPlacement, Intent, TextTarget};
 use crate::session::Session;
+use crate::tree::is_within;
 
 /// Where the caret goes in a bullet the editor moves to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +198,25 @@ impl Session {
                 )
             })
             .collect()
+    }
+
+    /// The field "Open" of a check finding puts the caret in: the finding's field when the page
+    /// shows it, else the first field in reading order of the node it is about or of what that
+    /// node holds. `None` when the page shows no such field.
+    pub fn field_to_open(&self, target: &Target) -> Option<FieldRef> {
+        let order = self.field_order();
+        if let Target::Field(field) = target
+            && order.contains(field)
+        {
+            return Some(field.clone());
+        }
+        let node = match target {
+            Target::Field(field) => &field.node,
+            Target::Node(node) => node,
+        };
+        order
+            .into_iter()
+            .find(|field| is_within(&self.resume, &field.node, node))
     }
 
     /// The field Tab (`forward`) or Shift+Tab goes to from `field`: the next or the previous one

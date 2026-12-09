@@ -1,5 +1,5 @@
-//! The inspector's design of the open version: its theme, page, font and accent, and the
-//! theme's customization in place of them while customizing.
+//! The Design tab: the open version's theme, page, font and accent, and the theme's
+//! customization in place of them while customizing.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -11,9 +11,7 @@ use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{
-    ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex, v_flex,
-};
+use gpui_kit::component::{ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
@@ -27,7 +25,7 @@ use rg_session::{
     SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
 };
 
-use super::{Editor, InspectorView, flows};
+use crate::editor::{Editor, flows};
 
 /// The width of the number beside a slider.
 const SLIDER_VALUE_WIDTH: f32 = 48.;
@@ -83,6 +81,8 @@ pub struct DesignControls {
     section_gap: Entity<SliderState>,
     line_height: Entity<SliderState>,
     accent: Entity<ColorPickerState>,
+    /// Whether the tab shows the theme's customization in place of the design.
+    customizing: bool,
 }
 
 impl DesignControls {
@@ -125,6 +125,7 @@ impl DesignControls {
             section_gap,
             line_height,
             accent,
+            customizing: false,
         };
         let mut subscriptions = controls.design_subscriptions(window, cx);
         subscriptions.extend(controls.customize_subscriptions(window, cx));
@@ -326,25 +327,20 @@ impl Editor {
         self.apply(Intent::CustomizeTheme(choices), window, cx);
     }
 
-    fn show(&mut self, view: InspectorView, cx: &mut Context<Self>) {
-        self.inspector_view = view;
+    /// Shows the theme's customization in the Design tab, or the design again.
+    fn customizing(&mut self, customizing: bool, cx: &mut Context<Self>) {
+        self.controls.customizing = customizing;
         cx.notify();
     }
 }
 
-/// The inspector of `editor`.
+/// The Design tab of `editor`.
 pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
-    let body = match editor.inspector_view {
-        InspectorView::Design => design(editor, cx).into_any_element(),
-        InspectorView::Customize => customize(editor, cx).into_any_element(),
-    };
-    v_flex()
-        .id("inspector")
-        .size_full()
-        .border_l_1()
-        .border_color(cx.theme().border)
-        .overflow_y_scroll()
-        .child(body)
+    if editor.controls.customizing {
+        customize(editor, cx).into_any_element()
+    } else {
+        design(editor, cx).into_any_element()
+    }
 }
 
 /// The theme, the page, the font and the accent.
@@ -362,7 +358,7 @@ fn design(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
                             .small()
                             .label(tr("Customize theme"))
                             .on_click(cx.listener(|editor, _, _, cx| {
-                                editor.show(InspectorView::Customize, cx);
+                                editor.customizing(true, cx);
                             })),
                     ),
                 ),
@@ -546,9 +542,7 @@ fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
                         .small()
                         .icon(IconName::ChevronLeft)
                         .tooltip(tr("Back to the design"))
-                        .on_click(
-                            cx.listener(|editor, _, _, cx| editor.show(InspectorView::Design, cx)),
-                        ),
+                        .on_click(cx.listener(|editor, _, _, cx| editor.customizing(false, cx))),
                 )
                 .child(
                     div()

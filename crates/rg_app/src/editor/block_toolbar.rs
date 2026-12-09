@@ -294,7 +294,7 @@ impl Editor {
 }
 
 /// The dashed outline around a block.
-fn outline(rect: Rect, pixels: f32, cx: &Context<Editor>) -> AnyElement {
+pub(super) fn outline(rect: Rect, pixels: f32, cx: &Context<Editor>) -> AnyElement {
     let (x, y, width, height) = scaled(rect, pixels);
     div()
         .absolute()

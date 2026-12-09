@@ -13,12 +13,138 @@ use crate::vocabulary::{Category, TermId, vocabulary};
 /// A job title longer than this many words is a sentence, not a title.
 const MAX_TITLE_WORDS: usize = 8;
 
-/// Words of a job title that say nothing about the job.
-const TITLE_STOPWORDS: &[&str] = &[
-    "a", "an", "and", "at", "bei", "d", "der", "die", "das", "f", "fuer", "für", "for", "gn", "i",
-    "im", "in", "m", "mfd", "mwd", "fmd", "wmd", "of", "oder", "or", "the", "to", "und", "w",
-    "with", "x",
+/// Words of a job title that say nothing about the job, by the language they belong to: the
+/// articles, prepositions and conjunctions between the words of a title, and the gender marks
+/// of German and French posts ("m/w/d", "H/F"). A post's language is not known, so a word is
+/// filler in any of them. Chinese, Japanese and Korean titles do not split into words.
+const TITLE_STOPWORDS: &[(&str, &[&str])] = &[
+    (
+        "en",
+        &[
+            "a", "an", "and", "at", "for", "in", "of", "on", "or", "the", "to", "with", "x",
+        ],
+    ),
+    (
+        "de",
+        &[
+            "bei", "d", "das", "dem", "den", "der", "des", "die", "ein", "eine", "f", "fuer",
+            "für", "fmd", "gn", "i", "im", "in", "m", "mfd", "mit", "mwd", "oder", "und", "von",
+            "w", "wmd", "zum", "zur",
+        ],
+    ),
+    (
+        "fr",
+        &[
+            "au", "aux", "avec", "d", "dans", "de", "des", "du", "en", "et", "f", "h", "l", "la",
+            "le", "les", "ou", "pour", "sur", "un", "une",
+        ],
+    ),
+    (
+        "es",
+        &[
+            "a", "al", "con", "de", "del", "e", "el", "en", "la", "las", "los", "o", "para", "por",
+            "u", "un", "una", "y",
+        ],
+    ),
+    (
+        "it",
+        &[
+            "a", "al", "alla", "con", "da", "del", "della", "di", "e", "ed", "il", "in", "l", "la",
+            "le", "lo", "o", "per", "un", "una", "uno",
+        ],
+    ),
+    (
+        "pt",
+        &[
+            "a", "ao", "com", "da", "das", "de", "do", "dos", "e", "em", "na", "no", "o", "os",
+            "ou", "para", "por", "um", "uma",
+        ],
+    ),
+    (
+        "nl",
+        &[
+            "de", "een", "en", "het", "in", "m", "met", "of", "op", "v", "van", "voor",
+        ],
+    ),
+    (
+        "pl",
+        &[
+            "dla", "do", "i", "k", "lub", "m", "na", "o", "od", "oraz", "w", "we", "z", "ze",
+        ],
+    ),
+    (
+        "cs",
+        &[
+            "a", "do", "i", "na", "nebo", "o", "pro", "s", "se", "v", "ve", "z", "ze",
+        ],
+    ),
+    (
+        "sk",
+        &[
+            "a", "alebo", "do", "i", "na", "o", "pre", "s", "so", "v", "vo", "z", "zo",
+        ],
+    ),
+    ("hu", &["a", "az", "egy", "és", "vagy"]),
+    (
+        "ro",
+        &[
+            "a", "al", "cu", "de", "din", "în", "la", "o", "pe", "pentru", "sau", "și", "un",
+        ],
+    ),
+    (
+        "bg",
+        &["в", "във", "за", "и", "или", "на", "от", "с", "със"],
+    ),
+    (
+        "el",
+        &[
+            "για", "η", "ή", "και", "με", "ο", "σε", "στη", "στο", "της", "το", "του",
+        ],
+    ),
+    ("tr", &["bir", "ile", "için", "ve", "veya"]),
+    (
+        "sv",
+        &[
+            "av", "en", "ett", "eller", "för", "i", "med", "och", "på", "till",
+        ],
+    ),
+    (
+        "da",
+        &[
+            "af", "en", "eller", "et", "for", "i", "med", "og", "på", "til",
+        ],
+    ),
+    (
+        "nb",
+        &[
+            "av", "en", "eller", "et", "for", "i", "med", "og", "på", "til",
+        ],
+    ),
+    ("fi", &["ja", "tai"]),
+    (
+        "ru",
+        &[
+            "в", "во", "для", "и", "или", "к", "на", "о", "по", "с", "со",
+        ],
+    ),
+    (
+        "uk",
+        &[
+            "в", "або", "до", "для", "з", "і", "із", "й", "на", "по", "та", "у",
+        ],
+    ),
+    ("ar", &["أو", "على", "في", "مع", "من", "و"]),
+    ("he", &["או", "ב", "ו", "ל", "עם", "של"]),
+    ("hi", &["और", "का", "की", "के", "में", "या", "लिए"]),
 ];
+
+/// Whether `token` is a filler word of a title in any language.
+fn is_title_filler(token: &Token) -> bool {
+    let word = token.raw.to_lowercase();
+    TITLE_STOPWORDS
+        .iter()
+        .any(|(_, words)| words.contains(&word.as_str()) || words.contains(&token.stem.as_str()))
+}
 
 /// A keyword of the job post and where the resume has it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -86,6 +212,15 @@ impl KeywordMatch {
     /// The keywords that count: the 26. Ignored keywords are not part of it.
     pub fn total(&self) -> usize {
         self.in_version.len() + self.elsewhere.len() + self.missing.len()
+    }
+
+    /// How many of the keywords that count the version has, in percent; 0 without any.
+    pub fn percent(&self) -> u8 {
+        let total = self.total();
+        if total == 0 {
+            return 0;
+        }
+        u8::try_from(self.matched() * 100 / total).unwrap_or(100)
     }
 
     /// The keywords that count, whether or not the version has them.
@@ -292,7 +427,7 @@ fn title_words(title: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     tokenize(title)
         .into_iter()
-        .filter(|t| !TITLE_STOPWORDS.contains(&t.stem.as_str()) && seen.insert(t.stem.clone()))
+        .filter(|t| !is_title_filler(t) && seen.insert(t.stem.clone()))
         .map(|Token { raw, .. }| raw)
         .collect()
 }

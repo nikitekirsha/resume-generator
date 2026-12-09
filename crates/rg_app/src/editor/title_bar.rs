@@ -120,7 +120,7 @@ pub(super) fn render(
     )
 }
 
-/// The language being written, with a menu of the resume's languages.
+/// The language being written, with a menu of the resume's languages and a way to edit them.
 fn language_chip(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
     let open = editor.session.language().clone();
     let statuses = editor.session.language_statuses();
@@ -135,16 +135,32 @@ fn language_chip(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement 
             &[("language", &language_name(&open))],
         ))
         .dropdown_menu(move |menu, _, _| {
-            statuses.iter().fold(menu, |menu, status| {
-                let (this, lang) = (this.clone(), status.lang.clone());
-                menu.item(
-                    PopupMenuItem::new(language_label(status))
-                        .checked(status.lang == open)
-                        .on_click(move |_, window, cx| {
-                            this.update(cx, |editor, cx| editor.open_language(&lang, window, cx));
-                        }),
+            let edit = {
+                let this = this.clone();
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut gpui_kit::App| {
+                    this.update(cx, |editor, cx| editor.edit_languages_now(window, cx));
+                }
+            };
+            statuses
+                .iter()
+                .fold(menu, |menu, status| {
+                    let (this, lang) = (this.clone(), status.lang.clone());
+                    menu.item(
+                        PopupMenuItem::new(language_label(status))
+                            .checked(status.lang == open)
+                            .on_click(move |_, window, cx| {
+                                this.update(cx, |editor, cx| {
+                                    editor.open_language(&lang, window, cx);
+                                });
+                            }),
+                    )
+                })
+                .separator()
+                .item(
+                    PopupMenuItem::new(tr("Edit languages..."))
+                        .icon(IconName::Globe)
+                        .on_click(edit),
                 )
-            })
         })
 }
 
@@ -160,7 +176,7 @@ fn language_label(status: &LanguageStatus) -> String {
     )
 }
 
-/// The resume's own menu: a new one, its name, a copy, the trash.
+/// The resume's own menu: its history, a new one, its name, a copy, the trash.
 fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
     let this = cx.entity();
     Button::new("more")
@@ -176,6 +192,12 @@ fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
                 }
             };
             menu.item(
+                PopupMenuItem::new(tr("Version history..."))
+                    .icon(IconName::RotateCcwClock)
+                    .on_click(run(Editor::version_history_now)),
+            )
+            .separator()
+            .item(
                 PopupMenuItem::new(tr("New resume"))
                     .icon(IconName::Plus)
                     .on_click(run(flows::new_resume)),

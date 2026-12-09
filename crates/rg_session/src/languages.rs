@@ -1,6 +1,6 @@
 //! The languages of a resume as the title bar and the languages dialog show them.
 
-use rg_check::language_name;
+use rg_check::{RESUME_LANGUAGES, language_name};
 use rg_i18n::trn;
 use rg_model::{FieldRef, LangTag, resolve, untranslated_fields};
 
@@ -69,6 +69,29 @@ impl Session {
                 field: text.field.clone(),
                 text: text.text.clone(),
             })
+            .collect()
+    }
+
+    /// The untranslated text the review goes to after `after`: the next one in reading order,
+    /// the first one at the start and after the last one. `None` when nothing is missing.
+    pub fn next_untranslated(&self, after: Option<&FieldRef>) -> Option<FieldRef> {
+        let fields: Vec<FieldRef> = self
+            .untranslated_texts()
+            .into_iter()
+            .map(|text| text.field)
+            .collect();
+        let next = after
+            .and_then(|after| fields.iter().position(|field| field == after))
+            .map_or(0, |index| (index + 1) % fields.len());
+        fields.into_iter().nth(next)
+    }
+
+    /// The languages "Add a language" offers: the common ones the resume does not have yet.
+    pub fn addable_languages(&self) -> Vec<LangTag> {
+        RESUME_LANGUAGES
+            .iter()
+            .filter_map(|tag| LangTag::parse(tag).ok())
+            .filter(|lang| !self.resume.languages.contains(lang))
             .collect()
     }
 

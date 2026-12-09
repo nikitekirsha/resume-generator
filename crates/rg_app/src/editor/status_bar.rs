@@ -1,10 +1,9 @@
 //! The status bar: whether the resume is saved, its pages and words, the zoom, the preview and
-//! the screening score.
+//! the screening score, which opens the check.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::{Context, IntoElement, ParentElement as _, Styled as _};
 use rg_i18n::{tr, trf, trn};
@@ -12,7 +11,7 @@ use rg_session::{SaveStatus, ScoreBand};
 
 use super::Editor;
 use super::zoom::percent;
-use crate::commands::{CONTEXT, FitWidth, Preview, ZoomIn, ZoomOut};
+use crate::commands::{CONTEXT, FitWidth, OpenCheckTab, Preview, ZoomIn, ZoomOut};
 
 /// What the status bar says about saving.
 pub fn save_text(status: &SaveStatus) -> String {
@@ -33,10 +32,11 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
     let pages = trn(counts.pages as u64, "{count} page", "{count} pages", &[]);
     let words = trn(counts.words as u64, "{count} word", "{count} words", &[]);
     let score = counts.screening_score;
-    let tag = match ScoreBand::of(score) {
-        ScoreBand::Good => Tag::success(),
-        ScoreBand::Fair => Tag::warning(),
-        ScoreBand::Poor => Tag::danger(),
+    let chip = Button::new("screening");
+    let chip = match ScoreBand::of(score) {
+        ScoreBand::Good => chip.success(),
+        ScoreBand::Fair => chip.warning(),
+        ScoreBand::Poor => chip.danger(),
     };
     let save = match &editor.save_status {
         SaveStatus::CouldNotSave { reason } => rg_ui::caption(save_text(&editor.save_status), cx)
@@ -96,8 +96,12 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
                         })),
                 )
                 .child(
-                    tag.xsmall()
-                        .child(trf("Screening {score}", &[("score", &score)])),
+                    chip.xsmall()
+                        .label(trf("Screening {score}", &[("score", &score)]))
+                        .tooltip_with_action(tr("Open the check"), &OpenCheckTab, Some(CONTEXT))
+                        .on_click(cx.listener(|editor, _, window, cx| {
+                            editor.open_check_tab(&OpenCheckTab, window, cx);
+                        })),
                 ),
         )
 }

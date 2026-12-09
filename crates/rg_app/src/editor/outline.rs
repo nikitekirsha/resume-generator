@@ -20,7 +20,7 @@ use rg_i18n::tr;
 use rg_model::{NodeId, SectionKind};
 use rg_session::{Intent, NewContent, SectionRow, VersionRow, drop_before};
 
-use super::{Editor, flows};
+use super::{Editor, flows, versions};
 
 /// What is being dragged in the outline.
 #[derive(Clone)]
@@ -207,12 +207,13 @@ pub(super) fn render(editor: &Editor, compact: bool, cx: &mut Context<Editor>) -
     }
     let versions: Rc<Vec<NodeId>> =
         Rc::new(outline.versions.iter().map(|v| v.id.clone()).collect());
-    let only = outline.versions.len() == 1;
-    let version_rows = outline
+    let mut version_rows: Vec<Row> = outline
         .versions
         .iter()
         .enumerate()
-        .map(|(index, version)| version_row(&this, version, index, only, &versions));
+        .map(|(index, version)| version_row(&this, version, index, &versions))
+        .collect();
+    version_rows.push(new_version_row(&this));
     Sidebar::<SidebarGroup<Row>>::new("outline")
         .collapsible(SidebarCollapsible::Icon)
         .collapsed(compact)
@@ -427,11 +428,20 @@ fn add_section_row(this: &Entity<Editor>, editor: &Editor) -> Row {
     Row::item("outline-add-section", item)
 }
 
+fn new_version_row(this: &Entity<Editor>) -> Row {
+    let this = this.clone();
+    let item = SidebarMenuItem::new(tr("New version"))
+        .icon(IconName::Plus)
+        .on_click(move |_, window, cx| {
+            this.update(cx, |editor, cx| editor.new_version_now(window, cx));
+        });
+    Row::item("outline-new-version", item)
+}
+
 fn version_row(
     this: &Entity<Editor>,
     version: &VersionRow,
     index: usize,
-    only: bool,
     order: &Rc<Vec<NodeId>>,
 ) -> Row {
     let id = version.id.clone();
@@ -456,7 +466,33 @@ fn version_row(
                     });
                 }
             };
+            let settings = {
+                let (this, version, name) = (this.clone(), id.clone(), name.clone());
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
+                    this.update(cx, |_, cx| {
+                        versions::version_settings(&version, &name, window, cx);
+                    });
+                }
+            };
+            let fit = {
+                let (this, version) = (this.clone(), id.clone());
+                move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
+                    this.update(cx, |editor, cx| {
+                        editor.fit_version_to_job(&version, window, cx);
+                    });
+                }
+            };
             menu.item(
+                PopupMenuItem::new(tr("Version settings..."))
+                    .icon(IconName::SlidersHorizontal)
+                    .on_click(settings),
+            )
+            .item(
+                PopupMenuItem::new(tr("Fit to the job..."))
+                    .icon(IconName::Target)
+                    .on_click(fit),
+            )
+            .item(
                 PopupMenuItem::new(tr("Duplicate version"))
                     .icon(IconName::Copy)
                     .on_click(duplicate),
@@ -466,7 +502,6 @@ fn version_row(
                 PopupMenuItem::new(tr("Delete version..."))
                     .icon(IconName::Trash)
                     .danger()
-                    .disabled(only)
                     .on_click(delete),
             )
         }

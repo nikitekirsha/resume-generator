@@ -1,12 +1,12 @@
 //! What the first page says while the open version shows no section: under the header, the
-//! way to add one.
+//! way to add one or to tick what the version includes.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Bounds, Context, FontWeight, IntoElement, ParentElement as _, Pixels, Styled as _,
     canvas, div, px, rgb,
@@ -15,6 +15,7 @@ use rg_i18n::tr;
 use rg_scene::{Item, Page, Rect};
 
 use super::Editor;
+use super::inspector::InspectorTab;
 use super::pickers::PickerKind;
 use super::zoom::PIXELS_PER_POINT;
 
@@ -102,11 +103,24 @@ impl Editor {
                         )),
                 )
                 .child(
-                    div().relative().mt(px(LINE_GAP)).child(add).child(
-                        canvas(move |bounds, _, _| painted.set(bounds), |_, (), _, _| {})
-                            .absolute()
-                            .size_full(),
-                    ),
+                    h_flex()
+                        .mt(px(LINE_GAP))
+                        .gap_2()
+                        .child(
+                            div().relative().child(add).child(
+                                canvas(move |bounds, _, _| painted.set(bounds), |_, (), _, _| {})
+                                    .absolute()
+                                    .size_full(),
+                            ),
+                        )
+                        .child(
+                            Button::new("empty-version-include")
+                                .outline()
+                                .label(tr("Choose what's included"))
+                                .on_click(cx.listener(|editor, _, _, cx| {
+                                    editor.show_tab(InspectorTab::Content, cx);
+                                })),
+                        ),
                 )
                 .into_any_element(),
         )

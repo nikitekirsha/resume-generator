@@ -3,18 +3,22 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui_kit::test::{ClickOptions, TestEventExt as _, TestInput, TestWindowExt as _};
+use gpui_kit::test::{
+    ClickOptions, TestEventExt as _, TestInput, TestQueryExt as _, TestWindowExt as _,
+};
 use gpui_kit::{
     AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext, WindowHandle,
     base::Root, point, px, size,
 };
 use rg_app::data::AppData;
-use rg_app::editor::{Editor, Zoom};
+use rg_app::editor::{Editor, InspectorTab, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
-use rg_model::{Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, SectionBody, SectionKind};
+use rg_model::{
+    Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, NodeKind, SectionBody, SectionKind,
+};
 use rg_scene::ValueKind;
-use rg_session::{CardAction, DateField, DateProblem, LibraryItem};
+use rg_session::{CardAction, DateField, DateProblem, IncludedNode, LibraryItem};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -1220,4 +1224,241 @@ fn the_dot_beside_own_text_gives_the_shared_text_back_as_one_undo_step(cx: &mut 
     assert_eq!(app.bullets()[0].1, shared);
     app.act(|window, cx| window.press(&command("z"), cx));
     assert_eq!(own(&mut app), [bullet_field(&bullet)]);
+}
+
+/// The nodes of the open version's What's included, in the order the Content tab lists them.
+fn included_rows(app: &mut App) -> Vec<(NodeId, NodeKind, bool)> {
+    fn flatten(node: &IncludedNode, out: &mut Vec<(NodeId, NodeKind, bool)>) {
+        out.push((node.id.clone(), node.kind, node.ticked));
+        node.children.iter().for_each(|child| flatten(child, out));
+    }
+    app.read(|editor, _| {
+        let mut rows = Vec::new();
+        for section in &editor.session().included_tree().sections {
+            flatten(section, &mut rows);
+        }
+        rows
+    })
+}
+
+fn shows_id(app: &mut App, id: &str) -> bool {
+    let mut shown = false;
+    let id = id.to_owned();
+    app.act(|window, _| shown = window.try_find(id).is_some());
+    shown
+}
+
+/// Runs the palette's command named `name`.
+fn run_command(app: &mut App, name: &str) {
+    app.act(|window, cx| window.press("secondary-k", cx));
+    app.act(|window, cx| window.input(name, cx));
+    app.act(|window, cx| window.press("enter", cx));
+}
+
+/// Whether the page shows the organization of the entry `entry`.
+fn shows_on_page(app: &mut App, entry: &NodeId) -> bool {
+    let editor = app.editor().expect("the editor is open");
+    let field = FieldRef::new(entry.clone(), FieldKind::Organization);
+    app.cx
+        .update(|cx| editor.update(cx, |editor, _| editor.page_point(&field, 0)))
+        .is_some()
+}
+
+#[gpui_kit::test]
+fn fit_to_the_job_unticks_bullets_without_keywords_and_undo_ticks_them_again(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.click("version-1", cx));
+    let shown = |app: &mut App| app.read(|editor, _| editor.session().included_tree().shown);
+    let before = shown(&mut app);
+
+    run_command(&mut app, "Fit to the job");
+    assert!(
+        shown(&mut app) < before,
+        "bullets without a keyword are unticked"
+    );
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Design,
+        "with a job post, the step needs no tab"
+    );
+
+    app.act(|window, cx| window.press("secondary-z", cx));
+    assert_eq!(shown(&mut app), before, "one undo ticks them all again");
+}
+
+#[gpui_kit::test]
+fn ticking_an_entry_in_whats_included_shows_it_on_the_page(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    run_command(&mut app, "Open the Content tab");
+    let rows = included_rows(&mut app);
+    let (index, (entry, _, ticked)) = rows
+        .iter()
+        .enumerate()
+        .find(|(_, (_, kind, _))| *kind == NodeKind::Entry)
+        .expect("the example has an entry");
+    assert!(*ticked && shows_on_page(&mut app, entry));
+
+    app.act(|window, cx| window.click(("included-row", index), cx));
+    assert!(
+        !shows_on_page(&mut app, entry),
+        "unticking its row hides it"
+    );
+    app.act(|window, cx| window.click(("included", index), cx));
+    assert!(
+        shows_on_page(&mut app, entry),
+        "ticking its box shows it again"
+    );
+}
+
+#[gpui_kit::test]
+fn a_check_hints_open_puts_the_caret_in_its_field(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.click("screening", cx));
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Check,
+        "the screening chip opens the check"
+    );
+    let open = (0..20)
+        .map(|index| format!("hint-open-{index}"))
+        .find(|id| shows_id(&mut app, id))
+        .expect("the example has a hint about a text");
+    assert!(app.editing().is_none());
+
+    app.act(|window, cx| window.click(open, cx));
+    assert!(app.editing().is_some(), "the caret is in the hint's field");
+    assert!(
+        app.read(|editor, _| editor.highlighted()),
+        "its place is outlined"
+    );
+    app.wait(1600);
+    assert!(!app.read(|editor, _| editor.highlighted()), "for a moment");
+}
+
+#[gpui_kit::test]
+fn a_new_version_starts_like_the_open_one(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.click("version-1", cx));
+    let like = app.read(|editor, _| {
+        let session = editor.session();
+        (session.included_tree().shown, session.job_text().to_owned())
+    });
+
+    app.act(|window, cx| window.press("secondary-shift-n", cx));
+    app.act(|window, cx| window.input("Platform", cx));
+    app.act(|window, cx| window.press("enter", cx));
+
+    assert_eq!(
+        app.editor_location().map(|(_, version)| version).as_deref(),
+        Some("Platform")
+    );
+    let created = app.read(|editor, _| {
+        let session = editor.session();
+        (session.included_tree().shown, session.job_text().to_owned())
+    });
+    assert_eq!(created.0, like.0, "it includes what the other version does");
+    assert!(created.1.is_empty(), "the job post was left empty");
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Content,
+        "what it includes is shown to choose from"
+    );
+}
+
+#[gpui_kit::test]
+fn the_language_chip_switches_the_language(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|resume| resume.name.contains("German and English"));
+    let language = |app: &mut App| app.read(|editor, _| editor.session().language().to_string());
+    assert_eq!(language(&mut app), "de");
+
+    app.act(|window, cx| window.click("language", cx));
+    app.act(|window, cx| window.within("popup-menu").click(1usize, cx));
+    assert_eq!(language(&mut app), "en");
+}
+
+#[gpui_kit::test]
+fn restoring_a_kept_state_brings_it_back(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let hidden = |app: &mut App| app.read(|editor, _| editor.outline().sections[0].hidden);
+    app.act(|window, cx| window.press("secondary-s", cx));
+    app.act(|window, cx| window.click("section-eye-0", cx));
+    assert!(hidden(&mut app));
+
+    run_command(&mut app, "Version history");
+    app.act(|window, cx| window.click("restore-state", cx));
+    assert!(hidden(&mut app), "nothing changes before the confirmation");
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(!hidden(&mut app), "the kept state is back");
+}
+
+#[gpui_kit::test]
+fn command_s_keeps_the_state_in_the_history(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let kept = |app: &mut App| app.read(|editor, _| editor.session().history().unwrap().len());
+    let before = kept(&mut app);
+
+    app.act(|window, cx| window.press("secondary-s", cx));
+    assert_eq!(kept(&mut app), before + 1);
+}
+
+#[gpui_kit::test]
+fn making_a_language_primary_puts_it_first_and_undo_takes_it_back(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|resume| resume.name.contains("German and English"));
+    let order = |app: &mut App| {
+        app.read(|editor, _| {
+            editor
+                .session()
+                .language_statuses()
+                .iter()
+                .map(|status| (status.lang.to_string(), status.primary))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(order(&mut app), [("de".into(), true), ("en".into(), false)]);
+
+    run_command(&mut app, "Edit languages");
+    app.act(|window, cx| window.click(("language-actions", 1usize), cx));
+    app.act(|window, cx| window.within("popup-menu").click(0usize, cx));
+    assert_eq!(
+        order(&mut app),
+        [("en".into(), true), ("de".into(), false)],
+        "the new main language is marked and comes first in the chip's menu"
+    );
+
+    app.act(|window, cx| window.press("escape", cx));
+    app.act(|window, cx| window.press("secondary-z", cx));
+    assert_eq!(order(&mut app), [("de".into(), true), ("en".into(), false)]);
+}
+
+#[gpui_kit::test]
+fn deleting_the_only_version_explains_why_it_stays(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let versions = |app: &mut App| app.read(|editor, _| editor.outline().versions.len());
+    let delete_first = |app: &mut App| {
+        app.act(|window, cx| window.right_click("version-0", cx));
+        app.act(|window, cx| window.within("popup-menu").click(0usize, cx));
+        app.act(|window, cx| window.click("delete-version", cx));
+    };
+
+    delete_first(&mut app);
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(versions(&mut app), 1);
+
+    delete_first(&mut app);
+    let mut explained = false;
+    app.act(|window, _| explained = window.try_find_by_label("OK").is_some());
+    assert!(explained, "a dialog says why, with one OK");
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(versions(&mut app), 1, "the only version stays");
 }

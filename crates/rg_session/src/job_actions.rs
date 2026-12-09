@@ -1,4 +1,5 @@
-//! Intents of the inspector: showing what a keyword needs and customizing the theme.
+//! The job post of the open version and the intents of the inspector: showing what a keyword
+//! needs and customizing the theme.
 
 use rg_check::match_job;
 use rg_i18n::tr;
@@ -8,7 +9,18 @@ use rg_theme::ThemeCustomization;
 use crate::edit::{Context, Edit, Prepared, set_included};
 use crate::error::{Result, SessionError};
 use crate::pipeline::base_theme;
+use crate::session::Session;
 use crate::tree::{includable_kind, place_of};
+
+impl Session {
+    /// The job post of the open version; empty when it has none.
+    pub fn job_text(&self) -> &str {
+        self.resume
+            .version(&self.version)
+            .and_then(|version| version.job.as_ref())
+            .map_or("", |job| job.text.as_str())
+    }
+}
 
 /// "Include" on a keyword that only hidden content has: shows the first hidden node that carries
 /// it, with what it sits in, as one undo step.

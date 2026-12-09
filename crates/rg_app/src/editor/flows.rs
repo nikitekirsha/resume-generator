@@ -3,17 +3,23 @@
 
 use std::path::Path;
 
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{Context, PathPromptOptions, Window};
+use gpui_kit::component::{Sizable as _, WindowExt as _};
+use gpui_kit::{Context, Entity, ParentElement as _, PathPromptOptions, Window, px};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{Intent, SessionError};
 
 use super::{Editor, EditorEvent};
+use crate::commands::Undo;
 use crate::data::AppData;
 use crate::dialogs;
 use crate::notices::{show_downloaded, show_failure};
+
+/// The width of the dialog that explains why the only version stays.
+const ONLY_VERSION_WIDTH: f32 = 440.;
 
 /// Writes the PDF of the open version into the PDF folder and says where it went. Errors that
 /// block the PDF stay on screen until the next export.
@@ -54,14 +60,18 @@ pub fn delete_section(
     );
 }
 
-/// Asks before deleting the version `id`.
+/// Asks before deleting the version `id`; the only version stays, and the dialog says why.
 pub fn delete_version(
-    _: &mut Editor,
+    editor: &mut Editor,
     id: &NodeId,
     name: &str,
     window: &mut Window,
     cx: &mut Context<Editor>,
 ) {
+    if editor.outline.versions.len() < 2 {
+        the_only_version(window, cx);
+        return;
+    }
     let version = id.clone();
     dialogs::confirm(
         trf("Delete \"{name}\"?", &[("name", &name)]),
@@ -75,6 +85,27 @@ pub fn delete_version(
         window,
         cx,
     );
+}
+
+/// "This is the only version": a resume keeps at least one.
+fn the_only_version(window: &mut Window, cx: &mut Context<Editor>) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        dialog
+            .title(tr("This is the only version"))
+            .w(px(ONLY_VERSION_WIDTH))
+            .child(rg_ui::dialog_body(
+                Some(
+                    tr("A resume keeps at least one version. Create another one first, then delete this one.")
+                        .into(),
+                ),
+                cx,
+            ))
+            .footer(
+                DialogFooter::new().child(
+                    DialogClose::new().trigger(|button| button.primary().label(tr("OK"))),
+                ),
+            )
+    });
 }
 
 /// Asks for the resume's new name.
@@ -190,4 +221,19 @@ pub fn import_theme(_: &mut Editor, window: &mut Window, cx: &mut Context<Editor
 fn theme_name_of(path: &Path) -> String {
     path.file_stem()
         .map_or_default(|stem| stem.to_string_lossy().into_owned())
+}
+
+/// `note` with an Undo that takes back the step it tells about.
+pub fn with_undo(note: Notification, editor: Entity<Editor>) -> Notification {
+    note.action(move |_, _, _| {
+        let editor = editor.clone();
+        Button::new("toast-undo")
+            .outline()
+            .small()
+            .label(tr("Undo"))
+            .on_click(move |_, window, cx| {
+                editor.update(cx, |editor, cx| editor.undo(&Undo, window, cx));
+            })
+    })
+    .autohide(true)
 }

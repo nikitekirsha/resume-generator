@@ -127,3 +127,50 @@ fn untranslated_texts_carry_the_text_that_prints_instead_and_vanish_once_transla
     );
     let _ = job(session.resume(), "Clinic Labs");
 }
+
+#[test]
+fn the_review_of_untranslated_texts_goes_round_them_in_reading_order() {
+    let env = env();
+    let mut session = env.open_sample();
+    assert_eq!(session.next_untranslated(None), None, "the main language");
+    session
+        .apply(Intent::AddLanguage { lang: lang("fr") })
+        .unwrap();
+    session.select_language(&lang("fr")).unwrap();
+    let fields: Vec<FieldRef> = session
+        .untranslated_texts()
+        .into_iter()
+        .map(|text| text.field)
+        .collect();
+    assert!(fields.len() > 1);
+    let first = session.next_untranslated(None).unwrap();
+    assert_eq!(first, fields[0]);
+    assert_eq!(session.next_untranslated(Some(&first)).unwrap(), fields[1]);
+    let last = fields.last().unwrap();
+    assert_eq!(session.next_untranslated(Some(last)).unwrap(), fields[0]);
+}
+
+#[test]
+fn a_language_can_be_added_once() {
+    let env = env();
+    let mut session = env.open_sample();
+    let addable = session.addable_languages();
+    assert!(!addable.contains(&lang("en")), "the sample is in English");
+    assert!(addable.contains(&lang("fr")));
+    session
+        .apply(Intent::AddLanguage { lang: lang("fr") })
+        .unwrap();
+    assert!(!session.addable_languages().contains(&lang("fr")));
+}
+
+#[test]
+fn the_history_lists_a_marked_state_under_today() {
+    let env = env();
+    let session = env.open_sample();
+    session.mark_state().unwrap();
+    let days = session.history_days(&jiff::tz::TimeZone::UTC).unwrap();
+    assert_eq!(days.len(), 1);
+    assert_eq!(days[0].label, "Today");
+    assert_eq!(days[0].states[0].title, "Saved");
+    assert_eq!(days[0].states[0].meta, "12:00 · Marked with \u{2318}S");
+}

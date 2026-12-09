@@ -7,17 +7,23 @@ mod bullet_hints;
 mod desk;
 mod empty_version;
 mod flows;
+mod highlight;
+mod history;
 mod inspector;
+mod job_post;
+mod languages;
 mod outline;
 mod own_text;
 mod page_controls;
 mod page_editing;
 mod palette;
+mod parser_view;
 mod pickers;
 mod status_bar;
 mod title_bar;
 mod untranslated_banner;
 mod value_hints;
+mod versions;
 mod zoom;
 
 use std::sync::Arc;
@@ -26,10 +32,9 @@ use std::time::Duration;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{
-    ActiveTheme as _, ResizablePanelEvent, ResizableState, Sizable as _, WindowExt as _, h_flex,
-    h_resizable, resizable_panel, v_flex,
+    ActiveTheme as _, ResizablePanelEvent, ResizableState, Sizable as _, h_flex, h_resizable,
+    resizable_panel, v_flex,
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -37,19 +42,21 @@ use gpui_kit::{
     Subscription, Task, Window, div, px,
 };
 use rg_i18n::{tr, trf};
-use rg_model::{LangTag, NodeId};
-use rg_scene::Page;
+use rg_model::{FieldRef, LangTag, NodeId};
+use rg_scene::{Page, Rect};
 use rg_session::{Flush, Intent, Outline, SaveStatus, Session, StatusBar};
 
 use crate::commands::{self, CONTEXT};
 use crate::notices::show_failure;
 use desk::Desk;
-use inspector::DesignControls;
+use inspector::{ContentControls, DesignControls};
 use page_controls::PageControls;
 use pickers::OpenPicker;
 
 use page_editing::CaretState;
 
+pub use history::HistoryBrowser;
+pub use inspector::InspectorTab;
 pub use page_editing::Editing;
 pub use pickers::PickerKind;
 pub use zoom::Zoom;
@@ -68,15 +75,6 @@ const OUTLINE_COMPACT_BELOW: f32 = 160.;
 const INSPECTOR_WIDTH: f32 = 280.;
 /// The inspector's widest.
 const INSPECTOR_MAX_WIDTH: f32 = 480.;
-
-/// What the inspector shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum InspectorView {
-    /// The version's design.
-    Design,
-    /// The theme's customization.
-    Customize,
-}
 
 /// Something the editor asks the window to do.
 pub enum EditorEvent {
@@ -106,8 +104,14 @@ pub struct Editor {
     outline_shown: bool,
     inspector_shown: bool,
     previewing: bool,
-    inspector_view: InspectorView,
+    inspector_tab: InspectorTab,
     controls: DesignControls,
+    content: ContentControls,
+    /// The place a finding of the check points at, outlined for a moment.
+    highlight: Option<(usize, Rect)>,
+    highlight_timer: Task<()>,
+    /// The untranslated text the review went to last.
+    reviewed: Option<FieldRef>,
     page_controls: PageControls,
     picker: Option<OpenPicker>,
     /// Counts the pickers opened, to tell one from the next.
@@ -141,6 +145,8 @@ impl Editor {
     ) -> Self {
         let panels = cx.new(|_| ResizableState::default());
         let (controls, mut subscriptions) = DesignControls::new(&session, window, cx);
+        let (content, job_post) = ContentControls::new(&session, window, cx);
+        subscriptions.push(job_post);
         subscriptions.push(
             cx.subscribe_in(&panels, window, |editor, _, event, window, cx| {
                 let ResizablePanelEvent::Resized = event;
@@ -189,8 +195,12 @@ impl Editor {
             outline_shown: true,
             inspector_shown: true,
             previewing: false,
-            inspector_view: InspectorView::Design,
+            inspector_tab: InspectorTab::Design,
             controls,
+            content,
+            highlight: None,
+            highlight_timer: Task::ready(()),
+            reviewed: None,
             _autosave: autosave,
             views_later: Task::ready(()),
             _subscriptions: subscriptions,
@@ -288,6 +298,7 @@ impl Editor {
         self.status = self.session.status_bar(now);
         self.save_status = self.session.save_status(now);
         self.controls.sync(&self.session, window, cx);
+        self.content.sync(&self.session, window, cx);
         cx.notify();
     }
 
@@ -346,6 +357,7 @@ impl Editor {
 
     /// Switches to the language `lang`.
     fn open_language(&mut self, lang: &LangTag, window: &mut Window, cx: &mut Context<Self>) {
+        self.reviewed = None;
         let opened = self.session.select_language(lang);
         self.after(opened, window, cx);
     }
@@ -380,16 +392,6 @@ impl Editor {
     ) {
         if let Some(lang) = self.session.neighbour_language(1) {
             self.open_language(&lang, window, cx);
-        }
-    }
-
-    fn mark_state(&mut self, _: &commands::MarkState, window: &mut Window, cx: &mut Context<Self>) {
-        match self.session.mark_state() {
-            Ok(_) => window.push_notification(
-                Notification::success(tr("Saved to the version history")),
-                cx,
-            ),
-            Err(error) => show_failure(&error.to_string(), window, cx),
         }
     }
 
@@ -543,6 +545,16 @@ impl Render for Editor {
             .on_action(cx.listener(Self::go_to_numbered_section))
             .on_action(cx.listener(Self::duplicate_entry))
             .on_action(cx.listener(Self::delete_block))
+            .on_action(cx.listener(Self::new_version))
+            .on_action(cx.listener(Self::version_history))
+            .on_action(cx.listener(Self::edit_languages))
+            .on_action(cx.listener(Self::open_design_tab))
+            .on_action(cx.listener(Self::open_content_tab))
+            .on_action(cx.listener(Self::open_check_tab))
+            .on_action(cx.listener(Self::match_keywords))
+            .on_action(cx.listener(Self::fit_to_job))
+            .on_action(cx.listener(Self::view_as_parser))
+            .on_action(cx.listener(Self::copy_plain_text))
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
             .capture_any_mouse_down(cx.listener(|editor, event: &MouseDownEvent, window, cx| {
@@ -552,6 +564,7 @@ impl Render for Editor {
             return actions.child(self.render_desk(true, window, cx));
         }
         let compact = self.outline_compact(cx);
+        let inspector = inspector::render(self, window, cx).into_any_element();
         let panels = h_resizable("editor-panels")
             .with_state(&self.panels)
             .child(
@@ -569,7 +582,7 @@ impl Render for Editor {
                     .size_range(px(INSPECTOR_WIDTH)..px(INSPECTOR_MAX_WIDTH))
                     .fixed()
                     .visible(self.inspector_shown)
-                    .child(inspector::render(self, cx)),
+                    .child(inspector),
             );
         actions.child(
             v_flex()
