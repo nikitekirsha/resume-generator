@@ -56,7 +56,9 @@ impl Workspace {
             .ok_or_else(|| SessionError::NotApplicable("The resume has no page".to_owned()))?;
         #[allow(clippy::cast_precision_loss)] // a width of at most 2048 is exact in f32
         let scale = width as f32 / page.size.width;
-        let png = Arc::new(rg_raster::render_png(page, scale));
+        let png = rg_raster::render_png(page, scale)
+            .map_err(|error| SessionError::NotApplicable(error.to_string()))?;
+        let png = Arc::new(png);
         let mut cache = self
             .thumbnails
             .lock()

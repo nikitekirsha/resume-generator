@@ -88,7 +88,8 @@ pub(crate) fn customize_theme(
         format!("custom-{}", customized.id)
     };
     let customized = customized.renamed(&id, &customized.name);
-    let file = serde_json::from_str(&customized.to_file_json())
+    let file = customized
+        .to_file_value()
         .map_err(|error| SessionError::NotApplicable(error.to_string()))?;
     let op = Op::SetVersion {
         version: cx.version.clone(),

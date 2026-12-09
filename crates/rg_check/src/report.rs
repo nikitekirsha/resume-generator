@@ -69,39 +69,6 @@ impl CheckReport {
     pub(crate) fn remove_rules(&mut self, rules: &[Rule]) {
         self.hints.retain(|f| !rules.contains(&f.rule));
     }
-
-    /// The status line of the inspector: "Ready to send" or "Not ready to export".
-    pub fn status_title(&self) -> &'static str {
-        if self.ready {
-            "Ready to send"
-        } else {
-            "Not ready to export"
-        }
-    }
-
-    /// The sentence after the status: "Hints, not rules. 2 things could be better." or
-    /// "2 errors block the PDF, 3 hints".
-    pub fn status_detail(&self) -> String {
-        let hints = self.hints.len();
-        if self.ready {
-            return match hints {
-                0 => "Hints, not rules. Nothing to improve.".to_owned(),
-                1 => "Hints, not rules. 1 thing could be better.".to_owned(),
-                n => format!("Hints, not rules. {n} things could be better."),
-            };
-        }
-        let errors = self.errors.len();
-        let errors = if errors == 1 {
-            "1 error blocks the PDF".to_owned()
-        } else {
-            format!("{errors} errors block the PDF")
-        };
-        match hints {
-            0 => errors,
-            1 => format!("{errors}, 1 hint"),
-            n => format!("{errors}, {n} hints"),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -137,31 +104,5 @@ mod tests {
                 assert!(score_for(errors, weight + 1) <= score_for(errors, weight));
             }
         }
-    }
-
-    #[test]
-    fn status_lines_follow_the_design() {
-        let finding = |rule| Finding::new(rule, "", "");
-        let ready = CheckReport::new(
-            vec![],
-            vec![finding(Rule::NoEmail), finding(Rule::NoProfileLink)],
-            vec![],
-        );
-        assert_eq!(ready.status_title(), "Ready to send");
-        assert_eq!(
-            ready.status_detail(),
-            "Hints, not rules. 2 things could be better."
-        );
-        let blocked = CheckReport::new(
-            vec![finding(Rule::NoName), finding(Rule::NoSections)],
-            vec![
-                finding(Rule::NoEmail),
-                finding(Rule::NoProfileLink),
-                finding(Rule::NoHeadline),
-            ],
-            vec![],
-        );
-        assert_eq!(blocked.status_title(), "Not ready to export");
-        assert_eq!(blocked.status_detail(), "2 errors block the PDF, 3 hints");
     }
 }

@@ -168,12 +168,11 @@ impl LibraryItem {
     }
 }
 
-/// What a resume was read from, as the library says it: "PDF", "`LinkedIn` data".
+/// What a resume was read from, as the library says it: "PDF", "text".
 pub fn source_name(source: SourceKind) -> String {
     match source {
         SourceKind::Pdf => "PDF".to_owned(),
         SourceKind::Docx => "DOCX".to_owned(),
-        SourceKind::LinkedInZip => tr("LinkedIn data").into_owned(),
         SourceKind::Text => tr("text").into_owned(),
         SourceKind::Json => tr("a JSON backup").into_owned(),
     }

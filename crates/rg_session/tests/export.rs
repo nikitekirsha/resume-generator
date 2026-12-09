@@ -280,7 +280,8 @@ fn the_json_copy_is_the_whole_resume_as_it_is_now() {
     assert_eq!(file.file_name, "Copy me.json");
     let text = String::from_utf8(file.bytes).unwrap();
     assert!(text.ends_with("}\n"));
-    assert_eq!(Resume::from_json(&text).unwrap(), *session.resume());
+    let read: Resume = serde_json::from_str(&text).unwrap();
+    assert_eq!(read, *session.resume());
     assert_eq!(
         snapshots(&session),
         vec![(SnapshotReason::BeforeExport, Some("JSON".into()))]

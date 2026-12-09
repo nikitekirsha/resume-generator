@@ -6,7 +6,8 @@ use pretty_assertions::assert_eq;
 use rg_export::plain_text;
 use rg_model::NodeId;
 use rg_scene::{
-    Color, Document, ItemRef, Role, SourceTarget, StructNode, TextRun, TextSource, ValueKind,
+    Color, Document, ItemRef, Role, SourceTarget, StructChild, StructNode, TextRun, TextSource,
+    ValueKind,
 };
 
 /// A run of ten point Arimo at the given place.
@@ -148,10 +149,10 @@ fn contacts_are_two_lines_with_the_links_on_the_second() {
     for (index, (label, kind)) in contacts.into_iter().enumerate() {
         if index > 0 {
             let separator = page.add(run(40.0, "  \u{00B7}  "));
-            paragraph.push_node(StructNode::with_items(Role::Artifact, [separator]));
+            paragraph.push_node(common::items(Role::Artifact, [separator]));
         }
         let contact = kind.map_or(run(40.0, label), |kind| valued(run(40.0, label), kind));
-        paragraph.push_node(StructNode::with_items(Role::Span, [page.add(contact)]));
+        paragraph.push_node(common::items(Role::Span, [page.add(contact)]));
     }
     let document = document(page, common::node(Role::Document, &[], vec![paragraph]));
     assert_eq!(
@@ -168,10 +169,10 @@ fn an_entry_heading_reads_title_comma_organization_and_then_the_dates_after_a_ba
     let separator = page.add(run(140.0, " \u{00B7} "));
     let organization = page.add(run(150.0, "Northwind Logistics"));
     let dates = page.add(valued(run(400.0, "Mar 2021 - Present"), ValueKind::Dates));
-    let mut heading = StructNode::with_items(Role::H3, [title]);
-    heading.push_node(StructNode::with_items(Role::Artifact, [separator]));
-    heading.push_item(organization);
-    heading.push_node(StructNode::with_items(Role::Span, [dates]));
+    let mut heading = common::items(Role::H3, [title]);
+    heading.push_node(common::items(Role::Artifact, [separator]));
+    heading.children.push(StructChild::Item(organization));
+    heading.push_node(common::items(Role::Span, [dates]));
     let document = document(page, common::node(Role::Document, &[], vec![heading]));
     assert_eq!(
         plain_text(&document),
@@ -187,9 +188,9 @@ fn a_separator_between_two_items_of_a_row_is_a_comma_in_the_text() {
         .map(|label| page.add(run(40.0, label)))
         .collect();
     let separator = page.add(run(80.0, "  \u{00B7}  "));
-    let mut row = StructNode::with_items(Role::P, [items[0]]);
-    row.push_node(StructNode::with_items(Role::Artifact, [separator]));
-    row.push_item(items[1]);
+    let mut row = common::items(Role::P, [items[0]]);
+    row.push_node(common::items(Role::Artifact, [separator]));
+    row.children.push(StructChild::Item(items[1]));
     let document = document(page, common::node(Role::Document, &[], vec![row]));
     assert_eq!(plain_text(&document), "Python, SQL\n");
 }

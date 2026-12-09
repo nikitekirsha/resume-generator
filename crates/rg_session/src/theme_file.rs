@@ -22,7 +22,10 @@ impl Session {
         } else {
             theme.renamed(&theme_id(name), name)
         };
-        std::fs::write(path, theme.to_file_json()).map_err(|error| {
+        let text = theme
+            .to_file_json()
+            .map_err(|error| SessionError::ThemeFile(error.to_string()))?;
+        std::fs::write(path, text).map_err(|error| {
             SessionError::ThemeFile(trf(
                 "Could not write the theme file: {error}",
                 &[("error", &error)],
@@ -41,7 +44,8 @@ impl Session {
         let theme = Theme::from_file_json(&text).map_err(|error| {
             SessionError::ThemeFile(trf("Not a theme file: {error}", &[("error", &error)]))
         })?;
-        let value = serde_json::from_str(&theme.to_file_json())
+        let value = theme
+            .to_file_value()
             .map_err(|error| SessionError::ThemeFile(error.to_string()))?;
         self.apply(Intent::SetDesign(DesignPatch {
             theme: Some(ThemeRef::Custom(value)),

@@ -87,7 +87,7 @@ const GERMAN_WORDS: &[&str] = &[
 impl Lang {
     /// The tag of the language.
     pub fn tag(self) -> LangTag {
-        LangTag::parse(self.code()).unwrap_or_else(|_| unreachable_tag())
+        LangTag::parse(self.code()).unwrap_or_else(|_| LangTag::english())
     }
 
     /// `en`, `de` or `ru`.
@@ -107,11 +107,6 @@ impl Lang {
             _ => Self::En,
         }
     }
-}
-
-/// `en` is always a valid tag.
-fn unreachable_tag() -> LangTag {
-    LangTag::parse("en").expect("en is a valid language tag")
 }
 
 /// Guesses the language of `text`: Russian when a third of the letters are Cyrillic, German when

@@ -147,7 +147,7 @@ mod comparison {
             let image = painted(&mut cx, &page);
             #[allow(clippy::cast_precision_loss)] // image widths are small
             let scale = image.width() as f32 / page.size.width.ceil();
-            let rasterized = rg_raster::render_page(&page, ZOOM * scale);
+            let rasterized = rg_raster::render_page(&page, ZOOM * scale).unwrap();
             let found = difference(&image, &rasterized);
             println!(
                 "{:<12} {}x{} mean {:.3} visible {:.3}% max {}",

@@ -185,25 +185,6 @@ pub fn import_with_progress(
     Ok(draft)
 }
 
-/// The text of the file an import was read from, one line per line of the source: what the review
-/// shows beside what was found. A JSON backup has no text and reads as an empty string, and so
-/// does a `LinkedIn` archive kept by an earlier version of the app.
-pub fn original_text(original: &OriginalFile) -> Result<String, ImportError> {
-    let join = |lines: Vec<Line>| {
-        lines
-            .into_iter()
-            .map(|line| line.text.replace('\t', "    "))
-            .collect::<Vec<_>>()
-            .join("\n")
-    };
-    match original.kind {
-        SourceKind::Pdf => Ok(join(pdf::read(&original.bytes)?.lines)),
-        SourceKind::Docx => Ok(join(docx::read(&original.bytes)?)),
-        SourceKind::Text => Ok(String::from_utf8_lossy(&original.bytes).into_owned()),
-        SourceKind::LinkedInZip | SourceKind::Json => Ok(String::new()),
-    }
-}
-
 /// A source read into a parsed resume.
 struct Read {
     parsed: Parsed,

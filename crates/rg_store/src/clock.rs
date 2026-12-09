@@ -43,11 +43,6 @@ impl TestClock {
             *now = next;
         }
     }
-
-    /// Moves the clock forward by whole days.
-    pub fn advance_days(&self, days: i64) {
-        self.advance_seconds(days * 86_400);
-    }
 }
 
 impl Clock for TestClock {

@@ -63,11 +63,7 @@ fn the_senior_version_is_ready_and_scores_as_in_the_design() {
     assert!(report.ready);
     assert_eq!(report.errors, vec![]);
     assert_eq!(report.score, 92);
-    assert_eq!(report.status_title(), "Ready to send");
-    assert_eq!(
-        report.status_detail(),
-        "Hints, not rules. 2 things could be better."
-    );
+    assert_eq!(report.hints.len(), 2);
 }
 
 #[test]
@@ -167,7 +163,6 @@ fn a_missing_name_is_an_error_that_blocks_export() {
         ))]
     );
     assert!(!report.ready);
-    assert_eq!(report.status_title(), "Not ready to export");
     assert!(error(&senior_report(), Rule::NoName).is_none());
 }
 
@@ -306,7 +301,7 @@ fn errors_do_not_depend_on_hints_and_each_one_is_listed() {
     );
     let report = check_at_today(&resume, &version, &en());
     assert_eq!(rules(&report.errors), [Rule::NoName, Rule::InvalidEmail]);
-    assert_eq!(report.status_detail(), "2 errors block the PDF, 2 hints");
+    assert_eq!(report.hints.len(), 2);
     assert!(report.score <= 54);
 }
 

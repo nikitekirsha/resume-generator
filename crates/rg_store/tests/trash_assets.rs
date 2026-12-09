@@ -126,12 +126,12 @@ fn purging_deletes_what_has_been_in_the_trash_longer_than_thirty_days_with_its_h
         .snapshot(&old, SnapshotReason::Marked, None)
         .unwrap();
     env.store.trash(&old.id).unwrap();
-    env.clock.advance_days(10);
+    env.clock.advance_seconds(10 * 86_400);
     let newer = another("Backend", 2);
     env.store.create(&newer).unwrap();
     env.store.trash(&newer.id).unwrap();
 
-    env.clock.advance_days(20);
+    env.clock.advance_seconds(20 * 86_400);
     assert_eq!(env.store.purge_trash(TRASH_RETENTION_DAYS).unwrap(), 0);
     env.clock.advance_seconds(1);
     assert_eq!(env.store.purge_trash(TRASH_RETENTION_DAYS).unwrap(), 1);
@@ -145,7 +145,7 @@ fn purging_deletes_what_has_been_in_the_trash_longer_than_thirty_days_with_its_h
     assert_eq!(left, std::slice::from_ref(&newer.id));
     assert_eq!(env.store.history(&old.id).unwrap(), vec![]);
 
-    env.clock.advance_days(10);
+    env.clock.advance_seconds(10 * 86_400);
     assert_eq!(env.store.purge_trash(TRASH_RETENTION_DAYS).unwrap(), 1);
     assert_eq!(env.store.trashed().unwrap(), []);
 }

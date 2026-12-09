@@ -56,9 +56,6 @@ pub enum SourceKind {
     Pdf,
     /// A Word document.
     Docx,
-    /// A `LinkedIn` data export.
-    #[serde(rename = "linkedin_zip")]
-    LinkedInZip,
     /// Pasted or dropped plain text.
     Text,
     /// A JSON backup.
@@ -226,11 +223,6 @@ impl Resume {
         serde_json::to_string_pretty(self)
     }
 
-    /// Reads a document; unknown keys are an error.
-    pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(json)
-    }
-
     /// The version with this id.
     pub fn version(&self, id: &NodeId) -> Option<&Version> {
         self.versions.iter().find(|v| &v.id == id)
@@ -371,11 +363,9 @@ mod tests {
     fn a_document_survives_a_json_round_trip() {
         let resume = fixture();
         let json = resume.to_json_pretty().unwrap();
-        assert_eq!(Resume::from_json(&json).unwrap(), resume);
-        assert_eq!(
-            Resume::from_json(&json).unwrap().to_json_pretty().unwrap(),
-            json
-        );
+        let read: Resume = serde_json::from_str(&json).unwrap();
+        assert_eq!(read, resume);
+        assert_eq!(read.to_json_pretty().unwrap(), json);
     }
 
     #[test]
@@ -447,8 +437,8 @@ mod tests {
             media_type: PhotoType::Jpeg,
         });
         resume.source = Some(SourceFile {
-            file: "original.zip".into(),
-            kind: SourceKind::LinkedInZip,
+            file: "original.docx".into(),
+            kind: SourceKind::Docx,
         });
         let value = serde_json::to_value(&resume).unwrap();
         assert_eq!(
@@ -457,7 +447,7 @@ mod tests {
         );
         assert_eq!(
             value["source"],
-            serde_json::json!({"file": "original.zip", "kind": "linkedin_zip"})
+            serde_json::json!({"file": "original.docx", "kind": "docx"})
         );
         assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
     }

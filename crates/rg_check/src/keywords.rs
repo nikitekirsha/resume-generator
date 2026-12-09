@@ -179,13 +179,6 @@ pub struct TitleMatch {
     pub missing: Vec<String>,
 }
 
-impl TitleMatch {
-    /// Whether the headline has every word of the job title (also when there is no title).
-    pub fn is_match(&self) -> bool {
-        self.missing.is_empty()
-    }
-}
-
 /// The result of matching a job post against a version.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct KeywordMatch {

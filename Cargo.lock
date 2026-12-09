@@ -6832,6 +6832,7 @@ version = "0.1.0"
 dependencies = [
  "rg_fonts",
  "rg_scene",
+ "thiserror 2.0.21",
  "tiny-skia",
 ]
 

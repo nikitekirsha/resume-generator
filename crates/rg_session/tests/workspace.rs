@@ -237,7 +237,7 @@ fn clean_up_removes_old_snapshots_and_old_trash() {
         env.workspace.clean_up().unwrap(),
         rg_session::CleanUp::default()
     );
-    env.clock.advance_days(91);
+    env.clock.advance_seconds(91 * 86_400);
     let cleaned = env.workspace.clean_up().unwrap();
     assert_eq!((cleaned.snapshots, cleaned.trashed), (1, 1));
 }

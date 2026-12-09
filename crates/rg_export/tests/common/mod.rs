@@ -18,7 +18,8 @@ pub mod inspect;
 use rg_fonts::FontId;
 use rg_scene::item::{EllipseItem, LineItem, LinkItem, RectItem, TextRun};
 use rg_scene::{
-    Color, Document, Glyph, Item, ItemRef, Page, Point, Rect, Role, Size, Stroke, StructNode,
+    Color, Document, Glyph, Item, ItemRef, Page, Point, Rect, Role, Size, Stroke, StructChild,
+    StructNode,
 };
 use skrifa::instance::{LocationRef, Size as FontSize};
 use skrifa::{FontRef, MetadataProvider};
@@ -151,9 +152,17 @@ impl PageBuilder {
     }
 }
 
+/// A node that shows `items` directly, in this order.
+pub fn items(role: Role, items: impl IntoIterator<Item = ItemRef>) -> StructNode {
+    StructNode {
+        role,
+        children: items.into_iter().map(StructChild::Item).collect(),
+    }
+}
+
 /// A node that shows `content` and then the `children` nodes.
 pub fn node(role: Role, content: &[ItemRef], children: Vec<StructNode>) -> StructNode {
-    let mut node = StructNode::with_items(role, content.iter().copied());
+    let mut node = items(role, content.iter().copied());
     for child in children {
         node.push_node(child);
     }

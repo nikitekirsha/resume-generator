@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 rg_fonts = { path = "../rg_fonts" }
 rg_scene = { path = "../rg_scene" }
+thiserror.workspace = true
 tiny-skia.workspace = true
 
 [lints]

@@ -247,12 +247,12 @@ fn kept_bytes_of_a_damaged_file_expire_with_the_history() {
                 .count()
         })
     };
-    env.clock.advance_days(89);
+    env.clock.advance_seconds(89 * 86_400);
     env.store
         .prune_history(rg_store::HISTORY_RETENTION_DAYS)
         .unwrap();
     assert_eq!(kept(&env), 1);
-    env.clock.advance_days(2);
+    env.clock.advance_seconds(2 * 86_400);
     env.store
         .prune_history(rg_store::HISTORY_RETENTION_DAYS)
         .unwrap();
@@ -282,18 +282,18 @@ fn pruning_removes_snapshots_older_than_ninety_days_and_keeps_the_rest() {
         .store
         .snapshot(&loaded.resume, SnapshotReason::Marked, None)
         .unwrap();
-    env.clock.advance_days(1);
+    env.clock.advance_seconds(86_400);
     let exactly_ninety = env
         .store
         .snapshot(&loaded.resume, SnapshotReason::Marked, None)
         .unwrap();
-    env.clock.advance_days(50);
+    env.clock.advance_seconds(50 * 86_400);
     let recent = env
         .store
         .snapshot(&loaded.resume, SnapshotReason::AgentChanges, None)
         .unwrap();
 
-    env.clock.advance_days(40);
+    env.clock.advance_seconds(40 * 86_400);
     // now: old is 91 days old, exactly_ninety is 90, recent is 40
     let removed = env.store.prune_history(HISTORY_RETENTION_DAYS).unwrap();
     assert_eq!(removed, 1);
@@ -307,10 +307,10 @@ fn pruning_removes_snapshots_older_than_ninety_days_and_keeps_the_rest() {
     assert_eq!(left, [recent.clone(), exactly_ninety]);
     assert!(env.files().iter().all(|f| !f.contains(old.as_str())));
 
-    env.clock.advance_days(1);
+    env.clock.advance_seconds(86_400);
     assert_eq!(env.store.prune_history(HISTORY_RETENTION_DAYS).unwrap(), 1);
     assert_eq!(env.store.history(id).unwrap().len(), 1);
-    env.clock.advance_days(60);
+    env.clock.advance_seconds(60 * 86_400);
     assert_eq!(env.store.prune_history(HISTORY_RETENTION_DAYS).unwrap(), 1);
     assert!(!env.root().join("history").join(id.as_str()).exists());
 }

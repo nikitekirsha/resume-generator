@@ -86,7 +86,7 @@ fn set_text_replaces_adds_and_removes_a_language_of_shared_text() {
         Some("Zusammenfassung"),
     ));
     assert!(matches!(&section(&changed, SectionKind::Summary).body,
-        SectionBody::Prose(t) if t.is_translated(&lang("de"))));
+        SectionBody::Prose(t) if t.get(&lang("de")).is_some()));
 }
 
 #[test]

@@ -142,7 +142,7 @@ fn the_designs_job_post_lacks_staff_in_the_title() {
     assert_eq!(m.title.job_title, "Staff Data Engineer");
     assert_eq!(m.title.words, ["Staff", "Data", "Engineer"]);
     assert_eq!(m.title.missing, ["Staff"]);
-    assert!(!m.title.is_match());
+    assert_ne!(m.title.missing, Vec::<String>::new());
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn a_headline_with_every_title_word_matches() {
         &version,
         &en(),
     );
-    assert!(m.title.is_match());
+    assert_eq!(m.title.missing, Vec::<String>::new());
     assert_eq!(m.title.words, ["Senior", "Data", "Engineer"]);
 }
 
@@ -198,7 +198,7 @@ fn the_title_uses_the_versions_own_headline() {
         &en(),
     );
     assert_eq!(m.title.job_title, "Data Platform Engineer");
-    assert!(m.title.is_match());
+    assert_eq!(m.title.missing, Vec::<String>::new());
     let senior_id = version_id(&resume, "Senior");
     let m = match_job(
         "Data Platform Engineer, Stripe. Build things.",

@@ -56,11 +56,6 @@ impl Text {
         self.0.remove(lang)
     }
 
-    /// Whether `lang` has a non-empty string.
-    pub fn is_translated(&self, lang: &LangTag) -> bool {
-        self.get(lang).is_some()
-    }
-
     /// Whether no language is stored at all.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -84,9 +79,9 @@ mod tests {
     fn missing_and_empty_strings_are_not_translated() {
         let mut text = Text::of(&lang("en"), "Hello");
         text.set(lang("de"), String::new());
-        assert!(text.is_translated(&lang("en")));
-        assert!(!text.is_translated(&lang("de")));
-        assert!(!text.is_translated(&lang("fr")));
+        assert!(text.get(&lang("en")).is_some());
+        assert!(text.get(&lang("de")).is_none());
+        assert!(text.get(&lang("fr")).is_none());
         assert_eq!(text.get(&lang("de")), None);
         assert_eq!(text.get_raw(&lang("de")), Some(""));
     }

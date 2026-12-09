@@ -81,7 +81,8 @@ impl StructNode {
     }
 
     /// A node with the given role that shows `items` directly, in this order.
-    pub fn with_items(role: Role, items: impl IntoIterator<Item = ItemRef>) -> Self {
+    #[cfg(test)]
+    pub(crate) fn with_items(role: Role, items: impl IntoIterator<Item = ItemRef>) -> Self {
         Self {
             role,
             children: items.into_iter().map(StructChild::Item).collect(),
@@ -89,7 +90,8 @@ impl StructNode {
     }
 
     /// Appends an item as the last child.
-    pub fn push_item(&mut self, item: ItemRef) {
+    #[cfg(test)]
+    pub(crate) fn push_item(&mut self, item: ItemRef) {
         self.children.push(StructChild::Item(item));
     }
 

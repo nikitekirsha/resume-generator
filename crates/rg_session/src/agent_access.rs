@@ -180,7 +180,8 @@ impl Workspace {
         #[allow(clippy::cast_precision_loss)] // a width of at most 1600 is exact in f32
         let scale = width as f32 / sheet.size.width;
         Ok(PagePicture {
-            png: rg_raster::render_png(sheet, scale),
+            png: rg_raster::render_png(sheet, scale)
+                .map_err(|error| SessionError::NotApplicable(error.to_string()))?,
             pages,
         })
     }

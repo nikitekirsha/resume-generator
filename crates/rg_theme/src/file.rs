@@ -18,13 +18,22 @@ struct ThemeFile {
 impl Theme {
     /// The theme as the text of a theme file: `{"format_version": 1, "theme": {...}}`, pretty
     /// printed.
-    pub fn to_file_json(&self) -> String {
-        let file = ThemeFile {
+    pub fn to_file_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(&self.as_file())
+    }
+
+    /// The theme as the value of a theme file, for a document that stores the theme inside it.
+    /// It is the file read back, so numbers keep the short form the file writes (`1.3`, not the
+    /// nearest double of the stored `f32`).
+    pub fn to_file_value(&self) -> Result<serde_json::Value, serde_json::Error> {
+        serde_json::from_str(&self.to_file_json()?)
+    }
+
+    fn as_file(&self) -> ThemeFile {
+        ThemeFile {
             format_version: FILE_FORMAT_VERSION,
             theme: self.clone(),
-        };
-        // Plain data with string keys: serialization cannot fail.
-        serde_json::to_string_pretty(&file).expect("a theme serializes to JSON")
+        }
     }
 
     /// Reads a theme file and validates the theme in it.

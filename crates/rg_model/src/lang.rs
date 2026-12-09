@@ -38,6 +38,11 @@ impl LangTag {
         Ok(Self(tag))
     }
 
+    /// English, `en`: the language every fallback ends in.
+    pub fn english() -> Self {
+        Self("en".to_owned())
+    }
+
     /// The tag as text.
     pub fn as_str(&self) -> &str {
         &self.0

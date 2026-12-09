@@ -276,7 +276,7 @@ fn font_override_snaps_a_missing_weight_to_the_nearest_file() {
 #[test]
 fn a_theme_survives_a_round_trip_through_a_file() {
     for theme in builtin() {
-        let restored = Theme::from_file_json(&theme.to_file_json()).unwrap();
+        let restored = Theme::from_file_json(&theme.to_file_json().unwrap()).unwrap();
         assert_eq!(&restored, theme);
     }
 }
@@ -291,7 +291,7 @@ fn a_customized_theme_saved_under_a_new_name_round_trips() {
         })
         .with_accent(Accent::Teal)
         .renamed("my-theme", "My theme");
-    let text = custom.to_file_json();
+    let text = custom.to_file_json().unwrap();
     assert!(text.contains(&format!("\"format_version\": {FILE_FORMAT_VERSION}")));
     assert_eq!(Theme::from_file_json(&text).unwrap(), custom);
 }
@@ -300,6 +300,7 @@ fn a_customized_theme_saved_under_a_new_name_round_trips() {
 fn a_file_from_a_newer_format_is_refused() {
     let text = standard()
         .to_file_json()
+        .unwrap()
         .replace("\"format_version\": 1", "\"format_version\": 2");
     assert!(matches!(
         Theme::from_file_json(&text),
@@ -322,6 +323,7 @@ fn files_that_are_not_theme_files_are_refused() {
     ));
     let extra = standard()
         .to_file_json()
+        .unwrap()
         .replacen('{', "{\"surprise\": 1,", 1);
     assert!(matches!(
         Theme::from_file_json(&extra),
@@ -333,6 +335,7 @@ fn files_that_are_not_theme_files_are_refused() {
 fn a_file_with_an_unusable_theme_is_refused_with_the_reason() {
     let text = standard()
         .to_file_json()
+        .unwrap()
         .replace("\"body\": 9.3", "\"body\": -1.0");
     let error = Theme::from_file_json(&text).unwrap_err();
     assert!(
@@ -342,6 +345,7 @@ fn a_file_with_an_unusable_theme_is_refused_with_the_reason() {
 
     let text = standard()
         .to_file_json()
+        .unwrap()
         .replacen("\"weight\": 400", "\"weight\": 450", 1);
     let error = Theme::from_file_json(&text).unwrap_err();
     assert!(
@@ -352,7 +356,7 @@ fn a_file_with_an_unusable_theme_is_refused_with_the_reason() {
 
 #[test]
 fn colors_in_files_are_hex_strings() {
-    let text = standard().to_file_json();
+    let text = standard().to_file_json().unwrap();
     assert!(text.contains("\"accent\": \"#176B73\""));
     assert!(text.contains("\"header_fill\": \"#FFFFFF00\""));
 }

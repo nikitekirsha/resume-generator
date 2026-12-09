@@ -98,7 +98,7 @@ fn recent_lists_resumes_opened_in_the_last_14_days_most_recent_first() {
     blank(&env, "Never opened");
 
     drop(env.workspace.open_session(&old).unwrap());
-    env.clock.advance_days(10);
+    env.clock.advance_seconds(10 * 86_400);
     drop(env.workspace.open_session(&newest).unwrap());
     env.clock.advance_seconds(60);
     drop(env.workspace.open_session(&middle).unwrap());
@@ -109,7 +109,7 @@ fn recent_lists_resumes_opened_in_the_last_14_days_most_recent_first() {
         ["Middle", "Newest", "Old"]
     );
 
-    env.clock.advance_days(5);
+    env.clock.advance_seconds(5 * 86_400);
     assert_eq!(names(&env, LibraryFilter::Recent, ""), ["Middle", "Newest"]);
 }
 

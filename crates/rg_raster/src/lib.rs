@@ -13,15 +13,28 @@ use tiny_skia::{
     StrokeDash, Transform,
 };
 
+/// Why a page could not be painted.
+#[derive(Debug, thiserror::Error)]
+pub enum RasterError {
+    /// The picture would have more pixels than memory can address.
+    #[error("a picture of {width} by {height} pixels is too large")]
+    TooLarge {
+        /// Width in pixels.
+        width: u32,
+        /// Height in pixels.
+        height: u32,
+    },
+    /// The picture could not be written as a PNG.
+    #[error("the picture could not be written as a PNG: {0}")]
+    Png(String),
+}
+
 /// Paints `page` at `scale` pixels per point (4/3 gives 96 dpi pixels) on a white
 /// sheet. A page too small to hold one pixel is painted as one pixel.
-pub fn render_page(page: &Page, scale: f32) -> Pixmap {
+pub fn render_page(page: &Page, scale: f32) -> Result<Pixmap, RasterError> {
     let width = pixels(page.size.width * scale);
     let height = pixels(page.size.height * scale);
-    // A pixmap of at least one pixel always exists; the only failure is a size that overflows,
-    // which a page of finite points at a sane scale cannot reach.
-    let mut pixmap = Pixmap::new(width, height)
-        .unwrap_or_else(|| Pixmap::new(1, 1).expect("a one pixel pixmap can always be allocated"));
+    let mut pixmap = Pixmap::new(width, height).ok_or(RasterError::TooLarge { width, height })?;
     pixmap.fill(tiny_skia::Color::WHITE);
     let mut painter = Painter {
         pixmap: pixmap.as_mut(),
@@ -31,15 +44,14 @@ pub fn render_page(page: &Page, scale: f32) -> Pixmap {
     for item in &page.items {
         painter.paint(item);
     }
-    pixmap
+    Ok(pixmap)
 }
 
 /// The page as a PNG file.
-pub fn render_png(page: &Page, scale: f32) -> Vec<u8> {
-    // Encoding an RGBA pixmap into memory cannot fail.
-    render_page(page, scale)
+pub fn render_png(page: &Page, scale: f32) -> Result<Vec<u8>, RasterError> {
+    render_page(page, scale)?
         .encode_png()
-        .expect("a pixmap encodes as PNG")
+        .map_err(|error| RasterError::Png(error.to_string()))
 }
 
 #[expect(
@@ -284,7 +296,7 @@ mod tests {
 
     #[test]
     fn the_image_covers_the_page_at_the_requested_scale() {
-        let pixmap = render_page(&page(Vec::new()), 2.0);
+        let pixmap = render_page(&page(Vec::new()), 2.0).unwrap();
         assert_eq!((pixmap.width(), pixmap.height()), (200, 100));
         assert_eq!(pixel(&pixmap, 10, 10), [255, 255, 255, 255]);
     }
@@ -298,7 +310,7 @@ mod tests {
             fill: Some(red),
             stroke: None,
         })];
-        let pixmap = render_page(&page(items), 1.0);
+        let pixmap = render_page(&page(items), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 20, 20), [255, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 40, 20), [255, 255, 255, 255]);
     }
@@ -311,7 +323,7 @@ mod tests {
             fill: Some(Color::BLACK),
             stroke: None,
         })];
-        let pixmap = render_page(&page(items), 1.0);
+        let pixmap = render_page(&page(items), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 10, 10), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 25, 25), [0, 0, 0, 255]);
     }
@@ -336,7 +348,7 @@ mod tests {
                 url: "https://example.com".into(),
             }),
         ];
-        let pixmap = render_page(&page(items), 1.0);
+        let pixmap = render_page(&page(items), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 25, 5), [0, 0, 255, 255]);
         assert_eq!(pixel(&pixmap, 70, 30), [0, 0, 255, 255]);
         assert_eq!(pixel(&pixmap, 20, 30), [255, 255, 255, 255]);
@@ -353,7 +365,7 @@ mod tests {
             to: Point::new(60.0, 5.0),
             stroke,
         })];
-        let pixmap = render_page(&page(items), 1.0);
+        let pixmap = render_page(&page(items), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 5, 5), [0, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 15, 5), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 25, 5), [0, 0, 0, 255]);
@@ -371,7 +383,7 @@ mod tests {
             to: Point::new(60.0, 5.0),
             stroke,
         })];
-        let pixmap = render_page(&page(items), 2.0);
+        let pixmap = render_page(&page(items), 2.0).unwrap();
         assert_eq!(pixel(&pixmap, 10, 10), [0, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 30, 10), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 50, 10), [0, 0, 0, 255]);
@@ -398,7 +410,7 @@ mod tests {
             }],
             source: None,
         };
-        let pixmap = render_page(&page(vec![Item::Text(run)]), 1.0);
+        let pixmap = render_page(&page(vec![Item::Text(run)]), 1.0).unwrap();
         // The stem of a capital I stands on the baseline and rises above it.
         let dark = |y| (0..100).any(|x| pixel(&pixmap, x, y)[0] < 128);
         assert!(dark(44) && dark(20));
@@ -407,7 +419,7 @@ mod tests {
 
     #[test]
     fn png_output_starts_with_the_png_signature() {
-        let png = render_png(&page(Vec::new()), 1.0);
+        let png = render_png(&page(Vec::new()), 1.0).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     }
 }
