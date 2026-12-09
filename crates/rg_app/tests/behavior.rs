@@ -1291,6 +1291,32 @@ fn a_calling_code_typed_for_a_phone_chooses_the_country_later_numbers_are_read_i
 }
 
 #[gpui_kit::test]
+fn the_contact_popover_adds_text_such_as_a_place_to_the_contact_line(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.hover_block(&NodeId::contacts());
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    app.act(|window, cx| window.within("contact-kind").click(3usize, cx));
+    app.act(|window, cx| window.input("Open to relocation", cx));
+    app.act(|window, cx| window.press("enter", cx));
+
+    let (stored, lang) = app.read(|editor, _| {
+        let session = editor.session();
+        let resume = session.resume();
+        (resume.contacts.clone(), resume.languages.primary.clone())
+    });
+    assert!(
+        matches!(
+            stored.last(),
+            Some(Contact::Location { text, .. }) if text.get(&lang) == Some("Open to relocation")
+        ),
+        "{:?}",
+        stored.last()
+    );
+    assert_eq!(app.read(|editor, _| editor.picker().cloned()), None);
+}
+
+#[gpui_kit::test]
 fn hiding_a_section_from_its_settings_hides_it_in_this_version_only(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();

@@ -1,5 +1,5 @@
-//! A contact of the header: an email address, a phone number formatted as it is typed, or a
-//! link. A phone number is read in the country chosen beside it, which a number typed with
+//! A contact of the header: an email address, a phone number formatted as it is typed, a
+//! link, or text such as a city, which is then edited on the page. A phone number is read in the country chosen beside it, which a number typed with
 //! its calling code chooses itself. What is not a value of its kind says why; a contact is
 //! kept when the popover closes.
 
@@ -21,7 +21,12 @@ use rg_ui::{Choice, Choices};
 use super::super::Editor;
 
 /// The kinds the popover offers, in the order of its tabs.
-const KINDS: [ContactKind; 3] = [ContactKind::Email, ContactKind::Phone, ContactKind::Link];
+const KINDS: [ContactKind; 4] = [
+    ContactKind::Email,
+    ContactKind::Phone,
+    ContactKind::Link,
+    ContactKind::Text,
+];
 /// The width of the country select beside a phone number; its list is as wide as its names.
 const COUNTRY_WIDTH: f32 = 112.;
 
@@ -234,6 +239,7 @@ fn placeholder(kind: ContactKind) -> String {
         ContactKind::Email => tr("Address"),
         ContactKind::Phone => tr("Number"),
         ContactKind::Link => tr("URL"),
+        ContactKind::Text => tr("City, country or a short note"),
     }
     .into_owned()
 }
@@ -269,7 +275,8 @@ impl Render for ContactPicker {
                     }))
                     .child(Tab::new().label(tr("Email")).flex_1())
                     .child(Tab::new().label(tr("Phone")).flex_1())
-                    .child(Tab::new().label(tr("Link")).flex_1()),
+                    .child(Tab::new().label(tr("Link")).flex_1())
+                    .child(Tab::new().label(tr("Text")).flex_1()),
             )
             .child(
                 v_flex()

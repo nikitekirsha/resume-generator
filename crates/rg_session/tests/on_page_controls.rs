@@ -732,6 +732,30 @@ fn a_contact_is_added_changed_and_turned_into_another_kind_from_what_was_typed()
 }
 
 #[test]
+fn text_typed_as_a_contact_is_added_in_the_open_language_and_any_text_is_kept() {
+    let env = env();
+    let mut session = env.open_sample();
+    let note = ContactInput {
+        kind: ContactKind::Text,
+        value: " Tbilisi, Georgia · open to relocation ".to_owned(),
+        region: None,
+    };
+    assert!(note.is_valid() && note.problem().is_none());
+    let change = session.save_contact(None, &note).unwrap().unwrap();
+    let id = change.created[0].clone();
+    let lang = session.resume().languages.primary.clone();
+    assert!(matches!(
+        session.contact(&id),
+        Some(Contact::Location { text, .. })
+            if text.get(&lang) == Some("Tbilisi, Georgia · open to relocation")
+    ));
+    assert!(
+        ContactInput::of(&session.contact(&id).unwrap()).is_none(),
+        "the text is edited on the page, not in the popover"
+    );
+}
+
+#[test]
 fn a_bullet_added_below_another_comes_right_after_it_and_is_edited_in_its_text() {
     let env = env();
     let mut session = env.open_sample();

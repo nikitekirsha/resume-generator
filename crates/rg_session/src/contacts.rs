@@ -14,7 +14,8 @@ use crate::error::Result;
 use crate::intent::{ContactValue, Intent, NewContact, NewContent};
 use crate::session::Session;
 
-/// What a contact the popover edits is. A place is text on the page, not a picker.
+/// What a contact the popover adds or edits is. Text, such as a place, is added here and then
+/// edited on the page like any other text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContactKind {
     /// An email address.
@@ -23,6 +24,8 @@ pub enum ContactKind {
     Phone,
     /// A link.
     Link,
+    /// Text in the language of the page, such as a city or "open to relocation".
+    Text,
 }
 
 /// A contact as typed: its kind, the text and, for a phone number without a country code, the
@@ -39,7 +42,7 @@ pub struct ContactInput {
 
 impl ContactInput {
     /// The popover's text for a stored contact: a phone number in international form. `None`
-    /// for a place.
+    /// for text, which is edited on the page.
     pub fn of(contact: &Contact) -> Option<Self> {
         let (kind, value, region) = match contact {
             Contact::Location { .. } => return None,
@@ -64,7 +67,7 @@ impl ContactInput {
     }
 
     /// Whether the text is a value of its kind: an email address, a valid phone number, a web
-    /// address.
+    /// address; any text is text.
     pub fn is_valid(&self) -> bool {
         let value = self.value.trim();
         match self.kind {
@@ -73,6 +76,7 @@ impl ContactInput {
                 .number
                 .is_some(),
             ContactKind::Link => is_web_address(value),
+            ContactKind::Text => !value.is_empty(),
         }
     }
 
@@ -85,6 +89,7 @@ impl ContactInput {
             ContactKind::Email => tr("Not an email address, like name@example.com"),
             ContactKind::Phone => tr("Not a valid phone number"),
             ContactKind::Link => tr("Not a web address, like github.com/name"),
+            ContactKind::Text => return None,
         })
     }
 
@@ -176,6 +181,7 @@ impl ContactInput {
                 kind: LinkKind::of_url(&value),
                 url: value,
             },
+            ContactKind::Text => NewContact::Location(value),
         })
     }
 
@@ -190,13 +196,13 @@ impl ContactInput {
     }
 }
 
-/// The kind of a stored contact as the popover offers it; `None` for a place.
-fn kind_of(contact: &Contact) -> Option<ContactKind> {
+/// The kind of a stored contact as the popover offers it.
+fn kind_of(contact: &Contact) -> ContactKind {
     match contact {
-        Contact::Location { .. } => None,
-        Contact::Email { .. } => Some(ContactKind::Email),
-        Contact::Phone { .. } => Some(ContactKind::Phone),
-        Contact::Link { .. } => Some(ContactKind::Link),
+        Contact::Location { .. } => ContactKind::Text,
+        Contact::Email { .. } => ContactKind::Email,
+        Contact::Phone { .. } => ContactKind::Phone,
+        Contact::Link { .. } => ContactKind::Link,
     }
 }
 
@@ -283,7 +289,7 @@ impl Session {
     ) -> Result<Option<Change>> {
         let stored = contact.and_then(|id| self.contact(id));
         let intent = match (contact, stored) {
-            (Some(id), Some(stored)) if kind_of(&stored) == Some(input.kind) => {
+            (Some(id), Some(stored)) if kind_of(&stored) == input.kind => {
                 input.contact_value().map(|value| Intent::SetContact {
                     contact: id.clone(),
                     value,
