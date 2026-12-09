@@ -579,6 +579,8 @@
   "Printed before the keywords of each entry": "Her kaydın anahtar sözcüklerinden önce yazdırılır",
   "Project": "Proje",
   "Projects": "Projeler",
+  "Proposal": "Öneri",
+  "Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.": "Resume Generator kapanınca öneriler saklanmaz. Önce inceleyin ya da çıkıp onları kaybedin.",
   "Proposed": "Önerilen",
   "Proposed design": "Önerilen tasarım",
   "Proposed {count} changes": {
@@ -592,6 +594,7 @@
   "Publisher": "Yayıncı",
   "Put back": "Geri koy",
   "Quit Resume Generator": "Resume Generator’dan çık",
+  "Quit anyway": "Yine de çık",
   "Read text": "Metni oku",
   "Readers and parsers expect the latest entry on top.": "Okuyucular ve ayrıştırıcılar en güncel kaydın en üstte olmasını bekler.",
   "Reading the text": "Metin okunuyor",
@@ -1025,6 +1028,10 @@
   "{count} projects": {
     "one": "{count} proje",
     "other": "{count} proje"
+  },
+  "{count} proposals from agents are waiting": {
+    "one": "Bir ajandan {count} öneri bekliyor",
+    "other": "Ajanlardan {count} öneri bekliyor"
   },
   "{count} publications": {
     "one": "{count} yayın",

@@ -83,6 +83,11 @@ impl LibraryItem {
         }
     }
 
+    /// Whether an agent's proposal for the resume waits for review.
+    pub fn proposal_waiting(&self) -> bool {
+        matches!(self, Self::Resume(resume) if resume.proposal_waiting)
+    }
+
     /// The file inside the data folder; `None` for a pending import.
     pub fn file(&self) -> Option<&str> {
         match self {
@@ -245,6 +250,7 @@ mod tests {
             archived,
             last_opened: None,
             source: None,
+            proposal_waiting: false,
         })
     }
 

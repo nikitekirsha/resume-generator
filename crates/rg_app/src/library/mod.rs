@@ -128,7 +128,10 @@ impl Library {
                 }
             }),
             cx.subscribe(&agents, |this, _, news: &AgentNews, cx| {
-                if *news == AgentNews::LibraryChanged {
+                if matches!(
+                    news,
+                    AgentNews::LibraryChanged | AgentNews::ProposalChanged { .. }
+                ) {
                     this.reload(cx);
                 }
             }),
@@ -211,6 +214,11 @@ impl Library {
     /// The cards on screen, in order.
     pub fn items(&self) -> &[LibraryItem] {
         &self.items
+    }
+
+    /// The numbers beside the sidebar's lists and the Agents row.
+    pub fn counts(&self) -> LibraryCounts {
+        self.counts
     }
 
     /// The deleted resumes, while the Trash shows.

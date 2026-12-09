@@ -586,6 +586,8 @@
   "Printed before the keywords of each entry": "Печатается перед ключевыми словами каждой записи",
   "Project": "Проект",
   "Projects": "Проекты",
+  "Proposal": "Предложение",
+  "Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.": "Предложения не сохраняются при выходе из Resume Generator. Сначала просмотрите их или выйдите, потеряв их.",
   "Proposed": "Предложено",
   "Proposed design": "Предложенный дизайн",
   "Proposed {count} changes": {
@@ -600,6 +602,7 @@
   "Publisher": "Издатель",
   "Put back": "Вернуть",
   "Quit Resume Generator": "Завершить Resume Generator",
+  "Quit anyway": "Всё равно выйти",
   "Read text": "Прочитать текст",
   "Readers and parsers expect the latest entry on top.": "Читатели и парсеры ждут самую свежую запись сверху.",
   "Reading the text": "Читаем текст",
@@ -1065,6 +1068,11 @@
     "few": "{count} проекта",
     "many": "{count} проектов",
     "one": "{count} проект"
+  },
+  "{count} proposals from agents are waiting": {
+    "few": "Ждут {count} предложения агентов",
+    "many": "Ждут {count} предложений агентов",
+    "one": "Ждёт {count} предложение агента"
   },
   "{count} publications": {
     "few": "{count} публикации",

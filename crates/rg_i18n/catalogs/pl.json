@@ -586,6 +586,8 @@
   "Printed before the keywords of each entry": "Drukowana przed słowami kluczowymi każdego wpisu",
   "Project": "Projekt",
   "Projects": "Projekty",
+  "Proposal": "Propozycja",
+  "Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.": "Propozycje nie są zachowywane po zamknięciu Resume Generator. Najpierw je przejrzyj albo zakończ i je utrać.",
   "Proposed": "Proponowane",
   "Proposed design": "Proponowany wygląd",
   "Proposed {count} changes": {
@@ -600,6 +602,7 @@
   "Publisher": "Wydawca",
   "Put back": "Przywróć",
   "Quit Resume Generator": "Zakończ Resume Generator",
+  "Quit anyway": "Zakończ mimo to",
   "Read text": "Odczytaj tekst",
   "Readers and parsers expect the latest entry on top.": "Czytelnicy i parsery oczekują najnowszego wpisu na górze.",
   "Reading the text": "Odczytywanie tekstu",
@@ -1065,6 +1068,11 @@
     "few": "{count} projekty",
     "many": "{count} projektów",
     "one": "{count} projekt"
+  },
+  "{count} proposals from agents are waiting": {
+    "few": "Czekają {count} propozycje agentów",
+    "many": "Czeka {count} propozycji agentów",
+    "one": "Czeka {count} propozycja agenta"
   },
   "{count} publications": {
     "few": "{count} publikacje",

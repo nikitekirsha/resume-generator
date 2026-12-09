@@ -175,6 +175,9 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
 - Move to Trash asks first; a toast after it has Undo. The Trash lists each deleted resume with
   when it was deleted and when it goes, and offers Put back and Delete now (which asks first).
   A resume stays in the Trash 30 days and is then removed with its history when the app starts.
+- A resume with an agent's proposal waiting has a "Proposal" tag on its card, and the sidebar's
+  Agents row counts the proposals waiting. Proposals live while the app runs: quitting with some
+  waiting asks first (Quit anyway / Cancel).
 - A resume whose file is damaged keeps its card. Opening it says why it can't, and its menu offers
   "Restore a saved state...": a list of its saved states, one of which takes the file's place
   (the damaged file is kept beside the history).

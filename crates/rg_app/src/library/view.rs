@@ -110,12 +110,16 @@ impl Library {
                 Some(self.counts.trashed),
             ));
         let server_on = cx.global::<AgentsHandle>().0.read(cx).is_on();
+        let proposals = self.counts.proposals;
         let footer = SidebarMenu::new()
             .child(
                 SidebarMenuItem::new(tr("Agents"))
                     .id("agents")
                     .icon(IconName::Bot)
-                    .when(server_on, |item| {
+                    .when(proposals > 0, |item| {
+                        item.suffix(move |_, _| Tag::info().small().child(proposals.to_string()))
+                    })
+                    .when(server_on && proposals == 0, |item| {
                         item.suffix(|_, _| Tag::success().small().child(tr("On")))
                     })
                     .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx)),

@@ -111,6 +111,9 @@ pub fn tile(
                         .child(div().min_w_0().flex_1().truncate().child(item.name()))
                         .when(item.needs_review(), |row| {
                             row.child(Tag::warning().small().child(tr("Review")))
+                        })
+                        .when(item.proposal_waiting(), |row| {
+                            row.child(Tag::info().small().child(tr("Proposal")))
                         }),
                 )
                 .child(rg_ui::caption(meta, cx).truncate()),

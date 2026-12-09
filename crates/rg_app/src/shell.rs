@@ -6,7 +6,7 @@ use gpui_kit::{
     AppContext as _, Context, Entity, ExternalPaths, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
-use rg_i18n::{tr, trf};
+use rg_i18n::{tr, trf, trn};
 use rg_model::NodeId;
 use rg_session::{agent_name, untitled_import};
 
@@ -132,7 +132,31 @@ impl Shell {
     /// Quits once nothing open asks to wait.
     pub fn quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         window.activate_window();
-        self.once_settled(|_, _, cx| cx.quit(), window, cx);
+        self.once_settled(Self::quit_unless_proposals_wait, window, cx);
+    }
+
+    /// Quits, after asking when agents' proposals wait for review: they are not kept.
+    fn quit_unless_proposals_wait(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let waiting = cx.global::<AppData>().workspace().pending_proposals().len();
+        if waiting == 0 {
+            cx.quit();
+            return;
+        }
+        let owner = self.library.focus_handle(cx);
+        crate::dialogs::confirm(
+            &owner,
+            trn(
+                waiting as u64,
+                "{count} proposal from an agent is waiting",
+                "{count} proposals from agents are waiting",
+                &[],
+            ),
+            tr("Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.").into_owned(),
+            tr("Quit anyway").into_owned(),
+            |_, _, cx| cx.quit(),
+            window,
+            cx,
+        );
     }
 
     fn open_now(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {

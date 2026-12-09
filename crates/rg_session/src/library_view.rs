@@ -36,6 +36,8 @@ pub struct LibraryCounts {
     pub archived: usize,
     /// Resumes in the trash.
     pub trashed: usize,
+    /// Agents' proposals waiting for review.
+    pub proposals: usize,
 }
 
 /// A list of the library with the sidebar's numbers.
@@ -197,8 +199,14 @@ impl Workspace {
         let now = self.clock.now();
         let words = search_words(query);
         let (readable, damaged, state, trash) = self.read_library()?;
+        let waiting: Vec<NodeId> = self
+            .pending_proposals()
+            .into_iter()
+            .map(|proposal| proposal.resume)
+            .collect();
         let mut counts = LibraryCounts {
             trashed: trash.len(),
+            proposals: waiting.len(),
             ..LibraryCounts::default()
         };
         let mut resumes = Vec::new();
@@ -228,7 +236,8 @@ impl Workspace {
         let mut items: Vec<LibraryItem> = resumes
             .into_iter()
             .map(|(loaded, size, remembered)| {
-                LibraryItem::Resume(self.listing(loaded, size, now, &remembered))
+                let proposal_waiting = waiting.contains(&loaded.resume.id);
+                LibraryItem::Resume(self.listing(loaded, size, now, &remembered, proposal_waiting))
             })
             .collect();
 

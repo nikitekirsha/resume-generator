@@ -572,6 +572,8 @@
   "Printed before the keywords of each entry": "各エントリーのキーワードの前に印刷されます",
   "Project": "プロジェクト",
   "Projects": "プロジェクト",
+  "Proposal": "提案",
+  "Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.": "Resume Generator を終了すると提案は保持されません。先に確認するか、終了して破棄してください。",
   "Proposed": "提案",
   "Proposed design": "提案されたデザイン",
   "Proposed {count} changes": {
@@ -584,6 +586,7 @@
   "Publisher": "出版社",
   "Put back": "元に戻す",
   "Quit Resume Generator": "Resume Generator を終了",
+  "Quit anyway": "終了する",
   "Read text": "テキストを読み取る",
   "Readers and parsers expect the latest entry on top.": "読み手とパーサーは、最新の項目が一番上にあることを想定しています。",
   "Reading the text": "テキストを読み取っています",
@@ -985,6 +988,9 @@
   },
   "{count} projects": {
     "other": "{count}件のプロジェクト"
+  },
+  "{count} proposals from agents are waiting": {
+    "other": "エージェントの提案が{count}件待っています"
   },
   "{count} publications": {
     "other": "{count}件の出版物"

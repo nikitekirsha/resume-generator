@@ -3183,6 +3183,36 @@ fn the_settings_of_a_list_turned_into_a_text_stay_open_on_the_text_and_close_whe
     assert!(app.read(|editor, _| editor.session().has_node(&list)));
 }
 
+#[gpui_kit::test]
+fn a_waiting_proposal_shows_in_the_library_and_quitting_asks_first(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let resume = app.resume_id();
+    let bullets = app.bullets();
+    let (failed, _) =
+        agent.propose_bullets(&resume, &[(bullets[0].0.as_str(), "Cut churn by 12%")]);
+    assert!(!failed);
+    app.act(|window, cx| window.click("back", cx));
+
+    let library = app.library();
+    let (waiting, proposals) = app.cx.update(|cx| {
+        let library = library.read(cx);
+        let waiting: Vec<String> = library
+            .items()
+            .iter()
+            .filter(|item| item.proposal_waiting())
+            .map(LibraryItem::key)
+            .collect();
+        (waiting, library.counts().proposals)
+    });
+    assert_eq!(waiting, vec![resume]);
+    assert_eq!(proposals, 1);
+
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::Quit), cx));
+    assert!(dialog_open(&mut app), "quitting asks first");
+}
+
 /// Whether a dialog of the window is open.
 fn dialog_open(app: &mut App) -> bool {
     app.cx

@@ -59,6 +59,8 @@ pub struct ResumeListing {
     /// How the resume came in, when known ("Imported from PDF"): the kept original's kind, or
     /// what an import remembered.
     pub source: Option<SourceKind>,
+    /// Whether an agent's proposal for the resume waits for review.
+    pub proposal_waiting: bool,
 }
 
 /// One tile of the library.
@@ -177,6 +179,7 @@ impl Workspace {
         size: u64,
         now: Timestamp,
         remembered: &ResumeState,
+        proposal_waiting: bool,
     ) -> ResumeListing {
         let resume = &loaded.resume;
         let lang = &resume.languages.primary;
@@ -208,6 +211,7 @@ impl Workspace {
             archived: remembered.archived,
             last_opened: remembered.last_opened,
             source: Self::source_of(resume, remembered),
+            proposal_waiting,
         }
     }
 

@@ -485,6 +485,23 @@ mod screens {
         );
         pictures.take("editor-agent-design-proposal");
         review_screens(pictures, &mut agent, &resume);
+
+        agent.propose_bullets(
+            &resume,
+            &[(bullets[0].0.as_str(), "Cut onboarding time by 30%.")],
+        );
+        pictures.settle();
+        pictures.click("back");
+        pictures.take("library-proposal-waiting");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.double_click(format!("card-{resume}"), cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures.click("proposal-reject-all");
+        pictures.settle();
     }
 
     /// The review of a design proposal with the page as proposed and as it is, and of changes

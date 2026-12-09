@@ -572,6 +572,8 @@
   "Printed before the keywords of each entry": "打印在每条记录的关键词之前",
   "Project": "项目",
   "Projects": "项目",
+  "Proposal": "建议",
+  "Proposals are not kept when Resume Generator quits. Review them first, or quit and lose them.": "退出 Resume Generator 时不会保留建议。请先审阅，或退出并放弃它们。",
   "Proposed": "建议",
   "Proposed design": "建议的设计",
   "Proposed {count} changes": {
@@ -584,6 +586,7 @@
   "Publisher": "出版方",
   "Put back": "放回",
   "Quit Resume Generator": "退出 Resume Generator",
+  "Quit anyway": "仍然退出",
   "Read text": "读取文本",
   "Readers and parsers expect the latest entry on top.": "读者和解析器都希望最新的记录在最上方。",
   "Reading the text": "正在读取文本",
@@ -985,6 +988,9 @@
   },
   "{count} projects": {
     "other": "{count} 个项目"
+  },
+  "{count} proposals from agents are waiting": {
+    "other": "有 {count} 条来自代理的建议在等待"
   },
   "{count} publications": {
     "other": "{count} 项出版物"
