@@ -44,7 +44,7 @@ pub(super) fn page(
         trf("Last backup {when}", &[("when", &when)])
     });
     let summary = stats.map_or_else(
-        || tr("Plain JSON files plus photos, readable without this app.").into_owned(),
+        || tr("Plain JSON files, readable without this app.").into_owned(),
         storage_summary,
     );
     let switch = toggle_row(
@@ -413,7 +413,7 @@ fn ask_to_move(
     dialogs::ask_first(
         owner,
         trf("Move your resumes to \"{path}\"?", &[("path", &path)]),
-        tr("Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.").into_owned(),
+        tr("Your resumes and their version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.").into_owned(),
         tr("Move").into_owned(),
         move |_, _, cx| move_to(target.clone(), cx),
         window,

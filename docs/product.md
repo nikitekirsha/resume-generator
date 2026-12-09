@@ -111,7 +111,7 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   when the name is taken, and returns the path; it keeps no history state and works in read-only
   mode, since it changes nothing), `import_text` (returns what it read and its doubts).
 - `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
-  `letter`), density (`regular`, `compact`), font, fit to one page and the photo, and the
+  `letter`), density (`regular`, `compact`), font and fit to one page, and the
   adjustments of "Customize theme" (heading style `rule`, `caps`, `standard` or `chip` as the
   panel offers them, bullet, section gap, line height), which make the same customized theme the
   panel makes. A value it cannot read is refused with the values

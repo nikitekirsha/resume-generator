@@ -90,8 +90,6 @@ pub enum DesignSetting {
     Font,
     /// Fit to one page.
     FitToOnePage,
-    /// Whether the photo is printed.
-    Photo,
     /// The section heading style.
     Heading,
     /// The bullet marker.
@@ -104,14 +102,13 @@ pub enum DesignSetting {
 
 impl DesignSetting {
     /// Every setting, in the Design tab's order and then the Customize panel's.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 10] = [
         Self::Theme,
         Self::Accent,
         Self::Paper,
         Self::Density,
         Self::Font,
         Self::FitToOnePage,
-        Self::Photo,
         Self::Heading,
         Self::Bullet,
         Self::SectionGap,
@@ -127,7 +124,6 @@ impl DesignSetting {
             (Self::Density, patch.density.is_some()),
             (Self::Font, patch.font.is_some()),
             (Self::FitToOnePage, patch.fit_to_one_page.is_some()),
-            (Self::Photo, patch.photo_visible.is_some()),
             (Self::Heading, customization.heading.is_some()),
             (Self::Bullet, customization.bullet.is_some()),
             (Self::SectionGap, customization.section_gap.is_some()),
@@ -147,7 +143,6 @@ impl DesignSetting {
             Self::Density => tr("Density"),
             Self::Font => tr("Font"),
             Self::FitToOnePage => tr("Fit to one page"),
-            Self::Photo => tr("Photo"),
             Self::Heading => tr("Section headings"),
             Self::Bullet => tr("Bullet"),
             Self::SectionGap => tr("Section gap"),
@@ -187,7 +182,6 @@ impl DesignSetting {
                 FontChoice::Family(name) => name.clone(),
             },
             Self::FitToOnePage => on_off(design.fit_to_one_page),
-            Self::Photo => on_off(design.photo_visible),
             Self::Heading => match choices.heading {
                 Some(HeadingChoice::Rule) => tr("Rule"),
                 Some(HeadingChoice::Caps) => tr("Caps"),

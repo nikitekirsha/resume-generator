@@ -10,7 +10,7 @@ use rg_store::{BackupRestore, StoreStats};
 use crate::dates::short_month_name;
 
 /// What the data folder holds, then what it is: "5 resumes · 7 versions · 2.1 MB · 30 history
-/// snapshots. Plain JSON files plus photos, readable without this app."
+/// snapshots. Plain JSON files, readable without this app."
 pub fn storage_summary(stats: &StoreStats) -> String {
     let count = |n: usize| n as u64;
     let numbers = [
@@ -36,7 +36,7 @@ pub fn storage_summary(stats: &StoreStats) -> String {
     ]
     .join(" · ");
     trf(
-        "{numbers}. Plain JSON files plus photos, readable without this app.",
+        "{numbers}. Plain JSON files, readable without this app.",
         &[("numbers", &numbers)],
     )
 }
@@ -176,8 +176,8 @@ mod tests {
         };
         assert_eq!(
             storage_summary(&stats),
-            "1 resume · 7 versions · 2.1 MB · 30 history snapshots. Plain JSON files plus \
-             photos, readable without this app."
+            "1 resume · 7 versions · 2.1 MB · 30 history snapshots. Plain JSON files, readable \
+             without this app."
         );
     }
 

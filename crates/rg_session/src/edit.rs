@@ -823,7 +823,6 @@ fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {
     field!(density, tr("Change density"));
     field!(font, tr("Change font"));
     field!(fit_to_one_page, tr("Fit to one page"));
-    field!(photo_visible, tr("Change photo"));
     let accent_only = changed.len() == 1 && out.accent.is_some();
     let label = match changed.as_slice() {
         [] => return Ok(Prepared::unchanged()),

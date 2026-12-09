@@ -200,9 +200,6 @@ pub enum ChangeAction {
         /// True to shrink spacing and type until the resume fits one page.
         #[serde(default)]
         fit_to_one_page: Option<bool>,
-        /// True to print the photo, false to leave it out.
-        #[serde(default)]
-        photo_visible: Option<bool>,
         /// Customize theme: the section heading style, `rule`, `caps`, `standard` or `chip`.
         #[serde(default)]
         heading: Option<String>,
@@ -885,7 +882,6 @@ impl Planner {
                 density,
                 font,
                 fit_to_one_page,
-                photo_visible,
                 heading,
                 bullet,
                 section_gap,
@@ -906,7 +902,6 @@ impl Planner {
                     density: density.as_deref().map(read_density).transpose()?,
                     font: font.as_deref().map(read_font).transpose()?,
                     fit_to_one_page,
-                    photo_visible,
                 };
                 let customization = ThemeCustomization {
                     heading: heading.as_deref().map(read_heading).transpose()?,
@@ -922,8 +917,7 @@ impl Planner {
                 if settings.is_empty() {
                     return Err(SessionError::NotApplicable(
                         "set_design needs at least one of theme, accent, paper, density, font, \
-                         fit_to_one_page, photo_visible, heading, bullet, section_gap, \
-                         line_height"
+                         fit_to_one_page, heading, bullet, section_gap, line_height"
                             .to_owned(),
                     ));
                 }

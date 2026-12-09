@@ -177,8 +177,6 @@ pub struct DesignState {
     pub font: String,
     /// Whether spacing and type shrink until the resume fits one page.
     pub fit_to_one_page: bool,
-    /// Whether the photo is printed.
-    pub photo_visible: bool,
     /// The heading style; `None` for a style "Customize theme" does not offer.
     pub heading: Option<&'static str>,
     /// `dot` or `dash`.
@@ -210,7 +208,6 @@ pub fn design_state(design: &VersionDesign) -> DesignState {
             FontChoice::Family(name) => name.clone(),
         },
         fit_to_one_page: design.fit_to_one_page,
-        photo_visible: design.photo_visible,
         heading: choices.heading.map(|heading| name_of(&HEADINGS, &heading)),
         bullet: name_of(&BULLETS, &choices.bullet.unwrap_or(theme.layout.bullet)),
         section_gap: two_decimals(

@@ -1011,7 +1011,6 @@ fn a_design_change_sets_every_setting_and_customizes_the_theme_as_the_panel_does
         "density": "compact",
         "font": "inter",
         "fit_to_one_page": true,
-        "photo_visible": true,
         "heading": "chip",
         "bullet": "dash",
         "section_gap": 8.0,
@@ -1029,14 +1028,12 @@ fn a_design_change_sets_every_setting_and_customizes_the_theme_as_the_panel_does
             design.density,
             &design.font,
             design.fit_to_one_page,
-            design.photo_visible,
         ),
         (
             &rg_model::Accent::Named(rg_model::AccentName::Teal),
             rg_model::PageSize::UsLetter,
             rg_model::Density::Compact,
             &rg_model::FontChoice::Family("Inter".to_owned()),
-            true,
             true,
         )
     );
