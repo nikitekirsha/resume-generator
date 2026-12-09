@@ -5,8 +5,10 @@ use std::collections::HashSet;
 /// The default template: "{name} - {version}.pdf".
 pub const DEFAULT_FILE_NAME_TEMPLATE: &str = "{name} - {version}.pdf";
 
-/// The longest file name produced, in characters, extension included.
-const MAX_NAME_CHARS: usize = 150;
+/// The longest file name produced, in UTF-8 bytes, extension included. File systems allow 255
+/// bytes (APFS, ext4) or 255 UTF-16 units (NTFS), and a name in UTF-8 never has fewer bytes than
+/// UTF-16 units; the rest is room for the " (2)" of a repeated name.
+const MAX_NAME_BYTES: usize = 200;
 
 /// Characters no mainstream file system accepts in a name.
 const FORBIDDEN: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
@@ -59,9 +61,9 @@ pub fn sanitize(text: &str) -> String {
     }
 }
 
-/// Cuts a name to the limit, keeping a short extension.
+/// Cuts a name to the limit at a character boundary, keeping a short extension.
 fn limit(name: &str) -> String {
-    if name.chars().count() <= MAX_NAME_CHARS {
+    if name.len() <= MAX_NAME_BYTES {
         return name.to_owned();
     }
     let (stem, extension) = match name.rsplit_once('.') {
@@ -70,9 +72,16 @@ fn limit(name: &str) -> String {
         }
         _ => (name, String::new()),
     };
-    let room = MAX_NAME_CHARS - extension.chars().count();
-    let cut: String = stem.chars().take(room).collect();
-    format!("{}{extension}", cut.trim_end())
+    let room = MAX_NAME_BYTES - extension.len();
+    let end = stem
+        .char_indices()
+        .map(|(at, c)| at + c.len_utf8())
+        .take_while(|end| *end <= room)
+        .last()
+        .unwrap_or(0);
+    // Windows drops a trailing dot or space, which would make two names the same.
+    let cut = stem[..end].trim_end_matches(['.', ' ']);
+    format!("{cut}{extension}")
 }
 
 /// Keeps names unique within one archive, ignoring case (macOS and Windows do): a repeat gets
@@ -151,8 +160,28 @@ mod tests {
     fn long_names_are_cut_and_keep_their_extension() {
         let long = format!("{}.pdf", "x".repeat(400));
         let name = sanitize(&long);
-        assert_eq!(name.chars().count(), 150);
+        assert_eq!(name.len(), MAX_NAME_BYTES);
         assert!(name.to_lowercase().ends_with(".pdf"));
+    }
+
+    #[test]
+    fn long_names_in_any_script_fit_the_byte_limit_of_file_systems() {
+        for letter in ["\u{416}", "\u{4e2d}", "\u{1f600}", "e\u{301}"] {
+            let name = sanitize(&format!("{}.pdf", letter.repeat(200)));
+            assert!(
+                name.len() <= MAX_NAME_BYTES,
+                "{letter}: {} bytes",
+                name.len()
+            );
+            assert!(name.encode_utf16().count() <= 255);
+            assert!(name.to_lowercase().ends_with(".pdf"));
+        }
+    }
+
+    #[test]
+    fn a_cut_name_does_not_end_in_a_dot_or_a_space() {
+        let name = sanitize(&format!("{}. {}.pdf", "x".repeat(194), "y".repeat(40)));
+        assert_eq!(name, format!("{}.pdf", "x".repeat(194)));
     }
 
     #[test]
