@@ -208,7 +208,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Writes the PDF of a version to the person's PDF folder (or a temporary export folder) and returns its path. Refused while the screening check has errors."
+        description = "Writes the PDF of a version to the person's PDF folder (or the exports folder of the app's data) and returns its path. A file of the same name is never replaced: the PDF then gets a name with a number. Refused while the screening check has errors. Allowed when agents may only read: it does not change the resume."
     )]
     async fn export_pdf(
         &self,

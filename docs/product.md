@@ -20,8 +20,8 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
   language. Untranslated texts are listed in a banner and in the check.
 - **History**: states kept on their own while a resume is edited (after every 10 minutes of
   editing and when the editor closes it, only when it changed since the state kept last), before
-  exports, agent edits and restores, and on request (⌘S, also with the history open). Retention
-  90 days.
+  exports from the editor and the library, agent edits and restores, and on request (⌘S, also
+  with the history open). Retention 90 days.
 - **Storage**: each resume is one JSON file with localized text; versions are stored as filters and
   overrides over shared content.
 
@@ -93,7 +93,9 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   withdrawn, with each change's status: pending, accepted, rejected or stale),
   `withdraw_proposal`, `check_screening` (the pages and the score; each finding names the nodes it
   is about; with `proposal_id` it checks the resume as a waiting proposal would leave it),
-  `export_pdf` (returns a path), `import_text` (returns what it read and its doubts).
+  `export_pdf` (writes into the PDF folder, else the data folder's `exports`, under a new name
+  when the name is taken, and returns the path; it keeps no history state and works in read-only
+  mode, since it changes nothing), `import_text` (returns what it read and its doubts).
 - `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
   `letter`), density (`regular`, `compact`), font, fit to one page and the photo, and the
   adjustments of "Customize theme" (heading style, bullet, section gap, line height), which make

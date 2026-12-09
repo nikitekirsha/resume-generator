@@ -170,23 +170,16 @@ pub struct Tools {
     workspace: Arc<Workspace>,
     activity: Arc<Activity>,
     events: EventSink,
-    export_fallback: PathBuf,
 }
 
 impl Tools {
-    /// Tools working on `workspace`. PDFs go to the settings' PDF folder, or to
-    /// `export_fallback` when the settings name none.
-    pub fn new(
-        workspace: Arc<Workspace>,
-        activity: Arc<Activity>,
-        events: EventSink,
-        export_fallback: PathBuf,
-    ) -> Self {
+    /// Tools working on `workspace`. PDFs go to the settings' PDF folder, or to the exports
+    /// folder of the data folder when the settings name none.
+    pub fn new(workspace: Arc<Workspace>, activity: Arc<Activity>, events: EventSink) -> Self {
         Self {
             workspace,
             activity,
             events,
-            export_fallback,
         }
     }
 
@@ -619,7 +612,8 @@ impl Tools {
         })
     }
 
-    /// `export_pdf`: the PDF goes to the settings' PDF folder or a temporary export folder.
+    /// `export_pdf`: the PDF goes to the settings' PDF folder or the data folder's exports, in
+    /// every mode, under a free name.
     pub fn export_pdf(&self, args: &ExportPdfArgs) -> ToolResult {
         let id = Self::id(&args.resume_id, "resume_id")?;
         let resume = self.workspace.resume_copy(&id)?;
@@ -631,7 +625,7 @@ impl Tools {
             .export
             .pdf_folder
             .filter(|folder| !folder.trim().is_empty())
-            .map_or_else(|| self.export_fallback.clone(), PathBuf::from);
+            .map_or_else(|| self.workspace.exports_folder(), PathBuf::from);
         let path = self
             .workspace
             .export_pdf_copy(&resume, &version.id, &lang, &folder)?;

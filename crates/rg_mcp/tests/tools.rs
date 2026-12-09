@@ -520,6 +520,35 @@ fn export_pdf_writes_the_file_to_the_settings_folder() {
 }
 
 #[test]
+fn export_pdf_reads_only_keeps_no_history_and_replaces_no_file() {
+    let mut env = env();
+    let mut settings = env.workspace.settings();
+    settings.export.pdf_folder = None;
+    env.workspace.set_settings(&settings);
+    env.set_mode(AgentMode::ReadOnly);
+    let states = env.workspace.saved_states(&env.resume).unwrap().len();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let path = |agent: &mut common::Client| {
+        let (failed, result) = agent.call("export_pdf", json!({ "resume_id": env.resume }));
+        assert!(!failed, "{result}");
+        std::path::PathBuf::from(result["path"].as_str().unwrap())
+    };
+    let first = path(&mut agent);
+    let second = path(&mut agent);
+    assert_ne!(first, second, "the second PDF gets a name of its own");
+    for path in [&first, &second] {
+        assert!(path.starts_with(env.workspace.exports_folder()), "{path:?}");
+        assert!(std::fs::read(path).unwrap().starts_with(b"%PDF"));
+    }
+    assert!(second.to_string_lossy().ends_with(" (2).pdf"), "{second:?}");
+    assert_eq!(
+        env.workspace.saved_states(&env.resume).unwrap().len(),
+        states
+    );
+}
+
+#[test]
 fn export_pdf_is_refused_while_the_check_has_errors() {
     let mut env = env();
     let blank = env

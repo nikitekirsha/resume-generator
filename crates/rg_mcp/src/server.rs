@@ -91,7 +91,6 @@ impl AgentServer {
             Arc::clone(&workspace),
             Arc::clone(&activity),
             Arc::clone(&events),
-            std::env::temp_dir().join("Resume Generator exports"),
         ));
         let subscription = workspace.subscribe_proposals(proposal_listener(
             Arc::clone(&activity),
