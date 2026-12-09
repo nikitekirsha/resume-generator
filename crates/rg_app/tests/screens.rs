@@ -1,8 +1,10 @@
 //! Pictures of the screens for review: `cargo test -p rg_app --test screens -- --ignored` writes
-//! PNG files of the onboarding, the library, a card's menu, the dialogs, the editor, the controls
+//! PNG files of the onboarding, the library, a card's menu, the dialogs, Settings, the update
+//! notice, the tour, the editor, the controls
 //! and pickers of the page, its palette, menus and Customize panel to `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
 
 mod agent;
+mod release;
 
 fn main() {
     let wanted = std::env::args().any(|arg| arg == "--ignored" || arg == "--include-ignored");
@@ -65,7 +67,7 @@ mod screens {
         window: AnyWindowHandle,
         shell: Entity<Shell>,
         folder: PathBuf,
-        _home: tempfile::TempDir,
+        home: tempfile::TempDir,
     }
 
     impl Pictures {
@@ -130,6 +132,29 @@ mod screens {
             let path = self.folder.join(format!("{name}.png"));
             image.save(&path).unwrap();
             println!("{}", path.display());
+            // A toast of this screen is not part of the next one.
+            self.cx
+                .update_window(self.window, |_, window, cx| {
+                    gpui_kit::component::WindowExt::clear_notifications(window, cx);
+                })
+                .unwrap();
+        }
+
+        /// Takes a picture of another window than the main one.
+        fn take_window(&mut self, window: AnyWindowHandle, name: &str) {
+            self.settle();
+            for _ in 0..2 {
+                self.cx
+                    .update_window(window, |_, window, cx| window.render_frame(cx))
+                    .unwrap();
+            }
+            let image = self
+                .cx
+                .capture_screenshot(window)
+                .expect("offscreen rendering is available");
+            let path = self.folder.join(format!("{name}.png"));
+            image.save(&path).unwrap();
+            println!("{}", path.display());
         }
     }
 
@@ -170,7 +195,7 @@ mod screens {
             window,
             shell,
             folder,
-            _home: home,
+            home,
         }
     }
 
@@ -228,17 +253,12 @@ mod screens {
             .update_window(window, |_, window, cx| window.press("escape", cx))
             .unwrap();
 
-        pictures
-            .cx
-            .update_window(window, |_, window, cx| {
-                rg_app::agents::open_dialog(window, cx);
-            })
-            .unwrap();
-        pictures.take("library-agents");
-        pictures
-            .cx
-            .update_window(window, |_, window, cx| window.press("escape", cx))
-            .unwrap();
+        pictures.press(&format!("{}-k", modifier()));
+        pictures.take("library-palette");
+        pictures.press("escape");
+
+        settings_screens(&mut pictures);
+        update_screen(&mut pictures);
 
         pictures
             .cx
@@ -247,6 +267,14 @@ mod screens {
                 window.press("enter", cx);
             })
             .unwrap();
+        pictures.take("editor-tour");
+        pictures.click("tour-next");
+        pictures.click("tour-next");
+        pictures.click("tour-next");
+        pictures.click("tour-next");
+        pictures.click("tour-next");
+        pictures.take("editor-tour-last");
+        pictures.click("tour-next");
         pictures.take("editor");
         editing_screens(&mut pictures);
         page_control_screens(&mut pictures);
@@ -256,6 +284,74 @@ mod screens {
         agent_screens(&mut pictures);
         fill_form_screen(&mut pictures);
         import_screens(&mut pictures);
+    }
+
+    /// Each pane of the Settings window, and the keyboard pane recording keys another command
+    /// has.
+    fn settings_screens(pictures: &mut Pictures) {
+        use rg_app::settings::Pane;
+        let panes = [
+            (Pane::General, "settings-general"),
+            (Pane::Agents, "settings-agents"),
+            (Pane::ImportExport, "settings-import-export"),
+            (Pane::Storage, "settings-storage"),
+            (Pane::Keyboard, "settings-keyboard"),
+        ];
+        for (pane, name) in panes {
+            pictures.cx.update(|cx| rg_app::settings::open(pane, cx));
+            pictures.settle();
+            let (window, _) = pictures
+                .cx
+                .update(rg_app::settings::window)
+                .expect("the Settings window opens");
+            pictures.take_window(window, name);
+        }
+        let (window, _) = pictures.cx.update(rg_app::settings::window).unwrap();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.within("search-commands").click("input-state", cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| window.input("outline", cx))
+            .unwrap();
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.click("change-toggle-outline", cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.press(&format!("{}-e", modifier()), cx);
+            })
+            .unwrap();
+        pictures.take_window(window, "settings-keyboard-conflict");
+        pictures
+            .cx
+            .update_window(window, |_, window, _| window.remove_window())
+            .unwrap();
+        pictures.settle();
+    }
+
+    /// The notice of a newer version, found by a check of a recorded release.
+    fn update_screen(pictures: &mut Pictures) {
+        let folder = pictures.home.path().join("update");
+        pictures.cx.update(|cx| {
+            rg_app::updates::Updates::use_source(Arc::new(super::release::Newer), folder, cx);
+            let updates = rg_app::updates::Updates::of(cx);
+            updates.update(cx, rg_app::updates::Updates::check_now);
+        });
+        pictures.settle();
+        pictures.take("library-update-notice");
+        pictures.click("update-notice-close");
+        pictures.settle();
     }
 
     /// The Agent tab with the server off, with an agent connected and with its proposal, which

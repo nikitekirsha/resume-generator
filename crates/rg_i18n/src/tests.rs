@@ -56,3 +56,11 @@ fn english_texts_are_their_own_translation_and_placeholders_are_filled() {
         "3 changes"
     );
 }
+
+#[test]
+fn every_interface_language_has_its_own_name() {
+    let names: std::collections::HashSet<&str> =
+        LANGUAGES.iter().map(|tag| native_name(tag)).collect();
+    assert_eq!(names.len(), LANGUAGES.len());
+    assert_eq!(native_name("pt"), "Português (Brasil)");
+}

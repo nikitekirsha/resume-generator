@@ -6,17 +6,20 @@ mod flows;
 mod thumbnails;
 mod view;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     App, AppContext as _, Context, EventEmitter, FocusHandle, Focusable, KeyBinding, Window,
     actions,
 };
-use rg_i18n::tr;
+use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::{CardAction, LibraryCounts, LibraryFilter, LibraryItem};
 
 use crate::agents::{AgentNews, Agents};
+use crate::commands::{OpenPalette, Scope};
 use crate::data::AppData;
+use crate::palette::Entry;
 use thumbnails::Thumbnails;
 
 pub use flows::{import, new_resume};
@@ -113,7 +116,7 @@ impl Focusable for Library {
 impl Library {
     /// The library with every resume listed.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search resumes")));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(search_hint()));
         let agents = Agents::of(cx);
         let subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event, _, cx| {
@@ -141,6 +144,13 @@ impl Library {
         };
         library.reload(cx);
         library
+    }
+
+    /// Writes the search field's hint again in the interface language.
+    pub fn relabel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search.update(cx, |search, cx| {
+            search.set_placeholder(search_hint(), window, cx);
+        });
     }
 
     /// Reads the list again, keeping the selected card when it is still there. Nothing is selected
@@ -314,6 +324,40 @@ impl Library {
         self.act_on_selected(CardAction::ExportPdf, window, cx);
     }
 
+    /// Opens the palette over the library: the application's commands and the resumes to open.
+    fn open_palette(&mut self, _: &OpenPalette, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity();
+        let commands = crate::palette::commands_of(&[Scope::App])
+            .iter()
+            .map(|command| {
+                let focus = self.focus.clone();
+                Entry::command(command, move |window, cx| focus.focus(window, cx))
+            })
+            .collect();
+        let resumes = self
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                LibraryItem::Resume(resume) if !resume.archived => {
+                    let (this, id) = (this.clone(), resume.id.clone());
+                    Some(Entry::new(
+                        trf("Open {name}", &[("name", &resume.name)]),
+                        IconName::FileText,
+                        move |_, cx| {
+                            this.update(cx, |_, cx| cx.emit(LibraryEvent::Open(id.clone())));
+                        },
+                    ))
+                }
+                _ => None,
+            })
+            .collect();
+        let groups = vec![
+            (tr("Commands").into_owned(), commands),
+            (tr("Resumes").into_owned(), resumes),
+        ];
+        crate::palette::open(groups, Some(CONTEXT), window, cx);
+    }
+
     fn focus_search(&mut self, _: &FocusSearch, window: &mut Window, cx: &mut Context<Self>) {
         self.search
             .update(cx, |search, cx| search.focus(window, cx));
@@ -324,3 +368,8 @@ impl Library {
 pub(crate) const THUMBNAIL_WIDTH: f32 = CARD_WIDTH - 2.;
 /// The height of a card's thumbnail: an A4 page's proportions.
 pub(crate) const THUMBNAIL_HEIGHT: f32 = 280.;
+
+/// The hint of the empty search field.
+fn search_hint() -> std::borrow::Cow<'static, str> {
+    tr("Search resumes")
+}

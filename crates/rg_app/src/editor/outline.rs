@@ -13,14 +13,15 @@ use gpui_kit::component::{ActiveTheme as _, Collapsible, Icon, Sizable as _, h_f
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, div,
+    IntoElement, MouseButton, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 use rg_i18n::tr;
 use rg_model::{NodeId, SectionKind};
 use rg_session::{Intent, NewContent, SectionRow, VersionRow, drop_before};
 
 use super::{Editor, flows, versions};
+use crate::commands::{OUTLINE_CONTEXT, OpenSelected, SelectNext, SelectPrevious};
 
 /// What is being dragged in the outline.
 #[derive(Clone)]
@@ -62,6 +63,21 @@ struct Row {
     drag: Option<(Dragged, SharedString, IconName)>,
     drop: Option<Drop>,
     collapsed: bool,
+    /// The row's place among the rows the keyboard moves between, and whether it is there.
+    stop: Option<(Entity<Editor>, OutlineStop, bool)>,
+}
+
+/// A row the keyboard moves between in the outline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutlineStop {
+    /// The header.
+    Header,
+    /// The contacts.
+    Contacts,
+    /// A section.
+    Section(NodeId),
+    /// A version.
+    Version(NodeId),
 }
 
 impl Row {
@@ -72,7 +88,14 @@ impl Row {
             drag: None,
             drop: None,
             collapsed: false,
+            stop: None,
         }
+    }
+
+    /// Makes the row one the keyboard moves to; `on` when the keyboard is on it.
+    fn stop(mut self, editor: &Entity<Editor>, stop: OutlineStop, on: bool) -> Self {
+        self.stop = Some((editor.clone(), stop, on));
+        self
     }
 
     fn draggable(mut self, dragged: Dragged, label: &str, icon: IconName, drop: Drop) -> Self {
@@ -105,10 +128,22 @@ impl SidebarItem for Row {
             .render(self.id.clone(), window, cx)
             .into_any_element();
         let accent = cx.theme().drag_border;
+        let (ring, radius) = (cx.theme().ring, cx.theme().radius);
+        let on = self.stop.as_ref().is_some_and(|(_, _, on)| *on);
         div()
             .id(SharedString::from(format!("{}-drop", self.id)))
+            .relative()
             .w_full()
-            .rounded(cx.theme().radius)
+            .rounded(radius)
+            .when_some(self.stop, |row, (editor, stop, _)| {
+                row.on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    let stop = stop.clone();
+                    editor.update(cx, |editor, cx| {
+                        editor.outline_cursor = Some(stop);
+                        cx.notify();
+                    });
+                })
+            })
             .when_some(self.drag, |row, (dragged, label, icon)| {
                 row.on_drag(dragged, move |_, _, _, cx| {
                     let (label, icon) = (label.clone(), icon);
@@ -122,6 +157,18 @@ impl SidebarItem for Row {
                 .on_drop(move |dragged: &Dragged, window, cx| drop(dragged, window, cx))
             })
             .child(content)
+            .when(on, |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .rounded(radius)
+                        .border_2()
+                        .border_color(ring),
+                )
+            })
     }
 }
 
@@ -162,17 +209,25 @@ pub fn section_kind_name(kind: SectionKind) -> String {
     .into_owned()
 }
 
-/// The outline of `editor`, with icons only when `compact`.
-pub(super) fn render(editor: &Editor, compact: bool, cx: &mut Context<Editor>) -> impl IntoElement {
+/// The outline of `editor`, with icons only when `compact`; `keys` while it has the keyboard,
+/// which then shows the row it is on.
+pub(super) fn render(
+    editor: &Editor,
+    compact: bool,
+    keys: bool,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement {
     let this = cx.entity();
     let outline = &editor.outline;
+    let on = |stop: &OutlineStop| keys && editor.outline_cursor.as_ref() == Some(stop);
     let mut rows = vec![
         Row::item(
             "outline-header",
             SidebarMenuItem::new(tr("Header"))
                 .icon(IconName::User)
                 .on_click(go_to(&this, None)),
-        ),
+        )
+        .stop(&this, OutlineStop::Header, on(&OutlineStop::Header)),
         Row::item(
             "outline-contacts",
             SidebarMenuItem::new(tr("Contacts"))
@@ -190,17 +245,16 @@ pub(super) fn render(editor: &Editor, compact: bool, cx: &mut Context<Editor>) -
                         this.update(cx, |editor, cx| editor.go_to_contacts(window, cx));
                     }
                 }),
-        ),
+        )
+        .stop(&this, OutlineStop::Contacts, on(&OutlineStop::Contacts)),
     ];
     let order: Rc<Vec<NodeId>> = Rc::new(outline.sections.iter().map(|s| s.id.clone()).collect());
     let last = outline.sections.len().saturating_sub(1);
-    rows.extend(
-        outline
-            .sections
-            .iter()
-            .enumerate()
-            .map(|(index, section)| section_row(&this, section, index, last, &order)),
-    );
+    rows.extend(outline.sections.iter().enumerate().map(|(index, section)| {
+        let stop = OutlineStop::Section(section.id.clone());
+        let on = on(&stop);
+        section_row(&this, section, index, last, &order).stop(&this, stop, on)
+    }));
     // The kinds of a new section open under the row, which a compact outline has no room for.
     if !compact {
         rows.push(add_section_row(&this, editor));
@@ -211,15 +265,93 @@ pub(super) fn render(editor: &Editor, compact: bool, cx: &mut Context<Editor>) -
         .versions
         .iter()
         .enumerate()
-        .map(|(index, version)| version_row(&this, version, index, &versions))
+        .map(|(index, version)| {
+            let stop = OutlineStop::Version(version.id.clone());
+            let on = on(&stop);
+            version_row(&this, version, index, &versions).stop(&this, stop, on)
+        })
         .collect();
     version_rows.push(new_version_row(&this));
-    Sidebar::<SidebarGroup<Row>>::new("outline")
-        .collapsible(SidebarCollapsible::Icon)
-        .collapsed(compact)
-        .w_full()
-        .child(SidebarGroup::new(tr("Outline")).children(rows))
-        .child(SidebarGroup::new(tr("Versions")).children(version_rows))
+    let focus = editor.outline_focus.clone();
+    div()
+        .id("outline-keys")
+        .key_context(OUTLINE_CONTEXT)
+        .track_focus(&editor.outline_focus)
+        .size_full()
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            focus.focus(window, cx);
+        })
+        .on_action(cx.listener(Editor::select_previous_row))
+        .on_action(cx.listener(Editor::select_next_row))
+        .on_action(cx.listener(Editor::open_selected_row))
+        .child(
+            Sidebar::<SidebarGroup<Row>>::new("outline")
+                .collapsible(SidebarCollapsible::Icon)
+                .collapsed(compact)
+                .w_full()
+                .child(SidebarGroup::new(tr("Outline")).children(rows))
+                .child(SidebarGroup::new(tr("Versions")).children(version_rows)),
+        )
+}
+
+impl Editor {
+    /// The rows the keyboard moves between, in order.
+    fn outline_stops(&self) -> Vec<OutlineStop> {
+        [OutlineStop::Header, OutlineStop::Contacts]
+            .into_iter()
+            .chain(
+                self.outline
+                    .sections
+                    .iter()
+                    .map(|section| OutlineStop::Section(section.id.clone())),
+            )
+            .chain(
+                self.outline
+                    .versions
+                    .iter()
+                    .map(|version| OutlineStop::Version(version.id.clone())),
+            )
+            .collect()
+    }
+
+    /// The outline row the keyboard is on.
+    pub fn outline_cursor(&self) -> Option<&OutlineStop> {
+        self.outline_cursor.as_ref()
+    }
+
+    /// Moves the keyboard one row up or down the outline, staying within its rows.
+    fn move_outline_cursor(&mut self, up: bool, cx: &mut Context<Self>) {
+        let stops = self.outline_stops();
+        let at = self
+            .outline_cursor
+            .as_ref()
+            .and_then(|cursor| stops.iter().position(|stop| stop == cursor));
+        let next = match (at, up) {
+            (None, _) => 0,
+            (Some(at), true) => at.saturating_sub(1),
+            (Some(at), false) => (at + 1).min(stops.len().saturating_sub(1)),
+        };
+        self.outline_cursor = stops.get(next).cloned();
+        cx.notify();
+    }
+
+    fn select_previous_row(&mut self, _: &SelectPrevious, _: &mut Window, cx: &mut Context<Self>) {
+        self.move_outline_cursor(true, cx);
+    }
+
+    fn select_next_row(&mut self, _: &SelectNext, _: &mut Window, cx: &mut Context<Self>) {
+        self.move_outline_cursor(false, cx);
+    }
+
+    fn open_selected_row(&mut self, _: &OpenSelected, window: &mut Window, cx: &mut Context<Self>) {
+        match self.outline_cursor.clone() {
+            Some(OutlineStop::Header) => self.go_to(None, cx),
+            Some(OutlineStop::Contacts) => self.go_to_contacts(window, cx),
+            Some(OutlineStop::Section(id)) => self.go_to(Some(&id), cx),
+            Some(OutlineStop::Version(id)) => self.open_version(&id, window, cx),
+            None => {}
+        }
+    }
 }
 
 fn go_to(

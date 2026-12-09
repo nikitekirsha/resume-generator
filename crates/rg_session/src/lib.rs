@@ -54,6 +54,7 @@ mod restore;
 mod save;
 mod session;
 mod settings;
+mod settings_text;
 mod states;
 mod storage;
 mod theme_file;
@@ -126,6 +127,9 @@ pub use settings::{
     EditingSettings, ExportSettings, GeneralSettings, ImportSettings, KEEP_BACKUP_CHOICES,
     KeyboardSettings, LoadedSettings, NamedRegion, SETTINGS_VERSION, Settings, StorageSettings,
     UpdateSettings, paper_size_for_region, phone_region_choices, region_of_locale,
+};
+pub use settings_text::{
+    byte_size, checked_when, last_backup_when, restore_summary, storage_summary,
 };
 pub use states::StatePreview;
 pub use storage::{BackupReport, backup_due};

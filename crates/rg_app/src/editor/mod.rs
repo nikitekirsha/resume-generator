@@ -22,6 +22,7 @@ mod pickers;
 mod proposal;
 mod status_bar;
 mod title_bar;
+mod tour;
 mod untranslated_banner;
 mod value_hints;
 mod versions;
@@ -49,6 +50,11 @@ use rg_session::{Flush, Intent, Outline, SaveStatus, Session, SharedSession, Sta
 
 use crate::agents::{AgentNews, Agents};
 use crate::commands::{self, CONTEXT};
+pub use outline::OutlineStop;
+pub use tour::{Tour, TourTarget};
+
+/// The key context of the editor while the tour shows: the editor's, and the tour's keys.
+const TOUR_KEY_CONTEXT: &str = "Editor Tour";
 use crate::notices::show_failure;
 use desk::Desk;
 use inspector::{ContentControls, DesignControls};
@@ -127,6 +133,11 @@ pub struct Editor {
     untranslated: Option<String>,
     /// The language whose banner of untranslated texts was closed.
     untranslated_closed: Option<LangTag>,
+    tour: tour::Tour,
+    /// The keyboard's focus while it moves between the outline's rows.
+    outline_focus: FocusHandle,
+    /// The outline row the keyboard is on.
+    outline_cursor: Option<outline::OutlineStop>,
     _autosave: Task<()>,
     /// Reads the views again once typing pauses.
     views_later: Task<()>,
@@ -168,6 +179,9 @@ impl Editor {
         ));
         cx.defer_in(window, |editor, window, cx| {
             editor.read_proposal(None, window, cx);
+            if editor.proposal.is_none() && Self::tour_due(cx) {
+                editor.start_tour(window, cx);
+            }
         });
         subscriptions.push(cx.on_app_quit(|editor, _| {
             editor.save_now();
@@ -218,6 +232,9 @@ impl Editor {
             highlight: None,
             highlight_timer: Task::ready(()),
             reviewed: None,
+            tour: tour::Tour::default(),
+            outline_focus: cx.focus_handle(),
+            outline_cursor: None,
             _autosave: autosave,
             views_later: Task::ready(()),
             _subscriptions: subscriptions,
@@ -225,6 +242,12 @@ impl Editor {
         editor.controls.sync(&session, window, cx);
         drop(session);
         editor
+    }
+
+    /// Writes again the texts the editor keeps, after the interface language changed.
+    pub fn relabel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.content.relabel(window, cx);
+        self.refresh(window, cx);
     }
 
     /// The resume open in the editor.
@@ -588,9 +611,17 @@ impl Render for Editor {
         self.lay_out();
         let actions = div()
             .id("editor")
-            .key_context(CONTEXT)
+            .key_context(if self.tour.step().is_some() {
+                TOUR_KEY_CONTEXT
+            } else {
+                CONTEXT
+            })
             .track_focus(&self.focus)
             .size_full()
+            .on_action(cx.listener(Self::take_tour))
+            .on_action(cx.listener(Self::next_step))
+            .on_action(cx.listener(Self::previous_step))
+            .on_action(cx.listener(Self::end_tour))
             .on_action(cx.listener(Self::undo))
             .on_action(cx.listener(Self::redo))
             .on_action(cx.listener(Self::previous_version))
@@ -641,22 +672,30 @@ impl Render for Editor {
                     .size_range(px(OUTLINE_COMPACT_WIDTH)..px(OUTLINE_MAX_WIDTH))
                     .fixed()
                     .visible(self.outline_shown)
-                    .child(outline::render(self, compact, cx)),
+                    .child({
+                        let keys = self.outline_focus.is_focused(window);
+                        let outline = outline::render(self, compact, keys, cx).into_any_element();
+                        tour::mark(self, TourTarget::Outline, outline, cx)
+                    }),
             )
-            .child(resizable_panel().child(self.render_desk(false, window, cx)))
+            .child(resizable_panel().child({
+                let desk = self.render_desk(false, window, cx);
+                tour::mark(self, TourTarget::Page, desk, cx)
+            }))
             .child(
                 resizable_panel()
                     .size(px(INSPECTOR_WIDTH))
                     .size_range(px(INSPECTOR_WIDTH)..px(INSPECTOR_MAX_WIDTH))
                     .fixed()
                     .visible(self.inspector_shown)
-                    .child(inspector),
+                    .child(tour::mark(self, TourTarget::Inspector, inspector, cx)),
             );
         actions.child(
             v_flex()
                 .size_full()
                 .bg(cx.theme().background)
                 .child(title_bar::render(self, window, cx))
+                .children(crate::updates::notice(cx))
                 .children(
                     self.export_blocked
                         .as_ref()
@@ -665,7 +704,8 @@ impl Render for Editor {
                 .children(self.proposal_strip(cx))
                 .children(self.untranslated_banner(cx))
                 .child(div().flex_1().min_h_0().child(panels))
-                .child(status_bar::render(self, cx)),
+                .child(status_bar::render(self, cx))
+                .children(tour::card(self, cx)),
         )
     }
 }

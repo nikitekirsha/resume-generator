@@ -83,6 +83,24 @@ pub fn supported(tag: &str) -> &'static str {
         .unwrap_or("en")
 }
 
+/// The name of an interface language in that language, as a language menu lists it.
+pub fn native_name(tag: &str) -> &'static str {
+    match supported(tag) {
+        "es" => "Español",
+        "pt-BR" => "Português (Brasil)",
+        "fr" => "Français",
+        "de" => "Deutsch",
+        "it" => "Italiano",
+        "ru" => "Русский",
+        "uk" => "Українська",
+        "pl" => "Polski",
+        "tr" => "Türkçe",
+        "zh-Hans" => "中文（简体）",
+        "ja" => "日本語",
+        _ => "English",
+    }
+}
+
 /// Sets the interface language; a tag the interface does not have is English.
 pub fn set_language(tag: &str) {
     *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = supported(tag);

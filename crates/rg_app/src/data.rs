@@ -24,6 +24,7 @@ pub struct AppData {
     workspace: Arc<Workspace>,
     settings_file: PathBuf,
     home: PathBuf,
+    backups: PathBuf,
     system_locale: String,
 }
 
@@ -51,8 +52,26 @@ impl AppData {
             workspace: Arc::new(workspace),
             settings_file,
             home: folders.home().to_path_buf(),
+            backups: folders.backups().to_path_buf(),
             system_locale,
         })
+    }
+
+    /// Opens the library in `folder` and keeps it as the data folder from now on: after the
+    /// data folder moved there, or to use the library found there.
+    pub fn use_data_folder(&mut self, folder: &Path) -> Result<(), SessionError> {
+        let workspace = self.workspace.open_another(folder)?;
+        self.workspace = Arc::new(workspace);
+        let folder = folder.display().to_string();
+        self.change_settings(|settings| settings.storage.data_folder = Some(folder))
+    }
+
+    /// The folder backups go to: the one chosen in the settings, else the application's own.
+    pub fn backup_folder(&self) -> PathBuf {
+        self.settings()
+            .storage
+            .backup_folder
+            .map_or_else(|| self.backups.clone(), PathBuf::from)
     }
 
     /// The data folder.
@@ -94,6 +113,11 @@ impl AppData {
         Ok(LangTag::parse(primary).or_else(|_| LangTag::parse("en"))?)
     }
 
+    /// The system's locale, as it names itself (`de-DE`).
+    pub fn system_locale(&self) -> &str {
+        &self.system_locale
+    }
+
     /// The system's region (`DE`), when its locale names one.
     pub fn system_region(&self) -> Option<String> {
         region_of_locale(&self.system_locale)
@@ -129,6 +153,19 @@ mod tests {
 
         let reopened = AppData::open(&folders, "en-US".to_owned()).unwrap();
         assert!(reopened.settings().onboarding_completed);
+    }
+
+    #[test]
+    fn a_library_used_from_another_folder_opens_there_at_the_next_start() {
+        let dir = tempfile::tempdir().unwrap();
+        let folders = folders(dir.path());
+        let mut data = AppData::open(&folders, "en-US".to_owned()).unwrap();
+        let other = dir.path().join("Elsewhere");
+        data.use_data_folder(&other).unwrap();
+        assert_eq!(data.workspace().root(), other.as_path());
+
+        let reopened = AppData::open(&folders, "en-US".to_owned()).unwrap();
+        assert_eq!(reopened.workspace().root(), other.as_path());
     }
 
     #[test]

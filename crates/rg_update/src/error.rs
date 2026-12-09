@@ -32,6 +32,9 @@ pub enum UpdateError {
     /// The file's hash is not the listed one.
     #[error("{0} does not match its checksum")]
     Mismatch(String),
+    /// The release server could not be reached or answered with an error.
+    #[error("{0}")]
+    Network(String),
     /// The downloaded file could not be read.
     #[error("{path}: {source}")]
     Io {

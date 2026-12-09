@@ -4,16 +4,11 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::DialogFooter;
-use gpui_kit::component::form::{field, v_form};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, Global, IntoElement,
-    ParentElement as _, Styled as _, Window, px,
+    ParentElement as _, Styled as _,
 };
 use jiff::{SignedDuration, Timestamp};
 use rg_i18n::{tr, trf, trn};
@@ -150,6 +145,16 @@ impl Agents {
             .change_settings(|settings| settings.agents.mode = mode)
             .err()
             .map(|error| error.to_string());
+        cx.notify();
+    }
+
+    /// Starts the server again on the library of the data folder in use, when it runs.
+    pub fn reopen(&mut self, cx: &mut Context<Self>) {
+        if let Some(server) = self.server.take() {
+            server.stop();
+            self.status = None;
+        }
+        self.follow_settings(cx);
         cx.notify();
     }
 
@@ -366,53 +371,6 @@ pub fn connect_instructions(chosen: &Rc<Cell<usize>>, cx: &App) -> AnyElement {
             &client.setup(&command),
         ))
         .child(rg_ui::caption(client_hint(client), cx))
-        .into_any_element()
-}
-
-/// Opens the dialog that turns the agent server on and shows how to connect an agent.
-pub fn open_dialog(window: &mut Window, cx: &mut App) {
-    let chosen = Rc::new(Cell::new(0));
-    window.open_dialog(cx, move |dialog, _, cx| {
-        dialog
-            .title(tr("Connect an agent"))
-            .w(px(560.))
-            .child(rg_ui::dialog_body(None, cx).child(agent_setup(&chosen, cx)))
-            .footer(
-                DialogFooter::new().child(
-                    Button::new("agents-done")
-                        .primary()
-                        .label(tr("Done"))
-                        .on_click(|_, window, cx| window.close_dialog(cx)),
-                ),
-            )
-    });
-}
-
-/// The agent server's switch, how to connect each agent, and what went wrong with the server
-/// if something did: everything a place that sets agents up shows. `chosen` keeps the agent tab
-/// between frames.
-pub fn agent_setup(chosen: &Rc<Cell<usize>>, cx: &App) -> AnyElement {
-    let agents = Agents::of(cx);
-    let (on, problem) = {
-        let agents = agents.read(cx);
-        (agents.is_on(), agents.problem().map(str::to_owned))
-    };
-    let switch = Switch::new("agent-server")
-        .checked(on)
-        .accessibility_label(tr("Run the local agent server"))
-        .on_click(move |on, _, cx| agents.update(cx, |agents, cx| agents.set_on(*on, cx)));
-    v_form()
-        .child(
-            field()
-                .label(tr("Run the local agent server").into_owned())
-                .description(
-                    tr("Listens on 127.0.0.1 only. Off by default. Nothing is sent to the internet.")
-                        .into_owned(),
-                )
-                .child(switch),
-        )
-        .child(field().child(connect_instructions(chosen, cx)))
-        .children(problem.map(|problem| field().child(rg_ui::problem(problem, cx))))
         .into_any_element()
 }
 

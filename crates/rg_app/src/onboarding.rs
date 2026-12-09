@@ -43,8 +43,10 @@ pub enum OnboardingEvent {
 /// A phone region of the select: empty code for "from your system".
 #[derive(Debug, Clone, PartialEq)]
 pub struct RegionChoice {
-    code: SharedString,
-    label: SharedString,
+    /// The region's code, empty for the system's.
+    pub code: SharedString,
+    /// What the select shows.
+    pub label: SharedString,
 }
 
 impl SearchableListItem for RegionChoice {
@@ -290,7 +292,7 @@ impl Render for Onboarding {
 }
 
 /// "this Mac" on a Mac, else "this computer".
-fn computer() -> String {
+pub fn computer() -> String {
     if cfg!(target_os = "macos") {
         tr("this Mac")
     } else {
@@ -300,7 +302,7 @@ fn computer() -> String {
 }
 
 /// "From your system" first, naming the system's region when it is known, then every region.
-fn region_choices(system: Option<&str>) -> Vec<RegionChoice> {
+pub fn region_choices(system: Option<&str>) -> Vec<RegionChoice> {
     let regions = phone_region_choices();
     let named = system.and_then(|code| {
         regions

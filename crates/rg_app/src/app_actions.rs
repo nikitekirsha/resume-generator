@@ -1,0 +1,133 @@
+//! The commands of every window: the settings, a new resume and the import, help, the windows
+//! and quitting. They run wherever they are chosen: from the keys, the menu bar or the palette.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, v_flex};
+use gpui_kit::{
+    AnyWindowHandle, App, Entity, Global, ParentElement as _, Styled as _, WeakEntity, Window, div,
+    px,
+};
+use rg_i18n::{tr, trf};
+
+use crate::commands::{
+    About, CloseWindow, Hide, HideOthers, Import, Minimize, NewResume, OpenDocumentation,
+    OpenKeyboardSettings, OpenSettings, Quit, ReportProblem, ShowAll, Zoom,
+};
+use crate::library;
+use crate::settings::{self, Pane};
+use crate::shell::{Screen, Shell};
+use crate::updates::VERSION;
+
+/// The repository, where the documentation is read and problems are reported.
+const REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
+
+/// The main window and its content.
+pub struct MainWindow {
+    window: AnyWindowHandle,
+    shell: WeakEntity<Shell>,
+}
+
+impl Global for MainWindow {}
+
+impl MainWindow {
+    /// Makes `shell` in `window` the main window's.
+    pub fn set(window: AnyWindowHandle, shell: &Entity<Shell>, cx: &mut App) {
+        cx.set_global(Self {
+            window,
+            shell: shell.downgrade(),
+        });
+    }
+
+    /// Runs `act` on the main window's content.
+    pub fn with_shell(
+        cx: &mut App,
+        act: impl FnOnce(&mut Shell, &mut Window, &mut gpui_kit::Context<Shell>) + 'static,
+    ) {
+        let Some(main) = cx.try_global::<Self>() else {
+            return;
+        };
+        let (handle, shell) = (main.window, main.shell.clone());
+        let _ = handle.update(cx, |_, window, cx| {
+            let _ = shell.update(cx, |shell, cx| act(shell, window, cx));
+        });
+    }
+}
+
+/// Makes the commands of every window work.
+pub fn handle(cx: &mut App) {
+    cx.on_action(|_: &OpenSettings, cx| settings::open(Pane::General, cx));
+    cx.on_action(|_: &OpenKeyboardSettings, cx| settings::open(Pane::Keyboard, cx));
+    cx.on_action(|_: &NewResume, cx| {
+        in_library(cx, library::new_resume);
+    });
+    cx.on_action(|_: &Import, cx| {
+        in_library(cx, library::import);
+    });
+    cx.on_action(|_: &About, cx| {
+        MainWindow::with_shell(cx, |_, window, cx| {
+            window.activate_window();
+            about(window, cx);
+        });
+    });
+    cx.on_action(|_: &OpenDocumentation, cx| cx.open_url(&format!("{REPOSITORY}#readme")));
+    cx.on_action(|_: &ReportProblem, cx| {
+        let body = trf(
+            "Resume Generator {version} on {system}",
+            &[("version", &VERSION), ("system", &std::env::consts::OS)],
+        );
+        cx.open_url(&format!(
+            "{REPOSITORY}/issues/new?body={}",
+            body.replace(' ', "+")
+        ));
+    });
+    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Hide, cx| cx.hide());
+    cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+    cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    cx.on_action(|_: &Minimize, cx| in_front(cx, |window| window.minimize_window()));
+    cx.on_action(|_: &Zoom, cx| in_front(cx, |window| window.zoom_window()));
+    cx.on_action(|_: &CloseWindow, cx| in_front(cx, Window::remove_window));
+}
+
+/// Runs `act` on the library of the main window, unless the onboarding still shows.
+fn in_library(
+    cx: &mut App,
+    act: impl FnOnce(&mut library::Library, &mut Window, &mut gpui_kit::Context<library::Library>)
+    + 'static,
+) {
+    MainWindow::with_shell(cx, |shell, window, cx| {
+        if matches!(shell.screen(), Screen::Onboarding(_)) {
+            return;
+        }
+        window.activate_window();
+        shell
+            .library()
+            .clone()
+            .update(cx, |library, cx| act(library, window, cx));
+    });
+}
+
+/// Runs `act` on the window in front.
+fn in_front(cx: &mut App, act: impl FnOnce(&mut Window)) {
+    if let Some(window) = cx.active_window() {
+        let _ = window.update(cx, |_, window, _| act(window));
+    }
+}
+
+/// Tells the application's name and version, and where its data stays.
+pub fn about(window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, |dialog, _, cx| {
+        dialog.title(tr("About")).w(px(440.)).child(
+            rg_ui::dialog_body(None, cx)
+                .child(
+                    rg_ui::buttons()
+                        .gap_3()
+                        .child(Icon::new(IconName::FileUser).large())
+                        .child(v_flex().child(rg_ui::title("Resume Generator")).child(
+                            rg_ui::caption(trf("Version {version}", &[("version", &VERSION)]), cx),
+                        )),
+                )
+                .child(div().child(tr("Your data stays on this computer."))),
+        )
+    });
+}

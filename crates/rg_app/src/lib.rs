@@ -2,17 +2,24 @@
 //! the editor, and the `mcp` bridge an agent starts to reach it.
 
 pub mod agents;
+pub mod app_actions;
+pub mod backups;
 pub mod commands;
 pub mod data;
 pub mod dialogs;
 pub mod editor;
 pub mod fill_form;
 pub mod import;
+pub mod keymap;
 pub mod library;
+pub mod menus;
 pub mod notices;
 pub mod onboarding;
+pub mod palette;
 pub mod platform;
+pub mod settings;
 pub mod shell;
+pub mod updates;
 
 // The kit's action derive names its paths through `gpui`.
 extern crate gpui_kit as gpui;
@@ -29,6 +36,7 @@ use rg_store::{AppFolders, Build};
 use crate::agents::Agents;
 use crate::data::{AppData, StartError};
 use crate::shell::Shell;
+use crate::updates::Updates;
 
 /// Which folders this build keeps its data in: a development build keeps it in the repository.
 pub const BUILD: Build = if cfg!(debug_assertions) {
@@ -62,6 +70,8 @@ pub fn run() -> ExitCode {
         .run(move |cx| {
             init(data, cx);
             let main = open_main_window(cx);
+            Updates::of(cx).update(cx, Updates::check_if_due);
+            backups::keep_backing_up(cx);
             // The application ends with its main window, even while a Fill a form window
             // stays open.
             cx.spawn(async move |cx| {
@@ -101,18 +111,23 @@ pub fn run_bridge() -> ExitCode {
 }
 
 /// Makes `data` the application's and sets up what every window needs: the interface language,
-/// the kit and its theme, the page fonts, the shortcuts and the agent server.
+/// the kit and its theme, the page fonts, the shortcuts, the menus, updates and the agent server.
 pub fn init(data: AppData, cx: &mut App) {
-    rg_i18n::set_language(data.interface_language());
+    let language = data.interface_language();
+    rg_i18n::set_language(language);
     // Old history and trash are removed at every start; when that fails they wait for the next.
     let _ = data.workspace().clean_up();
     cx.set_global(data);
     rg_ui::init(cx);
+    gpui_kit::component::set_locale(settings::kit_locale(language));
     if let Err(error) = rg_page::register_fonts(cx) {
         eprintln!("{error}");
     }
     library::bind_keys(cx);
-    commands::bind_keys(cx);
+    keymap::bind_keys(cx);
+    app_actions::handle(cx);
+    menus::set_menus(cx);
+    Updates::init(cx);
     Agents::init(cx);
 }
 

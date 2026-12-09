@@ -11,12 +11,14 @@ use rg_i18n::{tr, trf};
 use rg_model::NodeId;
 use rg_session::untitled_import;
 
-use crate::agents::{self, AgentNews, Agents};
+use crate::agents::{AgentNews, Agents};
+use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::editor::{Editor, EditorEvent};
 use crate::library::{self, Library, LibraryEvent};
 use crate::notices::show_failure;
 use crate::onboarding::{Onboarding, OnboardingEvent, Start};
+use crate::updates::Updates;
 
 /// What the window shows.
 pub enum Screen {
@@ -56,10 +58,12 @@ impl Shell {
         let news = cx.subscribe_in(&Agents::of(cx), window, |shell, _, news, window, cx| {
             shell.tell(news, window, cx);
         });
+        let updates = cx.observe(&Updates::of(cx), |_, _, cx| cx.notify());
+        MainWindow::set(window.window_handle(), &cx.entity(), cx);
         let mut shell = Self {
             library,
             screen: Screen::Library,
-            subscriptions: vec![subscription, news],
+            subscriptions: vec![subscription, news, updates],
         };
         if cx.global::<AppData>().settings().onboarding_completed {
             shell.show_library(window, cx);
@@ -110,6 +114,33 @@ impl Shell {
         cx.notify();
     }
 
+    /// Reads the library again, after it changed outside the window or moved to another
+    /// folder.
+    pub fn reload(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.library.update(cx, Library::reload);
+        cx.notify();
+    }
+
+    /// Saves and closes the open resume, and shows the library.
+    pub fn close_resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Editor(editor) = &self.screen {
+            editor.update(cx, |editor, _| editor.save_now());
+            self.show_library(window, cx);
+        }
+    }
+
+    /// Writes again the texts the window keeps, after the interface language changed.
+    pub fn relabel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.library.update(cx, |library, cx| {
+            library.relabel(window, cx);
+            library.reload(cx);
+        });
+        if let Screen::Editor(editor) = &self.screen {
+            editor.update(cx, |editor, cx| editor.relabel(window, cx));
+        }
+        cx.notify();
+    }
+
     fn show_onboarding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let onboarding = cx.new(|cx| Onboarding::new(window, cx));
         let subscription = cx.subscribe_in(&onboarding, window, |shell, _, event, window, cx| {
@@ -130,7 +161,7 @@ impl Shell {
             Some(Start::Import) => self
                 .library
                 .update(cx, |library, cx| library::import(library, window, cx)),
-            Some(Start::Agent) => agents::open_dialog(window, cx),
+            Some(Start::Agent) => crate::settings::open(crate::settings::Pane::Agents, cx),
             Some(Start::Blank) => self
                 .library
                 .update(cx, |library, cx| library::new_resume(library, window, cx)),

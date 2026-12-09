@@ -17,7 +17,7 @@ use rg_i18n::{tr, trn};
 use rg_mcp::ServerStatus;
 use rg_session::{AgentMode, ChangeReview, Decision};
 
-use crate::agents::{self, Agents, activity_line, last_seen_text, mode_explanation, mode_title};
+use crate::agents::{Agents, activity_line, last_seen_text, mode_explanation, mode_title};
 use crate::data::AppData;
 use crate::editor::{Editor, ProposalView, Verdict};
 
@@ -160,7 +160,7 @@ fn modes(cx: &mut Context<Editor>) -> impl IntoElement {
                 .w_full()
                 .icon(IconName::Plug)
                 .label(tr("Connect an agent..."))
-                .on_click(|_, window, cx| agents::open_dialog(window, cx)),
+                .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx)),
         )
 }
 

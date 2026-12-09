@@ -2,23 +2,13 @@
 //! clipboard. The keys that mean something for the document (Return, Tab) are the
 //! application's.
 
-use gpui_kit::{Action, actions};
+use gpui_kit::Action;
 
 use crate::field_text::{Deletion, Motion};
 
-actions!(
-    page_text,
-    [
-        /// Selects the whole text of the field.
-        SelectAll,
-        /// Copies the selection.
-        Copy,
-        /// Copies the selection and deletes it.
-        Cut,
-        /// Inserts the text on the clipboard.
-        Paste,
-    ]
-);
+/// Select all, copy, cut and paste are the text fields' own actions, so the Edit menu and the
+/// keys reach whichever text has the focus: a field of the page or a text field.
+pub use gpui_kit::component::input::{Copy, Cut, Paste, SelectAll};
 
 /// Moves the caret; with `select` the selection grows instead.
 #[derive(Debug, Clone, PartialEq, Action)]

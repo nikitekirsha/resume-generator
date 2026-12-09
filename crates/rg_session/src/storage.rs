@@ -109,6 +109,30 @@ mod tests {
     }
 
     #[test]
+    fn a_moved_library_opens_at_its_new_folder_with_the_same_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = rg_store::TestClock::new(at("2026-11-20T12:00:00Z"));
+        let workspace = Workspace::open(dir.path().join("old"), clock).unwrap();
+        let mut settings = Settings::default();
+        settings.storage.keep_last = 100;
+        workspace.set_settings(&settings);
+        let language = rg_model::LangTag::parse("en").unwrap();
+        workspace.create_blank("Moved", &language).unwrap();
+
+        let to = dir.path().join("new");
+        assert!(matches!(
+            workspace.move_data_folder(&to).unwrap(),
+            MoveOutcome::Moved { .. }
+        ));
+        let moved = workspace.open_another(&to).unwrap();
+
+        assert_eq!(moved.root(), to.as_path());
+        assert_eq!(moved.settings().storage.keep_last, 100);
+        assert_eq!(moved.library().unwrap().len(), 1);
+        assert_eq!(moved.now(), at("2026-11-20T12:00:00Z"));
+    }
+
+    #[test]
     fn a_weekly_backup_is_due_a_week_after_the_last_one() {
         let settings = automatic(BackupFrequency::Weekly, Some("2026-11-14T12:00:00Z"));
         assert!(!backup_due(&settings, at("2026-11-20T12:00:00Z")));

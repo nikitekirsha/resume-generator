@@ -1,6 +1,7 @@
 //! The window as a person uses it: the onboarding, the library's cards and keys, and the editor.
 
 mod agent;
+mod release;
 
 use std::ops::Range;
 use std::time::Duration;
@@ -10,8 +11,8 @@ use gpui_kit::test::{
     ClickOptions, TestEventExt as _, TestInput, TestQueryExt as _, TestWindowExt as _,
 };
 use gpui_kit::{
-    AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext, WindowHandle,
-    base::Root, point, px, size,
+    AnyWindowHandle, AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext,
+    WindowHandle, base::Root, point, px, size,
 };
 use rg_app::agents::Agents;
 use rg_app::data::AppData;
@@ -31,7 +32,7 @@ struct App {
     window: WindowHandle<Root>,
     shell: Entity<Shell>,
     clock: TestClock,
-    _home: TempDir,
+    home: TempDir,
 }
 
 /// The data folders of a Linux user whose data lives in `home`.
@@ -50,8 +51,12 @@ fn folders(home: &TempDir) -> AppFolders {
 
 impl App {
     /// The application on a library that has never been opened.
-    fn start(mut cx: TestAppContext) -> Self {
-        let home = tempfile::tempdir().unwrap();
+    fn start(cx: TestAppContext) -> Self {
+        Self::start_in(cx, tempfile::tempdir().unwrap())
+    }
+
+    /// The application on the data in `home`.
+    fn start_in(mut cx: TestAppContext, home: TempDir) -> Self {
         let clock = TestClock::new("2026-12-01T12:00:00Z".parse().unwrap());
         let data =
             AppData::open_with_clock(&folders(&home), "en-US".to_owned(), clock.clone()).unwrap();
@@ -70,17 +75,60 @@ impl App {
             window,
             shell: shell.unwrap(),
             clock,
-            _home: home,
+            home,
         };
         app.settle();
         app
     }
 
-    /// The application past the onboarding, with the examples in the library.
+    /// The application past the onboarding and the interface tour, with the examples in the
+    /// library.
     fn with_examples(cx: TestAppContext) -> Self {
+        let app = Self::first_run(cx);
+        app.cx.update(|cx| {
+            cx.global::<AppData>()
+                .change_settings(|settings| settings.interface_tour_shown = true)
+                .unwrap();
+        });
+        app
+    }
+
+    /// The application just past the onboarding, with the examples in the library.
+    fn first_run(cx: TestAppContext) -> Self {
         let mut app = Self::start(cx);
         app.act(|window, cx| window.click("skip", cx));
         app
+    }
+
+    /// The application started again in `cx` on the same data.
+    fn restart(self, cx: TestAppContext) -> Self {
+        let Self { home, .. } = self;
+        Self::start_in(cx, home)
+    }
+
+    /// The Settings window, open.
+    fn settings(&mut self) -> (AnyWindowHandle, Entity<rg_app::settings::SettingsWindow>) {
+        self.cx
+            .update(rg_app::settings::window)
+            .expect("the Settings window is open")
+    }
+
+    /// The Keyboard pane of Settings, showing the commands that match `query`.
+    fn keyboard_settings(&mut self, query: &str) {
+        self.cx
+            .update(|cx| rg_app::settings::open(rg_app::settings::Pane::Keyboard, cx));
+        self.settle();
+        self.in_settings(|window, cx| window.within("search-commands").click("input-state", cx));
+        self.in_settings(|window, cx| window.input(query, cx));
+    }
+
+    /// Does something in the Settings window and lets it settle.
+    fn in_settings(&mut self, action: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App)) {
+        let (window, _) = self.settings();
+        self.cx
+            .update_window(window, |_, window, cx| action(window, cx))
+            .unwrap();
+        self.settle();
     }
 
     fn settle(&mut self) {
@@ -1744,4 +1792,249 @@ fn fill_a_form_lists_the_fields_and_a_click_copies_the_value(cx: &mut TestAppCon
         .cx
         .update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
     assert_eq!(copied, Some(first.value));
+}
+
+#[gpui_kit::test]
+fn command_comma_opens_settings_from_the_library_and_from_the_editor(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+
+    app.act(|window, cx| window.press(&command(","), cx));
+    let (window, settings) = app.settings();
+    let pane = app.cx.update(|cx| settings.read(cx).pane(cx));
+    assert_eq!(pane, rg_app::settings::Pane::General);
+    app.in_settings(|window, cx| window.press("escape", cx));
+    assert!(
+        app.cx.update(rg_app::settings::window).is_none(),
+        "Esc closes it"
+    );
+
+    app.open_product_designer();
+    app.act(|window, cx| window.press(&command(","), cx));
+    let (reopened, _) = app.settings();
+    assert_ne!(reopened, window, "a new Settings window opens");
+}
+
+#[gpui_kit::test]
+fn a_shortcut_changed_in_settings_replaces_the_old_one_and_stays_after_a_restart(
+    cx: &mut TestAppContext,
+    restarted: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    app.keyboard_settings("outline");
+
+    app.in_settings(|window, cx| window.click("change-toggle-outline", cx));
+    app.in_settings(|window, cx| window.press(&format!("alt-{}", command("o")), cx));
+    app.in_settings(|window, cx| window.press("escape", cx));
+
+    assert!(app.shows("outline-header"));
+    app.act(|window, cx| window.press(&command("\\"), cx));
+    assert!(app.shows("outline-header"), "the old keys do nothing");
+    app.act(|window, cx| window.press(&format!("alt-{}", command("o")), cx));
+    assert!(
+        !app.shows("outline-header"),
+        "the new keys hide the outline"
+    );
+
+    let mut app = app.restart(restarted.clone());
+    app.open_product_designer();
+    app.act(|window, cx| window.press(&command("\\"), cx));
+    assert!(app.shows("outline-header"), "the old keys still do nothing");
+    app.act(|window, cx| window.press(&format!("alt-{}", command("o")), cx));
+    assert!(
+        !app.shows("outline-header"),
+        "the new keys still hide the outline"
+    );
+}
+
+#[gpui_kit::test]
+fn recording_keys_another_command_has_names_it_and_changes_nothing(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.keyboard_settings("outline");
+
+    app.in_settings(|window, cx| window.click("change-toggle-outline", cx));
+    app.in_settings(|window, cx| window.press(&command("e"), cx));
+
+    let (_, settings) = app.settings();
+    let (recording, taken_by) = app.cx.update(|cx| {
+        let keyboard = settings.read(cx).keyboard().read(cx);
+        (
+            keyboard.recording().map(str::to_owned),
+            keyboard.taken_by().map(str::to_owned),
+        )
+    });
+    assert_eq!(
+        recording.as_deref(),
+        Some("toggle-outline"),
+        "it keeps listening"
+    );
+    assert!(taken_by.is_some(), "it names the command that has the keys");
+    let changed = app.cx.update(|cx| {
+        cx.global::<AppData>()
+            .settings()
+            .keyboard
+            .overrides
+            .is_empty()
+    });
+    assert!(changed, "nothing is stored");
+}
+
+#[gpui_kit::test]
+fn the_tour_starts_once_in_the_first_editor_and_steps_until_skipped(
+    cx: &mut TestAppContext,
+    restarted: &mut TestAppContext,
+) {
+    let mut app = App::first_run(cx.clone());
+    let editor = app.open_product_designer();
+    let step = |app: &mut App| app.cx.update(|cx| editor.read(cx).tour().step());
+    assert_eq!(step(&mut app), Some(0), "the tour starts by itself");
+
+    app.act(|window, cx| window.click("tour-next", cx));
+    assert_eq!(step(&mut app), Some(1));
+    app.act(|window, cx| window.press("right", cx));
+    assert_eq!(step(&mut app), Some(2), "the arrow keys step too");
+    app.act(|window, cx| window.click("tour-back", cx));
+    assert_eq!(step(&mut app), Some(1));
+    app.act(|window, cx| window.click("tour-skip", cx));
+    assert_eq!(step(&mut app), None);
+
+    let mut app = app.restart(restarted.clone());
+    let editor = app.open_product_designer();
+    let shown = app.cx.update(|cx| editor.read(cx).tour().step());
+    assert_eq!(shown, None, "it does not come back by itself");
+}
+
+#[gpui_kit::test]
+fn the_tour_can_be_taken_again_from_the_palette(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.open_product_designer();
+    assert_eq!(app.cx.update(|cx| editor.read(cx).tour().step()), None);
+
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::TakeTour), cx));
+
+    assert_eq!(app.cx.update(|cx| editor.read(cx).tour().step()), Some(0));
+    app.act(|window, cx| window.press("escape", cx));
+    assert_eq!(
+        app.cx.update(|cx| editor.read(cx).tour().step()),
+        None,
+        "Esc ends it"
+    );
+}
+
+#[gpui_kit::test]
+fn the_arrow_keys_move_between_the_outline_rows_and_return_opens_one(cx: &mut TestAppContext) {
+    use rg_app::editor::OutlineStop;
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.open_product_designer();
+    let cursor = |app: &mut App| {
+        app.cx
+            .update(|cx| editor.read(cx).outline_cursor().cloned())
+    };
+
+    app.act(|window, cx| window.click("outline-header", cx));
+    assert_eq!(cursor(&mut app), Some(OutlineStop::Header));
+    app.act(|window, cx| window.press("down", cx));
+    assert_eq!(cursor(&mut app), Some(OutlineStop::Contacts));
+    app.act(|window, cx| window.press("down", cx));
+    let first = app.read(|editor, _| editor.outline().sections[0].id.clone());
+    assert_eq!(cursor(&mut app), Some(OutlineStop::Section(first)));
+    app.act(|window, cx| window.press("up", cx));
+    app.act(|window, cx| window.press("up", cx));
+    app.act(|window, cx| window.press("up", cx));
+    assert_eq!(
+        cursor(&mut app),
+        Some(OutlineStop::Header),
+        "it stops at the first row"
+    );
+
+    let versions = app.read(|editor, _| editor.outline().versions.clone());
+    let other = versions
+        .iter()
+        .find(|version| !version.open)
+        .expect("the example has another version")
+        .clone();
+    let rows = 2 + app.read(|editor, _| editor.outline().sections.len());
+    let at = versions.iter().position(|v| v.id == other.id).unwrap();
+    for _ in 0..rows + at {
+        app.act(|window, cx| window.press("down", cx));
+    }
+    assert_eq!(
+        cursor(&mut app),
+        Some(OutlineStop::Version(other.id.clone()))
+    );
+    app.act(|window, cx| window.press("enter", cx));
+    let (_, version) = app.editor_location().unwrap();
+    assert_eq!(version, other.name, "Return opens the version");
+}
+
+#[gpui_kit::test]
+fn a_newer_release_shows_a_notice_until_it_is_closed(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let folder = app.home.path().join("update");
+    assert!(!app.shows("update-notice-action"));
+
+    app.cx.update(|cx| {
+        rg_app::updates::Updates::use_source(std::sync::Arc::new(release::Newer), folder, cx);
+        let updates = rg_app::updates::Updates::of(cx);
+        updates.update(cx, rg_app::updates::Updates::check_now);
+    });
+    app.settle();
+
+    assert!(
+        app.shows("update-notice-action"),
+        "the library shows the notice"
+    );
+    let checked = app
+        .cx
+        .update(|cx| cx.global::<AppData>().settings().updates.last_checked);
+    assert!(checked.is_some(), "the check is recorded");
+    app.act(|window, cx| window.click("update-notice-close", cx));
+    assert!(!app.shows("update-notice-action"));
+}
+
+#[gpui_kit::test]
+fn command_k_in_the_library_opens_the_palette_which_runs_a_command_and_opens_resumes(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+
+    app.act(|window, cx| window.press(&command("k"), cx));
+    app.act(|window, cx| window.input("Settings", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(
+        app.cx.update(rg_app::settings::window).is_some(),
+        "the command opened Settings"
+    );
+    app.in_settings(|window, cx| window.press("escape", cx));
+
+    app.act(|window, cx| window.press(&command("k"), cx));
+    app.act(|window, cx| window.input("Open Example: Product designer", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    let (resume, _) = app.editor_location().expect("the resume opened");
+    assert_eq!(resume, "Example: Product designer");
+}
+
+#[gpui_kit::test]
+fn the_edit_menu_copies_and_pastes_in_a_text_field(cx: &mut TestAppContext) {
+    use gpui_kit::component::input::{Copy, Paste, SelectAll};
+    let mut app = App::with_examples(cx.clone());
+    app.act(|window, cx| window.press(&command("f"), cx));
+    app.act(|window, cx| window.input("designer", cx));
+
+    app.act(|window, cx| window.dispatch_action(Box::new(SelectAll), cx));
+    app.act(|window, cx| window.dispatch_action(Box::new(Copy), cx));
+    let copied = app
+        .cx
+        .update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("designer"));
+
+    app.cx
+        .update(|cx| cx.write_to_clipboard(ClipboardItem::new_string("analyst".to_owned())));
+    app.act(|window, cx| window.dispatch_action(Box::new(SelectAll), cx));
+    app.act(|window, cx| window.dispatch_action(Box::new(Paste), cx));
+    assert_eq!(
+        app.names(),
+        vec!["Example: Data analyst, Spanish".to_owned()],
+        "the search holds the pasted text"
+    );
 }

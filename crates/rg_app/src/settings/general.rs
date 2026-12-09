@@ -1,0 +1,228 @@
+//! Settings → General: the interface language, defaults for new resumes, editing aids and
+//! updates.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::{App, Axis, IntoElement as _, SharedString};
+use rg_i18n::{tr, trf};
+use rg_model::{DateStyle, PageSize};
+use rg_session::built_in_themes;
+
+use super::{change, current, options, switch};
+use crate::app_actions::MainWindow;
+use crate::data::AppData;
+use crate::onboarding::region_choices;
+use crate::shell::Shell;
+use crate::updates::{self, Updates, VERSION};
+
+/// The date styles in the order the select lists them.
+const DATE_STYLES: [DateStyle; 4] = [
+    DateStyle::ShortMonth,
+    DateStyle::LongMonth,
+    DateStyle::SlashNumeric,
+    DateStyle::IsoNumeric,
+];
+
+/// The General pane.
+pub(super) fn page(cx: &App) -> SettingPage {
+    SettingPage::new(tr("General"))
+        .icon(IconName::Settings)
+        .group(
+            SettingGroup::new().title(tr("Language")).item(
+                SettingItem::new(tr("Interface language"), language_field(cx)).description(tr(
+                    "Menus, messages and the screening check. Resumes keep their own languages.",
+                ).into_owned()),
+            ),
+        )
+        .group(
+            SettingGroup::new()
+                .title(tr("Defaults for new resumes"))
+                .items([
+                    SettingItem::new(tr("Paper size"), paper_field()),
+                    SettingItem::new(tr("Theme"), theme_field()),
+                    SettingItem::new(tr("Date format"), date_field()),
+                    // The regions' names are long; the choice sits under the description.
+                    SettingItem::new(tr("Phone region"), region_field(cx))
+                        .layout(Axis::Vertical)
+                        .description(tr("Used to read numbers typed without a country code.").into_owned()),
+                ]),
+        )
+        .group(SettingGroup::new().title(tr("Editing")).items([
+            SettingItem::new(
+                tr("Suggest values while typing"),
+                switch(
+                    |settings| settings.editing.suggest_values,
+                    |settings, on| settings.editing.suggest_values = on,
+                ),
+            )
+            .description(tr(
+                "Skills, places and tools from a built-in list and your other resumes.",
+            ).into_owned()),
+            SettingItem::new(
+                tr("Format phone numbers as I type"),
+                switch(
+                    |settings| settings.editing.format_phone_numbers,
+                    |settings, on| settings.editing.format_phone_numbers = on,
+                ),
+            )
+            .description(tr("International style, for example +49 1512 3456789.").into_owned()),
+            SettingItem::new(
+                tr("Show keyboard hints while editing a bullet"),
+                switch(
+                    |settings| settings.editing.show_bullet_hints,
+                    |settings, on| settings.editing.show_bullet_hints = on,
+                ),
+            ),
+        ]))
+        .group(SettingGroup::new().title(tr("Updates")).item(update_item(cx)))
+}
+
+fn language_field(cx: &App) -> SettingField<SharedString> {
+    let system = cx.global::<AppData>().system_locale().to_owned();
+    let from_system = trf(
+        "{name}, from your system",
+        &[("name", &rg_i18n::native_name(&system))],
+    );
+    let choices = std::iter::once((String::new(), from_system)).chain(
+        rg_i18n::LANGUAGES
+            .iter()
+            .map(|tag| ((*tag).to_owned(), rg_i18n::native_name(tag).to_owned())),
+    );
+    SettingField::scrollable_dropdown(
+        options(choices),
+        |cx| current(cx).interface_language.unwrap_or_default().into(),
+        |chosen, cx| {
+            let chosen = (!chosen.is_empty()).then(|| chosen.to_string());
+            change(cx, |settings| settings.interface_language = chosen);
+            apply_interface_language(cx);
+        },
+    )
+}
+
+/// Shows the interface in the language the settings choose: the texts, the kit's own words,
+/// the menu bar and the text fields that keep a hint.
+pub fn apply_interface_language(cx: &mut App) {
+    let language = cx.global::<AppData>().interface_language();
+    rg_i18n::set_language(language);
+    gpui_kit::component::set_locale(kit_locale(language));
+    crate::menus::set_menus(cx);
+    MainWindow::with_shell(cx, Shell::relabel);
+    cx.refresh_windows();
+}
+
+/// The kit's name of an interface language.
+pub fn kit_locale(language: &str) -> &str {
+    match language {
+        "zh-Hans" => "zh-CN",
+        other => other,
+    }
+}
+
+fn paper_field() -> SettingField<SharedString> {
+    let value = |paper: PageSize| match paper {
+        PageSize::A4 => "a4",
+        PageSize::UsLetter => "us-letter",
+    };
+    SettingField::dropdown(
+        options([
+            (value(PageSize::A4), "A4".to_owned()),
+            (value(PageSize::UsLetter), tr("US Letter").into_owned()),
+        ]),
+        move |cx| value(current(cx).general.paper_size).into(),
+        |chosen, cx| {
+            let paper = if chosen == "us-letter" {
+                PageSize::UsLetter
+            } else {
+                PageSize::A4
+            };
+            change(cx, |settings| settings.general.paper_size = paper);
+        },
+    )
+}
+
+fn theme_field() -> SettingField<SharedString> {
+    let themes = built_in_themes()
+        .into_iter()
+        .map(|theme| (theme.id, theme.name));
+    SettingField::dropdown(
+        options(themes),
+        |cx| current(cx).general.theme_id.into(),
+        |chosen, cx| {
+            change(cx, |settings| {
+                settings.general.theme_id = chosen.to_string();
+            });
+        },
+    )
+}
+
+fn date_field() -> SettingField<SharedString> {
+    let label = |style: DateStyle| match style {
+        DateStyle::ShortMonth => tr("Mar 2021").into_owned(),
+        DateStyle::LongMonth => tr("March 2021").into_owned(),
+        DateStyle::SlashNumeric => "03/2021".to_owned(),
+        DateStyle::IsoNumeric => "2021-03".to_owned(),
+    };
+    let index = |style: DateStyle| {
+        DATE_STYLES
+            .iter()
+            .position(|known| *known == style)
+            .unwrap_or_default()
+            .to_string()
+    };
+    SettingField::dropdown(
+        options(DATE_STYLES.map(|style| (index(style), label(style)))),
+        move |cx| index(current(cx).general.date_style).into(),
+        |chosen, cx| {
+            let style = chosen
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| DATE_STYLES.get(index).copied())
+                .unwrap_or_default();
+            change(cx, |settings| settings.general.date_style = style);
+        },
+    )
+}
+
+fn region_field(cx: &App) -> SettingField<SharedString> {
+    let system = cx.global::<AppData>().system_region();
+    let choices = region_choices(system.as_deref())
+        .into_iter()
+        .map(|choice| (choice.code, choice.label));
+    SettingField::scrollable_dropdown(
+        options(choices),
+        |cx| current(cx).general.phone_region.unwrap_or_default().into(),
+        |chosen, cx| {
+            let region = (!chosen.is_empty()).then(|| chosen.to_string());
+            change(cx, |settings| settings.general.phone_region = region);
+        },
+    )
+}
+
+/// The running version, where its update stands and the step that comes next.
+fn update_item(cx: &App) -> SettingItem {
+    let title = format!("Resume Generator {VERSION}");
+    let updates = Updates::of(cx);
+    if !updates.read(cx).checks() {
+        return SettingItem::new(title, SettingField::render(|_, _, _| gpui_kit::div()));
+    }
+    let description = updates::state_text(updates.read(cx).state(), cx);
+    let field = SettingField::render(move |_, _, cx| {
+        let Some((label, primary)) = updates::action_label(updates.read(cx).state()) else {
+            return Spinner::new().small().into_any_element();
+        };
+        let button = Button::new("update-action").small().label(label);
+        let button = if primary {
+            button.primary()
+        } else {
+            button.outline()
+        };
+        let updates = updates.clone();
+        button
+            .on_click(move |_, _, cx| updates.update(cx, Updates::act))
+            .into_any_element()
+    });
+    SettingItem::new(title, field).description(description)
+}

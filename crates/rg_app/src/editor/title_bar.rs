@@ -11,9 +11,10 @@ use gpui_kit::{Context, IntoElement, ParentElement as _, Styled as _, Window, di
 use rg_i18n::{tr, trf};
 use rg_session::{LanguageStatus, language_name};
 
-use super::{Editor, flows};
+use super::{Editor, TourTarget, flows, tour};
 use crate::commands::{
-    CONTEXT, ExportPdf, GoToLibrary, OpenPalette, Redo, ToggleInspector, ToggleOutline, Undo,
+    CONTEXT, ExportPdf, GoToLibrary, OpenPalette, OpenSettings, Redo, ToggleInspector,
+    ToggleOutline, Undo,
 };
 
 /// The title bar of `editor`.
@@ -62,9 +63,14 @@ pub(super) fn render(
                     .child(BreadcrumbItem::new(resume.to_owned()))
                     .child(BreadcrumbItem::new(version.to_owned())),
             )
-            .child(language_chip(editor, cx))
+            .child({
+                let chip = language_chip(editor, cx).into_any_element();
+                tour::mark(editor, TourTarget::Language, chip, cx)
+            })
             .child(div().flex_1())
-            .child(
+            .child(tour::mark(
+                editor,
+                TourTarget::Search,
                 rg_ui::buttons()
                     .child(
                         Button::new("search")
@@ -76,7 +82,8 @@ pub(super) fn render(
                             })),
                     )
                     .children(Kbd::binding_for_action(&OpenPalette, Some(CONTEXT), window)),
-            )
+                cx,
+            ))
             .child(div().flex_1())
             .child(undo_button(editor, cx))
             .child(redo_button(editor, cx))
@@ -90,8 +97,18 @@ pub(super) fn render(
                         editor.toggle_inspector(&ToggleInspector, window, cx);
                     })),
             )
-            .child(resume_menu(cx))
             .child(
+                Button::new("settings")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Settings)
+                    .tooltip_with_action(tr("Settings"), &OpenSettings, Some(CONTEXT))
+                    .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenSettings), cx)),
+            )
+            .child(resume_menu(cx))
+            .child(tour::mark(
+                editor,
+                TourTarget::Export,
                 Button::new("export")
                     .primary()
                     .small()
@@ -100,7 +117,8 @@ pub(super) fn render(
                     .on_click(cx.listener(|editor, _, window, cx| {
                         flows::export_pdf(editor, window, cx);
                     })),
-            ),
+                cx,
+            )),
     )
 }
 

@@ -5,6 +5,7 @@ description = "Resume Generator: the desktop application and the `mcp` bridge it
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "resume-generator"
@@ -22,9 +23,14 @@ rg_scene = { path = "../rg_scene" }
 rg_session = { path = "../rg_session" }
 rg_store = { path = "../rg_store" }
 rg_ui = { path = "../rg_ui" }
+rg_update = { path = "../rg_update" }
 sys-locale.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+# Update checks and downloads read GitHub over HTTPS, and GPUI brings no HTTP client of its own.
+ureq.workspace = true
+# The TLS of the update checks runs on ring, which builds without cmake or an assembler.
+rustls.workspace = true
 
 # Keeps the Fill a form window above other apps' windows: AppKit's window level.
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -35,6 +41,7 @@ raw-window-handle.workspace = true
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
+sha2.workspace = true
 tempfile.workspace = true
 
 [[test]]

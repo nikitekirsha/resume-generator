@@ -47,9 +47,7 @@ impl ContentControls {
         let job_post = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .rows(JOB_POST_ROWS)
-                .placeholder(tr(
-                    "Paste a job post or its link. Keywords are matched on this Mac.",
-                ))
+                .placeholder(job_post_hint())
                 .default_value(text.clone())
         });
         let subscription =
@@ -86,11 +84,23 @@ impl ContentControls {
         }
     }
 
+    /// Writes the field's hint again in the interface language.
+    pub fn relabel(&self, window: &mut Window, cx: &mut gpui_kit::App) {
+        self.job_post.update(cx, |field, cx| {
+            field.set_placeholder(job_post_hint(), window, cx);
+        });
+    }
+
     /// Puts the keyboard in the job post field.
     pub fn focus_job_post(&self, window: &mut Window, cx: &mut gpui_kit::App) {
         self.job_post
             .update(cx, |field, cx| field.focus(window, cx));
     }
+}
+
+/// The hint of the empty job post field.
+fn job_post_hint() -> std::borrow::Cow<'static, str> {
+    tr("Paste a job post or its link. Keywords are matched on this Mac.")
 }
 
 /// The Content tab of `editor`.

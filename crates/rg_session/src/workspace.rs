@@ -102,7 +102,18 @@ impl Workspace {
     /// Opens the data folder at `root`, creating it when missing. `clock` is the time of
     /// everything the core stamps: saves, snapshots, trash, file names.
     pub fn open(root: impl Into<PathBuf>, clock: impl Clock) -> Result<Self> {
-        let clock: Arc<dyn Clock> = Arc::new(clock);
+        Self::open_with_shared_clock(root.into(), Arc::new(clock))
+    }
+
+    /// Opens the data folder at `root` with this workspace's clock and settings: the library
+    /// after its folder moved there, or the one found there.
+    pub fn open_another(&self, root: impl Into<PathBuf>) -> Result<Self> {
+        let other = Self::open_with_shared_clock(root.into(), Arc::clone(&self.clock))?;
+        other.set_settings(&self.settings());
+        Ok(other)
+    }
+
+    fn open_with_shared_clock(root: PathBuf, clock: Arc<dyn Clock>) -> Result<Self> {
         let store = Store::open(root, SharedClock(Arc::clone(&clock)))?;
         Ok(Self {
             store: Arc::new(store),

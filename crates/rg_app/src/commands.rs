@@ -1,21 +1,20 @@
-//! The editor's commands: one list that gives every command its label, icon and keys, and from
-//! which the key bindings, the command palette and the tooltips are made. The keys a person
-//! chose in the settings replace the defaults. The keys of editing text on the page, which are
-//! not commands, are bound from the same place.
+//! The application's commands: one list that gives every command its label, icon, keys and
+//! where its keys work, and from which the key bindings, the command palette, the menu bar, the
+//! tooltips and Settings → Keyboard are made.
 
-use std::collections::BTreeMap;
-use std::rc::Rc;
-
+use gpui_kit::Action;
+use gpui_kit::actions;
 use gpui_kit::assets::IconName;
-use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, actions};
 use rg_i18n::{tr, trf};
-
-use crate::data::AppData;
 
 /// The key context of the editor's shortcuts.
 pub const CONTEXT: &str = "Editor";
 /// The key context of a field being edited on the page, inside the editor's.
 pub const PAGE_CONTEXT: &str = "PageEditor";
+/// The key context the editor adds while the interface tour shows.
+pub const TOUR_CONTEXT: &str = "Tour";
+/// The key context of the outline while it has the keyboard.
+pub const OUTLINE_CONTEXT: &str = "Outline";
 
 /// The keys of "Go to section" 1 to 9.
 const SECTION_KEYS: [&str; 9] = [
@@ -95,6 +94,42 @@ actions!(
         VersionHistory,
         /// Opens the languages of the resume.
         EditLanguages,
+        /// Shows the parts of the editor one after another, with what each does.
+        TakeTour,
+    ]
+);
+
+actions!(
+    app,
+    [
+        /// Opens the Settings window.
+        OpenSettings,
+        /// Opens Settings → Keyboard.
+        OpenKeyboardSettings,
+        /// Asks for a name and language, then creates a blank resume and opens it.
+        NewResume,
+        /// Opens the import of a file or pasted text.
+        Import,
+        /// Shows the application's name, version and where its data stays.
+        About,
+        /// Opens the page where a problem with the application is reported.
+        ReportProblem,
+        /// Opens the application's documentation.
+        OpenDocumentation,
+        /// Ends the application.
+        Quit,
+        /// Hides the application's windows.
+        Hide,
+        /// Hides the windows of the other applications.
+        HideOthers,
+        /// Shows the windows of every application again.
+        ShowAll,
+        /// Minimizes the window in front.
+        Minimize,
+        /// Makes the window in front fill the screen's free space, or gives it its size back.
+        Zoom,
+        /// Closes the window in front.
+        CloseWindow,
     ]
 );
 
@@ -120,12 +155,58 @@ actions!(
     ]
 );
 
+actions!(
+    tour,
+    [
+        /// Shows the tour's next step; after the last one the tour ends.
+        NextStep,
+        /// Shows the tour's step before.
+        PreviousStep,
+        /// Ends the tour.
+        EndTour,
+    ]
+);
+
+actions!(
+    outline,
+    [
+        /// Moves the keyboard to the row above.
+        SelectPrevious,
+        /// Moves the keyboard to the row below.
+        SelectNext,
+        /// Opens the row the keyboard is on: its place on the page, or the version.
+        OpenSelected,
+    ]
+);
+
 /// Jumps to the section at this place in the outline, counted from 1.
 #[derive(Debug, Clone, PartialEq, Action)]
 #[action(namespace = editor, no_json)]
 pub struct GoToSection(pub usize);
 
-/// A command of the editor.
+/// Where a command's keys work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// In every window and screen.
+    App,
+    /// In the editor.
+    Editor,
+    /// While a field of the page is edited.
+    Page,
+}
+
+impl Scope {
+    /// The key context the keys are bound in; `None` for everywhere.
+    pub fn context(self) -> Option<&'static str> {
+        match self {
+            Self::App => None,
+            Self::Editor => Some(CONTEXT),
+            Self::Page => Some(PAGE_CONTEXT),
+        }
+    }
+}
+
+/// A command of the application.
 pub struct Command {
     /// The id the settings store its keys under, such as `zoom-in`.
     pub id: String,
@@ -139,8 +220,8 @@ pub struct Command {
     pub rebindable: bool,
     /// Whether the palette lists it among the commands.
     pub in_palette: bool,
-    /// The key context its keys work in.
-    pub context: &'static str,
+    /// Where its keys work.
+    pub scope: Scope,
     /// The action it dispatches.
     pub action: Box<dyn Action>,
 }
@@ -160,15 +241,21 @@ impl Command {
             keys,
             rebindable: true,
             in_palette: true,
-            context: CONTEXT,
+            scope: Scope::Editor,
             action: Box::new(action),
         }
     }
 
     /// A command of the field being edited on the page, which the palette does not list.
     fn on_page(mut self) -> Self {
-        self.context = PAGE_CONTEXT;
+        self.scope = Scope::Page;
         self.unlisted()
+    }
+
+    /// A command whose keys work in every window and screen.
+    fn everywhere(mut self) -> Self {
+        self.scope = Scope::App;
+        self
     }
 
     fn fixed(mut self) -> Self {
@@ -182,9 +269,11 @@ impl Command {
     }
 }
 
-/// Every command of the editor, in the order the palette and the settings list them.
+/// Every command, in the order the palette and the settings list them.
 pub fn commands() -> Vec<Command> {
-    let mut commands = document_commands();
+    let mut commands = app_commands();
+    commands.extend(mac_commands());
+    commands.extend(document_commands());
     commands.extend(view_commands());
     commands.extend(navigation_commands());
     commands.extend(inspector_commands());
@@ -192,6 +281,116 @@ pub fn commands() -> Vec<Command> {
     commands.extend(block_commands());
     commands.extend(page_commands());
     commands
+}
+
+/// Quit with Command-Q on a Mac; elsewhere the window's close button and the system's keys.
+const QUIT_KEYS: &[&str] = if cfg!(target_os = "macos") {
+    &["cmd-q"]
+} else {
+    &[]
+};
+
+/// The commands of every screen: the settings, a new resume, the import, help and quitting.
+fn app_commands() -> Vec<Command> {
+    vec![
+        Command::new(
+            "settings",
+            tr("Settings..."),
+            IconName::Settings,
+            &["secondary-,"],
+            OpenSettings,
+        )
+        .everywhere(),
+        Command::new(
+            "new-resume",
+            tr("New resume"),
+            IconName::Plus,
+            &[],
+            NewResume,
+        )
+        .everywhere(),
+        Command::new("import", tr("Import..."), IconName::FileDown, &[], Import).everywhere(),
+        Command::new(
+            "interface-tour",
+            tr("Take the interface tour"),
+            IconName::Route,
+            &[],
+            TakeTour,
+        ),
+        Command::new(
+            "keyboard-shortcuts",
+            tr("Keyboard shortcuts..."),
+            IconName::Keyboard,
+            &[],
+            OpenKeyboardSettings,
+        )
+        .everywhere(),
+        Command::new(
+            "documentation",
+            tr("Documentation"),
+            IconName::BookOpen,
+            &[],
+            OpenDocumentation,
+        )
+        .everywhere(),
+        Command::new(
+            "report-problem",
+            tr("Report a problem..."),
+            IconName::MessageSquareWarning,
+            &[],
+            ReportProblem,
+        )
+        .everywhere(),
+        Command::new(
+            "about",
+            tr("About Resume Generator"),
+            IconName::Info,
+            &[],
+            About,
+        )
+        .everywhere(),
+        Command::new(
+            "quit",
+            tr("Quit Resume Generator"),
+            IconName::Power,
+            QUIT_KEYS,
+            Quit,
+        )
+        .everywhere()
+        .fixed()
+        .unlisted(),
+    ]
+}
+
+/// The commands of the application and its windows that a Mac gives every application.
+fn mac_commands() -> Vec<Command> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let icon = IconName::AppWindow;
+    [
+        Command::new("hide", tr("Hide Resume Generator"), icon, &["cmd-h"], Hide),
+        Command::new(
+            "hide-others",
+            tr("Hide others"),
+            icon,
+            &["alt-cmd-h"],
+            HideOthers,
+        ),
+        Command::new("show-all", tr("Show all"), icon, &[], ShowAll),
+        Command::new("minimize", tr("Minimize"), icon, &["cmd-m"], Minimize),
+        Command::new("zoom-window", tr("Zoom"), icon, &[], Zoom),
+        Command::new(
+            "close-window",
+            tr("Close window"),
+            icon,
+            &["cmd-w"],
+            CloseWindow,
+        ),
+    ]
+    .into_iter()
+    .map(|command| command.everywhere().fixed().unlisted())
+    .collect()
 }
 
 /// The palette, the export, undo and redo, and the history.
@@ -204,6 +403,7 @@ fn document_commands() -> Vec<Command> {
             &["secondary-k"],
             OpenPalette,
         )
+        .everywhere()
         .unlisted(),
         Command::new(
             "export-pdf",
@@ -474,188 +674,4 @@ fn block_commands() -> Vec<Command> {
         .fixed()
         .unlisted(),
     ]
-}
-
-/// The keys of a field being edited that are not commands: moving the caret, selecting,
-/// deleting, the clipboard, Return, Tab and Esc. They are fixed.
-fn page_keys() -> Vec<(&'static str, Box<dyn Action>)> {
-    let mut keys = rg_page::keys::text_keys();
-    keys.extend([
-        ("enter", Box::new(Return) as Box<dyn Action>),
-        ("shift-enter", Box::new(LineBreak)),
-        ("tab", Box::new(NextField)),
-        ("shift-tab", Box::new(PreviousField)),
-        ("escape", Box::new(StopEditing)),
-        ("secondary-shift-o", Box::new(ToggleOwnText)),
-    ]);
-    keys
-}
-
-/// The context a key binding works in.
-type Context = Option<Rc<KeyBindingContextPredicate>>;
-
-/// Binds the editor's keys: each command's default keys, or the keys the settings give it, and
-/// the keys of editing text on the page.
-pub fn bind_keys(cx: &mut App) {
-    let overrides = cx.global::<AppData>().settings().keyboard.overrides;
-    let context_of = |name: &str| KeyBindingContextPredicate::parse(name).ok().map(Rc::new);
-    let (editor, page) = (context_of(CONTEXT), context_of(PAGE_CONTEXT));
-    let mut keys: Vec<(String, Box<dyn Action>, &Context)> = Vec::new();
-    for command in commands() {
-        let context = if command.context == PAGE_CONTEXT {
-            &page
-        } else {
-            &editor
-        };
-        for chosen in keys_in_force(&command, &overrides) {
-            keys.push((chosen, command.action.boxed_clone(), context));
-        }
-    }
-    keys.push(("escape".to_owned(), Box::new(ClosePreview), &editor));
-    for (chosen, action) in page_keys() {
-        keys.push((chosen.to_owned(), action, &page));
-    }
-    let bindings: Vec<KeyBinding> = keys
-        .into_iter()
-        .filter_map(|(chosen, action, context)| {
-            KeyBinding::load(&chosen, action, context.clone(), false, None, cx).ok()
-        })
-        .collect();
-    cx.bind_keys(bindings);
-}
-
-/// The keys `command` answers to: the ones stored for it when it may be rebound and they can
-/// be read, else its defaults.
-fn keys_in_force(command: &Command, overrides: &BTreeMap<String, String>) -> Vec<String> {
-    let chosen = overrides
-        .get(&command.id)
-        .filter(|_| command.rebindable)
-        .and_then(|stored| keys_from_setting(stored));
-    match chosen {
-        Some(keys) => vec![keys],
-        None => command.keys.iter().map(|keys| (*keys).to_owned()).collect(),
-    }
-}
-
-/// Reads keys as the settings store them (`cmd+shift+n`: modifiers and a key joined by `+`,
-/// `cmd` for Command on a Mac and Control elsewhere, `ctrl` for the Control key everywhere)
-/// into the keymap's notation. `None` when they cannot be bound: an unknown key or modifier, a
-/// modifier twice, both `cmd` and `ctrl`, or neither of them, since a bare key would take
-/// typing away.
-pub fn keys_from_setting(stored: &str) -> Option<String> {
-    let lower = stored.to_lowercase();
-    let mut parts: Vec<&str> = lower.split('+').collect();
-    let key = key_name(parts.pop()?)?;
-    let mut modifiers = Vec::new();
-    for part in parts {
-        let modifier = match part {
-            "cmd" => "secondary",
-            "ctrl" | "alt" | "shift" => part,
-            _ => return None,
-        };
-        if modifiers.contains(&modifier) {
-            return None;
-        }
-        modifiers.push(modifier);
-    }
-    let command = modifiers.contains(&"secondary");
-    let control = modifiers.contains(&"ctrl");
-    if command == control {
-        return None;
-    }
-    modifiers.push(key);
-    Some(modifiers.join("-"))
-}
-
-/// The keymap's name of a key as the settings store it.
-fn key_name(stored: &str) -> Option<&str> {
-    let named = match stored {
-        "backslash" => "\\",
-        "equal" => "=",
-        "minus" => "-",
-        "bracketleft" => "[",
-        "bracketright" => "]",
-        "comma" => ",",
-        "period" => ".",
-        "slash" => "/",
-        "semicolon" => ";",
-        "quote" => "'",
-        "backquote" => "`",
-        "space" => "space",
-        _ => "",
-    };
-    if !named.is_empty() {
-        return Some(named);
-    }
-    if let Some(digit) = stored.strip_prefix("digit") {
-        return (digit.len() == 1 && digit.chars().all(|c| c.is_ascii_digit())).then_some(digit);
-    }
-    let letter = stored.len() == 1 && stored.chars().all(|c| c.is_ascii_lowercase());
-    let function = stored
-        .strip_prefix('f')
-        .and_then(|number| number.parse::<u8>().ok())
-        .is_some_and(|number| (1..=12).contains(&number));
-    (letter || function).then_some(stored)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn stored_keys_read_into_the_keymaps_notation() {
-        assert_eq!(
-            keys_from_setting("cmd+shift+n").as_deref(),
-            Some("secondary-shift-n")
-        );
-        assert_eq!(
-            keys_from_setting("ctrl+alt+f1").as_deref(),
-            Some("ctrl-alt-f1")
-        );
-        assert_eq!(
-            keys_from_setting("cmd+backslash").as_deref(),
-            Some("secondary-\\")
-        );
-        assert_eq!(
-            keys_from_setting("CMD+Digit3").as_deref(),
-            Some("secondary-3")
-        );
-    }
-
-    #[test]
-    fn keys_without_command_or_control_are_not_bound() {
-        assert_eq!(keys_from_setting("shift+n"), None);
-        assert_eq!(keys_from_setting("n"), None);
-        assert_eq!(keys_from_setting("cmd+ctrl+n"), None);
-        assert_eq!(keys_from_setting("cmd+cmd+n"), None);
-        assert_eq!(keys_from_setting("cmd+hyper+n"), None);
-        assert_eq!(keys_from_setting("cmd+f13"), None);
-        assert_eq!(keys_from_setting("cmd+enter"), None);
-    }
-
-    #[test]
-    fn a_stored_shortcut_replaces_the_default_unless_the_command_is_fixed() {
-        let overrides = BTreeMap::from([
-            ("zoom-in".to_owned(), "cmd+shift+i".to_owned()),
-            ("undo".to_owned(), "cmd+u".to_owned()),
-            ("zoom-out".to_owned(), "nonsense".to_owned()),
-        ]);
-        let all = commands();
-        let find = |id: &str| all.iter().find(|c| c.id == id).unwrap();
-        assert_eq!(
-            keys_in_force(find("zoom-in"), &overrides),
-            ["secondary-shift-i"]
-        );
-        assert_eq!(keys_in_force(find("undo"), &overrides), ["secondary-z"]);
-        assert_eq!(keys_in_force(find("zoom-out"), &overrides), ["secondary--"]);
-    }
-
-    #[test]
-    fn every_command_has_its_own_id() {
-        let all = commands();
-        let mut ids: Vec<&str> = all.iter().map(|c| c.id.as_str()).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        assert_eq!(ids.len(), all.len());
-    }
 }

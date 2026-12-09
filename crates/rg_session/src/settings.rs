@@ -193,6 +193,15 @@ pub struct UpdateSettings {
     pub last_checked: Option<Timestamp>,
 }
 
+impl UpdateSettings {
+    /// Whether an automatic check is due at `now`: none was made yet, or the last one is a day
+    /// old.
+    pub fn check_due(&self, now: Timestamp) -> bool {
+        self.last_checked
+            .is_none_or(|last| now.duration_since(last) >= jiff::SignedDuration::from_hours(24))
+    }
+}
+
 /// Shortcut overrides ("Keyboard").
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -500,6 +509,18 @@ mod tests {
     use rg_store::TestClock;
 
     use super::*;
+
+    #[test]
+    fn an_update_check_is_due_a_day_after_the_last_one() {
+        let at = |text: &str| text.parse::<Timestamp>().unwrap();
+        let never = UpdateSettings::default();
+        assert!(never.check_due(at("2026-12-01T12:00:00Z")));
+        let checked = UpdateSettings {
+            last_checked: Some(at("2026-12-01T12:00:00Z")),
+        };
+        assert!(!checked.check_due(at("2026-12-02T11:59:59Z")));
+        assert!(checked.check_due(at("2026-12-02T12:00:00Z")));
+    }
     use crate::names::{NameValues, expand};
 
     fn clock() -> TestClock {

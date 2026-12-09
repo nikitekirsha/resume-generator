@@ -3,6 +3,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
@@ -18,7 +19,8 @@ use rg_session::LibraryFilter;
 
 use super::card::{start_card, tile};
 use super::{CONTEXT, Library, SIDEBAR_WIDTH, flows};
-use crate::agents::{self, AgentsHandle};
+use crate::agents::AgentsHandle;
+use crate::commands::OpenSettings;
 
 /// The width of the search field in the title bar.
 const SEARCH_WIDTH: f32 = 320.;
@@ -50,7 +52,9 @@ impl Render for Library {
             .on_action(cx.listener(Self::duplicate_selected))
             .on_action(cx.listener(Self::export_selected))
             .on_action(cx.listener(Self::focus_search))
+            .on_action(cx.listener(Self::open_palette))
             .child(title_bar)
+            .children(crate::updates::notice(cx))
             .child(
                 h_flex()
                     .flex_1()
@@ -99,15 +103,25 @@ impl Library {
                 Some(self.counts.archived),
             ));
         let server_on = cx.global::<AgentsHandle>().0.read(cx).is_on();
-        let footer = SidebarMenu::new().child(
-            SidebarMenuItem::new(tr("Agents"))
-                .id("agents")
-                .icon(IconName::Bot)
-                .when(server_on, |item| {
-                    item.suffix(|_, _| Tag::success().small().child(tr("On")))
-                })
-                .on_click(|_, window, cx| agents::open_dialog(window, cx)),
-        );
+        let footer = SidebarMenu::new()
+            .child(
+                SidebarMenuItem::new(tr("Agents"))
+                    .id("agents")
+                    .icon(IconName::Bot)
+                    .when(server_on, |item| {
+                        item.suffix(|_, _| Tag::success().small().child(tr("On")))
+                    })
+                    .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx)),
+            )
+            .child(
+                SidebarMenuItem::new(tr("Settings"))
+                    .id("settings")
+                    .icon(IconName::Settings)
+                    .suffix(|window, _| {
+                        div().children(Kbd::binding_for_action(&OpenSettings, None, window))
+                    })
+                    .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::General, cx)),
+            );
         Sidebar::<SidebarGroup<SidebarMenu>>::new("library-lists")
             .w(px(SIDEBAR_WIDTH))
             .child(SidebarGroup::new(tr("Resumes")).child(lists))
@@ -138,7 +152,7 @@ impl Library {
                         .outline()
                         .icon(IconName::Bot)
                         .label(tr("Ask an agent"))
-                        .on_click(|_, window, cx| agents::open_dialog(window, cx))
+                        .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx))
                         .into_any_element(),
                 ],
             )
@@ -225,7 +239,7 @@ impl Library {
                         tr("Claude Code, Cursor and others"),
                         cx,
                     )
-                    .on_click(|_, window, cx| agents::open_dialog(window, cx)),
+                    .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx)),
                 )
                 .child(
                     start_card(
