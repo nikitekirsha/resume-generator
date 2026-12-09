@@ -6,22 +6,23 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     App, Context, Entity, FocusHandle, IntoElement as _, ParentElement as _, PathPromptOptions,
     SharedString, Styled as _, Window, div,
 };
 use rg_i18n::{tr, trf, trn};
+use rg_model::NodeId;
 use rg_session::{
-    BackupFrequency, KEEP_BACKUP_CHOICES, MoveOutcome, last_backup_when, restore_summary,
-    storage_summary,
+    BackupFrequency, BackupRestore, KEEP_BACKUP_CHOICES, MoveOutcome, SessionError,
+    last_backup_when, restore_summary, storage_summary,
 };
 
 use rg_store::StoreStats;
 
 use super::{Section, SettingsWindow, change, current, options, pane, report, toggle_row};
 use crate::app_actions::MainWindow;
-use crate::backups;
+use crate::backups::{self, StorageWork};
 use crate::data::AppData;
 use crate::dialogs;
 use crate::notices::{Topic, show_failure, toast};
@@ -117,6 +118,8 @@ fn data_folder(
 ) -> gpui_kit::AnyElement {
     let reveal = root.to_path_buf();
     let this = this.clone();
+    let busy = backups::busy(cx);
+    let moving = busy == Some(StorageWork::Moving);
     v_flex()
         .w_full()
         .gap_2()
@@ -148,7 +151,13 @@ fn data_folder(
                     Button::new("move-data-folder")
                         .outline()
                         .small()
-                        .label(tr("Change..."))
+                        .loading(moving)
+                        .disabled(busy.is_some())
+                        .label(if moving {
+                            tr("Moving...")
+                        } else {
+                            tr("Change...")
+                        })
                         .on_click(move |_, window, cx| {
                             this.update(cx, |_, cx| choose_data_folder(window, cx));
                         }),
@@ -208,6 +217,9 @@ fn backup_buttons(
 ) -> gpui_kit::AnyElement {
     let restore = this.clone();
     let backed_up = this.clone();
+    let busy = backups::busy(cx);
+    let backing_up = busy == Some(StorageWork::BackingUp);
+    let restoring = busy == Some(StorageWork::Restoring);
     v_flex()
         .w_full()
         .gap_2()
@@ -217,16 +229,28 @@ fn backup_buttons(
                     Button::new("back-up-now")
                         .outline()
                         .small()
-                        .label(tr("Back up now"))
-                        .on_click(move |_, window, cx| {
-                            backed_up.update(cx, |settings, cx| back_up(settings, window, cx));
+                        .loading(backing_up)
+                        .disabled(busy.is_some())
+                        .label(if backing_up {
+                            tr("Backing up...")
+                        } else {
+                            tr("Back up now")
+                        })
+                        .on_click(move |_, _, cx| {
+                            backed_up.update(cx, |_, cx| back_up(cx));
                         }),
                 )
                 .child(
                     Button::new("restore-backup")
                         .outline()
                         .small()
-                        .label(tr("Restore from backup..."))
+                        .loading(restoring)
+                        .disabled(busy.is_some())
+                        .label(if restoring {
+                            tr("Restoring...")
+                        } else {
+                            tr("Restore from backup...")
+                        })
                         .on_click(move |_, window, cx| {
                             restore.update(cx, |_, cx| choose_backup(window, cx));
                         }),
@@ -237,20 +261,14 @@ fn backup_buttons(
         .into_any_element()
 }
 
-fn back_up(settings: &mut SettingsWindow, window: &mut Window, cx: &mut Context<SettingsWindow>) {
-    match backups::back_up_now(cx) {
-        Ok(_) => {
-            toast(
-                &Topic::Storage,
-                Notification::success(tr("Backup saved")),
-                None,
-                window,
-                cx,
-            );
-            settings.count(cx);
-        }
-        Err(error) => show_failure(&error.message(), window, cx),
-    }
+fn back_up(cx: &mut App) {
+    backups::back_up_now(
+        |backed_up, cx| match backed_up {
+            Ok(_) => report_done(Notification::success(tr("Backup saved")), cx),
+            Err(error) => report_done(Notification::error(error.message()), cx),
+        },
+        cx,
+    );
 }
 
 fn choose_backup(window: &mut Window, cx: &mut Context<SettingsWindow>) {
@@ -267,25 +285,67 @@ fn choose_backup(window: &mut Window, cx: &mut Context<SettingsWindow>) {
         let Some(zip) = paths.into_iter().next() else {
             return;
         };
-        let _ = settings.update_in(cx, |settings, window, cx| {
-            let restored = cx.global::<AppData>().workspace().restore_from_backup(&zip);
-            match restored {
-                Ok(restore) => {
-                    toast(
-                        &Topic::Storage,
-                        Notification::success(restore_summary(&restore)),
-                        None,
-                        window,
-                        cx,
-                    );
-                    settings.count(cx);
-                    MainWindow::with_shell(cx, Shell::reload);
-                }
-                Err(error) => show_failure(&error.message(), window, cx),
-            }
-        });
+        let _ = settings.update(cx, |_, cx| restore_backup(zip, cx));
     })
     .detach();
+}
+
+/// Restores the backup `zip` in the background. The open resume closes first, so that the
+/// restore never replaces a file under it, and opens again after.
+fn restore_backup(zip: PathBuf, cx: &mut App) {
+    if backups::busy(cx).is_some() {
+        return;
+    }
+    MainWindow::with_shell(cx, move |shell, window, cx| {
+        shell.with_resume_closed(
+            move |reopen, _, cx| {
+                backups::run(
+                    StorageWork::Restoring,
+                    move |workspace| workspace.restore_from_backup(&zip),
+                    move |restored, cx| restored_backup(restored, reopen, cx),
+                    cx,
+                );
+            },
+            window,
+            cx,
+        );
+    });
+}
+
+/// Tells what the restore did and shows the library as it is now, with the resume that was
+/// open opened again.
+fn restored_backup(
+    restored: Result<BackupRestore, SessionError>,
+    reopen: Option<NodeId>,
+    cx: &mut App,
+) {
+    match restored {
+        Ok(restore) => {
+            report_done(Notification::success(restore_summary(&restore)), cx);
+            MainWindow::with_shell(cx, move |shell, window, cx| {
+                shell.reload(window, cx);
+                if let Some(id) = reopen {
+                    shell.open(&id, window, cx);
+                }
+            });
+        }
+        Err(error) => report_done(Notification::error(error.message()), cx),
+    }
+}
+
+/// Shows `notification` in the Settings window, or in the main window once Settings closed,
+/// and counts the data folder again.
+fn report_done(notification: Notification, cx: &mut App) {
+    if let Some((handle, settings)) = super::window(cx) {
+        let _ = handle.update(cx, |_, window, cx| {
+            toast(&Topic::Storage, notification, None, window, cx);
+            settings.update(cx, SettingsWindow::count);
+        });
+    } else {
+        MainWindow::with_shell(cx, move |_, window, cx| {
+            toast(&Topic::Storage, notification, None, window, cx);
+        });
+    }
 }
 
 fn ask_to_clear_history(
@@ -355,60 +415,75 @@ fn ask_to_move(
         trf("Move your resumes to \"{path}\"?", &[("path", &path)]),
         tr("Your resumes, photos and version history are copied to the new folder and checked. Then the old copies are removed and Resume Generator opens from the new folder. Settings and backups stay where they are. If that folder already holds a library, nothing is copied and you can open it instead.").into_owned(),
         tr("Move").into_owned(),
-        move |settings, window, cx| move_to(settings, &target, window, cx),
+        move |_, _, cx| move_to(target.clone(), cx),
         window,
         cx,
     );
 }
 
-fn move_to(
-    settings: &mut SettingsWindow,
-    target: &Path,
-    window: &mut Window,
-    cx: &mut Context<SettingsWindow>,
-) {
-    MainWindow::with_shell(cx, Shell::close_resume);
-    let moved = cx.global::<AppData>().workspace().move_data_folder(target);
+/// Moves the library to `target` in the background, with the open resume closed first.
+fn move_to(target: PathBuf, cx: &mut App) {
+    if backups::busy(cx).is_some() {
+        return;
+    }
+    MainWindow::with_shell(cx, move |shell, window, cx| {
+        shell.with_resume_closed(
+            move |_, _, cx| {
+                let to = target.clone();
+                backups::run(
+                    StorageWork::Moving,
+                    move |workspace| workspace.move_data_folder(&to),
+                    move |moved, cx| moved_to(moved, target, cx),
+                    cx,
+                );
+            },
+            window,
+            cx,
+        );
+    });
+}
+
+/// Tells how the move went; a folder that holds a library already is offered instead.
+fn moved_to(moved: Result<MoveOutcome, SessionError>, target: PathBuf, cx: &mut App) {
     let path = target.display().to_string();
     match moved {
         Ok(MoveOutcome::Moved { files }) => {
-            use_data_folder(target, cx);
+            use_data_folder(&target, cx);
             let text = trn(
                 files as u64,
                 "Moved {count} file to {path}",
                 "Moved {count} files to {path}",
                 &[("path", &path)],
             );
-            toast(
-                &Topic::Storage,
-                Notification::success(text),
-                None,
-                window,
-                cx,
-            );
-            settings.count(cx);
+            report_done(Notification::success(text), cx);
         }
         Ok(MoveOutcome::TargetHoldsLibrary { resumes }) => {
-            let target = target.to_path_buf();
-            dialogs::ask_first(
-                &settings.focus.clone(),
-                tr("Open the library in that folder?").into_owned(),
-                trn(
-                    resumes as u64,
-                    "\"{path}\" already holds a library with {count} resume. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
-                    "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
-                    &[("path", &path)],
-                ),
-                tr("Open it").into_owned(),
-                move |settings, _, cx| {
-                    use_data_folder(&target, cx);
-                    settings.count(cx);
-                },
-                window,
-                cx,
-            );
+            let Some((handle, settings)) = super::window(cx) else {
+                return;
+            };
+            let _ = handle.update(cx, |_, window, cx| {
+                settings.update(cx, |settings, cx| {
+                    dialogs::ask_first(
+                        &settings.focus.clone(),
+                        tr("Open the library in that folder?").into_owned(),
+                        trn(
+                            resumes as u64,
+                            "\"{path}\" already holds a library with {count} resume. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
+                            "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
+                            &[("path", &path)],
+                        ),
+                        tr("Open it").into_owned(),
+                        move |settings, _, cx| {
+                            use_data_folder(&target, cx);
+                            settings.count(cx);
+                        },
+                        window,
+                        cx,
+                    );
+                });
+            });
         }
-        Err(error) => show_failure(&error.message(), window, cx),
+        Err(error) => report_done(Notification::error(error.message()), cx),
     }
 }
 

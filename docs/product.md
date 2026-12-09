@@ -185,6 +185,13 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
   "Restore a saved state...": a list of its saved states, one of which takes the file's place
   (the damaged file is kept beside the history).
 
+### Storage
+
+- Settings â†’ Storage backs up by hand or on a schedule, restores a backup and moves the data
+  folder. Each runs in the background with its button showing the work; the window stays usable.
+- Restoring a backup or moving the folder closes the open resume first (asking which copy stays
+  when its file changed elsewhere). A restore opens it again after.
+
 ### Saving in two places
 A resume edited in two windows of the app (or changed on disk by something else) is not
 overwritten: saving stops and the status bar reads "Changed in another window". Its button asks

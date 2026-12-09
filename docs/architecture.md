@@ -157,6 +157,10 @@ languages. The review screen settles the doubts through the core.
   replaces an older trash entry of it. Trashing and moving the data folder undo a half-done
   step: a failed trash leaves the resume and its assets in place, a failed move removes what it
   copied.
+- Backing up, restoring a backup and moving the data folder run on a background thread, one at a
+  time (`backups::run`); the Storage buttons show the work as it runs. Restoring and moving close
+  the open resume first, once it may close, and resumes do not open until the work is done; a
+  restore opens the closed resume again after.
 
 ## Agents (MCP)
 

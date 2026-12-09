@@ -12,6 +12,7 @@ use rg_session::{agent_name, untitled_import};
 
 use crate::agents::{AgentNews, Agents};
 use crate::app_actions::MainWindow;
+use crate::backups::StorageWork;
 use crate::data::AppData;
 use crate::editor::{AfterChoice, Editor, EditorEvent, ask_which_copy};
 use crate::library::{self, Library, LibraryEvent};
@@ -172,6 +173,17 @@ impl Shell {
     }
 
     fn open_now(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(
+            crate::backups::busy(cx),
+            Some(StorageWork::Restoring | StorageWork::Moving)
+        ) {
+            show_failure(
+                &tr("Resumes open again once the library is restored or moved."),
+                window,
+                cx,
+            );
+            return;
+        }
         if let Screen::Editor(editor) = &self.screen {
             editor.update(cx, |editor, _| editor.save_before_closing());
         }
@@ -201,12 +213,31 @@ impl Shell {
         cx.notify();
     }
 
-    /// Saves and closes the open resume, and shows the library.
-    pub fn close_resume(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Screen::Editor(editor) = &self.screen {
-            editor.update(cx, |editor, _| editor.save_before_closing());
-            self.show_library(window, cx);
-        }
+    /// Closes the open resume once it may close, shows the library, and runs `then` with the
+    /// id of the resume that was open: work on the files of the library that no editor may
+    /// have open.
+    pub fn with_resume_closed(
+        &mut self,
+        then: impl FnOnce(Option<NodeId>, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.once_settled(
+            move |shell, window, cx| {
+                let open = match &shell.screen {
+                    Screen::Editor(editor) => {
+                        let id = editor.read(cx).id().clone();
+                        editor.update(cx, |editor, _| editor.save_before_closing());
+                        shell.show_library(window, cx);
+                        Some(id)
+                    }
+                    _ => None,
+                };
+                then(open, window, cx);
+            },
+            window,
+            cx,
+        );
     }
 
     /// Writes again the texts the window keeps, after the interface language changed.

@@ -2890,6 +2890,33 @@ fn the_text_of_a_switch_row_flips_it_and_the_text_of_a_radio_row_chooses_it(
 }
 
 #[gpui_kit::test]
+fn backing_up_runs_in_the_background_and_records_when(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.cx
+        .update(|cx| rg_app::settings::open(rg_app::settings::Pane::Storage, cx));
+    app.settle();
+    let (window, _) = app.settings();
+    app.cx
+        .update_window(window, |_, window, cx| window.click("back-up-now", cx))
+        .unwrap();
+    assert_eq!(
+        app.cx.update(|cx| rg_app::backups::busy(cx)),
+        Some(rg_app::backups::StorageWork::BackingUp),
+        "the button waits for the backup"
+    );
+
+    app.settle();
+
+    assert_eq!(app.cx.update(|cx| rg_app::backups::busy(cx)), None);
+    let (last, folder) = app.cx.update(|cx| {
+        let data = cx.global::<AppData>();
+        (data.settings().storage.last_backup, data.backup_folder())
+    });
+    assert!(last.is_some());
+    assert_eq!(std::fs::read_dir(folder).unwrap().count(), 1);
+}
+
+#[gpui_kit::test]
 fn the_schedule_of_backups_shows_only_while_they_are_automatic(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.cx
