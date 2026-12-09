@@ -11,7 +11,8 @@ use std::ops::Range;
 
 use parley::fontique::{Blob, Collection, CollectionOptions, FontInfoOverride, SourceCache};
 use parley::style::{
-    FontFamily, FontFeatures, FontStyle, FontWeight, LineHeight as ParleyLineHeight, TextStyle,
+    FontFamily, FontFeatures, FontStyle, FontWeight, LineHeight as ParleyLineHeight, OverflowWrap,
+    TextStyle,
 };
 use parley::{FontContext, Layout, LayoutContext, PositionedLayoutItem};
 use rg_fonts::{FontId, advance, font_bytes, font_for, fonts, glyph_id, units_per_em};
@@ -222,7 +223,8 @@ impl Shaper {
     }
 
     /// Shapes `segments` as one paragraph. With a `width` the paragraph breaks into lines that
-    /// fit it where there are break opportunities; without, it is one line.
+    /// fit it, where there are break opportunities and inside a word wider than the line;
+    /// without, it is one line.
     pub fn shape(&mut self, segments: &[Seg], width: Option<f32>) -> Shaped {
         let text: String = segments.iter().map(|s| s.text.as_str()).collect();
         if text.is_empty() {
@@ -253,6 +255,8 @@ impl Shaper {
                 font_size: seg.size,
                 font_features: FontFeatures::from(NO_LIGATURES),
                 locale: parley::Language::parse(&self.lang).ok(),
+                // A word wider than the line breaks at its edge rather than running past it.
+                overflow_wrap: OverflowWrap::Anywhere,
                 letter_spacing: seg.letter_spacing,
                 line_height: match seg.line_height {
                     LineHeight::Font => ParleyLineHeight::MetricsRelative(1.0),

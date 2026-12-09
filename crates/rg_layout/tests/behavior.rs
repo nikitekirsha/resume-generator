@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 
 use common::{lay_out, options, resolved, sample_resume, themes};
 use rg_layout::{Language, LayoutOptions, Layouter};
-use rg_model::resolve::{ResolvedBody, ResolvedSection};
+use rg_model::resolve::{ResolvedBody, ResolvedContactValue, ResolvedSection};
 use rg_model::{PageSize, ResolvedResume, SectionKind};
 use rg_scene::hit::hit_test;
 use rg_scene::{Document, Item, ItemRef, Point, Role, SourceTarget, TextRun, ValueKind, validate};
@@ -632,15 +632,54 @@ fn cards_and_timelines_are_drawn_as_a_rounded_fill_and_a_line_with_dots() {
 }
 
 #[test]
-fn a_word_wider_than_its_line_is_reported_as_an_overflowing_field() {
+fn a_word_wider_than_its_column_breaks_at_the_column_edge() {
     let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     resolved.header.headline.text = "Supercalifragilisticexpialidocious".repeat(4);
     let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
-    assert_eq!(
-        laid.report.overflowing_fields,
-        vec![resolved.header.headline.field.clone()]
-    );
+    assert_eq!(laid.report.overflowing_fields, vec![]);
+    let page = &laid.document.pages[0];
+    let right = page.size.width - standard().tokens.spacing.page_x;
+    let field = SourceTarget::Field {
+        field: resolved.header.headline.field.clone(),
+    };
+    let headline: Vec<&TextRun> = page
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Text(run) if run.source.as_ref().is_some_and(|s| s.target == field) => Some(run),
+            _ => None,
+        })
+        .collect();
+    let lines: BTreeSet<i64> = headline
+        .iter()
+        .map(|run| run.origin.y.round() as i64)
+        .collect();
+    assert!(lines.len() >= 2, "the word runs on over several lines");
+    for run in headline {
+        for glyph in &run.glyphs {
+            assert!(glyph.x + glyph.advance <= right + 0.5, "inside the column");
+        }
+    }
+}
+
+#[test]
+fn a_contact_wider_than_its_line_is_reported_as_an_overflowing_field() {
+    let resume = sample_resume();
+    let mut resolved = resolved(&resume, "en");
+    let field = resolved
+        .contacts
+        .iter_mut()
+        .find_map(|contact| match &mut contact.value {
+            ResolvedContactValue::Location { text } => {
+                text.text = "Llanfairpwllgwyngyll".repeat(8);
+                Some(text.field.clone())
+            }
+            _ => None,
+        })
+        .expect("the sample has a place");
+    let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
+    assert_eq!(laid.report.overflowing_fields, vec![field]);
 }
 
 /// Words of the sample resume as the status bar counts them (bullets and separators are not

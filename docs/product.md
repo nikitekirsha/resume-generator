@@ -158,6 +158,9 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   imported again. A free-form template designer is out of scope.
 - Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set
   by the theme.
+- Text breaks between words; a word wider than its column breaks at the column's edge. Contacts
+  and the items of a list in a row never break inside: one too long for a line runs past the
+  margin, and the check names it ("1 text is wider than the page").
 
 ### Interface languages
 English, Español, Português (Brasil), Français, Deutsch, Italiano, Русский, Українська, Polski,
