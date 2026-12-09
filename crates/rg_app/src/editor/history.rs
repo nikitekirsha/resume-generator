@@ -53,14 +53,15 @@ impl HistoryBrowser {
             selected: None,
             preview: None,
         };
-        browser.read(session);
+        browser.read(session, cx);
         browser
     }
 
     /// Reads the states of `session`'s resume again and selects the newest.
-    fn read(&mut self, session: &Session) {
+    fn read(&mut self, session: &Session, cx: &gpui_kit::App) {
+        let marked_with = crate::keymap::keys_text("mark-state", cx);
         self.days = session
-            .history_days(&TimeZone::system())
+            .history_days(&TimeZone::system(), &marked_with)
             .unwrap_or_default();
         self.selected = self
             .days
@@ -77,7 +78,7 @@ impl HistoryBrowser {
     fn mark_state(&mut self, _: &commands::MarkState, window: &mut Window, cx: &mut Context<Self>) {
         let editor = self.editor.clone();
         editor.update(cx, |editor, cx| editor.keep_state_now(window, cx));
-        self.read(&editor.read(cx).session());
+        self.read(&editor.read(cx).session(), cx);
         cx.notify();
     }
 
@@ -117,8 +118,9 @@ impl HistoryBrowser {
         if self.days.is_empty() {
             return div()
                 .h(px(PANE_HEIGHT))
-                .child(tr(
-                    "Nothing has been kept yet. A state is kept on its own after every 10 minutes of editing and when the resume closes. Press ⌘S to keep the current state now.",
+                .child(trf(
+                    "Nothing has been kept yet. A state is kept on its own after every 10 minutes of editing and when the resume closes. Press {keys} to keep the current state now.",
+                    &[("keys", &crate::keymap::keys_text("mark-state", cx))],
                 ))
                 .into_any_element();
         }

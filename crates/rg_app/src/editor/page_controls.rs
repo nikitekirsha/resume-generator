@@ -300,12 +300,16 @@ impl Editor {
             BlockKind::Bullet | BlockKind::Contacts => return,
         };
         let name = self.session().block_name(&block.node);
+        let keys = crate::keymap::keys_text("undo", cx);
         let message = if name.is_empty() {
-            tr("It disappears from every version. You can undo this with ⌘Z.").into_owned()
+            trf(
+                "It disappears from every version. You can undo this with {keys}.",
+                &[("keys", &keys)],
+            )
         } else {
             trf(
-                "\"{name}\" disappears from every version. You can undo this with ⌘Z.",
-                &[("name", &name)],
+                "\"{name}\" disappears from every version. You can undo this with {keys}.",
+                &[("name", &name), ("keys", &keys)],
             )
         };
         let title = if entry {

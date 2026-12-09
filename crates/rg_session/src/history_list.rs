@@ -36,13 +36,23 @@ pub struct HistoryState {
 
 impl Session {
     /// The saved states of this resume grouped by day as of now, in `zone`, newest first.
-    pub fn history_days(&self, zone: &TimeZone) -> Result<Vec<HistoryDay>> {
-        Ok(history_days(&self.history()?, self.now(), zone))
+    pub fn history_days(&self, zone: &TimeZone, marked_with: &str) -> Result<Vec<HistoryDay>> {
+        Ok(history_days(
+            &self.history()?,
+            self.now(),
+            zone,
+            marked_with,
+        ))
     }
 }
 
 /// Groups `states` (newest first) by the day they were kept in `zone`, as of `now`.
-pub fn history_days(states: &[SnapshotInfo], now: Timestamp, zone: &TimeZone) -> Vec<HistoryDay> {
+pub fn history_days(
+    states: &[SnapshotInfo],
+    now: Timestamp,
+    zone: &TimeZone,
+    marked_with: &str,
+) -> Vec<HistoryDay> {
     let today = now.to_zoned_datetime(zone.clone()).date();
     let mut days: Vec<HistoryDay> = Vec::new();
     for state in states {
@@ -54,7 +64,7 @@ pub fn history_days(states: &[SnapshotInfo], now: Timestamp, zone: &TimeZone) ->
             .detail
             .clone()
             .filter(|detail| !detail.is_empty())
-            .unwrap_or_else(|| tr("automatic").into_owned());
+            .unwrap_or_else(|| default_detail(state.reason, marked_with));
         let when = match days_apart(kept.date(), today) {
             0 => tr("today").into_owned(),
             1 => tr("yesterday").into_owned(),
@@ -78,6 +88,15 @@ pub fn history_days(states: &[SnapshotInfo], now: Timestamp, zone: &TimeZone) ->
         }
     }
     days
+}
+
+/// The line after the name of a state that was kept without one: how it was kept.
+fn default_detail(reason: SnapshotReason, marked_with: &str) -> String {
+    match reason {
+        SnapshotReason::Marked if marked_with.is_empty() => tr("by hand").into_owned(),
+        SnapshotReason::Marked => trf("Marked with {shortcut}", &[("shortcut", &marked_with)]),
+        _ => tr("automatic").into_owned(),
+    }
 }
 
 /// The name of a state kept for `reason`.
@@ -213,12 +232,7 @@ mod tests {
                 SnapshotReason::BeforeRestore,
                 None,
             ),
-            state(
-                "a",
-                "2026-12-08T18:15:00Z",
-                SnapshotReason::Marked,
-                Some("Marked with ⌘S"),
-            ),
+            state("a", "2026-12-08T18:15:00Z", SnapshotReason::Marked, None),
             state("z", "2026-12-06T08:00:00Z", SnapshotReason::Marked, None),
             state("y", "2025-11-21T08:00:00Z", SnapshotReason::Marked, None),
         ];
@@ -226,6 +240,7 @@ mod tests {
             &states,
             "2026-12-09T16:00:00Z".parse().unwrap(),
             &TimeZone::UTC,
+            "Ctrl+S",
         );
         let labels: Vec<&str> = days.iter().map(|day| day.label.as_str()).collect();
         assert_eq!(
@@ -238,6 +253,24 @@ mod tests {
         assert_eq!(today[0].meta, "14:02 · PDF, Senior");
         assert_eq!(today[1].meta, "09:12 · automatic");
         assert_eq!(days[1].states[0].quoted, "\"Saved · yesterday 18:15\"");
+        assert_eq!(days[1].states[0].meta, "18:15 · Marked with Ctrl+S");
+    }
+
+    #[test]
+    fn a_state_marked_while_marking_has_no_keys_says_it_was_kept_by_hand() {
+        let states = [state(
+            "a",
+            "2026-12-09T08:00:00Z",
+            SnapshotReason::Marked,
+            None,
+        )];
+        let days = history_days(
+            &states,
+            "2026-12-09T10:00:00Z".parse().unwrap(),
+            &TimeZone::UTC,
+            "",
+        );
+        assert_eq!(days[0].states[0].meta, "08:00 · by hand");
     }
 
     #[test]
@@ -245,11 +278,16 @@ mod tests {
         let states = [state(
             "a",
             "2026-12-08T23:30:00Z",
-            SnapshotReason::Marked,
+            SnapshotReason::Autosaved,
             None,
         )];
         let zone = TimeZone::fixed(jiff::tz::offset(2));
-        let days = history_days(&states, "2026-12-09T10:00:00Z".parse().unwrap(), &zone);
+        let days = history_days(
+            &states,
+            "2026-12-09T10:00:00Z".parse().unwrap(),
+            &zone,
+            "⌘S",
+        );
         assert_eq!(days[0].label, "Today");
         assert_eq!(days[0].states[0].meta, "01:30 · automatic");
     }

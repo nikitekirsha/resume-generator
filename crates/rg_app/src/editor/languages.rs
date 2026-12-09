@@ -218,8 +218,11 @@ fn remove_language(
         &editor.focus,
         trf("Remove {name}?", &[("name", &name)]),
         trf(
-            "Everything written in {name} is removed from every version. You can undo this with ⌘Z.",
-            &[("name", &name)],
+            "Everything written in {name} is removed from every version. You can undo this with {keys}.",
+            &[
+                ("name", &name),
+                ("keys", &crate::keymap::keys_text("undo", cx)),
+            ],
         ),
         tr("Remove").into_owned(),
         move |editor: &mut Editor, window, cx| {

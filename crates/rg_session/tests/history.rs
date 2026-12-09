@@ -47,7 +47,10 @@ fn marking_a_state_keeps_it_in_the_history_with_its_label() {
     assert_eq!(states.len(), 1);
     assert_eq!(states[0].id, id);
     assert_eq!(states[0].reason, SnapshotReason::Marked);
-    assert_eq!(states[0].detail.as_deref(), Some("Marked with \u{2318}S"));
+    assert_eq!(
+        states[0].detail, None,
+        "the reason is stored, not its wording"
+    );
 }
 
 #[test]

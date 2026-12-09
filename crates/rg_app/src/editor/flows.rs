@@ -65,8 +65,11 @@ pub fn delete_section(
         &editor.focus,
         tr("Delete this section?").into_owned(),
         trf(
-            "\"{name}\" disappears from every version. You can undo this with ⌘Z.",
-            &[("name", &name)],
+            "\"{name}\" disappears from every version. You can undo this with {keys}.",
+            &[
+                ("name", &name),
+                ("keys", &crate::keymap::keys_text("undo", cx)),
+            ],
         ),
         tr("Delete").into_owned(),
         move |editor: &mut Editor, window, cx| {
@@ -93,8 +96,10 @@ pub fn delete_version(
     dialogs::confirm(
         &editor.focus,
         trf("Delete \"{name}\"?", &[("name", &name)]),
-        tr("The version goes away; the texts and the other versions stay. You can undo this with ⌘Z.")
-            .into_owned(),
+        trf(
+            "The version goes away; the texts and the other versions stay. You can undo this with {keys}.",
+            &[("keys", &crate::keymap::keys_text("undo", cx))],
+        ),
         tr("Delete").into_owned(),
         move |editor: &mut Editor, window, cx| {
             let version = version.clone();

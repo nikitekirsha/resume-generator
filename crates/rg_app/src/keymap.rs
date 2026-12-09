@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use gpui_kit::component::kbd::Kbd;
 use gpui_kit::{
     Action, App, KeyBinding, KeyBindingContextPredicate, Keystroke, OperatingSystem, Unbind,
 };
@@ -186,6 +187,18 @@ pub fn taken_by<'a>(
                 .filter_map(|keys| keystroke(keys))
                 .any(|other| other == wanted)
         })
+}
+
+/// The keys in force of the command `id` as this platform writes them ("⌘Z" on a Mac, "Ctrl+Z"
+/// elsewhere); empty when the command has none.
+pub fn keys_text(id: &str, cx: &App) -> String {
+    let overrides = cx.global::<AppData>().settings().keyboard.overrides;
+    commands::commands()
+        .iter()
+        .find(|command| command.id == id)
+        .and_then(|command| keys_in_force(command, &overrides).into_iter().next())
+        .and_then(|keys| keystroke(&keys))
+        .map_or_else(String::new, |keystroke| Kbd::format(&keystroke))
 }
 
 /// `keys` in the keymap's notation as a keystroke of this platform, `secondary` resolved.

@@ -8,7 +8,6 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -296,7 +295,7 @@ fn texts(target: TourTarget, cx: &App) -> (String, String) {
             tr("Edit right on the page").into_owned(),
             trf(
                 "Click any text to change it. Hover a block for its controls: add, move or hide it. {undo} undoes anything.",
-                &[("undo", &keys_of("undo", cx))],
+                &[("undo", &keymap::keys_text("undo", cx))],
             ),
         ),
         TourTarget::Language => (
@@ -311,7 +310,7 @@ fn texts(target: TourTarget, cx: &App) -> (String, String) {
             tr("Everything from the keyboard").into_owned(),
             trf(
                 "Press {search} to jump to a section, run a command or open a setting.",
-                &[("search", &keys_of("search", cx))],
+                &[("search", &keymap::keys_text("search", cx))],
             ),
         ),
         TourTarget::Export => (
@@ -319,19 +318,4 @@ fn texts(target: TourTarget, cx: &App) -> (String, String) {
             tr("The PDF matches the page exactly. Only real errors, like a missing name, stop the export.").into_owned(),
         ),
     }
-}
-
-/// The keys of the command `id` as the platform writes them.
-fn keys_of(id: &str, cx: &App) -> String {
-    let overrides = cx.global::<AppData>().settings().keyboard.overrides;
-    crate::commands::commands()
-        .iter()
-        .find(|command| command.id == id)
-        .and_then(|command| {
-            keymap::keys_in_force(command, &overrides)
-                .into_iter()
-                .next()
-        })
-        .and_then(|keys| keymap::keystroke(&keys))
-        .map_or_else(String::new, |keystroke| Kbd::format(&keystroke))
 }

@@ -1,7 +1,7 @@
 //! One open resume: the document, undo, the open version and language, and everything the
 //! editor needs derived from them.
 
-use rg_i18n::{tr, trf};
+use rg_i18n::tr;
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -313,13 +313,12 @@ impl Session {
         self.autosave.status(now)
     }
 
-    /// ⌘S: keeps the current state in the history as "Saved · Marked with ⌘S".
+    /// Keeps the current state in the history, marked by hand ("Saved · Marked with ⌘S").
     pub fn mark_state(&mut self) -> Result<SnapshotId> {
-        let id = self.shared.store.snapshot(
-            &self.resume,
-            SnapshotReason::Marked,
-            Some(trf("Marked with {shortcut}", &[("shortcut", &"\u{2318}S")])),
-        )?;
+        let id = self
+            .shared
+            .store
+            .snapshot(&self.resume, SnapshotReason::Marked, None)?;
         self.kept_states.kept(&self.resume);
         Ok(id)
     }

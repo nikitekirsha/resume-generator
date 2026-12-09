@@ -168,9 +168,11 @@ fn the_history_lists_a_marked_state_under_today() {
     let env = env();
     let mut session = env.open_sample();
     session.mark_state().unwrap();
-    let days = session.history_days(&jiff::tz::TimeZone::UTC).unwrap();
+    let days = session
+        .history_days(&jiff::tz::TimeZone::UTC, "Ctrl+S")
+        .unwrap();
     assert_eq!(days.len(), 1);
     assert_eq!(days[0].label, "Today");
     assert_eq!(days[0].states[0].title, "Saved");
-    assert_eq!(days[0].states[0].meta, "12:00 · Marked with \u{2318}S");
+    assert_eq!(days[0].states[0].meta, "12:00 · Marked with Ctrl+S");
 }
