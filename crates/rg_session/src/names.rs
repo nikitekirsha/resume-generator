@@ -2,6 +2,8 @@
 
 use std::collections::HashSet;
 
+use unicode_segmentation::UnicodeSegmentation as _;
+
 /// The default template: "{name} - {version}.pdf".
 pub const DEFAULT_FILE_NAME_TEMPLATE: &str = "{name} - {version}.pdf";
 
@@ -61,7 +63,8 @@ pub fn sanitize(text: &str) -> String {
     }
 }
 
-/// Cuts a name to the limit at a character boundary, keeping a short extension.
+/// Cuts a name to the limit between two letters as people see them (a letter keeps its accent),
+/// keeping a short extension.
 fn limit(name: &str) -> String {
     if name.len() <= MAX_NAME_BYTES {
         return name.to_owned();
@@ -74,8 +77,8 @@ fn limit(name: &str) -> String {
     };
     let room = MAX_NAME_BYTES - extension.len();
     let end = stem
-        .char_indices()
-        .map(|(at, c)| at + c.len_utf8())
+        .grapheme_indices(true)
+        .map(|(at, letter)| at + letter.len())
         .take_while(|end| *end <= room)
         .last()
         .unwrap_or(0);
@@ -176,6 +179,14 @@ mod tests {
             assert!(name.encode_utf16().count() <= 255);
             assert!(name.to_lowercase().ends_with(".pdf"));
         }
+    }
+
+    #[test]
+    fn a_cut_name_keeps_an_accent_with_its_letter() {
+        // "e" and a combining acute accent: three bytes for one letter.
+        let name = sanitize(&format!("xx{}.pdf", "e\u{301}".repeat(200)));
+        let stem = name.strip_suffix(".pdf").unwrap();
+        assert!(stem.ends_with("e\u{301}"), "{stem:?}");
     }
 
     #[test]
