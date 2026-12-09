@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::{App, Context, Entity, ParentElement as _, Window, px};
 use jiff::tz::TimeZone;
 use rg_i18n::tr;
@@ -100,7 +100,10 @@ pub fn ask_which_copy(
             .footer(
                 DialogFooter::new()
                     .child(
-                        DialogClose::new().trigger(|button| button.outline().label(tr("Cancel"))),
+                        Button::new("conflict-cancel")
+                            .outline()
+                            .label(tr("Cancel"))
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
                         Button::new("take-other-copy")

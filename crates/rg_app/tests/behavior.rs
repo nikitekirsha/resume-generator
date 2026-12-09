@@ -715,6 +715,19 @@ fn the_status_bar_asks_which_copy_stays_after_the_file_changed_elsewhere(cx: &mu
 }
 
 #[gpui_kit::test]
+fn cancel_in_the_question_which_copy_stays_closes_it_and_keeps_both_copies(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.conflicted_editor();
+    app.act(|window, cx| window.click("changed-elsewhere", cx));
+    app.act(|window, cx| window.click("conflict-cancel", cx));
+    assert!(!app.shows("keep-this-copy"));
+    let conflicted = app.cx.update(|cx| editor.read(cx).in_conflict());
+    assert!(conflicted, "the question can be asked again");
+}
+
+#[gpui_kit::test]
 fn leaving_a_resume_whose_file_changed_elsewhere_asks_which_copy_stays_first(
     cx: &mut TestAppContext,
 ) {
