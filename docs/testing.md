@@ -75,7 +75,8 @@ The example resumes of a new library are in `crates/rg_session/example_resumes/`
 
 `tools/ats-check` reads PDFs with pdftotext, pdfminer.six, pdfplumber, PyMuPDF and pypdf and
 checks that name, contacts, headings, entries and dates come out clean and in order. It needs
-poppler (`brew install poppler`) and creates its own Python environment on first use.
+poppler (`brew install poppler`) and creates its own Python environment on first use, from
+`python3` on the PATH or the Python that `ATS_CHECK_PYTHON` names.
 
 - Any PDF: `tools/ats-check/run.sh file.pdf` with `file.json` (the expected content) beside it.
 - Every built-in theme: `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`.
