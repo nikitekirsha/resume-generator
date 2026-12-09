@@ -2182,6 +2182,46 @@ fn appending_keeps_the_decisions_made_on_the_waiting_proposal() {
 }
 
 #[test]
+fn moving_a_resume_to_the_trash_ends_its_proposal_rejected_and_tells_the_agent_why() {
+    let env = env();
+    let sample = sample(&env);
+    let Submission::Pending { id, .. } = env
+        .workspace
+        .submit_proposal(request(&sample, vec![set_bullet(&sample, "Gone with it")]))
+        .unwrap()
+    else {
+        panic!("the proposal waits");
+    };
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&events);
+    env.workspace.subscribe_proposals(Arc::new(move |event| {
+        seen.lock().unwrap().push(event.clone());
+    }));
+
+    env.workspace.move_to_trash(&sample.resume).unwrap();
+
+    assert_eq!(env.workspace.pending_proposals(), vec![]);
+    let Some(ProposalStatus::Decided { changes }) = env.workspace.proposal_status(AGENT, id) else {
+        panic!("the proposal ended");
+    };
+    assert_eq!(changes[0].decision, Decision::Rejected);
+    assert!(changes[0].stale.as_deref().unwrap().contains("Trash"));
+    assert!(events.lock().unwrap().iter().any(|event| matches!(
+        event,
+        ProposalEvent::Resolved {
+            accepted: 0,
+            rejected: 1,
+            ..
+        }
+    )));
+    let view = env
+        .workspace
+        .library_view(rg_session::LibraryFilter::All, "")
+        .unwrap();
+    assert_eq!((view.counts.trashed, view.counts.proposals), (1, 0));
+}
+
+#[test]
 fn proposals_waiting_for_review_move_with_the_library() {
     let env = env();
     let sample = sample(&env);

@@ -196,7 +196,8 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
   A resume stays in the Trash 30 days and is then removed with its history when the app starts.
 - A resume with an agent's proposal waiting has a "Proposal" tag on its card, and the sidebar's
   Agents row counts the proposals waiting. Proposals live while the app runs: quitting with some
-  waiting asks first (Quit anyway / Cancel).
+  waiting asks first (Quit anyway / Cancel). Moving a resume to the Trash ends its proposal
+  unapplied; the agent reads that every change was rejected because the resume went to the Trash.
 - A settings file that cannot be read is put aside beside it, and the app starts with the default
   settings. A notice says so, where the damaged file went, and that a data folder chosen before
   has to be chosen again in Settings â†’ Storage.

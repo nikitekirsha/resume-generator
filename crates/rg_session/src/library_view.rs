@@ -204,10 +204,17 @@ impl Workspace {
         let now = self.clock.now();
         let words = search_words(query);
         let (readable, damaged, state, trash) = self.read_library()?;
+        // A proposal counts only while its resume is in the library.
+        let in_library: BTreeSet<&NodeId> = readable
+            .iter()
+            .map(|(loaded, _)| &loaded.resume.id)
+            .chain(damaged.iter().filter_map(|d| d.id.as_ref()))
+            .collect();
         let waiting: Vec<NodeId> = self
             .pending_proposals()
             .into_iter()
             .map(|proposal| proposal.resume)
+            .filter(|resume| in_library.contains(resume))
             .collect();
         let mut counts = LibraryCounts {
             trashed: trash.len(),

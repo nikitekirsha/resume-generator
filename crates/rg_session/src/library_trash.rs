@@ -11,6 +11,10 @@ use crate::error::Result;
 use crate::library_card::day_and_month;
 use crate::workspace::Workspace;
 
+/// What the agent reads about a proposal whose resume went to the Trash.
+const LEFT_FOR_THE_TRASH: &str =
+    "the person moved the resume to the Trash, so the proposal ended without being applied";
+
 /// A deleted resume as the Trash lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrashListing {
@@ -78,10 +82,13 @@ fn removed_in(removed: Timestamp, now: Timestamp) -> String {
 }
 
 impl Workspace {
-    /// Moves a resume to the trash, where it stays 30 days. Works for a damaged file too.
+    /// Moves a resume to the trash, where it stays 30 days. Works for a damaged file too. An
+    /// agent's proposal waiting for it ends unapplied.
     pub fn move_to_trash(&self, id: &NodeId) -> Result<()> {
         let _writing = self.writes.enter()?;
-        Ok(self.store.trash(id)?)
+        self.store.trash(id)?;
+        self.end_proposal_for(id, LEFT_FOR_THE_TRASH);
+        Ok(())
     }
 
     /// The Trash, the most recently deleted first.
@@ -103,7 +110,9 @@ impl Workspace {
     /// Deletes a resume in the trash for good, with its version history.
     pub fn delete_from_trash(&self, id: &NodeId) -> Result<()> {
         let _writing = self.writes.enter()?;
-        Ok(self.store.delete_from_trash(id)?)
+        self.store.delete_from_trash(id)?;
+        self.end_proposal_for(id, LEFT_FOR_THE_TRASH);
+        Ok(())
     }
 }
 

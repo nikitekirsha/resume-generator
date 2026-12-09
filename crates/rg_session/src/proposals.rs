@@ -210,7 +210,8 @@ pub struct ChangeStatus {
     pub title: String,
     /// What the person decided so far.
     pub decision: Decision,
-    /// Why the change can no longer be accepted, while it waits: the resume changed under it.
+    /// Why the change can no longer be accepted: the resume changed under it while it waited,
+    /// or the resume left the library and the proposal ended with it.
     pub stale: Option<String>,
 }
 
@@ -1077,6 +1078,38 @@ impl Workspace {
             version: stored.version,
         }]);
         Ok(())
+    }
+
+    /// Ends the waiting proposal for `resume` without applying it, every change rejected with
+    /// `reason` for its agent to read: the resume left the library.
+    pub(crate) fn end_proposal_for(&self, resume: &NodeId, reason: &str) {
+        let proposals = &self.agents.proposals;
+        let stored = {
+            let mut state = proposals.state();
+            let Some(mut stored) = state.by_resume.remove(resume) else {
+                return;
+            };
+            for (_, decision) in &mut stored.changes {
+                *decision = Decision::Rejected;
+            }
+            let changes = change_statuses(&stored, None)
+                .into_iter()
+                .map(|status| ChangeStatus {
+                    stale: Some(reason.to_owned()),
+                    ..status
+                })
+                .collect();
+            let ended = ProposalStatus::Decided { changes };
+            state.ended.insert(stored.id, (stored.agent.clone(), ended));
+            stored
+        };
+        proposals.emit(&[ProposalEvent::Resolved {
+            resume: stored.resume,
+            agent: stored.agent,
+            version: stored.version,
+            accepted: 0,
+            rejected: stored.changes.len(),
+        }]);
     }
 
     fn stored_for(&self, resume: &NodeId) -> Option<Stored> {
