@@ -42,17 +42,25 @@ pub fn tile(
         theme.border
     };
     let hover_border = rg_ui::hover_border(cx);
+    // The page sits inside the card's border, so its corners follow the border's inner edge.
+    // Clipping does not round corners: the image is rounded itself.
+    let inner_radius = theme.radius_lg - px(1.);
     let sheet = match thumbnail {
         // A sheet of the card's height, so pages of every paper size line up at the top.
         Some(image) => div()
             .w(px(THUMBNAIL_WIDTH))
             .h(px(THUMBNAIL_HEIGHT))
             .overflow_hidden()
-            .rounded(theme.radius_lg)
+            .rounded(inner_radius)
             .bg(gpui_kit::white())
             .flex()
             .flex_col()
-            .child(img(image).w(px(THUMBNAIL_WIDTH)).flex_none())
+            .child(
+                img(image)
+                    .w(px(THUMBNAIL_WIDTH))
+                    .flex_none()
+                    .rounded(inner_radius),
+            )
             .into_any_element(),
         None => div()
             .w(px(THUMBNAIL_WIDTH))
