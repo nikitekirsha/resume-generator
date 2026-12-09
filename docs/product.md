@@ -170,6 +170,12 @@ The editor's ⋯ menu holds the resume's own actions: version history, Fill a fo
 rename, duplicate and move to Trash. A quick preview (⇧⌘\ or the eye in the status bar) shows the
 page alone, centered and fitted to the window when the zoom fits, until Esc or ⇧⌘\ again.
 
+### Library
+- The sidebar lists All resumes, Recent, Archived and Trash, with counts.
+- Move to Trash asks first; a toast after it has Undo. The Trash lists each deleted resume with
+  when it was deleted and when it goes, and offers Put back and Delete now (which asks first).
+  A resume stays in the Trash 30 days and is then removed with its history when the app starts.
+
 ### Example resumes
 A new library starts with three filled-in resumes named "Example: ...": an English one with two
 versions for different jobs, a German one translated to English, and a Spanish one. They are added

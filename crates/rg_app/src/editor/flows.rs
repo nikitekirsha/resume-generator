@@ -184,7 +184,11 @@ pub fn trash_resume(editor: &mut Editor, window: &mut Window, cx: &mut Context<E
         |editor: &mut Editor, window, cx| {
             editor.save_before_closing();
             match cx.global::<AppData>().workspace().move_to_trash(&editor.id) {
-                Ok(()) => cx.emit(EditorEvent::Back),
+                Ok(()) => {
+                    cx.emit(EditorEvent::Back);
+                    let name = editor.outline.resume_name.clone();
+                    crate::library::tell_trashed(editor.id.clone(), &name, window, cx);
+                }
                 Err(error) => show_failure(&error.message(), window, cx),
             }
         },

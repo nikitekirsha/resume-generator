@@ -8,6 +8,7 @@ use rg_store::{LibraryEntry, Loaded};
 
 use crate::error::Result;
 use crate::library_state::{LibraryState, ResumeState};
+use crate::library_trash::TrashListing;
 use crate::workspace::{LibraryItem, Workspace};
 
 /// Days a resume counts as "Recent" after it was opened.
@@ -22,22 +23,28 @@ pub enum LibraryFilter {
     Recent,
     /// "Archived".
     Archived,
+    /// "Trash": deleted resumes, until they are put back or removed after 30 days.
+    Trash,
 }
 
-/// The numbers beside "All resumes" and "Archived".
+/// The numbers beside "All resumes", "Archived" and "Trash".
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LibraryCounts {
     /// Resumes that are not archived (files that cannot be opened count; pending imports do not).
     pub all: usize,
     /// Archived resumes.
     pub archived: usize,
+    /// Resumes in the trash.
+    pub trashed: usize,
 }
 
 /// A list of the library with the sidebar's numbers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryView {
-    /// What the list shows.
+    /// What the list shows; nothing for the Trash.
     pub items: Vec<LibraryItem>,
+    /// The Trash, the most recently deleted first; empty for the other lists.
+    pub trash: Vec<TrashListing>,
     /// The numbers of the sidebar, independent of the filter and the search.
     pub counts: LibraryCounts,
 }
@@ -85,7 +92,8 @@ impl Workspace {
     /// ignored and every word must be found in the resume's name, headline, version names, or
     /// the titles and organizations of its entries in any language. An empty query shows the
     /// whole list. Files that cannot be opened and pending imports belong to "All resumes" and
-    /// are shown while they match (a pending import by its name).
+    /// are shown while they match (a pending import by its name). The Trash lists the deleted
+    /// resumes whose name matches.
     pub fn library_view(&self, filter: LibraryFilter, query: &str) -> Result<LibraryView> {
         self.gather(Some(filter), query)
     }
@@ -94,7 +102,7 @@ impl Workspace {
     /// query matches every resume.
     pub fn search(&self, query: &str) -> Result<Vec<NodeId>> {
         let words = search_words(query);
-        let (readable, _, _) = self.read_library()?;
+        let (readable, ..) = self.read_library()?;
         Ok(readable
             .into_iter()
             .filter(|(loaded, _)| matches(&loaded.resume, &words))
@@ -148,7 +156,14 @@ impl Workspace {
     /// Every file of the data folder: the resumes that load with their file sizes, and the
     /// files that do not. Also prunes the library state.
     #[allow(clippy::type_complexity)]
-    fn read_library(&self) -> Result<(Vec<(Loaded, u64)>, Vec<DamagedFile>, LibraryState)> {
+    fn read_library(
+        &self,
+    ) -> Result<(
+        Vec<(Loaded, u64)>,
+        Vec<DamagedFile>,
+        LibraryState,
+        Vec<TrashListing>,
+    )> {
         let mut readable = Vec::new();
         let mut damaged = Vec::new();
         for entry in self.store.list()? {
@@ -168,20 +183,24 @@ impl Workspace {
             .map(|(loaded, _)| loaded.resume.id.clone())
             .chain(damaged.iter().filter_map(|d| d.id.clone()))
             .collect();
-        known.extend(self.store.trashed()?.into_iter().map(|t| t.id));
+        let trash = self.trash()?;
+        known.extend(trash.iter().map(|t| t.id.clone()));
         self.prune_state(&known)?;
         readable.sort_by(|(a, _), (b, _)| {
             (b.resume.modified, &b.resume.id).cmp(&(a.resume.modified, &a.resume.id))
         });
-        Ok((readable, damaged, LibraryState::read(self.root())))
+        Ok((readable, damaged, LibraryState::read(self.root()), trash))
     }
 
     /// The items of the library for `filter` (everything when `None`) and `query`.
     pub(crate) fn gather(&self, filter: Option<LibraryFilter>, query: &str) -> Result<LibraryView> {
         let now = self.clock.now();
         let words = search_words(query);
-        let (readable, damaged, state) = self.read_library()?;
-        let mut counts = LibraryCounts::default();
+        let (readable, damaged, state, trash) = self.read_library()?;
+        let mut counts = LibraryCounts {
+            trashed: trash.len(),
+            ..LibraryCounts::default()
+        };
         let mut resumes = Vec::new();
         for (loaded, size) in &readable {
             let remembered = state.of(&loaded.resume.id);
@@ -195,6 +214,7 @@ impl Workspace {
                 Some(LibraryFilter::All) => !remembered.archived,
                 Some(LibraryFilter::Recent) => !remembered.archived && is_recent(&remembered, now),
                 Some(LibraryFilter::Archived) => remembered.archived,
+                Some(LibraryFilter::Trash) => false,
             };
             if listed && matches(&loaded.resume, &words) {
                 resumes.push((loaded, *size, remembered));
@@ -232,7 +252,7 @@ impl Workspace {
                 None => true,
                 Some(LibraryFilter::All) => !archived,
                 Some(LibraryFilter::Archived) => archived,
-                Some(LibraryFilter::Recent) => false,
+                Some(LibraryFilter::Recent | LibraryFilter::Trash) => false,
             };
             if listed && words.is_empty() {
                 items.push(LibraryItem::Damaged {
@@ -241,7 +261,22 @@ impl Workspace {
                 });
             }
         }
-        Ok(LibraryView { items, counts })
+        let trash = if filter == Some(LibraryFilter::Trash) {
+            trash
+                .into_iter()
+                .filter(|trashed| {
+                    let name = fold(&trashed.name);
+                    words.iter().all(|word| name.contains(word))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(LibraryView {
+            items,
+            trash,
+            counts,
+        })
     }
 
     pub(crate) fn source_of(resume: &Resume, remembered: &ResumeState) -> Option<SourceKind> {

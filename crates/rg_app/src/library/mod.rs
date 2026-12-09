@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
-use rg_session::{CardAction, LibraryCounts, LibraryFilter, LibraryItem};
+use rg_session::{CardAction, LibraryCounts, LibraryFilter, LibraryItem, TrashListing};
 
 use crate::agents::{AgentNews, Agents};
 use crate::commands::{OpenPalette, Scope};
@@ -22,7 +22,7 @@ use crate::data::AppData;
 use crate::palette::Entry;
 use thumbnails::Thumbnails;
 
-pub use flows::{import, new_resume};
+pub use flows::{import, new_resume, tell_trashed};
 
 /// The key context of the library's keyboard shortcuts.
 const CONTEXT: &str = "Library";
@@ -97,6 +97,8 @@ pub struct Library {
     filter: LibraryFilter,
     search: gpui_kit::Entity<InputState>,
     items: Vec<LibraryItem>,
+    /// The deleted resumes, while the Trash shows.
+    trash: Vec<TrashListing>,
     counts: LibraryCounts,
     selected: Option<String>,
     thumbnails: Thumbnails,
@@ -135,6 +137,7 @@ impl Library {
             filter: LibraryFilter::All,
             search,
             items: Vec::new(),
+            trash: Vec::new(),
             counts: LibraryCounts::default(),
             selected: None,
             thumbnails: Thumbnails::default(),
@@ -168,11 +171,13 @@ impl Library {
         {
             Ok(view) => {
                 self.items = view.items;
+                self.trash = view.trash;
                 self.counts = view.counts;
                 self.problem = None;
             }
             Err(error) => {
                 self.items.clear();
+                self.trash.clear();
                 self.problem = Some(error.message());
             }
         }
@@ -205,6 +210,11 @@ impl Library {
     /// The cards on screen, in order.
     pub fn items(&self) -> &[LibraryItem] {
         &self.items
+    }
+
+    /// The deleted resumes, while the Trash shows.
+    pub fn trash(&self) -> &[TrashListing] {
+        &self.trash
     }
 
     /// The key of the selected card.

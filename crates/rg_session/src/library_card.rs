@@ -2,6 +2,7 @@
 //! with it.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use rg_i18n::{tr, trf, trn};
 use rg_model::{NodeId, SourceKind};
@@ -190,6 +191,11 @@ pub fn edited_when(modified: Timestamp, now: Timestamp, zone: &TimeZone) -> Stri
     if Some(day) == yesterday {
         return tr("Edited yesterday").into_owned();
     }
+    day_and_month(day, today)
+}
+
+/// A day as the library writes it: "12 Nov", and for another year than `today`'s "12 Nov 2025".
+pub(crate) fn day_and_month(day: Date, today: Date) -> String {
     let month = short_month_name(u8::try_from(day.month()).unwrap_or(12));
     if day.year() == today.year() {
         trf("{day} {month}", &[("day", &day.day()), ("month", &month)])

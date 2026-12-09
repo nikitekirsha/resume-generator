@@ -8,14 +8,16 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{Icon, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Icon, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use rg_i18n::{tr, trf};
-use rg_session::LibraryFilter;
+use rg_session::{LibraryFilter, TrashListing};
 
 use super::card::{start_card, tile};
 use super::{CONTEXT, Library, SIDEBAR_WIDTH, flows};
@@ -101,6 +103,13 @@ impl Library {
                 IconName::Archive,
                 LibraryFilter::Archived,
                 Some(self.counts.archived),
+            ))
+            .child(list(
+                "list-trash",
+                tr("Trash"),
+                IconName::Trash,
+                LibraryFilter::Trash,
+                Some(self.counts.trashed),
             ));
         let server_on = cx.global::<AgentsHandle>().0.read(cx).is_on();
         let footer = SidebarMenu::new()
@@ -167,12 +176,16 @@ impl Library {
                     .font_semibold()
                     .child(filter_title(self.filter)),
             )
-            .child(
-                rg_ui::buttons()
-                    .child(Self::import_button("import", cx))
-                    .child(Self::new_resume_button("new-resume", cx)),
-            );
-        let content = if self.items.is_empty() {
+            .when(self.filter != LibraryFilter::Trash, |header| {
+                header.child(
+                    rg_ui::buttons()
+                        .child(Self::import_button("import", cx))
+                        .child(Self::new_resume_button("new-resume", cx)),
+                )
+            });
+        let content = if self.filter == LibraryFilter::Trash {
+            self.trash_list(&query, cx)
+        } else if self.items.is_empty() {
             self.empty_list(&query, cx)
         } else {
             let now = jiff::Timestamp::now();
@@ -256,6 +269,41 @@ impl Library {
         )
     }
 
+    /// The deleted resumes, each with Put back and Delete now, under what the Trash is.
+    fn trash_list(&self, query: &str, cx: &mut Context<Self>) -> AnyElement {
+        if self.trash.is_empty() && query.is_empty() {
+            return rg_ui::empty_state(
+                IconName::Trash,
+                tr("The Trash is empty"),
+                tr("Deleted resumes stay here for 30 days. Then they are removed with their version history."),
+                Vec::new(),
+            )
+            .into_any_element();
+        }
+        if self.trash.is_empty() {
+            return self.empty_list(query, cx);
+        }
+        let now = jiff::Timestamp::now();
+        let zone = jiff::tz::TimeZone::system();
+        let about = rg_ui::caption(
+            tr(
+                "Deleted resumes stay here for 30 days. Then they are removed with their version history.",
+            ),
+            cx,
+        );
+        let rows: Vec<_> = self
+            .trash
+            .iter()
+            .enumerate()
+            .map(|(row, listing)| trash_row(row, listing, listing.meta(now, &zone), cx))
+            .collect();
+        v_flex()
+            .gap_4()
+            .child(about)
+            .child(v_flex().gap_2().children(rows))
+            .into_any_element()
+    }
+
     fn empty_list(&self, query: &str, cx: &mut Context<Self>) -> AnyElement {
         if !query.is_empty() {
             let entity = cx.entity();
@@ -321,6 +369,60 @@ fn filter_title(filter: LibraryFilter) -> String {
         LibraryFilter::All => tr("All resumes"),
         LibraryFilter::Recent => tr("Recent"),
         LibraryFilter::Archived => tr("Archived"),
+        LibraryFilter::Trash => tr("Trash"),
     }
     .into_owned()
+}
+
+/// A deleted resume in the Trash: its name, when it was deleted and when it goes, Put back and
+/// Delete now.
+fn trash_row(
+    row: usize,
+    listing: &TrashListing,
+    meta: String,
+    cx: &mut Context<Library>,
+) -> impl IntoElement + use<> {
+    let (back, delete) = (listing.clone(), listing.clone());
+    rg_ui::card(cx)
+        .id(("trash-row", row))
+        .w_full()
+        .px_4()
+        .py_3()
+        .child(
+            h_flex()
+                .w_full()
+                .gap_3()
+                .items_center()
+                .child(Icon::new(IconName::FileText).text_color(cx.theme().muted_foreground))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().truncate().child(listing.name.clone()))
+                        .child(rg_ui::caption(meta, cx).truncate()),
+                )
+                .child(
+                    rg_ui::buttons()
+                        .child(
+                            Button::new(("put-back", row))
+                                .outline()
+                                .small()
+                                .icon(IconName::ArchiveRestore)
+                                .label(tr("Put back"))
+                                .on_click(cx.listener(move |library, _, window, cx| {
+                                    flows::put_back(library, &back, window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new(("delete-now", row))
+                                .ghost()
+                                .danger()
+                                .small()
+                                .label(tr("Delete now..."))
+                                .on_click(cx.listener(move |library, _, window, cx| {
+                                    flows::delete_now(library, &delete, window, cx);
+                                })),
+                        ),
+                ),
+        )
 }

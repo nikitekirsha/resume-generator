@@ -7,7 +7,7 @@ use std::fs;
 use common::{env, lang};
 use pretty_assertions::assert_eq;
 use rg_model::fixtures::alex_morgan;
-use rg_session::{LibraryItem, SessionError};
+use rg_session::{LibraryFilter, LibraryItem, SessionError};
 use rg_store::StoreError;
 
 #[test]
@@ -207,6 +207,56 @@ fn a_resume_in_the_trash_leaves_the_library_and_comes_back() {
     env.workspace.restore_from_trash(&id).unwrap();
     assert_eq!(env.workspace.library().unwrap().len(), 1);
     assert_eq!(env.workspace.trash().unwrap(), vec![]);
+}
+
+#[test]
+fn the_trash_is_a_list_of_the_library_with_its_count_and_search() {
+    let env = env();
+    let id = env.workspace.create_from_draft(alex_morgan()).unwrap();
+    env.workspace.create_blank("Jane", &lang("en")).unwrap();
+    env.workspace.move_to_trash(&id).unwrap();
+
+    let all = env.workspace.library_view(LibraryFilter::All, "").unwrap();
+    assert_eq!(all.counts.trashed, 1);
+    assert!(all.trash.is_empty(), "only the Trash lists deleted resumes");
+    let trash = env
+        .workspace
+        .library_view(LibraryFilter::Trash, "")
+        .unwrap();
+    assert_eq!(trash.items, vec![]);
+    assert_eq!(trash.trash.len(), 1);
+    assert_eq!(trash.trash[0].id, id);
+    assert_eq!(
+        trash.trash[0].removed_at(),
+        env.workspace.now() + jiff::SignedDuration::from_hours(24 * 30)
+    );
+    let found = env
+        .workspace
+        .library_view(LibraryFilter::Trash, "data")
+        .unwrap();
+    assert_eq!(found.trash.len(), 1);
+    let missed = env
+        .workspace
+        .library_view(LibraryFilter::Trash, "jane")
+        .unwrap();
+    assert_eq!(missed.trash, vec![]);
+}
+
+#[test]
+fn deleting_from_the_trash_removes_the_resume_and_its_history_for_good() {
+    let env = env();
+    let id = env.workspace.create_from_draft(alex_morgan()).unwrap();
+    env.workspace
+        .open_session(&id)
+        .unwrap()
+        .mark_state()
+        .unwrap();
+    env.workspace.move_to_trash(&id).unwrap();
+    env.workspace.delete_from_trash(&id).unwrap();
+    assert_eq!(env.workspace.trash().unwrap(), vec![]);
+    assert_eq!(env.workspace.saved_states(&id).unwrap(), vec![]);
+    assert!(env.workspace.restore_from_trash(&id).is_err());
+    assert!(env.workspace.delete_from_trash(&id).is_err());
 }
 
 #[test]

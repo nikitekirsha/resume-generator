@@ -1141,7 +1141,7 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.press("escape");
     }
 
-    /// The archive with nothing in it and a search that finds nothing.
+    /// The archive with nothing in it, the Trash and a search that finds nothing.
     fn library_screens(pictures: &mut Pictures) {
         let show = |pictures: &mut Pictures, filter| {
             let library = pictures
@@ -1153,6 +1153,32 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         };
         show(pictures, LibraryFilter::Archived);
         pictures.take("library-archived");
+        show(pictures, LibraryFilter::All);
+
+        let last = pictures.cx.update(|cx| {
+            let library = pictures.shell.read(cx).library().read(cx);
+            library.items().last().map(rg_session::LibraryItem::key)
+        });
+        let last = last.expect("the examples are in the library");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(format!("card-{last}"), cx);
+                window.press(trash_keys(), cx);
+                window.press("enter", cx);
+            })
+            .unwrap();
+        pictures.take("library-trashed-toast");
+        show(pictures, LibraryFilter::Trash);
+        pictures.take("library-trash");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(("put-back", 0usize), cx);
+            })
+            .unwrap();
+        pictures.settle();
+        pictures.take("library-trash-empty");
         show(pictures, LibraryFilter::All);
         pictures
             .cx

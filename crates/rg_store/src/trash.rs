@@ -160,6 +160,16 @@ impl Store {
         Ok(file)
     }
 
+    /// Deletes a resume in the trash for good, with its history.
+    pub fn delete_from_trash(&self, id: &NodeId) -> Result<()> {
+        let dir = self.trash_dir(id);
+        if !dir.join(META_FILE).is_file() {
+            return Err(StoreError::NotInTrash(id.clone()));
+        }
+        remove_dir_all_if_exists(&dir).map_err(StoreError::io(&dir))?;
+        self.remove_history_of(id)
+    }
+
     /// Deletes for good the resumes that have been in the trash longer than `older_than_days`
     /// days (see [`TRASH_RETENTION_DAYS`](crate::TRASH_RETENTION_DAYS)), with their history.
     /// Returns how many.

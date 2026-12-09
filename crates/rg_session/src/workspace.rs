@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, SourceKind, Text, Version, validate};
 use rg_store::{
     Clock, HISTORY_RETENTION_DAYS, Loaded, SnapshotId, SnapshotInfo, Store, StoreStats,
-    TRASH_RETENTION_DAYS, TrashedResume,
+    TRASH_RETENTION_DAYS,
 };
 
 use crate::error::{Result, SessionError};
@@ -307,21 +307,6 @@ impl Workspace {
         name.clone_into(&mut loaded.resume.name);
         self.store.save(&mut loaded.resume, loaded.revision)?;
         Ok(())
-    }
-
-    /// Moves a resume to the trash, where it stays 30 days. Works for a damaged file too.
-    pub fn move_to_trash(&self, id: &NodeId) -> Result<()> {
-        Ok(self.store.trash(id)?)
-    }
-
-    /// The trash, newest first.
-    pub fn trash(&self) -> Result<Vec<TrashedResume>> {
-        Ok(self.store.trashed()?)
-    }
-
-    /// Puts a resume back into the library; returns its file name.
-    pub fn restore_from_trash(&self, id: &NodeId) -> Result<String> {
-        Ok(self.store.restore_from_trash(id)?)
     }
 
     /// Opens a resume. A file that is gone is `Store(NotFound)`; a damaged one is

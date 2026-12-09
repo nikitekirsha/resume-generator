@@ -3,16 +3,18 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{AppContext as _, Context, FocusHandle, Window};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::{App, AppContext as _, Context, FocusHandle, Window};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
-use rg_session::{CardAction, LibraryItem, PendingItem, SessionError};
+use rg_session::{CardAction, LibraryItem, PendingItem, SessionError, TrashListing};
 
 use super::{Library, LibraryEvent};
+use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::dialogs;
 use crate::import::ImportTab;
-use crate::notices::{show_downloaded, show_failure};
+use crate::notices::{ToastAction, Topic, show_downloaded, show_failure, toast};
 
 /// Does `action` with the card of `item`.
 pub fn run(
@@ -195,15 +197,90 @@ fn trash(
         message,
         tr("Move to Trash").into_owned(),
         {
-            let id = id.clone();
+            let (id, name) = (id.clone(), item.name());
             move |library: &mut Library, window, cx| match cx
                 .global::<AppData>()
                 .workspace()
                 .move_to_trash(&id)
             {
-                Ok(()) => library.reload(cx),
+                Ok(()) => {
+                    library.reload(cx);
+                    tell_trashed(id.clone(), &name, window, cx);
+                }
                 Err(error) => show_failure(&error.message(), window, cx),
             }
+        },
+        window,
+        cx,
+    );
+}
+
+/// Says that the resume `id` called `name` went to the Trash, with an Undo that puts it back.
+pub fn tell_trashed(id: NodeId, name: &str, window: &mut Window, cx: &mut App) {
+    let text = trf("\"{name}\" moved to the Trash", &[("name", &name)]);
+    let topic = Topic::Resume(id.clone());
+    let undo = ToastAction::new(tr("Undo"), move |window, cx| put_back_now(&id, window, cx));
+    toast(&topic, Notification::success(text), Some(undo), window, cx);
+}
+
+/// Puts the resume `id` back from the Trash into the library.
+fn put_back_now(id: &NodeId, window: &mut Window, cx: &mut App) {
+    match cx.global::<AppData>().workspace().restore_from_trash(id) {
+        Ok(_) => MainWindow::reload_library(cx),
+        Err(error) => show_failure(&error.message(), window, cx),
+    }
+}
+
+/// Puts the deleted resume of `listing` back into the library.
+pub fn put_back(
+    library: &mut Library,
+    listing: &TrashListing,
+    window: &mut Window,
+    cx: &mut Context<Library>,
+) {
+    match cx
+        .global::<AppData>()
+        .workspace()
+        .restore_from_trash(&listing.id)
+    {
+        Ok(_) => {
+            library.reload(cx);
+            let text = trf(
+                "\"{name}\" is back in the library",
+                &[("name", &listing.name)],
+            );
+            toast(
+                &Topic::Resume(listing.id.clone()),
+                Notification::success(text),
+                None,
+                window,
+                cx,
+            );
+        }
+        Err(error) => show_failure(&error.message(), window, cx),
+    }
+}
+
+/// Asks before deleting the resume of `listing` for good.
+pub fn delete_now(
+    library: &mut Library,
+    listing: &TrashListing,
+    window: &mut Window,
+    cx: &mut Context<Library>,
+) {
+    let id = listing.id.clone();
+    dialogs::confirm(
+        &library.focus.clone(),
+        trf("Delete \"{name}\" for good?", &[("name", &listing.name)]),
+        tr("The resume and its version history are deleted. This cannot be undone.").into_owned(),
+        tr("Delete").into_owned(),
+        move |library: &mut Library, window, cx| match cx
+            .global::<AppData>()
+            .workspace()
+            .delete_from_trash(&id)
+        {
+            Ok(()) => library.reload(cx),
+            Err(error) => show_failure(&error.message(), window, cx),
         },
         window,
         cx,

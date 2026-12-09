@@ -38,6 +38,20 @@ impl MainWindow {
         });
     }
 
+    /// The main window's content, while the window is open.
+    pub fn shell(cx: &App) -> Option<Entity<Shell>> {
+        cx.try_global::<Self>()?.shell.upgrade()
+    }
+
+    /// Reads the library of the main window again, from wherever it is asked; the window
+    /// itself may be the one being updated.
+    pub fn reload_library(cx: &mut App) {
+        if let Some(shell) = Self::shell(cx) {
+            let library = shell.read(cx).library().clone();
+            library.update(cx, library::Library::reload);
+        }
+    }
+
     /// Runs `act` on the main window's content.
     pub fn with_shell(
         cx: &mut App,

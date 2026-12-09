@@ -3,6 +3,8 @@
   "\"{address}\" is not an email address.": "「{address}」不是电子邮件地址。",
   "\"{a}\" and \"{b}\" overlap": "「{a}」和「{b}」重叠",
   "\"{name}\" disappears from every version. You can undo this with {keys}.": "「{name}」会从每个版本中消失。你可以用 {keys} 撤销。",
+  "\"{name}\" is back in the library": "「{name}」已回到资料库",
+  "\"{name}\" moved to the Trash": "「{name}」已移到废纸篓",
   "\"{number}\" is not a phone number.": "「{number}」不是电话号码。",
   "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.": {
     "other": "「{path}」已有一个包含 {count} 份简历的资料库。未复制任何内容。要改为打开该资料库吗？你当前的简历保持原位。"
@@ -216,8 +218,10 @@
   "Defaults for new resumes": "新简历的默认设置",
   "Degree": "学位",
   "Delete": "删除",
+  "Delete \"{name}\" for good?": "要永久删除「{name}」吗？",
   "Delete \"{name}\"?": "删除「{name}」？",
   "Delete if empty": "为空时删除",
+  "Delete now...": "立即删除...",
   "Delete this entry": "删除此记录",
   "Delete this entry?": "删除此记录？",
   "Delete this section": "删除此章节",
@@ -226,6 +230,10 @@
   "Delete version": "删除版本",
   "Delete version...": "删除版本...",
   "Delete {thing}": "删除{thing}",
+  "Deleted resumes stay here for 30 days. Then they are removed with their version history.": "删除的简历会在这里保留 30 天，之后连同版本历史一起移除。",
+  "Deleted today": "今天删除",
+  "Deleted yesterday": "昨天删除",
+  "Deleted {date}": "{date} 删除",
   "Density": "密度",
   "Depends on \"{title}\", which you rejected": "依赖你已拒绝的「{title}」",
   "Description": "描述",
@@ -570,6 +578,7 @@
   "Publications": "出版物",
   "Publications and talks": "出版物与演讲",
   "Publisher": "出版方",
+  "Put back": "放回",
   "Quit Resume Generator": "退出 Resume Generator",
   "Read text": "读取文本",
   "Readers and parsers expect the latest entry on top.": "读者和解析器都希望最新的记录在最上方。",
@@ -591,6 +600,10 @@
   "Remove {name}": "移除 {name}",
   "Remove {name}?": "移除 {name}？",
   "Remove...": "移除...",
+  "Removed at the next start": "下次启动时移除",
+  "Removed in {count} days": {
+    "other": "{count} 天后移除"
+  },
   "Rename resume": "重命名简历",
   "Rename resume...": "重命名简历...",
   "Rename version": "重命名版本",
@@ -706,6 +719,7 @@
   "Text is selectable, single column": "文本可选，单栏",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "按阅读顺序排列的纯文本版 PDF。你可以将其粘贴到申请表或 AI 助手中。",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF 与页面完全一致。只有真正的错误（例如缺少姓名）才会阻止导出。",
+  "The Trash is empty": "废纸篓是空的",
   "The address is always printed as text too.": "地址也总会以文本形式打印。",
   "The automatic backup failed. {message}": "自动备份失败。{message}",
   "The backup holds nothing new.": "备份中没有新内容。",
@@ -721,6 +735,7 @@
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新的 AppImage 已在 {folder} 中准备好。运行它，然后删除旧版本。",
   "The phone number has no country code": "电话号码没有国家代码",
   "The resume already has this section. Only text and list sections can be added more than once.": "简历中已有此部分。只有文本和列表部分可以添加多次。",
+  "The resume and its version history are deleted. This cannot be undone.": "简历及其版本历史将被删除，且无法撤销。",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
     "other": "简历及其 {count} 个版本将移到废纸篓，30 天内可从废纸篓还原。"
   },
@@ -765,6 +780,7 @@
   "Tools": "工具",
   "Tools like Claude Code or Cursor can read your resumes and propose edits while the server is on. It listens on this Mac only, and every proposed change waits for your approval.": "服务器开启时，Claude Code 或 Cursor 等工具可以读取你的简历并提出修改建议。它只在这台 Mac 上监听，每项建议的修改都需要你批准。",
   "Translate the texts yourself": "自行翻译文本",
+  "Trash": "废纸篓",
   "Try again": "重试",
   "Turkish": "土耳其语",
   "Two lines are easy to skim. Split a long bullet in two.": "两行内容易于浏览。请把较长的要点拆分为两条。",

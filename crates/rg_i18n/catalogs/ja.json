@@ -3,6 +3,8 @@
   "\"{address}\" is not an email address.": "「{address}」はメールアドレスではありません。",
   "\"{a}\" and \"{b}\" overlap": "「{a}」と「{b}」が重なっています",
   "\"{name}\" disappears from every version. You can undo this with {keys}.": "「{name}」はすべてのバージョンから消えます。{keys} で取り消せます。",
+  "\"{name}\" is back in the library": "「{name}」をライブラリに戻しました",
+  "\"{name}\" moved to the Trash": "「{name}」をゴミ箱に移動しました",
   "\"{number}\" is not a phone number.": "「{number}」は電話番号ではありません。",
   "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.": {
     "other": "「{path}」にはすでに{count}件の履歴書を含むライブラリがあります。何もコピーされていません。代わりにそのライブラリを開きますか？現在の履歴書はそのままです。"
@@ -216,8 +218,10 @@
   "Defaults for new resumes": "新規履歴書の既定値",
   "Degree": "学位",
   "Delete": "削除",
+  "Delete \"{name}\" for good?": "「{name}」を完全に削除しますか？",
   "Delete \"{name}\"?": "「{name}」を削除しますか？",
   "Delete if empty": "空なら削除",
+  "Delete now...": "今すぐ削除...",
   "Delete this entry": "このエントリーを削除",
   "Delete this entry?": "この項目を削除しますか？",
   "Delete this section": "このセクションを削除",
@@ -226,6 +230,10 @@
   "Delete version": "バージョンを削除",
   "Delete version...": "バージョンを削除...",
   "Delete {thing}": "{thing}を削除",
+  "Deleted resumes stay here for 30 days. Then they are removed with their version history.": "削除した履歴書はここに30日間残ります。その後、バージョン履歴とともに削除されます。",
+  "Deleted today": "今日削除",
+  "Deleted yesterday": "昨日削除",
+  "Deleted {date}": "{date}に削除",
   "Density": "密度",
   "Depends on \"{title}\", which you rejected": "却下した「{title}」に依存しています",
   "Description": "説明",
@@ -570,6 +578,7 @@
   "Publications": "出版物",
   "Publications and talks": "出版物と講演",
   "Publisher": "出版社",
+  "Put back": "元に戻す",
   "Quit Resume Generator": "Resume Generator を終了",
   "Read text": "テキストを読み取る",
   "Readers and parsers expect the latest entry on top.": "読み手とパーサーは、最新の項目が一番上にあることを想定しています。",
@@ -591,6 +600,10 @@
   "Remove {name}": "{name}を削除",
   "Remove {name}?": "{name}を削除しますか？",
   "Remove...": "削除...",
+  "Removed at the next start": "次回の起動時に削除",
+  "Removed in {count} days": {
+    "other": "{count}日後に削除"
+  },
   "Rename resume": "履歴書の名前を変更",
   "Rename resume...": "履歴書の名前を変更...",
   "Rename version": "バージョン名を変更",
@@ -706,6 +719,7 @@
   "Text is selectable, single column": "テキストは選択可能、1段組み",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "PDF を読み順のプレーンテキストで表示したものです。応募フォームや AI アシスタントに貼り付けられます。",
   "The PDF matches the page exactly. Only real errors, like a missing name, stop the export.": "PDF はページと正確に一致します。名前が抜けているなど、本当のエラーのみが書き出しを止めます。",
+  "The Trash is empty": "ゴミ箱は空です",
   "The address is always printed as text too.": "住所は常にテキストとしても印刷されます。",
   "The automatic backup failed. {message}": "自動バックアップに失敗しました。{message}",
   "The backup holds nothing new.": "バックアップに新しい内容はありません。",
@@ -721,6 +735,7 @@
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新しい AppImage が {folder} にあります。実行してから、古いものを削除してください。",
   "The phone number has no country code": "電話番号に国番号がありません",
   "The resume already has this section. Only text and list sections can be added more than once.": "履歴書にはすでにこのセクションがあります。複数追加できるのはテキストとリストのセクションだけです。",
+  "The resume and its version history are deleted. This cannot be undone.": "履歴書とそのバージョン履歴が削除されます。元に戻せません。",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
     "other": "履歴書とそのバージョン{count}件はゴミ箱に移動され、30日間はゴミ箱から元に戻せます。"
   },
@@ -765,6 +780,7 @@
   "Tools": "ツール",
   "Tools like Claude Code or Cursor can read your resumes and propose edits while the server is on. It listens on this Mac only, and every proposed change waits for your approval.": "サーバーが起動している間、Claude Code や Cursor などのツールは履歴書を読み取り、編集を提案できます。サーバーはこの Mac でのみ待ち受け、提案された変更はすべてあなたの承認を待ちます。",
   "Translate the texts yourself": "テキストは自分で翻訳する",
+  "Trash": "ゴミ箱",
   "Try again": "再試行",
   "Turkish": "トルコ語",
   "Two lines are easy to skim. Split a long bullet in two.": "2行なら流し読みしやすくなります。長い箇条書きは2つに分けてください。",

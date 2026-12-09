@@ -24,7 +24,7 @@ use rg_model::{
     SectionKind,
 };
 use rg_scene::ValueKind;
-use rg_session::{CardAction, IncludedNode, LibraryItem, Rule, SectionForm};
+use rg_session::{CardAction, IncludedNode, LibraryFilter, LibraryItem, Rule, SectionForm};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -622,6 +622,74 @@ fn moving_a_card_to_the_trash_asks_first(cx: &mut TestAppContext) {
     assert_eq!(app.keys().len(), 2);
     assert!(!app.keys().contains(&first));
     assert!(app.selected().is_some(), "another card takes the selection");
+}
+
+impl App {
+    /// Moves the card `key` to the Trash, confirming the question.
+    fn trash_card(&mut self, key: &str) {
+        self.act(|window, cx| window.click(format!("card-{key}"), cx));
+        self.act(|window, cx| window.press(&command("backspace"), cx));
+        self.act(|window, cx| window.press("enter", cx));
+    }
+
+    /// Shows one of the sidebar's lists.
+    fn show_list(&mut self, filter: LibraryFilter) {
+        let library = self.library();
+        self.cx
+            .update(|cx| library.update(cx, |library, cx| library.show(filter, cx)));
+        self.settle();
+    }
+
+    /// The ids of the resumes the Trash lists.
+    fn trash(&mut self) -> Vec<String> {
+        let library = self.library();
+        self.cx.update(|cx| {
+            library
+                .read(cx)
+                .trash()
+                .iter()
+                .map(|trashed| trashed.id.to_string())
+                .collect()
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn a_trashed_resume_comes_back_with_the_toasts_undo_or_from_the_trash(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let first = app.keys()[0].clone();
+    app.trash_card(&first);
+    assert!(!app.keys().contains(&first));
+    app.act(|window, cx| window.click("toast-action", cx));
+    assert!(app.keys().contains(&first), "Undo puts it back");
+
+    app.trash_card(&first);
+    app.show_list(LibraryFilter::Trash);
+    assert_eq!(app.trash(), vec![first.clone()]);
+    app.act(|window, cx| window.click(("put-back", 0usize), cx));
+    assert_eq!(app.trash(), Vec::<String>::new());
+    app.show_list(LibraryFilter::All);
+    assert!(app.keys().contains(&first));
+}
+
+#[gpui_kit::test]
+fn deleting_from_the_trash_asks_first_and_removes_the_resume_for_good(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let first = app.keys()[0].clone();
+    app.trash_card(&first);
+    app.show_list(LibraryFilter::Trash);
+    app.act(|window, cx| window.click(("delete-now", 0usize), cx));
+    assert_eq!(
+        app.trash(),
+        vec![first.clone()],
+        "nothing goes before the answer"
+    );
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(app.trash(), Vec::<String>::new());
+    let trashed = app
+        .cx
+        .update(|cx| cx.global::<AppData>().workspace().trash().unwrap());
+    assert_eq!(trashed, vec![]);
 }
 
 #[gpui_kit::test]
