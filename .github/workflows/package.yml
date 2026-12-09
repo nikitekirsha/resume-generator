@@ -1,16 +1,12 @@
 name: Package
 
-# The packages of all three platforms. Called by CI (unsigned unless the signing secrets exist)
-# and by the release workflow. Signing and notarization switch on when their secrets exist and
-# are never required.
+# The packages of all three systems, built by the scripts in tools/package into target/package.
+# Called by CI on request and by the release workflow. Signing and notarization switch on when
+# their secrets exist and are never required. Release builds check for updates in the
+# repository of the workspace manifest.
 
 on:
   workflow_call:
-    inputs:
-      update-feed:
-        description: owner/repository whose releases are the updates; empty turns update checks off.
-        type: string
-        default: ''
     secrets:
       APPLE_CERTIFICATE:
         required: false
@@ -32,11 +28,14 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   macos:
     name: Package (macOS)
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -48,14 +47,14 @@ jobs:
           apple-id: ${{ secrets.APPLE_ID }}
           team-id: ${{ secrets.APPLE_TEAM_ID }}
           app-password: ${{ secrets.APPLE_APP_PASSWORD }}
-      - name: Build the disk image
+      - name: The disk image (Apple silicon and Intel in one binary)
         env:
-          UPDATE_FEED: ${{ inputs.update-feed }}
+          UNIVERSAL: '1'
         run: tools/package/macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: packages-macos
-          path: build/packages/*
+          path: target/package/*.dmg
           if-no-files-found: error
 
   windows:
@@ -71,17 +70,18 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --no-progress -y
           }
-      - name: Build the installer and the portable ZIP
+      - name: The installer and the portable ZIP
         shell: pwsh
         env:
-          UPDATE_FEED: ${{ inputs.update-feed }}
           WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: tools/package/windows.ps1
+        run: ./tools/package/windows.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: packages-windows
-          path: build/packages/*
+          path: |
+            target/package/*.exe
+            target/package/*.zip
           if-no-files-found: error
 
   linux:
@@ -91,19 +91,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+        with:
+          # appimagetool checks the desktop entry with desktop-file-validate.
+          linux-packages: desktop-file-utils
       - name: appimagetool
         run: |
-          sudo apt-get install -y --no-install-recommends desktop-file-utils
           curl -fsSL -o "$RUNNER_TEMP/appimagetool" \
             https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
           echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
-      - name: Build the AppImage
-        env:
-          UPDATE_FEED: ${{ inputs.update-feed }}
+      - name: The AppImage
         run: tools/package/linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: packages-linux
-          path: build/packages/*
+          path: target/package/*.AppImage
           if-no-files-found: error

@@ -1273,7 +1273,7 @@ fn a_calling_code_typed_for_a_phone_chooses_the_country_later_numbers_are_read_i
     app.act(|window, cx| window.click("block-handle-add", cx));
     app.act(|window, cx| window.within("contact-kind").click(1usize, cx));
     app.act(|window, cx| window.input("+995", cx));
-    app.act(|window, cx| window.press("cmd-a", cx));
+    app.act(|window, cx| window.press("secondary-a", cx));
     app.act(|window, cx| window.press("backspace", cx));
     app.act(|window, cx| window.input("555 12 34 56", cx));
     app.act(|window, cx| window.press("enter", cx));

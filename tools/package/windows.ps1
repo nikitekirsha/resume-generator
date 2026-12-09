@@ -3,8 +3,10 @@
 #   target\package\Resume-Generator-<version>-windows-portable.zip
 #
 # The one binary, `resume-generator.exe`, is the application and, as `resume-generator.exe mcp`,
-# the stdio bridge agents start; the icon goes next to it for the shortcuts.
-# Needs a Rust toolchain and Inno Setup 6 (ISCC on PATH, in its default folder, or named by
+# the stdio bridge agents start. It carries its icon as a resource (crates\rg_app\build.rs), so
+# the shortcuts and the uninstall entry take the icon from it.
+# Needs a Rust toolchain with the Visual Studio C++ tools and the Windows SDK (whose resource
+# compiler embeds the icon), and Inno Setup 6 (ISCC on PATH, in its default folder, or named by
 # $env:ISCC).
 #
 # Environment:
@@ -34,7 +36,6 @@ Pop-Location
 if (Test-Path $bundle) { Remove-Item -Recurse -Force $bundle }
 New-Item -ItemType Directory -Force -Path $bundle | Out-Null
 Copy-Item (Join-Path $root 'target\release\resume-generator.exe') $bundle
-Copy-Item $icon $bundle
 
 # The bridge must fail with one clear line when the application is not running. An empty
 # APPDATA keeps it away from the person's own application folder.

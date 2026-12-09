@@ -1,5 +1,6 @@
 ; Inno Setup script of the per-user installer. Built by tools/package/windows.ps1, which passes
-; Version, BundleDir (the executable and its icon), OutputDir and IconFile.
+; Version, BundleDir (the executable), OutputDir and IconFile (the installer's own icon; the
+; executable carries the application's icon as a resource).
 ;
 ; The installer needs no administrator rights: it installs into the user's programs folder
 ; (%LOCALAPPDATA%\Programs), adds a Start menu entry and an uninstaller. The application updates
@@ -25,15 +26,23 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\app_icon.ico
+UninstallDisplayIcon={app}\resume-generator.exe
 OutputDir={#OutputDir}
 OutputBaseFilename=Resume-Generator-{#Version}-windows-setup
+
+[InstallDelete]
+; Versions up to 0.4 installed resume_generator.exe with libraries next to it and a data folder of
+; its resources; an update over such an install removes them. The person's resumes and settings
+; live in %APPDATA%\Resume Generator and are not touched.
+Type: files; Name: "{app}\resume_generator.exe"
+Type: files; Name: "{app}\*.dll"
+Type: filesandordirs; Name: "{app}\data"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Resume Generator"; Filename: "{app}\resume-generator.exe"; IconFilename: "{app}\app_icon.ico"
+Name: "{autoprograms}\Resume Generator"; Filename: "{app}\resume-generator.exe"
 
 [Run]
 ; After an interactive install the person chooses to start the application.
@@ -45,4 +54,12 @@ Filename: "{app}\resume-generator.exe"; Flags: nowait; Check: ShouldRelaunch
 function ShouldRelaunch: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  // An older version that started this update may still be quitting and holding its files:
+  // waiting up to ten seconds for its executable to go lets [InstallDelete] remove the rest.
+  if (CurStep = ssInstall) and FileExists(ExpandConstant('{app}\resume_generator.exe')) then
+    DelayDeleteFile(ExpandConstant('{app}\resume_generator.exe'), 40);
 end;

@@ -6,10 +6,10 @@
 # `resume-generator mcp`), goes into AppDir/usr/bin; AppRun starts it with the AppImage's
 # arguments.
 #
-# Needs a Rust toolchain, the libraries GPUI builds against (libxkbcommon-x11-dev,
-# libwayland-dev, libvulkan-dev, libfontconfig-dev, libssl-dev, libasound2-dev, libx11-xcb-dev,
-# libzstd-dev), and `appimagetool` (the AppImage of https://github.com/AppImage/appimagetool) on
-# PATH or named by APPIMAGETOOL.
+# Needs a Rust toolchain, a C compiler, the libraries GPUI links against (Debian and Ubuntu:
+# pkg-config libfontconfig-dev libxcb1-dev libxkbcommon-x11-dev; Wayland and Vulkan are loaded
+# when the app starts), and `appimagetool` (the AppImage of
+# https://github.com/AppImage/appimagetool) on PATH or named by APPIMAGETOOL.
 # Environment:
 #   UPDATE_FEED     owner/repository whose releases are the updates (default: this
 #                 repository); empty turns update checks off.

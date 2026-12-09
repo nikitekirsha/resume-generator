@@ -179,6 +179,7 @@ fn make_executable(path: &Path) -> Result<(), InstallError> {
 }
 
 #[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)] // the signature of Unix, where setting the mode can fail
 fn make_executable(_: &Path) -> Result<(), InstallError> {
     Ok(())
 }

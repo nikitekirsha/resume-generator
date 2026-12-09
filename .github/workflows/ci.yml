@@ -1,7 +1,7 @@
 name: CI
 
-# CI runs on main and on pull requests; packages take long to build, so they are built on
-# request or by the release workflow.
+# The check of AGENTS.md on main and on pull requests, on the three systems the app is built for.
+# Packages take long to build, so they are built on request or by the release workflow.
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: Build the packages of all three platforms.
+        description: Also build the packages of all three systems.
         type: boolean
         default: false
 
@@ -20,95 +20,36 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CARGO_TERM_COLOR: always
+  # Without debug information the test binaries link with less memory and the cache is smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
-  rust:
-    name: Rust (${{ matrix.os }})
+  check:
+    name: Check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    defaults:
-      run:
-        working-directory: core
+        os: [macos-latest, ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - name: The toolchain of core/rust-toolchain.toml
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/setup
         with:
-          workspaces: core
+          # The page is painted offscreen in rg_page's paint_matches_raster test; without a GPU,
+          # Mesa's software Vulkan driver renders it.
+          linux-packages: libvulkan1 mesa-vulkan-drivers
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # On Windows, GPUI has no offscreen renderer: the painted-page comparison and the screens
+      # say they are skipped and pass. Every other test runs on every system.
       - run: cargo test --workspace --locked
-
-  flutter:
-    name: Flutter (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-      - name: Format
-        if: runner.os == 'Linux'
-        # cargokit is vendored as it is published, so its own formatting is kept.
-        run: dart format --output=none --set-exit-if-changed $(git ls-files '*.dart' | grep -v /cargokit/)
-      - name: Analyze
-        if: runner.os == 'Linux'
-        run: |
-          for package in packages/rg_ui packages/rg_page apps/desktop; do
-            (cd "$package" && flutter analyze)
-          done
-      - name: Test
-        run: |
-          for package in packages/rg_ui packages/rg_page apps/desktop; do
-            if [ -d "$package/test" ]; then (cd "$package" && flutter test); fi
-          done
-
-  integration:
-    name: Integration tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            device: macos
-          - os: windows-latest
-            device: windows
-          - os: ubuntu-latest
-            device: linux
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup
-        with:
-          linux-packages: xvfb openbox
-      - name: A screen that fits the window's minimum size
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Get-CimInstance Win32_VideoController | Select-Object CurrentHorizontalResolution, CurrentVerticalResolution
-      - name: Integration tests
-        if: runner.os != 'Linux'
-        working-directory: apps/desktop
-        run: flutter test integration_test -d ${{ matrix.device }}
-      - name: Integration tests (a virtual display with a window manager)
-        if: runner.os == 'Linux'
-        working-directory: apps/desktop
-        run: >
-          xvfb-run -a -s "-screen 0 1600x1000x24" sh -c
-          'openbox & sleep 2 && flutter test integration_test -d linux'
 
   package:
     name: Package
-    needs: [rust, flutter]
+    needs: check
     if: github.event_name == 'workflow_dispatch' && inputs.package
     uses: ./.github/workflows/package.yml
     secrets: inherit

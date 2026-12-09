@@ -1,6 +1,6 @@
 name: Release
 
-# A tag v<version> (the version of apps/desktop/pubspec.yaml) builds the three packages and
+# A tag v<version> (the version of crates/rg_app/Cargo.toml) builds the three packages and
 # creates a draft GitHub Release with them and SHA256SUMS. Publishing the draft is a decision for
 # a person; the application's update check reads the latest published release.
 
@@ -18,11 +18,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Compare the tag with pubspec.yaml
+      - name: Compare the tag with crates/rg_app/Cargo.toml
         run: |
-          version="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' apps/desktop/pubspec.yaml | head -n 1)"
+          version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' crates/rg_app/Cargo.toml | head -n 1)"
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "The tag $GITHUB_REF_NAME is not v$version, the version in apps/desktop/pubspec.yaml." >&2
+            echo "The tag $GITHUB_REF_NAME is not v$version, the version in crates/rg_app/Cargo.toml." >&2
             exit 1
           fi
 
@@ -30,8 +30,6 @@ jobs:
     name: Package
     needs: version
     uses: ./.github/workflows/package.yml
-    with:
-      update-feed: ${{ github.repository }}
     secrets: inherit
 
   release:
