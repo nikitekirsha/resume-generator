@@ -1,6 +1,7 @@
 {
   "id": "cards",
   "name": "Cards",
+  "description": "Sans-serif, each entry on a lightly shaded card. Sets jobs clearly apart; takes a little more space.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

@@ -1,6 +1,7 @@
 {
   "id": "graphite",
   "name": "Graphite",
+  "description": "Sans-serif, name and contacts in white on a dark header block, capital headings with rules. Modern: engineering, tech.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

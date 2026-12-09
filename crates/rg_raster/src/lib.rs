@@ -1,8 +1,8 @@
 //! A software rasterizer for scene pages.
 //!
 //! It paints the same display list the screen painter and the PDF writer consume, with glyph
-//! outlines from `rg_fonts` and `tiny-skia`. It serves library thumbnails; the application
-//! paints pages with its own painter.
+//! outlines from `rg_fonts` and `tiny-skia`. It serves library thumbnails and the page pictures
+//! agents ask for; the application paints pages with its own painter.
 
 use std::collections::HashMap;
 

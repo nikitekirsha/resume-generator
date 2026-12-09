@@ -1,6 +1,7 @@
 {
   "id": "classic",
   "name": "Classic",
+  "description": "Serif, centered name, centered capital headings with a rule below, black. Traditional: law, finance, academia, public sector.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

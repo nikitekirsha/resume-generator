@@ -1,11 +1,13 @@
 //! What the Design tab shows for the open version: its design, the theme's name in the
-//! interface language, the themes and fonts to choose from, and the Customize panel's values.
+//! interface language, the themes and fonts to choose from, and the Customize panel's values;
+//! and how the review reads a proposed design change.
 
 use rg_fonts::Family;
-use rg_i18n::tr;
-use rg_model::VersionDesign;
-use rg_theme::{Theme, ThemeCustomization, builtin};
+use rg_i18n::{tr, trf};
+use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
+use rg_theme::{BulletGlyph, HeadingChoice, Theme, ThemeCustomization, builtin};
 
+use crate::intent::DesignPatch;
 use crate::pipeline::base_theme;
 use crate::session::Session;
 
@@ -71,6 +73,178 @@ fn built_in_name(id: &str, english: &str) -> String {
 fn theme_name(design: &VersionDesign) -> String {
     let theme = base_theme(design);
     built_in_name(&theme.id, &theme.name)
+}
+
+/// A setting of the Design tab or of "Customize theme" that a design change sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DesignSetting {
+    /// The theme.
+    Theme,
+    /// The accent color.
+    Accent,
+    /// The paper size.
+    Paper,
+    /// The density.
+    Density,
+    /// The font.
+    Font,
+    /// Fit to one page.
+    FitToOnePage,
+    /// Whether the photo is printed.
+    Photo,
+    /// The section heading style.
+    Heading,
+    /// The bullet marker.
+    Bullet,
+    /// The gap between sections.
+    SectionGap,
+    /// The line height of bullets.
+    LineHeight,
+}
+
+impl DesignSetting {
+    /// The settings `patch` and `customization` set, in the Design tab's order.
+    pub(crate) fn set_by(patch: &DesignPatch, customization: &ThemeCustomization) -> Vec<Self> {
+        [
+            (Self::Theme, patch.theme.is_some()),
+            (Self::Accent, patch.accent.is_some()),
+            (Self::Paper, patch.page.is_some()),
+            (Self::Density, patch.density.is_some()),
+            (Self::Font, patch.font.is_some()),
+            (Self::FitToOnePage, patch.fit_to_one_page.is_some()),
+            (Self::Photo, patch.photo_visible.is_some()),
+            (Self::Heading, customization.heading.is_some()),
+            (Self::Bullet, customization.bullet.is_some()),
+            (Self::SectionGap, customization.section_gap.is_some()),
+            (Self::LineHeight, customization.line_height.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(setting, set)| set.then_some(setting))
+        .collect()
+    }
+
+    /// The setting's name in the interface language.
+    fn label(self) -> String {
+        match self {
+            Self::Theme => tr("Theme"),
+            Self::Accent => tr("Accent"),
+            Self::Paper => tr("Paper size"),
+            Self::Density => tr("Density"),
+            Self::Font => tr("Font"),
+            Self::FitToOnePage => tr("Fit to one page"),
+            Self::Photo => tr("Photo"),
+            Self::Heading => tr("Section headings"),
+            Self::Bullet => tr("Bullet"),
+            Self::SectionGap => tr("Section gap"),
+            Self::LineHeight => tr("Line height"),
+        }
+        .into_owned()
+    }
+
+    /// The setting's value in `design`, as the Design tab words it.
+    fn value(self, design: &VersionDesign) -> String {
+        let on_off = |on: bool| if on { tr("On") } else { tr("Off") }.into_owned();
+        let choices = base_theme(design).customization();
+        match self {
+            Self::Theme => match design.theme {
+                ThemeRef::Builtin(_) => theme_name(design),
+                ThemeRef::Custom(_) => trf("{name} (custom)", &[("name", &theme_name(design))]),
+            },
+            Self::Accent => match &design.accent {
+                Accent::ThemeDefault => tr("Theme default").into_owned(),
+                Accent::Named(AccentName::Violet) => tr("Violet").into_owned(),
+                Accent::Named(AccentName::Blue) => tr("Blue").into_owned(),
+                Accent::Named(AccentName::Teal) => tr("Teal").into_owned(),
+                Accent::Named(AccentName::Orange) => tr("Orange").into_owned(),
+                Accent::Custom(hex) => hex.clone(),
+            },
+            Self::Paper => match design.page {
+                PageSize::A4 => "A4".to_owned(),
+                PageSize::UsLetter => tr("US Letter").into_owned(),
+            },
+            Self::Density => match design.density {
+                Density::Regular => tr("Regular"),
+                Density::Compact => tr("Compact"),
+            }
+            .into_owned(),
+            Self::Font => match &design.font {
+                FontChoice::ThemeDefault => tr("Theme default").into_owned(),
+                FontChoice::Family(name) => name.clone(),
+            },
+            Self::FitToOnePage => on_off(design.fit_to_one_page),
+            Self::Photo => on_off(design.photo_visible),
+            Self::Heading => match choices.heading {
+                Some(HeadingChoice::Rule) => tr("Rule"),
+                Some(HeadingChoice::Caps) => tr("Caps"),
+                Some(HeadingChoice::Standard) => tr("Standard"),
+                Some(HeadingChoice::Chip) => tr("Chip"),
+                None => tr("Theme default"),
+            }
+            .into_owned(),
+            Self::Bullet => match choices.bullet {
+                Some(BulletGlyph::Dash) => tr("– Dash"),
+                Some(BulletGlyph::Dot) | None => tr("• Dot"),
+            }
+            .into_owned(),
+            Self::SectionGap => {
+                let gap = choices.section_gap.unwrap_or_default().round();
+                trf("{value} pt", &[("value", &gap)])
+            }
+            Self::LineHeight => format!("{:.2}", choices.line_height.unwrap_or_default()),
+        }
+    }
+}
+
+/// What a proposed design change does: the settings it sets, with the version's design before
+/// and after it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DesignChange {
+    /// The design before the change.
+    pub before: VersionDesign,
+    /// The design after it.
+    pub after: VersionDesign,
+    /// The settings the change sets, in the Design tab's order.
+    pub settings: Vec<DesignSetting>,
+}
+
+/// One setting of a design change as the review reads it: "Density: Regular → Compact".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SettingChange {
+    /// The setting's name.
+    pub setting: String,
+    /// Its value before the change.
+    pub before: String,
+    /// Its value after the change.
+    pub after: String,
+}
+
+impl SettingChange {
+    /// The change as one line: "Density: Regular → Compact".
+    pub fn line(&self) -> String {
+        trf(
+            "{setting}: {before} → {after}",
+            &[
+                ("setting", &self.setting),
+                ("before", &self.before),
+                ("after", &self.after),
+            ],
+        )
+    }
+}
+
+impl DesignChange {
+    /// Every setting the change sets that it changes, in the interface language.
+    pub fn readable(&self) -> Vec<SettingChange> {
+        self.settings
+            .iter()
+            .map(|setting| SettingChange {
+                setting: setting.label(),
+                before: setting.value(&self.before),
+                after: setting.value(&self.after),
+            })
+            .filter(|change| change.before != change.after)
+            .collect()
+    }
 }
 
 impl Session {

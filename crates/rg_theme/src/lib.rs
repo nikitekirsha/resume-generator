@@ -3,7 +3,8 @@
 //! A [`Theme`] is a set of [`Tokens`] (fonts, sizes, colors, spacing, every number the layout
 //! needs, all in PDF points) and a few [`LayoutSwitches`] (heading style, header layout, how
 //! entries look). Layout code reads a theme and contains no design constants of its
-//! own. The 13 built-in themes are embedded as JSON ([`builtin`]).
+//! own. The 13 built-in themes are embedded as JSON ([`builtin`]), each with a description of
+//! how it looks ([`builtin_description`]).
 //!
 //! A theme can be adapted without leaving the data model: [`Theme::customized`] applies the
 //! choices of the Customize panel, [`Theme::with_accent`], [`Theme::with_density`] and
@@ -20,7 +21,7 @@ mod layout;
 mod theme;
 mod tokens;
 
-pub use builtin::{builtin, builtin_by_id};
+pub use builtin::{builtin, builtin_by_id, builtin_description};
 pub use color::{Color, ColorParseError};
 pub use customize::{
     Accent, Density, HeadingChoice, LINE_HEIGHT_RANGE, SECTION_GAP_RANGE, ThemeCustomization,

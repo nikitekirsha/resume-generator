@@ -96,6 +96,30 @@ pub struct CheckScreeningArgs {
     pub proposal_id: Option<u64>,
 }
 
+/// Input of `render_page`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct RenderPageArgs {
+    /// The resume's id from `list_resumes`.
+    pub resume_id: String,
+    /// The version to draw; the first version when absent (the proposal's version with
+    /// `proposal_id`).
+    #[serde(default)]
+    pub version_id: Option<String>,
+    /// The language to draw, such as `en`; the main language when absent.
+    #[serde(default)]
+    pub language: Option<String>,
+    /// The page, counted from 1; the first when absent.
+    #[serde(default)]
+    pub page: Option<usize>,
+    /// The picture's width in pixels, 200 to 1600; 800 when absent.
+    #[serde(default)]
+    pub width: Option<u32>,
+    /// One of your proposals for the resume that waits for review: the page is drawn as the
+    /// proposal would leave it, so a design can be seen before the person decides.
+    #[serde(default)]
+    pub proposal_id: Option<u64>,
+}
+
 /// Input of `export_pdf`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ExportPdfArgs {

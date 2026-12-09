@@ -1,6 +1,7 @@
 {
   "id": "chips",
   "name": "Chips",
+  "description": "Sans-serif, section headings in filled colored pills. Playful and distinct: creative roles and startups.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

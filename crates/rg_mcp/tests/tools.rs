@@ -18,7 +18,7 @@ fn by_name<'a>(items: &'a Value, name: &str) -> &'a Value {
 }
 
 #[test]
-fn the_server_lists_the_ten_tools_with_generated_schemas() {
+fn the_server_lists_the_twelve_tools_with_generated_schemas() {
     let mut env = env();
     env.start();
     let mut agent = env.agent("Test Agent");
@@ -40,8 +40,10 @@ fn the_server_lists_the_ten_tools_with_generated_schemas() {
             "get_proposal",
             "get_resume",
             "import_text",
+            "list_designs",
             "list_resumes",
             "propose_changes",
+            "render_page",
             "search_vocabulary",
             "withdraw_proposal",
         ]
@@ -57,6 +59,9 @@ fn the_server_lists_the_ten_tools_with_generated_schemas() {
         "ref",
         "dry_run",
         "section_title",
+        "set_design",
+        "fit_to_one_page",
+        "line_height",
     ] {
         assert!(schema.contains(word), "{word} is in the schema: {schema}");
     }
@@ -794,4 +799,186 @@ fn an_agent_reads_where_its_proposal_stands_and_can_withdraw_it() {
         json!({ "proposal_id": second["proposal_id"] }),
     );
     assert_eq!(status["status"], json!("withdrawn"));
+}
+
+/// A `set_design` change with the settings of `fields`.
+fn design_change(title: &str, fields: Value) -> Value {
+    let mut change = fields;
+    change["kind"] = json!("set_design");
+    change["title"] = json!(title);
+    change["reason"] = json!(format!("{title}, so the resume reads better."));
+    change
+}
+
+/// The pages version `version` prints on, as `get_resume` lists them.
+fn pages_of(agent: &mut common::Client, env: &common::Env, version: &Value) -> u64 {
+    let (failed, resume) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    assert!(!failed, "{resume}");
+    resume["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|listed| listed["id"] == *version)
+        .unwrap()["pages"]
+        .as_u64()
+        .unwrap()
+}
+
+#[test]
+fn list_designs_describes_every_theme_and_the_values_of_every_setting() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (failed, designs) = agent.call("list_designs", json!({}));
+    assert!(!failed, "{designs}");
+    let themes = designs["themes"].as_array().unwrap();
+    assert_eq!(themes.len(), 13);
+    assert!(themes.iter().all(|theme| {
+        theme["description"].as_str().is_some_and(|d| d.len() > 40)
+            && theme["letterforms"].is_string()
+            && theme["headings"].is_string()
+    }));
+    let compact = by_name_id(themes, "compact");
+    assert!(
+        compact["description"]
+            .as_str()
+            .unwrap()
+            .contains("one page")
+    );
+    assert_eq!(by_name_id(themes, "classic")["letterforms"], json!("serif"));
+    assert_eq!(designs["paper"][1]["name"], json!("letter"));
+    assert_eq!(designs["density"][1]["name"], json!("compact"));
+    assert_eq!(designs["accents"][0]["name"], json!("violet"));
+    assert!(designs["fonts"].as_array().unwrap().len() >= 5);
+    assert_eq!(designs["customize"]["heading"][3]["name"], json!("chip"));
+    assert_eq!(designs["customize"]["section_gap"]["max"], json!(40.0));
+}
+
+fn by_name_id<'a>(items: &'a [Value], id: &str) -> &'a Value {
+    items
+        .iter()
+        .find(|item| item["id"] == json!(id))
+        .unwrap_or_else(|| panic!("no {id}"))
+}
+
+#[test]
+fn get_resume_shows_each_version_s_design_and_pages() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (_, resume) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    for version in resume["versions"].as_array().unwrap() {
+        let design = &version["design"];
+        assert!(design["theme"].is_string(), "{version}");
+        assert!(design["paper"] == json!("a4") || design["paper"] == json!("letter"));
+        assert!(design["density"].is_string() && design["fit_to_one_page"].is_boolean());
+        assert!(design["section_gap"].is_number() && design["bullet"].is_string());
+        assert!(version["pages"].as_u64().unwrap() >= 1, "{version}");
+    }
+}
+
+#[test]
+fn a_compact_design_proposed_for_review_shows_fewer_pages_and_its_page_before_it_is_accepted() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let (_, listed) = agent.call("list_resumes", json!({}));
+    let senior = listed["resumes"][0]["versions"][0]["id"].clone();
+    let (_, resume) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    let entry = resume["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["kind"] == json!("experience"))
+        .unwrap()["content"]["entries"][0]["id"]
+        .clone();
+    let mut changes: Vec<Value> = (1..=12)
+        .map(|n| {
+            json!({
+                "kind": "add_bullet", "title": format!("Result {n}"), "reason": "A result.",
+                "entry": entry,
+                "text": format!("Shipped improvement {n} to the routing service, cutting \
+                                 delivery delays across three regional warehouses by a third"),
+            })
+        })
+        .collect();
+    changes.push(design_change(
+        "Roomier",
+        json!({ "section_gap": 30, "paper": "letter", "density": "regular" }),
+    ));
+    let (failed, applied) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": changes }),
+    );
+    assert!(!failed, "{applied}");
+    let before = pages_of(&mut agent, &env, &senior);
+    assert!(before >= 2, "the roomy design runs over a page: {before}");
+
+    env.set_mode(AgentMode::AskFirst);
+    let compact = design_change(
+        "Fit on one page",
+        json!({ "theme": "compact", "density": "compact", "fit_to_one_page": true }),
+    );
+    let (failed, proposed) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [compact] }),
+    );
+    assert!(!failed, "{proposed}");
+    let proposal = proposed["proposal_id"].clone();
+    assert_eq!(
+        pages_of(&mut agent, &env, &senior),
+        before,
+        "nothing applied yet"
+    );
+
+    let (failed, report) = agent.call(
+        "check_screening",
+        json!({ "resume_id": env.resume, "proposal_id": proposal }),
+    );
+    assert!(!failed, "{report}");
+    assert!(report["pages"].as_u64().unwrap() < before, "{report}");
+
+    let answer = agent.request(
+        "tools/call",
+        json!({ "name": "render_page", "arguments": {
+            "resume_id": env.resume, "proposal_id": proposal, "width": 400,
+        }}),
+    );
+    let content = &answer["result"]["content"];
+    let facts: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(facts["design"]["theme"], json!("compact"), "{facts}");
+    assert_eq!(facts["pages"], report["pages"]);
+    assert_eq!(content[1]["type"], json!("image"));
+    assert_eq!(content[1]["mimeType"], json!("image/png"));
+    let png = content[1]["data"].as_str().unwrap();
+    assert!(png.starts_with("iVBORw0KGgo"), "a base64 PNG");
+
+    let (failed, error) = agent.call(
+        "render_page",
+        json!({ "resume_id": env.resume, "version_id": senior, "page": 9 }),
+    );
+    assert!(failed);
+    assert!(error.as_str().unwrap().contains("prints on"), "{error}");
+}
+
+#[test]
+fn a_design_setting_that_cannot_be_read_names_the_allowed_values() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [
+            design_change("Smaller", json!({ "density": "tiny" })),
+        ]}),
+    );
+    assert!(failed);
+    let text = error.as_str().unwrap();
+    assert!(
+        text.contains("changes[0]")
+            && text.contains("set_design")
+            && text.contains("regular, compact"),
+        "{text}"
+    );
 }

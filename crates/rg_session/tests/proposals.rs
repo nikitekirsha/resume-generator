@@ -8,9 +8,11 @@ use common::{Env, env, job, lang, section_id, version_id};
 use pretty_assertions::assert_eq;
 use rg_model::{NodeId, SectionKind};
 use rg_session::{
-    AgentMode, ChangeAction, ChangeKind, Decision, EntryFields, Mark, ProposalEvent,
-    ProposalRequest, ProposalStatus, ProposedChange, SessionError, Submission,
+    AgentMode, BulletGlyph, ChangeAction, ChangeKind, Decision, DesignPatch, EntryFields,
+    HeadingChoice, Intent, Mark, ProposalEvent, ProposalRequest, ProposalStatus, ProposedChange,
+    SessionError, Submission, ThemeCustomization,
 };
+use serde_json::{Value, json};
 
 const AGENT: &str = "Test Agent";
 
@@ -22,6 +24,13 @@ fn change(title: &str, action: ChangeAction) -> ProposedChange {
         reference: None,
         action,
     }
+}
+
+/// A `set_design` change with the settings of `fields`.
+fn design(fields: Value) -> ChangeAction {
+    let mut fields = fields;
+    fields["kind"] = json!("set_design");
+    serde_json::from_value(fields).unwrap()
 }
 
 fn set_mode(env: &Env, mode: AgentMode) {
@@ -590,11 +599,11 @@ fn changes_cover_entries_moves_versions_and_themes() {
         ),
         change(
             "Calmer theme",
-            ChangeAction::SetTheme {
-                version: sample.senior.to_string(),
-                theme: "graphite".to_owned(),
-                accent: Some("#336699".to_owned()),
-            },
+            design(json!({
+                "version": sample.senior.to_string(),
+                "theme": "graphite",
+                "accent": "#336699",
+            })),
         ),
     ];
     env.workspace
@@ -725,16 +734,151 @@ fn a_contact_that_is_not_of_its_type_and_a_text_in_a_missing_language_are_refuse
 }
 
 #[test]
+fn a_design_change_sets_every_setting_and_customizes_the_theme_as_the_panel_does() {
+    let env = env();
+    let sample = sample(&env);
+    let copy = env.workspace.duplicate(&sample.resume).unwrap();
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let all = design(json!({
+        "theme": "compact",
+        "accent": "teal",
+        "paper": "letter",
+        "density": "compact",
+        "font": "inter",
+        "fit_to_one_page": true,
+        "photo_visible": true,
+        "heading": "chip",
+        "bullet": "dash",
+        "section_gap": 8.0,
+        "line_height": 1.3,
+    }));
+    env.workspace
+        .submit_proposal(request(&sample, vec![change("Fit on a page", all)]))
+        .unwrap();
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let design = &resume.version(&sample.senior).unwrap().design;
+    assert_eq!(
+        (
+            &design.accent,
+            design.page,
+            design.density,
+            &design.font,
+            design.fit_to_one_page,
+            design.photo_visible,
+        ),
+        (
+            &rg_model::Accent::Named(rg_model::AccentName::Teal),
+            rg_model::PageSize::UsLetter,
+            rg_model::Density::Compact,
+            &rg_model::FontChoice::Family("Inter".to_owned()),
+            true,
+            true,
+        )
+    );
+
+    let mut panel = env.workspace.open_session(&copy).unwrap();
+    panel
+        .apply(Intent::SetDesign(DesignPatch {
+            theme: Some(rg_model::ThemeRef::Builtin("compact".to_owned())),
+            ..DesignPatch::default()
+        }))
+        .unwrap();
+    panel
+        .apply(Intent::CustomizeTheme(ThemeCustomization {
+            heading: Some(HeadingChoice::Chip),
+            bullet: Some(BulletGlyph::Dash),
+            section_gap: Some(8.0),
+            line_height: Some(1.3),
+        }))
+        .unwrap();
+    assert_eq!(design.theme, panel.design().theme);
+}
+
+#[test]
+fn the_review_reads_a_design_change_setting_by_setting() {
+    let env = env();
+    let sample = sample(&env);
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let theme = match &resume.version(&sample.senior).unwrap().design.theme {
+        rg_model::ThemeRef::Builtin(id) => id.clone(),
+        rg_model::ThemeRef::Custom(_) => panic!("the sample uses built-in themes"),
+    };
+    let compact = design(json!({ "theme": theme, "density": "compact", "paper": "letter" }));
+    env.workspace
+        .submit_proposal(request(&sample, vec![change("Tighter", compact)]))
+        .unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let shown = &review.changes[0];
+    assert_eq!(shown.kind, ChangeKind::SetDesign);
+    let lines: Vec<String> = shown
+        .settings
+        .iter()
+        .map(rg_session::SettingChange::line)
+        .collect();
+    assert_eq!(
+        lines,
+        ["Paper size: A4 → US Letter", "Density: Regular → Compact"],
+        "the theme it already has is left out"
+    );
+
+    let gap = design(json!({ "section_gap": 8 }));
+    env.workspace
+        .submit_proposal(request(&sample, vec![change("Closer sections", gap)]))
+        .unwrap();
+    let review = env
+        .workspace
+        .proposal_review(&sample.resume)
+        .unwrap()
+        .unwrap();
+    let lines: Vec<String> = review.changes[0]
+        .settings
+        .iter()
+        .map(rg_session::SettingChange::line)
+        .collect();
+    assert_eq!(lines, ["Section gap: 12 pt → 8 pt"]);
+    let unchanged = env.workspace.resume_copy(&sample.resume).unwrap();
+    assert_eq!(
+        unchanged.version(&sample.senior).unwrap().design,
+        resume.version(&sample.senior).unwrap().design
+    );
+}
+
+#[test]
+fn a_design_change_names_the_allowed_values_of_a_setting_it_cannot_read() {
+    let env = env();
+    let sample = sample(&env);
+    let refused = |fields: Value| {
+        env.workspace
+            .submit_proposal(request(&sample, vec![change("Design", design(fields))]))
+            .unwrap_err()
+            .to_string()
+    };
+    let paper = refused(json!({ "paper": "b5" }));
+    assert!(
+        paper.contains("set_design") && paper.contains("a4, letter"),
+        "{paper}"
+    );
+    assert!(refused(json!({ "density": "tiny" })).contains("regular, compact"));
+    assert!(refused(json!({ "heading": "bar" })).contains("rule, caps, standard, chip"));
+    assert!(refused(json!({ "bullet": "star" })).contains("dot, dash"));
+    assert!(refused(json!({ "font": "Comic Sans" })).contains("PT Serif"));
+    assert!(refused(json!({ "line_height": 3.0 })).contains("1 to 2"));
+    assert!(refused(json!({ "section_gap": -1 })).contains("0 to 40"));
+    assert!(refused(json!({})).contains("at least one of theme"));
+    assert!(refused(json!({ "paper": "a4" })).contains("would not change"));
+}
+
+#[test]
 fn an_unknown_theme_and_a_bad_date_are_refused_with_a_reason() {
     let env = env();
     let sample = sample(&env);
     let theme = change(
         "Theme",
-        ChangeAction::SetTheme {
-            version: sample.senior.to_string(),
-            theme: "neon".to_owned(),
-            accent: None,
-        },
+        design(json!({ "version": sample.senior.to_string(), "theme": "neon" })),
     );
     let error = env
         .workspace
@@ -848,11 +992,7 @@ fn later_changes_address_nodes_earlier_ones_created_by_their_ref() {
         ),
         change(
             "Warmer theme",
-            ChangeAction::SetTheme {
-                version: "ref:charities".to_owned(),
-                theme: "classic".to_owned(),
-                accent: None,
-            },
+            design(json!({ "version": "ref:charities", "theme": "classic" })),
         ),
     ];
     let submission = env

@@ -7,6 +7,7 @@ use rg_model::{
     Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, Text,
     Version,
 };
+use rg_session::design_state;
 use serde_json::{Value, json};
 
 struct Reader<'a> {
@@ -16,7 +17,7 @@ struct Reader<'a> {
 }
 
 /// The resume for `version` in `lang`: the header, contacts, sections with their entries,
-/// bullets and skills, the versions and what each hides. Texts are what the version shows in
+/// bullets and skills, the versions with their design and what each hides. Texts are what the version shows in
 /// `lang` (its own text, else the shared one, else the main language's). Nodes the version hides
 /// are listed with `"included": false` so they can be shown again.
 pub fn describe(resume: &Resume, version: &Version, lang: &LangTag) -> Value {
@@ -75,10 +76,7 @@ fn version_summary(resume: &Resume, version: &Version) -> Value {
     json!({
         "id": version.id,
         "name": version.name,
-        "theme": match &version.design.theme {
-            rg_model::ThemeRef::Builtin(id) => json!(id),
-            rg_model::ThemeRef::Custom(_) => json!("custom"),
-        },
+        "design": design_state(&version.design),
         "has_job_post": version.job.is_some(),
         "sections": resume.sections.iter().map(|section| json!({
             "id": section.id,

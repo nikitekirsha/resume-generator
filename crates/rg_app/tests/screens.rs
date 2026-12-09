@@ -474,6 +474,17 @@ mod screens {
         pictures.click("toggle-inspector");
         pictures.click("proposal-reject-all");
         pictures.settle();
+
+        agent.call(
+            "propose_changes",
+            &serde_json::json!({ "resume_id": resume, "changes": [{
+                "kind": "set_design", "title": "Fit on one page", "reason": "It runs long.",
+                "theme": "compact", "density": "compact", "section_gap": 8,
+            }]}),
+        );
+        pictures.take("editor-agent-design-proposal");
+        pictures.click("proposal-reject-all");
+        pictures.settle();
     }
 
     /// The Fill a form window of the open resume.

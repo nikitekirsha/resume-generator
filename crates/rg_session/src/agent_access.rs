@@ -23,6 +23,18 @@ use crate::workspace::Workspace;
 /// An open session that the editor and the agent server both reach.
 pub type SharedSession = Arc<Mutex<Session>>;
 
+/// The narrowest and the widest page picture drawn for an agent, in pixels.
+pub const PAGE_PICTURE_WIDTHS: (u32, u32) = (200, 1600);
+
+/// A page of a version drawn for an agent to look at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PagePicture {
+    /// The page as a PNG.
+    pub png: Vec<u8>,
+    /// How many pages the version prints on.
+    pub pages: usize,
+}
+
 /// What a workspace keeps for agents: the sessions the editor has open and the proposals waiting
 /// for review.
 #[derive(Default)]
@@ -124,6 +136,54 @@ impl Workspace {
             self.clock.now(),
             &layout.report,
         ))
+    }
+
+    /// How many pages `version` in `lang` of a copy of a resume prints on, with its design.
+    pub fn pages_copy(&self, resume: &Resume, version: &NodeId, lang: &LangTag) -> Result<usize> {
+        Self::checked_target(resume, version, lang)?;
+        let layout = layout_version(
+            &self.layouter,
+            resume,
+            version,
+            lang,
+            &EditorAids::default(),
+        );
+        Ok(layout.report.pages)
+    }
+
+    /// Page `page` (counted from 0) of `version` in `lang` as the PDF prints it, drawn on a
+    /// white sheet as a PNG `width` pixels wide (limited to [`PAGE_PICTURE_WIDTHS`]). A page the
+    /// version does not have is refused with the number it has.
+    pub fn page_picture_copy(
+        &self,
+        resume: &Resume,
+        version: &NodeId,
+        lang: &LangTag,
+        page: usize,
+        width: u32,
+    ) -> Result<PagePicture> {
+        Self::checked_target(resume, version, lang)?;
+        let layout = layout_version(
+            &self.layouter,
+            resume,
+            version,
+            lang,
+            &EditorAids::default(),
+        );
+        let pages = layout.document.pages.len();
+        let sheet = layout.document.pages.get(page).ok_or_else(|| {
+            SessionError::NotApplicable(format!(
+                "there is no page {}: the version prints on {pages}",
+                page + 1
+            ))
+        })?;
+        let width = width.clamp(PAGE_PICTURE_WIDTHS.0, PAGE_PICTURE_WIDTHS.1);
+        #[allow(clippy::cast_precision_loss)] // a width of at most 1600 is exact in f32
+        let scale = width as f32 / sheet.size.width;
+        Ok(PagePicture {
+            png: rg_raster::render_png(sheet, scale),
+            pages,
+        })
     }
 
     /// The plain text of `version` in `lang`: what a parser receives from the PDF.

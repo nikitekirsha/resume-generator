@@ -1,6 +1,7 @@
 {
   "id": "portfolio",
   "name": "Portfolio",
+  "description": "Sans-serif, name on a tinted header block, larger headings with rules, narrow margins. Suits designers and creative work.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

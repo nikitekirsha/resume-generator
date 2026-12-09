@@ -1,6 +1,7 @@
 {
   "id": "timeline",
   "name": "Timeline",
+  "description": "Sans-serif, entries along a vertical line with a dot each, plain headings. Shows a career path at a glance.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

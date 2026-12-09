@@ -1920,6 +1920,48 @@ fn accepting_a_proposed_change_applies_it_and_one_undo_takes_it_back(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn a_proposed_design_change_lists_each_setting_and_accepting_it_sets_them(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let resume = app.resume_id();
+    let (failed, said) = agent.call(
+        "propose_changes",
+        &serde_json::json!({ "resume_id": resume, "changes": [{
+            "kind": "set_design", "title": "Fit more on a page", "reason": "It runs long.",
+            "density": "compact", "font": "PT Serif",
+        }]}),
+    );
+    assert!(!failed, "{said}");
+    app.settle();
+    let lines = app.read(|editor, _| {
+        editor.proposal().map(|proposal| {
+            proposal.changes()[0]
+                .settings
+                .iter()
+                .map(rg_session::SettingChange::line)
+                .collect::<Vec<_>>()
+        })
+    });
+    assert_eq!(
+        lines,
+        Some(vec![
+            "Density: Regular → Compact".to_owned(),
+            "Font: Theme default → PT Serif".to_owned(),
+        ])
+    );
+
+    app.act(|window, cx| window.click("change-accept", cx));
+
+    let design = app.read(|editor, _| editor.session().design());
+    assert_eq!(design.density, rg_model::Density::Compact);
+    assert_eq!(
+        design.font,
+        rg_model::FontChoice::Family("PT Serif".to_owned())
+    );
+}
+
+#[gpui_kit::test]
 fn reject_all_ends_the_review_and_changes_nothing(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();

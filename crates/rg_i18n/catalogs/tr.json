@@ -485,6 +485,7 @@
   "OK": "Tamam",
   "Oct": "Eki",
   "October": "Ekim",
+  "Off": "Kapalı",
   "On": "Açık",
   "One resume, several languages": "Bir özgeçmiş, birden fazla dil",
   "Open": "Aç",
@@ -520,6 +521,7 @@
   "Pasted text": "Yapıştırılan metin",
   "Phone": "Telefon",
   "Phone region": "Telefon bölgesi",
+  "Photo": "Fotoğraf",
   "Pick one format for a section, for example \"Mar 2021\".": "Bir bölüm için tek bir biçim seçin, örneğin «Mar 2021».",
   "Place": "Yer",
   "Plain JSON files plus photos, readable without this app.": "Bu uygulama olmadan da okunabilen düz JSON dosyaları ve fotoğraflar.",
@@ -1038,6 +1040,7 @@
   },
   "{section} is empty": "{section} boş",
   "{section} is not newest first": "{section} en yeniyle başlamıyor",
+  "{setting}: {before} → {after}": "{setting}: {before} → {after}",
   "{shown} of {total}": "{total} öğenin {shown} tanesi",
   "{skill} is listed in Skills only": "{skill} yalnızca Beceriler’de listeleniyor",
   "{source}: {accepted} of {count} changes": {

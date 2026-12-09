@@ -480,6 +480,7 @@
   "OK": "OK",
   "Oct": "10月",
   "October": "10月",
+  "Off": "オフ",
   "On": "オン",
   "One resume, several languages": "1つの履歴書を複数の言語で",
   "Open": "開く",
@@ -515,6 +516,7 @@
   "Pasted text": "貼り付けたテキスト",
   "Phone": "電話",
   "Phone region": "電話番号の地域",
+  "Photo": "写真",
   "Pick one format for a section, for example \"Mar 2021\".": "セクション内では形式を統一してください。例：「2021年3月」。",
   "Place": "場所",
   "Plain JSON files plus photos, readable without this app.": "このアプリがなくても読める、プレーンな JSON ファイルと写真です。",
@@ -984,6 +986,7 @@
   },
   "{section} is empty": "{section}は空です",
   "{section} is not newest first": "{section}は新しい順になっていません",
+  "{setting}: {before} → {after}": "{setting}：{before} → {after}",
   "{shown} of {total}": "{total}件中{shown}件",
   "{skill} is listed in Skills only": "{skill}はスキルにのみ記載されています",
   "{source}: {accepted} of {count} changes": {

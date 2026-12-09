@@ -480,6 +480,7 @@
   "OK": "确定",
   "Oct": "10月",
   "October": "十月",
+  "Off": "已关闭",
   "On": "已开启",
   "One resume, several languages": "一份简历，多种语言",
   "Open": "打开",
@@ -515,6 +516,7 @@
   "Pasted text": "粘贴的文本",
   "Phone": "电话",
   "Phone region": "电话区域",
+  "Photo": "照片",
   "Pick one format for a section, for example \"Mar 2021\".": "为一个章节选择统一的格式，例如「2021年3月」。",
   "Place": "地点",
   "Plain JSON files plus photos, readable without this app.": "纯 JSON 文件加照片，无需本应用即可读取。",
@@ -984,6 +986,7 @@
   },
   "{section} is empty": "{section}为空",
   "{section} is not newest first": "{section}没有最新的在前",
+  "{setting}: {before} → {after}": "{setting}：{before} → {after}",
   "{shown} of {total}": "{shown} / {total}",
   "{skill} is listed in Skills only": "{skill}仅列在技能中",
   "{source}: {accepted} of {count} changes": {

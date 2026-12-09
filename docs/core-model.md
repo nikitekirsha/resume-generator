@@ -109,8 +109,10 @@ same coalesce key (typing in one field) form one step, a new group clears redo.
 
 Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add_entry`,
 `add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`, `hide_in_version`,
-`show_in_version`, `create_version`, `set_theme`, `add_language`, `set_primary_language`,
-`rename_resume`) to these ops through the editor's intents, so they are validated the same way. A
+`show_in_version`, `create_version`, `set_design`, `add_language`, `set_primary_language`,
+`rename_resume`) to these ops through the editor's intents, so they are validated the same way;
+`set_design` runs the Design tab's design change and then, for its theme adjustments, the
+Customize panel's, so the version gets the same customized theme the panel would give it. A
 change may name its own language, so one proposal can carry several translations. Ids of new
 nodes are drawn while planning, so the ops a person accepts create exactly the ids the agent was
 told, and a later change can address an earlier change's node by its `ref`; a proposal keeps its

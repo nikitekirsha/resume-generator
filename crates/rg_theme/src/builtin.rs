@@ -15,6 +15,7 @@ use crate::tokens::Tokens;
 struct BuiltinFile {
     id: String,
     name: String,
+    description: String,
     tokens: Tokens,
     layout: LayoutSwitches,
     #[serde(default)]
@@ -43,29 +44,52 @@ const FILES: [&str; 13] = theme_files![
     "cards",
 ];
 
-fn parse_all() -> Vec<Theme> {
-    FILES
+/// The built-in themes and, by the same index, their descriptions.
+struct Builtins {
+    themes: Vec<Theme>,
+    descriptions: Vec<String>,
+}
+
+fn parse_all() -> Builtins {
+    let (themes, descriptions) = FILES
         .iter()
         .map(|source| {
             // The files are embedded and covered by tests; a failure here is a build defect.
             let file: BuiltinFile =
                 serde_json::from_str(source).expect("embedded theme file is valid");
-            Theme {
+            let theme = Theme {
                 id: file.id,
                 name: file.name,
                 tokens: file.tokens,
                 layout: file.layout,
                 fit: file.fit,
-            }
+            };
+            (theme, file.description)
         })
-        .collect()
+        .unzip();
+    Builtins {
+        themes,
+        descriptions,
+    }
+}
+
+fn builtins() -> &'static Builtins {
+    static BUILTINS: OnceLock<Builtins> = OnceLock::new();
+    BUILTINS.get_or_init(parse_all)
 }
 
 /// The built-in themes in display order: Standard, Classic, Minimal, Compact, Graphite, Accent,
 /// Timeline, Mono, Editorial, Portfolio, Chips, Ruled, Cards. Parsed once.
 pub fn builtin() -> &'static [Theme] {
-    static THEMES: OnceLock<Vec<Theme>> = OnceLock::new();
-    THEMES.get_or_init(parse_all)
+    &builtins().themes
+}
+
+/// How the built-in theme with this id looks and what it suits, in English: one or two
+/// sentences for someone choosing a theme without seeing it.
+pub fn builtin_description(id: &str) -> Option<&'static str> {
+    let all = builtins();
+    let index = all.themes.iter().position(|theme| theme.id == id)?;
+    all.descriptions.get(index).map(String::as_str)
 }
 
 /// The built-in theme with this id.

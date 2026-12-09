@@ -7,15 +7,20 @@
 use std::collections::HashMap;
 
 use rg_model::{
-    Accent, AccentName, DateEnd, DateError, DateInput, FieldKind, FieldRef, LangTag, LinkKind,
-    NodeId, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, is_email_address,
-    is_web_address, parse_phone_input, resolve,
+    DateEnd, DateError, DateInput, FieldKind, FieldRef, LangTag, LinkKind, NodeId, Op, PartialDate,
+    Resume, SectionBody, SectionKind, ThemeRef, VersionDesign, is_email_address, is_web_address,
+    parse_phone_input, resolve,
 };
-use rg_theme::{builtin, builtin_by_id};
+use rg_theme::{LINE_HEIGHT_RANGE, SECTION_GAP_RANGE, ThemeCustomization};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::agent_design::{
+    read_accent, read_bullet, read_density, read_font, read_heading, read_in_range, read_paper,
+    read_theme,
+};
 use crate::dates::{DateProblem, read_date};
+use crate::design::{DesignChange, DesignSetting};
 use crate::edit::{Context, Edit, entry_of, prepare};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
@@ -25,7 +30,7 @@ use crate::intent::{
 
 /// One change an agent proposes: what it does, a short title and the reason the person reads in
 /// the review.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct ProposedChange {
     /// A short title of the change, shown in the review: "Lead with the result".
     pub title: String,
@@ -76,7 +81,7 @@ pub struct EntryFields {
 
 /// What a change does. Node ids and field names are the ones `get_resume` lists; a node an
 /// earlier change of the proposal creates is addressed as `ref:<name>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChangeAction {
     /// Replaces the text of one field. Every text `get_resume` lists names its `node` and
@@ -165,15 +170,50 @@ pub enum ChangeAction {
         #[serde(default)]
         job_post: Option<String>,
     },
-    /// Changes the theme of a version.
-    SetTheme {
-        /// The version.
-        version: String,
-        /// A built-in theme id such as `standard`, `classic` or `graphite`.
-        theme: String,
-        /// The accent: `default`, `violet`, `blue`, `teal`, `orange` or a color like `#7C3AED`.
+    /// Changes the design of a version as the Design tab does: any of its settings, and the
+    /// adjustments of "Customize theme" (`heading`, `bullet`, `section_gap`, `line_height`),
+    /// which apply to the theme the version has after this change. A setting left out stays.
+    /// `list_designs` lists every value with what it looks like.
+    SetDesign {
+        /// The version, by id or `ref:`; the proposal's version when absent.
+        #[serde(default)]
+        version: Option<String>,
+        /// A built-in theme id such as `standard`, `classic` or `compact`. Choosing a theme
+        /// drops the adjustments of an earlier "Customize theme".
+        #[serde(default)]
+        theme: Option<String>,
+        /// The accent: `default` (the theme's own), `violet`, `blue`, `teal`, `orange` or a
+        /// color like `#7C3AED`.
         #[serde(default)]
         accent: Option<String>,
+        /// The paper size: `a4` or `letter`.
+        #[serde(default)]
+        paper: Option<String>,
+        /// `regular`, or `compact` for smaller type and tighter spacing.
+        #[serde(default)]
+        density: Option<String>,
+        /// A font family such as `Inter` or `PT Serif` for every text, or `default` for the
+        /// theme's own fonts.
+        #[serde(default)]
+        font: Option<String>,
+        /// True to shrink spacing and type until the resume fits one page.
+        #[serde(default)]
+        fit_to_one_page: Option<bool>,
+        /// True to print the photo, false to leave it out.
+        #[serde(default)]
+        photo_visible: Option<bool>,
+        /// Customize theme: the section heading style, `rule`, `caps`, `standard` or `chip`.
+        #[serde(default)]
+        heading: Option<String>,
+        /// Customize theme: the bullet marker, `dot` or `dash`.
+        #[serde(default)]
+        bullet: Option<String>,
+        /// Customize theme: the gap between sections in points, 0 to 40.
+        #[serde(default)]
+        section_gap: Option<f32>,
+        /// Customize theme: the line height of bullets as a multiple of the font size, 1 to 2.
+        #[serde(default)]
+        line_height: Option<f32>,
     },
     /// Adds a language to the resume: a translation of the same content. Until a text is
     /// written in it (with `set_field` and that change's `language`), the main language's text
@@ -270,8 +310,8 @@ pub enum ChangeKind {
     ShowInVersion,
     /// A version was added.
     CreateVersion,
-    /// A theme was changed.
-    SetTheme,
+    /// The design of a version was changed.
+    SetDesign,
     /// A language was added.
     AddLanguage,
     /// The main language changed.
@@ -300,7 +340,7 @@ impl ChangeAction {
             Self::HideInVersion { .. } => ChangeKind::HideInVersion,
             Self::ShowInVersion { .. } => ChangeKind::ShowInVersion,
             Self::CreateVersion { .. } => ChangeKind::CreateVersion,
-            Self::SetTheme { .. } => ChangeKind::SetTheme,
+            Self::SetDesign { .. } => ChangeKind::SetDesign,
             Self::AddLanguage { .. } => ChangeKind::AddLanguage,
             Self::SetPrimaryLanguage { .. } => ChangeKind::SetPrimaryLanguage,
             Self::AddContact { .. } => ChangeKind::AddContact,
@@ -324,7 +364,7 @@ impl ChangeKind {
             Self::HideInVersion => "hide_in_version",
             Self::ShowInVersion => "show_in_version",
             Self::CreateVersion => "create_version",
-            Self::SetTheme => "set_theme",
+            Self::SetDesign => "set_design",
             Self::AddLanguage => "add_language",
             Self::SetPrimaryLanguage => "set_primary_language",
             Self::AddContact => "add_contact",
@@ -345,7 +385,7 @@ pub struct PlannedChange {
     pub title: String,
     /// The agent's reason.
     pub reason: String,
-    /// The version the change is for: the proposal's, or the one a hide, show or theme change
+    /// The version the change is for: the proposal's, or the one a hide, show or design change
     /// names.
     pub version: NodeId,
     /// The node the page shows the change at, when it has a block there.
@@ -357,6 +397,8 @@ pub struct PlannedChange {
     /// The node the change creates, when it creates one: the entry, bullet, item, contact,
     /// section or version. It exists once the change is applied.
     pub created: Option<NodeId>,
+    /// The settings a design change sets, with the design before and after it.
+    pub design: Option<DesignChange>,
     /// The ops of the change, in order.
     pub ops: Vec<Op>,
 }
@@ -419,8 +461,9 @@ struct Planner {
 const NOTHING_CHANGES: &str = "it would not change the resume: it already reads that way";
 
 impl Planner {
-    /// Runs an intent as the editor would for `version` and keeps its ops on the scratch copy.
-    fn run(&mut self, version: &NodeId, intent: Intent) -> Result<Edit> {
+    /// Runs an intent as the editor would for `version` and keeps its ops on the scratch copy;
+    /// `None` when it would change nothing.
+    fn try_run(&mut self, version: &NodeId, intent: Intent) -> Result<Option<Edit>> {
         let prepared = {
             let mut cx = Context {
                 resume: &self.scratch,
@@ -430,11 +473,24 @@ impl Planner {
             };
             prepare(&mut cx, intent)?
         };
-        let edit = prepared
-            .edit
-            .ok_or_else(|| SessionError::NotApplicable(NOTHING_CHANGES.to_owned()))?;
+        let Some(edit) = prepared.edit else {
+            return Ok(None);
+        };
         rg_model::apply_all(&mut self.scratch, edit.ops.clone())?;
-        Ok(edit)
+        Ok(Some(edit))
+    }
+
+    /// Runs an intent like [`Self::try_run`]; one that would change nothing is refused.
+    fn run(&mut self, version: &NodeId, intent: Intent) -> Result<Edit> {
+        self.try_run(version, intent)?
+            .ok_or_else(|| SessionError::NotApplicable(NOTHING_CHANGES.to_owned()))
+    }
+
+    /// The design `version` has on the scratch copy.
+    fn design_of(&self, version: &NodeId) -> VersionDesign {
+        self.scratch
+            .version(version)
+            .map_or_default(|v| v.design.clone())
     }
 
     fn run_here(&mut self, intent: Intent) -> Result<Edit> {
@@ -547,6 +603,7 @@ impl Planner {
             before: None,
             after: None,
             created: None,
+            design: None,
             ops: Vec::new(),
         };
         match action {
@@ -752,40 +809,79 @@ impl Planner {
                 planned.after = Some(name);
                 planned.ops = edit.ops;
             }
-            ChangeAction::SetTheme {
+            ChangeAction::SetDesign {
                 version,
                 theme,
                 accent,
+                paper,
+                density,
+                font,
+                fit_to_one_page,
+                photo_visible,
+                heading,
+                bullet,
+                section_gap,
+                line_height,
             } => {
-                let version = self.version_of(&version)?;
-                let theme = theme.trim().to_lowercase();
-                if builtin_by_id(&theme).is_none() {
-                    let known: Vec<&str> = builtin().iter().map(|t| t.id.as_str()).collect();
-                    return Err(SessionError::NotApplicable(format!(
-                        "there is no theme {theme:?}; the themes are {}",
-                        known.join(", ")
-                    )));
+                let version = match version {
+                    Some(text) => self.version_of(&text)?,
+                    None => self.version.clone(),
+                };
+                let patch = DesignPatch {
+                    theme: theme
+                        .as_deref()
+                        .map(read_theme)
+                        .transpose()?
+                        .map(ThemeRef::Builtin),
+                    accent: accent.as_deref().map(read_accent).transpose()?,
+                    page: paper.as_deref().map(read_paper).transpose()?,
+                    density: density.as_deref().map(read_density).transpose()?,
+                    font: font.as_deref().map(read_font).transpose()?,
+                    fit_to_one_page,
+                    photo_visible,
+                };
+                let customization = ThemeCustomization {
+                    heading: heading.as_deref().map(read_heading).transpose()?,
+                    bullet: bullet.as_deref().map(read_bullet).transpose()?,
+                    section_gap: section_gap
+                        .map(|gap| read_in_range("section_gap", gap, &SECTION_GAP_RANGE))
+                        .transpose()?,
+                    line_height: line_height
+                        .map(|height| read_in_range("line_height", height, &LINE_HEIGHT_RANGE))
+                        .transpose()?,
+                };
+                let settings = DesignSetting::set_by(&patch, &customization);
+                if settings.is_empty() {
+                    return Err(SessionError::NotApplicable(
+                        "set_design needs at least one of theme, accent, paper, density, font, \
+                         fit_to_one_page, photo_visible, heading, bullet, section_gap, \
+                         line_height"
+                            .to_owned(),
+                    ));
                 }
-                let accent = accent.as_deref().map(parse_accent).transpose()?;
-                let before = self
-                    .scratch
-                    .version(&version)
-                    .and_then(|v| match &v.design.theme {
-                        ThemeRef::Builtin(id) => Some(id.clone()),
-                        ThemeRef::Custom(_) => None,
-                    });
-                let edit = self.run(
-                    &version,
-                    Intent::SetDesign(DesignPatch {
-                        theme: Some(ThemeRef::Builtin(theme.clone())),
-                        accent,
-                        ..DesignPatch::default()
-                    }),
-                )?;
+                let before = self.design_of(&version);
+                let mut ops = Vec::new();
+                if patch != DesignPatch::default()
+                    && let Some(edit) = self.try_run(&version, Intent::SetDesign(patch))?
+                {
+                    ops.extend(edit.ops);
+                }
+                if customization != ThemeCustomization::default()
+                    && let Some(edit) =
+                        self.try_run(&version, Intent::CustomizeTheme(customization))?
+                {
+                    ops.extend(edit.ops);
+                }
+                if ops.is_empty() {
+                    return Err(SessionError::NotApplicable(NOTHING_CHANGES.to_owned()));
+                }
+                planned.design = Some(DesignChange {
+                    before,
+                    after: self.design_of(&version),
+                    settings,
+                });
                 planned.version = version;
-                planned.before = before;
-                planned.after = Some(theme);
-                planned.ops = edit.ops;
+                planned.ops = ops;
             }
             ChangeAction::AddLanguage { tag } => {
                 let lang = language(&tag)?;
@@ -1072,24 +1168,6 @@ fn item_content(
     Err(SessionError::NotApplicable(format!(
         "{parent} is not a skill group, a section of skills, languages or items, or an entry"
     )))
-}
-
-fn parse_accent(text: &str) -> Result<Accent> {
-    Ok(match text.trim().to_lowercase().as_str() {
-        "default" | "theme" => Accent::ThemeDefault,
-        "violet" => Accent::Named(AccentName::Violet),
-        "blue" => Accent::Named(AccentName::Blue),
-        "teal" => Accent::Named(AccentName::Teal),
-        "orange" => Accent::Named(AccentName::Orange),
-        hex if Accent::Custom(hex.to_owned()).is_valid() && hex.starts_with('#') => {
-            Accent::Custom(hex.to_owned())
-        }
-        other => {
-            return Err(SessionError::NotApplicable(format!(
-                "{other:?} is not an accent; use default, violet, blue, teal, orange or #RRGGBB"
-            )));
-        }
-    })
 }
 
 /// A short text that says what a node is: a bullet's text, an entry's title and organization.

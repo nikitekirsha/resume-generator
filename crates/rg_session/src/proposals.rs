@@ -13,6 +13,7 @@ use rg_model::{FieldRef, LangTag, NodeId, Op, Resume, apply_all, resolve};
 use rg_scene::{Document, Rect};
 
 use crate::blocks::BlockMap;
+use crate::design::{DesignChange, SettingChange};
 use crate::error::{Result, SessionError};
 use crate::intent::Intent;
 use crate::pipeline::{EditorAids, layout_version};
@@ -22,7 +23,7 @@ use crate::time::today;
 use crate::workspace::Workspace;
 
 /// An agent's request to change a resume.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProposalRequest {
     /// The agent's name, as it introduced itself.
     pub agent: String,
@@ -85,6 +86,8 @@ pub struct ChangeReview {
     pub before: Option<String>,
     /// The text after, where there is one.
     pub after: Option<String>,
+    /// For a design change, each setting it changes with its value before and after.
+    pub settings: Vec<SettingChange>,
     /// What was decided.
     pub decision: Decision,
     /// Why the change cannot be accepted any more: the document changed under it.
@@ -400,7 +403,7 @@ fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
         ChangeKind::HideInVersion
         | ChangeKind::ShowInVersion
         | ChangeKind::CreateVersion
-        | ChangeKind::SetTheme
+        | ChangeKind::SetDesign
         | ChangeKind::AddLanguage
         | ChangeKind::SetPrimaryLanguage
         | ChangeKind::RenameResume => Mark::Other,
@@ -433,7 +436,7 @@ fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
         ChangeKind::Remove
         | ChangeKind::HideInVersion
         | ChangeKind::CreateVersion
-        | ChangeKind::SetTheme
+        | ChangeKind::SetDesign
         | ChangeKind::AddLanguage
         | ChangeKind::SetPrimaryLanguage
         | ChangeKind::RenameResume => false,
@@ -891,6 +894,10 @@ impl Workspace {
                     target: change.target.clone(),
                     before: change.before.clone(),
                     after: change.after.clone(),
+                    settings: change
+                        .design
+                        .as_ref()
+                        .map_or_default(DesignChange::readable),
                     decision: *decision,
                     stale,
                 })

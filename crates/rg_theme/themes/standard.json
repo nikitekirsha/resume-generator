@@ -1,6 +1,7 @@
 {
   "id": "standard",
   "name": "Standard",
+  "description": "Sans-serif, left-aligned name, a thin rule after each section heading, regular spacing. A safe choice for any role.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

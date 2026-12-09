@@ -207,7 +207,8 @@ fn waiting(proposal: &ProposalView, cx: &mut Context<Editor>) -> impl IntoElemen
     )
 }
 
-/// One proposed change: its title and reason, and accept and reject while it is undecided.
+/// One proposed change: its title and reason, each setting a design change sets, and accept
+/// and reject while it is undecided.
 fn change_row(change: &ChangeReview, cx: &mut Context<Editor>) -> impl IntoElement {
     let index = change.index;
     let decided = match change.decision {
@@ -221,6 +222,12 @@ fn change_row(change: &ChangeReview, cx: &mut Context<Editor>) -> impl IntoEleme
         .gap_1()
         .child(div().child(change.title.clone()))
         .children((!change.reason.is_empty()).then(|| rg_ui::caption(change.reason.clone(), cx)))
+        .children(
+            change
+                .settings
+                .iter()
+                .map(|setting| rg_ui::caption(setting.line(), cx)),
+        )
         .children(change.stale.clone().map(|stale| {
             div()
                 .text_xs()

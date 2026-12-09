@@ -490,6 +490,7 @@
   "OK": "ОК",
   "Oct": "Окт",
   "October": "Октябрь",
+  "Off": "Выкл.",
   "On": "Вкл.",
   "One resume, several languages": "Одно резюме, несколько языков",
   "Open": "Открыть",
@@ -525,6 +526,7 @@
   "Pasted text": "Вставленный текст",
   "Phone": "Телефон",
   "Phone region": "Регион телефона",
+  "Photo": "Фото",
   "Pick one format for a section, for example \"Mar 2021\".": "Выберите один формат для раздела, например «Мар 2021».",
   "Place": "Место",
   "Plain JSON files plus photos, readable without this app.": "Обычные файлы JSON и фото, читаемые без этой программы.",
@@ -1092,6 +1094,7 @@
   },
   "{section} is empty": "{section}: пусто",
   "{section} is not newest first": "{section}: сначала не самые новые",
+  "{setting}: {before} → {after}": "{setting}: {before} → {after}",
   "{shown} of {total}": "{shown} из {total}",
   "{skill} is listed in Skills only": "{skill}: перечислено только в навыках",
   "{source}: {accepted} of {count} changes": {

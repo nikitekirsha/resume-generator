@@ -5,7 +5,7 @@
 
 use pretty_assertions::assert_eq;
 use rg_fonts::Family;
-use rg_theme::{Theme, builtin, builtin_by_id};
+use rg_theme::{Theme, builtin, builtin_by_id, builtin_description};
 
 const IDS: [&str; 13] = [
     "standard",
@@ -73,6 +73,22 @@ fn every_theme_file_is_named_after_its_theme() {
         let value: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["id"], id);
     }
+}
+
+#[test]
+fn every_built_in_theme_describes_its_look_in_a_sentence_or_two() {
+    for id in IDS {
+        let description = builtin_description(id).unwrap_or_default();
+        assert!(
+            (40..=160).contains(&description.len()) && description.ends_with('.'),
+            "{id}: {description:?}"
+        );
+    }
+    assert!(
+        builtin_description("compact")
+            .is_some_and(|text| text.contains("tight spacing") && text.contains("one page"))
+    );
+    assert_eq!(builtin_description("nope"), None);
 }
 
 #[test]

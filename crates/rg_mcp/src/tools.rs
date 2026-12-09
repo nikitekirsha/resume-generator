@@ -8,14 +8,15 @@ use jiff::Timestamp;
 use rg_model::{LangTag, NodeId};
 use rg_session::{
     AgentMode, ChangeStatus, CreatedNode, Decision, ImportSource, LibraryItem, ProposalRequest,
-    ProposalStatus, ProposedChange, SessionError, Submission, Workspace, review_summary,
+    ProposalStatus, ProposedChange, SessionError, Submission, Workspace, design_options,
+    design_state, review_summary,
 };
 use serde_json::{Value, json};
 
 use crate::activity::Activity;
 use crate::args::{
     CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposalArgs, ProposeChangesArgs, SearchVocabularyArgs,
+    ProposalArgs, ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
 };
 use crate::describe::{describe, describe_section};
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
@@ -27,6 +28,8 @@ pub struct ToolOutput {
     pub value: Value,
     /// "`get_resume` Senior", "propose 6 changes".
     pub summary: String,
+    /// A PNG the agent looks at, sent beside the result.
+    pub image: Option<Vec<u8>>,
 }
 
 /// Why a tool call failed, in words the agent can act on.
@@ -157,6 +160,9 @@ fn finding_json(finding: &rg_check::Finding) -> Value {
 }
 
 const DEFAULT_VOCABULARY_LIMIT: usize = 20;
+/// The width of a page picture when the agent names none, in pixels: legible, and small
+/// enough to send.
+const DEFAULT_PAGE_WIDTH: u32 = 800;
 const MAX_VOCABULARY_LIMIT: usize = 100;
 
 /// The tools of the agent server, and the activity they leave.
@@ -291,6 +297,7 @@ impl Tools {
         }
         let summary = format!("list_resumes ({})", resumes.len());
         Ok(ToolOutput {
+            image: None,
             value: json!({ "resumes": resumes }),
             summary,
         })
@@ -310,6 +317,11 @@ impl Tools {
             }
             None => describe(&resume, &version, &lang),
         };
+        if let Some(versions) = value.get_mut("versions").and_then(Value::as_array_mut) {
+            for (summary, listed) in versions.iter_mut().zip(&resume.versions) {
+                summary["pages"] = json!(self.workspace.pages_copy(&resume, &listed.id, &lang)?);
+            }
+        }
         if args.plain_text {
             let plain = self
                 .workspace
@@ -317,6 +329,7 @@ impl Tools {
             value["plain_text"] = json!(plain);
         }
         Ok(ToolOutput {
+            image: None,
             value,
             summary: format!("get_resume {}", version.name),
         })
@@ -330,6 +343,7 @@ impl Tools {
             .clamp(1, MAX_VOCABULARY_LIMIT);
         let terms = rg_check::search_vocabulary(&args.query, limit);
         Ok(ToolOutput {
+            image: None,
             summary: format!("search_vocabulary {}", args.query.trim()),
             value: json!({ "terms": terms }),
         })
@@ -423,7 +437,11 @@ impl Tools {
                 format!("check {changes} {}", plural(changes)),
             ),
         };
-        Ok(ToolOutput { value, summary })
+        Ok(ToolOutput {
+            value,
+            summary,
+            image: None,
+        })
     }
 
     /// `get_proposal`: where a proposal of this agent stands.
@@ -460,6 +478,7 @@ impl Tools {
             ProposalStatus::Withdrawn => json!({ "status": "withdrawn" }),
         };
         Ok(ToolOutput {
+            image: None,
             value,
             summary: format!("get_proposal {id}"),
         })
@@ -475,6 +494,7 @@ impl Tools {
             ))
         })?;
         Ok(ToolOutput {
+            image: None,
             value: json!({
                 "status": "withdrawn",
                 "message": "The proposal left the review. Nothing of it was applied.",
@@ -483,19 +503,21 @@ impl Tools {
         })
     }
 
-    /// The resume and version `check_screening` reads: as they are, or as waiting proposal
-    /// `proposal_id` of `agent` would leave them.
-    fn resume_to_check(
+    /// The resume and version `check_screening` and `render_page` read: as they are, or as
+    /// waiting proposal `proposal` of `agent` would leave them.
+    fn resume_to_read(
         &self,
         agent: &str,
         id: &NodeId,
-        args: &CheckScreeningArgs,
+        version: Option<&str>,
+        proposal: Option<u64>,
     ) -> Result<(rg_model::Resume, rg_model::Version), ToolError> {
-        let Some(proposal) = args.proposal_id else {
+        let Some(proposal) = proposal else {
             let resume = self.workspace.resume_copy(id)?;
-            let version = self.version_of(&resume, args.version_id.as_deref())?;
+            let version = self.version_of(&resume, version)?;
             return Ok((resume, version));
         };
+        let named = version;
         let (resume, version, _) = self
             .workspace
             .proposal_result(agent, proposal)
@@ -507,7 +529,7 @@ impl Tools {
                      resume; get_proposal tells where it stands"
                 ))
             })?;
-        let version = match args.version_id.as_deref() {
+        let version = match named {
             Some(text) => self.version_of(&resume, Some(text))?,
             None => resume
                 .version(&version)
@@ -521,14 +543,17 @@ impl Tools {
     /// would leave it.
     pub fn check_screening(&self, agent: &str, args: &CheckScreeningArgs) -> ToolResult {
         let id = Self::id(&args.resume_id, "resume_id")?;
-        let (resume, version) = self.resume_to_check(agent, &id, args)?;
+        let (resume, version) =
+            self.resume_to_read(agent, &id, args.version_id.as_deref(), args.proposal_id)?;
         let lang = Self::language_of(&resume, args.language.as_deref())?;
         let report = self.workspace.check_copy(&resume, &version.id, &lang)?;
+        let pages = self.workspace.pages_copy(&resume, &version.id, &lang)?;
         let findings =
             |list: &[rg_check::Finding]| list.iter().map(finding_json).collect::<Vec<_>>();
         let mut value = json!({
             "version": { "id": version.id, "name": version.name },
             "language": lang,
+            "pages": pages,
             "score": report.score,
             "ready_to_export": report.ready,
             "errors": findings(&report.errors),
@@ -543,8 +568,54 @@ impl Tools {
             ));
         }
         Ok(ToolOutput {
+            image: None,
             value,
             summary: format!("check_screening {}", version.name),
+        })
+    }
+
+    /// `list_designs`: every theme with how it looks, and every other design setting's values.
+    pub fn list_designs(&self) -> ToolResult {
+        let options = design_options();
+        Ok(ToolOutput {
+            image: None,
+            summary: format!("list_designs ({} themes)", options.themes.len()),
+            value: json!(options),
+        })
+    }
+
+    /// `render_page`: a page of a version as the PDF prints it, as it is or as a waiting
+    /// proposal of this agent would leave it.
+    pub fn render_page(&self, agent: &str, args: &RenderPageArgs) -> ToolResult {
+        let id = Self::id(&args.resume_id, "resume_id")?;
+        let (resume, version) =
+            self.resume_to_read(agent, &id, args.version_id.as_deref(), args.proposal_id)?;
+        let lang = Self::language_of(&resume, args.language.as_deref())?;
+        let page = args.page.unwrap_or(1);
+        if page == 0 {
+            return Err(ToolError("pages are counted from 1".to_owned()));
+        }
+        let width = args.width.unwrap_or(DEFAULT_PAGE_WIDTH);
+        let picture =
+            self.workspace
+                .page_picture_copy(&resume, &version.id, &lang, page - 1, width)?;
+        let mut value = json!({
+            "version": { "id": version.id, "name": version.name },
+            "language": lang,
+            "page": page,
+            "pages": picture.pages,
+            "design": design_state(&version.design),
+        });
+        if let Some(proposal) = args.proposal_id {
+            value["proposal_id"] = json!(proposal);
+            value["message"] = json!(format!(
+                "The page as proposal {proposal} would leave it. Nothing was applied."
+            ));
+        }
+        Ok(ToolOutput {
+            value,
+            summary: format!("render_page {} page {page}", version.name),
+            image: Some(picture.png),
         })
     }
 
@@ -565,6 +636,7 @@ impl Tools {
             .workspace
             .export_pdf_copy(&resume, &version.id, &lang, &folder)?;
         Ok(ToolOutput {
+            image: None,
             value: json!({
                 "path": path.display().to_string(),
                 "version": { "id": version.id, "name": version.name },
@@ -599,6 +671,7 @@ impl Tools {
             .first()
             .map(|v| json!({ "id": v.id, "name": v.name }));
         Ok(ToolOutput {
+            image: None,
             value: json!({
                 "resume_id": id,
                 "version": version,
@@ -637,6 +710,7 @@ impl Tools {
             .map(|doubt| json!({ "message": doubt.message, "detail": doubt.detail }))
             .collect();
         Ok(ToolOutput {
+            image: None,
             value: json!({
                 "import_id": pending.id,
                 "review": summary,

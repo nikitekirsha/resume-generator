@@ -18,6 +18,7 @@
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
 
 mod agent_access;
+mod agent_design;
 mod agent_names;
 mod autosave;
 mod blocks;
@@ -70,7 +71,11 @@ mod view_cache;
 mod views;
 mod workspace;
 
-pub use agent_access::SharedSession;
+pub use agent_access::{PAGE_PICTURE_WIDTHS, PagePicture, SharedSession};
+pub use agent_design::{
+    AccentOption, CustomizeOptions, DesignOptions, DesignState, FontOption, NamedOption,
+    RangeOption, ThemeOption, design_options, design_state,
+};
 pub use agent_names::agent_name;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
 pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
@@ -80,7 +85,10 @@ pub use contacts::{ContactInput, ContactKind, country_of_language};
 pub use dates::{
     DateProblem, dates_text, month_name, read_date, read_dates, short_month_name, year_choices,
 };
-pub use design::{Customization, ThemeChoice, built_in_themes, font_families};
+pub use design::{
+    Customization, DesignChange, DesignSetting, SettingChange, ThemeChoice, built_in_themes,
+    font_families,
+};
 pub use diff::DiffSummary;
 pub use editing::{BulletEnd, EditableField};
 pub use error::{Result, SessionError};

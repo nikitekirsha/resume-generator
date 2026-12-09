@@ -6778,6 +6778,7 @@ dependencies = [
 name = "rg_mcp"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "jiff 1.0.1",
  "pretty_assertions",
  "rand 0.10.4",

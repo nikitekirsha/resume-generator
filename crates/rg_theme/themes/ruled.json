@@ -1,6 +1,7 @@
 {
   "id": "ruled",
   "name": "Ruled",
+  "description": "Sans-serif, name, headline and headings in capitals, small headings with rules, wide gaps between sections. Structured and formal.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

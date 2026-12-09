@@ -1,6 +1,7 @@
 {
   "id": "accent",
   "name": "Accent",
+  "description": "Sans-serif, large colored name, headings marked by a color bar at their left. Bold: sales, marketing, communications.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

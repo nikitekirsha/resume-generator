@@ -1,6 +1,7 @@
 {
   "id": "mono",
   "name": "Mono",
+  "description": "Monospaced name and headings in lower case over sans-serif text, headings with rules. A technical look for developers.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

@@ -1,6 +1,7 @@
 {
   "id": "compact",
   "name": "Compact",
+  "description": "Sans-serif like Standard with smaller type, tight spacing and narrow margins: fits the most on one page. For long resumes.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",

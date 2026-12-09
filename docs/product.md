@@ -80,16 +80,25 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 - A local MCP server lets tools on the same computer read and edit resumes. Off by default,
   listens on 127.0.0.1 only. Modes: ask first (default), apply automatically, read-only.
 - Tools: `list_resumes`, `get_resume` (compact: each text is its field and text, its node the
-  object that holds it; one section with `section_id`; the plain text only on request),
-  `search_vocabulary`, `create_resume` (a blank resume with the person's name and a language,
-  refused in read-only mode), `propose_changes` (typed changes: `set_field`, `set_dates`,
-  `add_entry`, `add_bullet`, `add_item`, `add_section`, `add_contact`, `remove`, `move`,
-  `hide_in_version`, `show_in_version`, `create_version`, `set_theme`, `add_language`,
-  `set_primary_language`, `rename_resume`; each with a title and a reason, and optionally its own
-  language), `get_proposal` (waiting, decided, replaced or withdrawn, with each change's status:
-  pending, accepted, rejected or stale), `withdraw_proposal`, `check_screening` (each finding names
-  the nodes it is about; with `proposal_id` it scores the resume as a waiting proposal would leave
-  it), `export_pdf` (returns a path), `import_text` (returns what it read and its doubts).
+  object that holds it; one section with `section_id`; the plain text only on request; each
+  version with its design and the number of pages it prints on), `search_vocabulary`,
+  `list_designs` (every built-in theme with a description of how it looks and what it suits, its
+  fonts and styles, and the values of every other design setting), `render_page` (a page of a
+  version as a PNG image, also as a waiting proposal would leave it), `create_resume` (a blank
+  resume with the person's name and a language, refused in read-only mode), `propose_changes`
+  (typed changes: `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`,
+  `add_contact`, `remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`,
+  `set_design`, `add_language`, `set_primary_language`, `rename_resume`; each with a title and a
+  reason, and optionally its own language), `get_proposal` (waiting, decided, replaced or
+  withdrawn, with each change's status: pending, accepted, rejected or stale),
+  `withdraw_proposal`, `check_screening` (the pages and the score; each finding names the nodes it
+  is about; with `proposal_id` it checks the resume as a waiting proposal would leave it),
+  `export_pdf` (returns a path), `import_text` (returns what it read and its doubts).
+- `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
+  `letter`), density (`regular`, `compact`), font, fit to one page and the photo, and the
+  adjustments of "Customize theme" (heading style, bullet, section gap, line height), which make
+  the same customized theme the panel makes. A value it cannot read is refused with the values
+  allowed. The review lists each setting it changes, before and after.
 - A change that creates a node can name it with `ref`, and later changes of the same proposal
   address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates. Those
   ids exist once the person accepts; until then a tool given one says which proposal holds it.
@@ -108,7 +117,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
 
 ### Themes
 - 13 built-in themes: Standard, Classic, Minimal, Compact, Graphite, Accent, Timeline, Mono,
-  Editorial, Portfolio, Chips, Ruled, Cards.
+  Editorial, Portfolio, Chips, Ruled, Cards. Each theme file carries an English description of
+  how it looks and what it suits, which agents read in `list_designs`.
 - A theme is a set of tokens (fonts, sizes, colors, spacing) and layout switches (heading style:
   rule, caps, bar or chip; header left, centered or on a tinted
   block; entries plain, on a timeline or on cards). Every theme has one column of content, the

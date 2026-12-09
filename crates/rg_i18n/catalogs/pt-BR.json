@@ -485,6 +485,7 @@
   "OK": "OK",
   "Oct": "out",
   "October": "outubro",
+  "Off": "Desativado",
   "On": "Ativado",
   "One resume, several languages": "Um currículo, vários idiomas",
   "Open": "Abrir",
@@ -520,6 +521,7 @@
   "Pasted text": "Texto colado",
   "Phone": "Telefone",
   "Phone region": "Região do telefone",
+  "Photo": "Foto",
   "Pick one format for a section, for example \"Mar 2021\".": "Escolha um único formato para a seção, por exemplo «mar 2021».",
   "Place": "Local",
   "Plain JSON files plus photos, readable without this app.": "Arquivos JSON simples e fotos, legíveis sem este app.",
@@ -1038,6 +1040,7 @@
   },
   "{section} is empty": "{section}: vazia",
   "{section} is not newest first": "{section}: não começa pela mais recente",
+  "{setting}: {before} → {after}": "{setting}: {before} → {after}",
   "{shown} of {total}": "{shown} de {total}",
   "{skill} is listed in Skills only": "{skill}: aparece somente em Habilidades",
   "{source}: {accepted} of {count} changes": {

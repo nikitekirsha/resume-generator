@@ -1,6 +1,7 @@
 {
   "id": "editorial",
   "name": "Editorial",
+  "description": "Serif, larger name and headings, a color bar beside the header, roomy spacing. Magazine-like: writing, humanities. Takes more space.",
   "tokens": {
     "colors": {
       "paper": "#FFFFFF",
