@@ -1204,7 +1204,7 @@
   "{name} (custom)": "{name} (własny)",
   "{name} - all versions.zip": "{name} - wszystkie wersje.zip",
   "{name} cannot be imported. Use a PDF, DOCX, text or JSON file.": "Nie można zaimportować {name}. Użyj pliku PDF, DOCX, tekstowego lub JSON.",
-  "{name} copy": "{name} kopia",
+  "{name} copy": "{name} — kopia",
   "{name} settings": "Ustawienia: {name}",
   "{name} · customizing": "{name} · dostosowywanie",
   "{name} · {count} not translated": "{name} · bez tłumaczenia: {count}",
