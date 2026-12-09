@@ -193,11 +193,30 @@ fn english_form(count: u64, one: &str, other: &str) -> String {
     if count == 1 { one } else { other }.to_owned()
 }
 
+/// Fills the placeholders of `text` in one pass, so a value that itself reads like a
+/// placeholder ("{name}" in an agent's name) stays as it is. A placeholder without a value
+/// stays too.
 fn fill(text: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
-    let mut out = text.to_owned();
-    for (name, value) in args {
-        out = out.replace(&format!("{{{name}}}"), &value.to_string());
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let value = after.find('}').and_then(|close| {
+            let name = &after[..close];
+            args.iter()
+                .find(|(wanted, _)| *wanted == name)
+                .map(|(_, value)| (value.to_string(), close))
+        });
+        if let Some((value, close)) = value {
+            out.push_str(&value);
+            rest = &after[close + 1..];
+        } else {
+            out.push('{');
+            rest = after;
+        }
     }
+    out.push_str(rest);
     out
 }
 

@@ -58,6 +58,23 @@ fn english_texts_are_their_own_translation_and_placeholders_are_filled() {
 }
 
 #[test]
+fn a_value_that_reads_like_a_placeholder_stays_as_given() {
+    assert_eq!(
+        trf(
+            "{before} → {after}",
+            &[("before", &"{after}"), ("after", &"Senior")]
+        ),
+        "{after} → Senior"
+    );
+    assert_eq!(
+        trf("Renamed to {name}", &[("other", &"x")]),
+        "Renamed to {name}",
+        "a placeholder without a value stays"
+    );
+    assert_eq!(trf("{ {name}", &[("name", &"A")]), "{ A");
+}
+
+#[test]
 fn every_interface_language_has_its_own_name() {
     let names: std::collections::HashSet<&str> =
         LANGUAGES.iter().map(|tag| native_name(tag)).collect();
