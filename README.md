@@ -126,6 +126,8 @@ The screenshots below are the app itself with the example resumes it ships with.
       <br><br>
       Scanned PDFs without a text layer can't be read. In that case the app tells you so and offers to paste the text instead.
     </td>
+  </tr>
+  <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/themes.png" alt="A Spanish data analyst's resume in the Timeline theme, with the Customize panel open: section headings, bullets, section gap and line height" width="100%">
       <br>
@@ -135,8 +137,6 @@ The screenshots below are the app itself with the example resumes it ships with.
       <br><br>
       Customize changes headings, bullets, spacing, fonts and colors with the page updating as you go. Save the result to a file to reuse it or share it. Fit to one page tightens the spacing within what the theme allows.
     </td>
-  </tr>
-  <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/languages.png" alt="The interface in German, with a German backend engineer's resume open and the check tab showing a score of 92" width="100%">
       <br>
