@@ -2010,6 +2010,41 @@ fn rejecting_a_change_rejects_the_waiting_changes_that_build_on_it() {
 }
 
 #[test]
+fn accepting_a_rejected_change_again_gives_the_changes_on_it_their_decisions_back() {
+    use Decision::{Accepted, Pending, Rejected};
+    let env = env();
+    let sample = sample(&env);
+    let mut changes = entry_and_its_bullet(&sample);
+    changes.push(set_bullet(&sample, "Cut cost by 85%"));
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let decide = |index: usize, decision: Decision| {
+        let outcome = env
+            .workspace
+            .decide_change(&sample.resume, index, decision)
+            .unwrap();
+        let review = outcome.review.expect("the bullet text still waits");
+        review
+            .changes
+            .iter()
+            .map(|c| c.decision)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(decide(1, Accepted), [Pending, Accepted, Pending]);
+    assert_eq!(decide(0, Rejected), [Rejected, Rejected, Pending]);
+    assert_eq!(decide(0, Accepted), [Accepted, Accepted, Pending]);
+
+    assert_eq!(decide(0, Rejected), [Rejected, Rejected, Pending]);
+    assert_eq!(decide(1, Rejected), [Rejected, Rejected, Pending]);
+    assert_eq!(
+        decide(0, Accepted),
+        [Accepted, Rejected, Pending],
+        "what the person rejected stays rejected"
+    );
+}
+
+#[test]
 fn rejecting_an_entry_rejects_what_later_changes_add_to_it_and_they_cannot_be_accepted_alone() {
     let env = env();
     let sample = sample(&env);

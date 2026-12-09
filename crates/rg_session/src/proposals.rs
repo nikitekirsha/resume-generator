@@ -71,6 +71,9 @@ struct Stored {
     changes: Vec<(PlannedChange, Decision)>,
     /// The nodes its changes create, by the `ref` names they were given.
     refs: HashMap<String, NodeId>,
+    /// The changes rejected because a change they build on was rejected, not by the person,
+    /// with the decision each had before: it comes back once that change is accepted again.
+    cascaded: HashMap<usize, Decision>,
 }
 
 /// One change as the review shows it.
@@ -668,14 +671,62 @@ fn rejected_root(
 }
 
 /// Rejects the undecided and accepted changes that build on a rejected one: without it they
-/// cannot apply, so they go with it.
-fn reject_dependents(current: &Resume, changes: &mut [(PlannedChange, Decision)]) {
-    let stale = staleness(current, changes);
-    for ((_, decision), stale) in changes.iter_mut().zip(stale) {
+/// cannot apply, so they go with it. A change rejected this way earlier gets its decision back
+/// first, so it stays rejected only while what it builds on is.
+fn reject_dependents(current: &Resume, stored: &mut Stored) {
+    for (index, before) in stored.cascaded.drain() {
+        if let Some((_, decision)) = stored.changes.get_mut(index) {
+            *decision = before;
+        }
+    }
+    let stale = staleness(current, &stored.changes);
+    for (index, ((_, decision), stale)) in stored.changes.iter_mut().zip(stale).enumerate() {
         if matches!(stale, Some(Stale::NeedsRejected(_))) {
+            stored.cascaded.insert(index, *decision);
             *decision = Decision::Rejected;
         }
     }
+}
+
+/// Settles the decisions of `stored` after one was made: the cascade of rejections follows,
+/// and once nothing waits for a decision the accepted changes are checked against `current`.
+/// `Ok(true)` when the proposal is decided and can be applied; a stale accepted change is
+/// refused as [`refuse_stale_accepted`] says.
+fn settle(current: &Resume, stored: &mut Stored) -> Result<bool> {
+    reject_dependents(current, stored);
+    if stored
+        .changes
+        .iter()
+        .any(|(_, decision)| *decision == Decision::Pending)
+    {
+        return Ok(false);
+    }
+    refuse_stale_accepted(current, stored)?;
+    Ok(true)
+}
+
+/// Refuses to apply `stored` when an accepted change of it no longer applies to `current`
+/// (the resume changed after it was accepted): the error names the first one, and those
+/// changes wait for a decision again, so the person can reject them and apply the rest.
+/// Every other decision stays.
+fn refuse_stale_accepted(current: &Resume, stored: &mut Stored) -> Result<()> {
+    let stale: Vec<usize> = staleness(current, &stored.changes)
+        .into_iter()
+        .enumerate()
+        .filter(|(index, stale)| stale.is_some() && stored.changes[*index].1 == Decision::Accepted)
+        .map(|(index, _)| index)
+        .collect();
+    let Some(first) = stale.first() else {
+        return Ok(());
+    };
+    let error = SessionError::StaleChange(trf(
+        "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.",
+        &[("title", &title_of(&stored.changes, *first))],
+    ));
+    for index in stale {
+        stored.changes[index].1 = Decision::Pending;
+    }
+    Err(error)
 }
 
 impl Workspace {
@@ -784,6 +835,7 @@ impl Workspace {
                 .map(|c| (c, Decision::Pending))
                 .collect(),
             refs,
+            cascaded: HashMap::new(),
         };
         if mode == AgentMode::ApplyAutomatically {
             for (_, decision) in &mut stored.changes {
@@ -1081,23 +1133,16 @@ impl Workspace {
     }
 
     /// Accepts or rejects one change. Rejecting a change rejects the changes that build on it
-    /// (a bullet for the entry it adds) with it. Once every change is decided the accepted ones
-    /// are applied together as one undo step. A change the document no longer allows cannot be
-    /// accepted.
+    /// (a bullet for the entry it adds) with it, and accepting it again brings their decisions
+    /// back. Once every change is decided the accepted ones are applied together as one undo
+    /// step. A change the document no longer allows cannot be accepted.
     pub fn decide_change(
         &self,
         resume: &NodeId,
         index: usize,
         decision: Decision,
     ) -> Result<ReviewOutcome> {
-        let current = self.resume_copy(resume)?;
-        let proposals = &self.agents.proposals;
-        let stored = {
-            let mut state = proposals.state();
-            let stored = state
-                .by_resume
-                .get_mut(resume)
-                .ok_or(SessionError::NoProposal)?;
+        self.decide(resume, |stored, current| {
             if index >= stored.changes.len() {
                 return Err(SessionError::NotApplicable(format!(
                     "the proposal has no change {index}"
@@ -1107,28 +1152,21 @@ impl Workspace {
                 // Tried as undecided, so a change rejected before is checked too.
                 let mut tried = stored.changes.clone();
                 tried[index].1 = Decision::Pending;
-                if let Some(stale) = staleness(&current, &tried)[index].clone() {
+                if let Some(stale) = staleness(current, &tried)[index].clone() {
                     return Err(SessionError::StaleChange(stale.for_person(&stored.changes)));
                 }
             }
+            stored.cascaded.remove(&index);
             stored.changes[index].1 = decision;
-            reject_dependents(&current, &mut stored.changes);
-            stored.clone()
-        };
-        self.after_decision(&stored, &current)
+            Ok(())
+        })
     }
 
     /// Accepts every change that still applies (changes the document no longer allows are
     /// left out) and applies them together as one undo step.
     pub fn accept_all(&self, resume: &NodeId) -> Result<ReviewOutcome> {
-        let current = self.resume_copy(resume)?;
-        let stored = {
-            let mut pending = self.agents.proposals.state();
-            let stored = pending
-                .by_resume
-                .get_mut(resume)
-                .ok_or(SessionError::NoProposal)?;
-            let outdated = staleness(&current, &stored.changes);
+        self.decide(resume, |stored, current| {
+            let outdated = staleness(current, &stored.changes);
             for ((_, decision), outdated) in stored.changes.iter_mut().zip(outdated) {
                 if *decision == Decision::Pending {
                     *decision = if outdated.is_some() {
@@ -1138,101 +1176,86 @@ impl Workspace {
                     };
                 }
             }
-            reject_dependents(&current, &mut stored.changes);
-            stored.clone()
-        };
-        self.after_decision(&stored, &current)
+            Ok(())
+        })
     }
 
     /// Rejects every change that is not decided yet; accepted ones are still applied, unless
     /// they build on a change rejected now.
     pub fn reject_all(&self, resume: &NodeId) -> Result<ReviewOutcome> {
-        let current = self.resume_copy(resume)?;
-        let stored = {
-            let mut state = self.agents.proposals.state();
-            let stored = state
-                .by_resume
-                .get_mut(resume)
-                .ok_or(SessionError::NoProposal)?;
+        self.decide(resume, |stored, _| {
             for (_, decision) in &mut stored.changes {
                 if *decision == Decision::Pending {
                     *decision = Decision::Rejected;
                 }
             }
-            reject_dependents(&current, &mut stored.changes);
-            stored.clone()
-        };
-        self.after_decision(&stored, &current)
-    }
-
-    fn after_decision(&self, stored: &Stored, current: &Resume) -> Result<ReviewOutcome> {
-        let proposals = &self.agents.proposals;
-        if stored
-            .changes
-            .iter()
-            .any(|(_, decision)| *decision == Decision::Pending)
-        {
-            proposals.emit(&[ProposalEvent::Updated {
-                resume: stored.resume.clone(),
-                agent: stored.agent.clone(),
-                version: stored.version.clone(),
-                changes: stored.changes.len(),
-            }]);
-            return Ok(ReviewOutcome {
-                applied: None,
-                review: Some(Self::review_of(stored, current)),
-            });
-        }
-        self.refuse_stale_accepted(stored, current)?;
-        // A failure leaves the proposal as decided, so deciding again (Accept all, Reject all)
-        // tries again.
-        let applied = self.apply_stored(stored)?;
-        let decided = ProposalStatus::Decided {
-            changes: change_statuses(stored, None),
-        };
-        let mut state = proposals.state();
-        state.by_resume.remove(&stored.resume);
-        state
-            .ended
-            .insert(stored.id, (stored.agent.clone(), decided));
-        drop(state);
-        Ok(ReviewOutcome {
-            applied,
-            review: None,
+            Ok(())
         })
     }
 
-    /// Refuses to apply `stored` when an accepted change of it no longer applies to `current`
-    /// (the resume changed after it was accepted): the error names the first one, and those
-    /// changes wait for a decision again, so the person can reject them and apply the rest.
-    /// Every other decision stays.
-    fn refuse_stale_accepted(&self, stored: &Stored, current: &Resume) -> Result<()> {
-        let stale: Vec<(usize, Stale)> = staleness(current, &stored.changes)
-            .into_iter()
-            .enumerate()
-            .filter_map(|(index, stale)| stale.map(|stale| (index, stale)))
-            .filter(|(index, _)| stored.changes[*index].1 == Decision::Accepted)
-            .collect();
-        let Some((first, _)) = stale.first() else {
-            return Ok(());
+    /// Makes a decision on the stored proposal of `resume` under the lock, so that changes an
+    /// agent appends meanwhile are never lost: `decide` changes the decisions, the cascade
+    /// follows, and a proposal that is then decided leaves the waiting ones before its accepted
+    /// changes are applied. Applying that fails puts it back as decided, so deciding again
+    /// (Accept all, Reject all) tries again.
+    fn decide(
+        &self,
+        resume: &NodeId,
+        decide: impl FnOnce(&mut Stored, &Resume) -> Result<()>,
+    ) -> Result<ReviewOutcome> {
+        let current = self.resume_copy(resume)?;
+        let proposals = &self.agents.proposals;
+        let decided = {
+            let mut state = proposals.state();
+            let stored = state
+                .by_resume
+                .get_mut(resume)
+                .ok_or(SessionError::NoProposal)?;
+            decide(stored, &current)?;
+            if !settle(&current, stored)? {
+                let stored = stored.clone();
+                drop(state);
+                proposals.emit(&[ProposalEvent::Updated {
+                    resume: stored.resume.clone(),
+                    agent: stored.agent.clone(),
+                    version: stored.version.clone(),
+                    changes: stored.changes.len(),
+                }]);
+                return Ok(ReviewOutcome {
+                    applied: None,
+                    review: Some(Self::review_of(&stored, &current)),
+                });
+            }
+            let decided = state
+                .by_resume
+                .remove(resume)
+                .ok_or(SessionError::NoProposal)?;
+            let status = ProposalStatus::Decided {
+                changes: change_statuses(&decided, None),
+            };
+            state
+                .ended
+                .insert(decided.id, (decided.agent.clone(), status));
+            decided
         };
-        if let Some(kept) = self
-            .agents
-            .proposals
-            .state()
-            .by_resume
-            .get_mut(&stored.resume)
-        {
-            for (index, _) in &stale {
-                if let Some((_, decision)) = kept.changes.get_mut(*index) {
-                    *decision = Decision::Pending;
+        match self.apply_stored(&decided) {
+            Ok(applied) => Ok(ReviewOutcome {
+                applied,
+                review: None,
+            }),
+            Err(error) => {
+                let mut state = proposals.state();
+                // A proposal that arrived meanwhile waits in its place.
+                if let Some(by) = state.by_resume.get(resume).map(|waiting| waiting.id) {
+                    let replaced = (decided.agent.clone(), ProposalStatus::Replaced { by });
+                    state.ended.insert(decided.id, replaced);
+                } else {
+                    state.ended.remove(&decided.id);
+                    state.by_resume.insert(resume.clone(), decided);
                 }
+                Err(error)
             }
         }
-        Err(SessionError::StaleChange(trf(
-            "\"{title}\" no longer applies: the resume changed after you accepted it. Nothing was applied; reject it to apply the other changes.",
-            &[("title", &title_of(&stored.changes, *first))],
-        )))
     }
 
     /// Applies the accepted changes of a proposal to its resume as one undo step and reports
