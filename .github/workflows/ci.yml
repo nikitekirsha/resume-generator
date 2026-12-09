@@ -35,7 +35,7 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with:
           # The page is painted offscreen in rg_page's paint_matches_raster test; without a GPU,
