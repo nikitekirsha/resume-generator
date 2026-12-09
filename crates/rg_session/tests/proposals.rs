@@ -430,16 +430,24 @@ fn a_newer_proposal_of_the_same_agent_replaces_the_pending_one() {
 }
 
 #[test]
-fn a_proposal_of_another_agent_is_refused_while_one_waits() {
+fn a_proposal_of_another_agent_is_refused_while_one_waits_with_whose_waits_and_to_ask_the_person() {
     let env = env();
     let sample = sample(&env);
-    env.workspace
-        .submit_proposal(request(&sample, vec![set_bullet(&sample, "First")]))
-        .unwrap();
+    let mut first = request(&sample, vec![set_bullet(&sample, "First")]);
+    first.agent = "claude-code".to_owned();
+    env.workspace.submit_proposal(first).unwrap();
     let mut other = request(&sample, vec![set_bullet(&sample, "Second")]);
     other.agent = "Other Agent".to_owned();
     let refused = env.workspace.submit_proposal(other).unwrap_err();
-    assert!(matches!(refused, SessionError::ProposalWaiting(agent) if agent == AGENT));
+    assert!(
+        matches!(&refused, SessionError::ProposalWaiting(agent) if agent == "Claude Code"),
+        "{refused:?}"
+    );
+    let text = refused.to_string();
+    assert!(
+        text.contains("a proposal from Claude Code is waiting") && text.contains("ask the person"),
+        "{text}"
+    );
 }
 
 #[test]

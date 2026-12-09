@@ -97,8 +97,12 @@ pub enum SessionError {
     /// Agents may only read: the mode in Settings is "read-only".
     #[error("agents can only read resumes: the mode in Settings is read-only")]
     AgentsReadOnly,
-    /// Another agent's proposal for the resume waits for review.
-    #[error("{0} has a proposal for this resume waiting for review; try again after it is decided")]
+    /// Another agent's proposal for the resume waits for review; the agent's name as the app
+    /// shows it.
+    #[error(
+        "a proposal from {0} is waiting for the person to review it; one proposal waits per \
+         resume, so ask the person to accept or reject it in the app, then propose again"
+    )]
     ProposalWaiting(String),
     /// A theme file could not be written, read or understood; the text is for the person.
     #[error("{0}")]

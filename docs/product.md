@@ -106,9 +106,10 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   ids exist once the person accepts; until then a tool given one says which proposal holds it.
   `set_field` can write the own text of another version than the proposal's, so one proposal can
   tailor several versions. `dry_run` checks a proposal without keeping it, in read-only mode too.
-  A change that cannot be read refuses the proposal, naming its index and field. One agent has one
-  proposal waiting per resume: a newer one replaces it, and the answer names the replaced one;
-  `append` adds to the waiting one instead.
+  A change that cannot be read refuses the proposal, naming its index and field. One proposal waits
+  per resume: an agent's newer one replaces its own, and the answer names the replaced one;
+  `append` adds to the waiting one instead. While another agent's proposal waits, a proposal is
+  refused with that agent's name and a request to ask the person to review it.
 - The app names agents by their client: Claude Code, Codex, Cursor and other known clients by
   their product names, others by the name they gave, and "An agent" when they gave none.
 - Agents never write to the document directly. A proposal is marked on the page of the open

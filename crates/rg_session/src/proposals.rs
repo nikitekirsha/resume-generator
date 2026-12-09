@@ -12,6 +12,7 @@ use jiff::Timestamp;
 use rg_model::{FieldRef, LangTag, NodeId, Op, Resume, apply_all, resolve};
 use rg_scene::{Document, Rect};
 
+use crate::agent_names::agent_name;
 use crate::blocks::BlockMap;
 use crate::change_words;
 use crate::design::{DesignChange, DesignRow, SettingChange, design_rows};
@@ -739,7 +740,7 @@ impl Workspace {
             let mut state = proposals.state();
             let replaced = match state.by_resume.get(&stored.resume) {
                 Some(old) if old.agent != stored.agent => {
-                    return Err(SessionError::ProposalWaiting(old.agent.clone()));
+                    return Err(SessionError::ProposalWaiting(agent_name(&old.agent)));
                 }
                 Some(old) => Some(old.id),
                 None => None,
