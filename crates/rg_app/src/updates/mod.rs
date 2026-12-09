@@ -5,7 +5,7 @@
 mod github;
 mod install;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -96,6 +96,9 @@ impl Updates {
         let source = GithubReleases::of_this_build()
             .map(|source| Arc::new(source) as Arc<dyn ReleaseSource>);
         let folder = cx.global::<AppData>().home().join(DOWNLOAD_FOLDER);
+        // Nothing is pending at the start: a download of an earlier run is installed or no
+        // longer wanted, and only takes space.
+        remove_download(&folder);
         let updates = cx.new(|_| Self {
             state: UpdateState::Idle,
             source,
@@ -311,7 +314,14 @@ impl Updates {
         self.work = cx.spawn(async move |this, cx| {
             let installed = installed.await;
             let _ = this.update(cx, |updates, cx| match installed {
-                Ok(Installed::OnQuit) => cx.quit(),
+                Ok(Installed::OnQuit) => {
+                    // The Windows installer runs from the download as the application quits;
+                    // the next start removes it there.
+                    if !cfg!(target_os = "windows") {
+                        remove_download(&updates.folder);
+                    }
+                    cx.quit();
+                }
                 Ok(Installed::ByHand(instructions)) => {
                     updates.state = UpdateState::InstallByHand(instructions);
                     cx.notify();
@@ -405,6 +415,20 @@ pub fn state_text(state: &UpdateState, cx: &App) -> String {
             _,
         ) => format!("{summary}. {reason}"),
     }
+}
+
+/// Removes the download folder, unless the running application is in it: the new Linux image
+/// the person was told to run from there.
+fn remove_download(folder: &Path) {
+    let running = std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok());
+    if running.is_some_and(|running| running.starts_with(folder)) {
+        return;
+    }
+    // A folder that cannot be removed now is removed at a later start, or replaced by the next
+    // download.
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 /// How much of the package arrived, when its size is known.

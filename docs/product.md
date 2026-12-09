@@ -211,6 +211,7 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
   folder. Each runs in the background with its button showing the work; the window stays usable.
 - Restoring a backup or moving the folder closes the open resume first (asking which copy stays
   when its file changed elsewhere). A restore opens it again after.
+- A downloaded update is removed once it is installed, and at the start when none is waiting.
 
 ### Saving in two places
 A resume edited in two windows of the app (or changed on disk by something else) is not

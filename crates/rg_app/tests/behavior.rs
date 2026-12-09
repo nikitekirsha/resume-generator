@@ -750,6 +750,23 @@ fn quitting_with_a_resume_changed_elsewhere_asks_which_copy_stays_first(cx: &mut
 }
 
 #[gpui_kit::test]
+fn a_download_of_an_earlier_run_is_removed_at_the_start(
+    cx: &mut TestAppContext,
+    restarted: &mut TestAppContext,
+) {
+    let app = App::with_examples(cx.clone());
+    let download = app
+        .cx
+        .update(|cx| cx.global::<AppData>().home().join(".update"));
+    std::fs::create_dir_all(&download).unwrap();
+    std::fs::write(download.join("package"), "an earlier version").unwrap();
+
+    let _app = app.restart(restarted.clone());
+
+    assert!(!download.exists());
+}
+
+#[gpui_kit::test]
 fn a_damaged_resume_comes_back_from_a_saved_state(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();
