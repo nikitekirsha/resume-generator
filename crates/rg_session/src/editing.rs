@@ -213,6 +213,7 @@ impl Session {
         let node = match target {
             Target::Field(field) => &field.node,
             Target::Node(node) => node,
+            Target::NewContact(_) => return None,
         };
         order
             .into_iter()

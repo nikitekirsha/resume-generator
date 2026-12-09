@@ -4,14 +4,14 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
+use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::{App, Axis, IntoElement as _, SharedString};
 use rg_i18n::{tr, trf};
 use rg_model::{DateStyle, PageSize};
 use rg_session::built_in_themes;
 
-use super::{change, current, options, switch};
+use super::{Section, change, current, options, pane, switch_row};
 use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::onboarding::region_choices;
@@ -28,56 +28,56 @@ const DATE_STYLES: [DateStyle; 4] = [
 
 /// The General pane.
 pub(super) fn page(cx: &App) -> SettingPage {
-    SettingPage::new(tr("General"))
-        .icon(IconName::Settings)
-        .group(
-            SettingGroup::new().title(tr("Language")).item(
-                SettingItem::new(tr("Interface language"), language_field(cx)).description(tr(
-                    "Menus, messages and the screening check. Resumes keep their own languages.",
-                ).into_owned()),
+    let page = SettingPage::new(tr("General")).icon(IconName::Settings);
+    pane(
+        page,
+        [
+            Section::new(tr("Language")).item(
+                SettingItem::new(tr("Interface language"), language_field(cx)).description(
+                    tr("Menus, messages and the screening check. Resumes keep their own languages.")
+                        .into_owned(),
+                ),
             ),
-        )
-        .group(
-            SettingGroup::new()
-                .title(tr("Defaults for new resumes"))
-                .items([
-                    SettingItem::new(tr("Paper size"), paper_field()),
-                    SettingItem::new(tr("Theme"), theme_field()),
-                    SettingItem::new(tr("Date format"), date_field()),
-                    // The regions' names are long; the choice sits under the description.
-                    SettingItem::new(tr("Phone region"), region_field(cx))
-                        .layout(Axis::Vertical)
-                        .description(tr("Used to read numbers typed without a country code.").into_owned()),
-                ]),
-        )
-        .group(SettingGroup::new().title(tr("Editing")).items([
-            SettingItem::new(
-                tr("Suggest values while typing"),
-                switch(
+            Section::new(tr("Defaults for new resumes")).items([
+                SettingItem::new(tr("Paper size"), paper_field()),
+                SettingItem::new(tr("Theme"), theme_field()),
+                SettingItem::new(tr("Date format"), date_field()),
+                // The regions' names are long; the choice sits under the description.
+                SettingItem::new(tr("Phone region"), region_field(cx))
+                    .layout(Axis::Vertical)
+                    .description(
+                        tr("Used to read numbers typed without a country code.").into_owned(),
+                    ),
+            ]),
+            Section::new(tr("Editing")).items([
+                switch_row(
+                    "suggest-values",
+                    tr("Suggest values while typing"),
+                    Some(
+                        tr("Skills, places and tools from a built-in list and your other resumes.")
+                            .into(),
+                    ),
                     |settings| settings.editing.suggest_values,
                     |settings, on| settings.editing.suggest_values = on,
                 ),
-            )
-            .description(tr(
-                "Skills, places and tools from a built-in list and your other resumes.",
-            ).into_owned()),
-            SettingItem::new(
-                tr("Format phone numbers as I type"),
-                switch(
+                switch_row(
+                    "format-phone-numbers",
+                    tr("Format phone numbers as I type"),
+                    Some(tr("International style, for example +49 1512 3456789.").into()),
                     |settings| settings.editing.format_phone_numbers,
                     |settings, on| settings.editing.format_phone_numbers = on,
                 ),
-            )
-            .description(tr("International style, for example +49 1512 3456789.").into_owned()),
-            SettingItem::new(
-                tr("Show keyboard hints while editing a bullet"),
-                switch(
+                switch_row(
+                    "show-bullet-hints",
+                    tr("Show keyboard hints while editing a bullet"),
+                    None,
                     |settings| settings.editing.show_bullet_hints,
                     |settings, on| settings.editing.show_bullet_hints = on,
                 ),
-            ),
-        ]))
-        .group(SettingGroup::new().title(tr("Updates")).item(update_item(cx)))
+            ]),
+            Section::new(tr("Updates")).item(update_item(cx)),
+        ],
+    )
 }
 
 fn language_field(cx: &App) -> SettingField<SharedString> {

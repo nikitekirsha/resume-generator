@@ -12,6 +12,19 @@ pub enum Target {
     /// A node without a text of its own (a contact, an entry, a section, the header, the version
     /// whose "What's included" tree holds the problem).
     Node(NodeId),
+    /// A contact the resume does not have: the editor adds one of this kind.
+    NewContact(MissingContact),
+}
+
+/// A contact the check asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MissingContact {
+    /// An email address.
+    Email,
+    /// A `LinkedIn` profile.
+    #[serde(rename = "linkedin")]
+    LinkedIn,
 }
 
 /// Every rule of the screening check, in the order findings are listed. Each rule's reason is
@@ -105,6 +118,22 @@ impl Rule {
             Self::NoLinkedIn | Self::LongBullets => 2,
             _ => 0,
         }
+    }
+}
+
+impl Rule {
+    /// Whether the problem is something missing (a name, a contact, dates, a section's content),
+    /// so that the finding's button adds it rather than opens what is there.
+    pub fn adds_missing(self) -> bool {
+        matches!(
+            self,
+            Self::NoName
+                | Self::NoHeadline
+                | Self::NoEmail
+                | Self::NoLinkedIn
+                | Self::MissingDates
+                | Self::EmptySection
+        )
     }
 }
 

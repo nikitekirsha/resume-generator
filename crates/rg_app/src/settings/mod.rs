@@ -10,12 +10,15 @@ mod storage;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui_kit::component::setting::{SelectIndex, SettingField, Settings, SettingsState};
+use gpui_kit::component::setting::{
+    SelectIndex, SettingGroup, SettingItem, SettingPage, Settings, SettingsState,
+};
 use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable, Global,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Window, WindowBounds, WindowOptions, div, px, size,
+    TestSupportExt as _, Window, WindowBounds, WindowOptions, div, px, relative, size,
 };
 use rg_i18n::tr;
 use rg_session::SessionError;
@@ -226,15 +229,113 @@ fn report(result: Result<(), SessionError>, cx: &mut App) {
     }
 }
 
-/// A switch that shows and changes one setting.
-fn switch(
+/// A part of a pane: its heading, if it has one, and its rows.
+struct Section {
+    heading: Option<SharedString>,
+    items: Vec<SettingItem>,
+}
+
+impl Section {
+    /// A part under `heading`.
+    fn new(heading: impl Into<SharedString>) -> Self {
+        Self {
+            heading: Some(heading.into()),
+            items: Vec::new(),
+        }
+    }
+
+    /// A part without a heading.
+    fn untitled() -> Self {
+        Self {
+            heading: None,
+            items: Vec::new(),
+        }
+    }
+
+    fn item(mut self, item: SettingItem) -> Self {
+        self.items.push(item);
+        self
+    }
+
+    fn items(mut self, items: impl IntoIterator<Item = SettingItem>) -> Self {
+        self.items.extend(items);
+        self
+    }
+}
+
+/// `page` holding `sections` as one group whose headings are rows of their own, so that the
+/// sidebar lists the panes alone and not their sections under them.
+fn pane(page: SettingPage, sections: impl IntoIterator<Item = Section>) -> SettingPage {
+    let mut group = SettingGroup::new();
+    for (index, section) in sections.into_iter().enumerate() {
+        let after_another = index > 0;
+        group = match section.heading {
+            Some(heading) => group.item(heading_row(heading, after_another)),
+            // Rows are 16 apart; an empty row doubles that between two sections.
+            None if after_another => group.item(SettingItem::render(|_, _, _| div())),
+            None => group,
+        };
+        group = group.items(section.items);
+    }
+    page.group(group)
+}
+
+/// The heading of a section, 32 under the section before it.
+fn heading_row(heading: SharedString, after_another: bool) -> SettingItem {
+    SettingItem::render(move |_, _, cx| {
+        div()
+            .when(after_another, gpui_kit::Styled::pt_4)
+            .line_height(relative(1.25))
+            .text_color(cx.theme().muted_foreground)
+            .child(heading.clone())
+    })
+}
+
+/// A row with `title`, `description` and a switch that shows and changes one setting; the whole
+/// row flips it.
+fn switch_row(
+    id: &'static str,
+    title: impl Into<SharedString>,
+    description: Option<SharedString>,
     get: fn(&rg_session::Settings) -> bool,
     set: fn(&mut rg_session::Settings, bool),
-) -> SettingField<bool> {
-    SettingField::switch(
+) -> SettingItem {
+    toggle_row(
+        id,
+        title,
+        description,
         move |cx| get(&current(cx)),
         move |on, cx| change(cx, |settings| set(settings, on)),
     )
+}
+
+/// A row with `title`, `description` and a switch showing `get`; flipping it, by the switch or
+/// anywhere on the row, calls `set` with the new state.
+fn toggle_row(
+    id: &'static str,
+    title: impl Into<SharedString>,
+    description: Option<SharedString>,
+    get: impl Fn(&App) -> bool + 'static,
+    set: impl Fn(bool, &mut App) + 'static,
+) -> SettingItem {
+    let title = title.into();
+    let keywords: Vec<SharedString> = std::iter::once(title.clone())
+        .chain(description.clone())
+        .collect();
+    let set = Rc::new(set);
+    SettingItem::render(move |_, _, cx| {
+        let set = Rc::clone(&set);
+        rg_ui::switch_row(
+            id,
+            title.clone(),
+            description.clone(),
+            get(cx),
+            move |on, _, cx| set(on, cx),
+            cx,
+        )
+        .test_support()
+    })
+    .keywords(keywords)
 }
 
 /// The options of a dropdown: each value with its label.

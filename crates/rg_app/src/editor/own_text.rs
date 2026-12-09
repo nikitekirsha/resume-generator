@@ -1,7 +1,7 @@
 //! Text the open version rewrote for itself: a dot in the margin beside each such field, and a
 //! chip over the field being edited. Both give the field back to the text every version shares.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, ThemeStyled as _, h_flex};
@@ -128,13 +128,15 @@ impl Editor {
                         )),
                 )
                 .child(
-                    Button::new("own-text-back")
-                        .ghost()
-                        .small()
-                        .label(tr("Back to shared"))
-                        .on_click(cx.listener(move |editor, _, window, cx| {
-                            editor.back_to_shared(&field, window, cx);
-                        })),
+                    rg_ui::floating_button(
+                        Button::new("own-text-back")
+                            .small()
+                            .label(tr("Back to shared")),
+                        cx,
+                    )
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        editor.back_to_shared(&field, window, cx);
+                    })),
                 )
                 .into_any_element(),
         )

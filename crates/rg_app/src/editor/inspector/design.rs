@@ -8,7 +8,6 @@ use gpui_kit::component::form::{Field, field, v_form};
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex};
@@ -431,16 +430,17 @@ fn page_fields(design: &VersionDesign, cx: &mut Context<Editor>) -> impl IntoEle
                     .child(Tab::new().label(tr("Compact")).flex_1()),
             ),
         )
-        .child(
-            field()
-                .label(tr("Fit to one page").into_owned())
-                .description(tr("Tightens spacing").into_owned())
-                .child(
-                    Switch::new("fit-one-page")
-                        .checked(design.fit_to_one_page)
-                        .accessibility_label(tr("Fit to one page"))
-                        .on_click(cx.listener(|editor, on: &bool, window, cx| {
-                            let fit_to_one_page = Some(*on);
+        .child(field().child({
+            let editor = cx.entity().downgrade();
+            rg_ui::switch_row(
+                "fit-one-page",
+                tr("Fit to one page").into(),
+                Some(tr("Tightens spacing").into()),
+                design.fit_to_one_page,
+                move |on, window, cx| {
+                    editor
+                        .update(cx, |editor, cx| {
+                            let fit_to_one_page = Some(on);
                             editor.set_design(
                                 DesignPatch {
                                     fit_to_one_page,
@@ -449,9 +449,12 @@ fn page_fields(design: &VersionDesign, cx: &mut Context<Editor>) -> impl IntoEle
                                 window,
                                 cx,
                             );
-                        })),
-                ),
-        )
+                        })
+                        .ok();
+                },
+                cx,
+            )
+        }))
 }
 
 /// The accent swatches: the theme's own color, the named colors and a color of one's own.

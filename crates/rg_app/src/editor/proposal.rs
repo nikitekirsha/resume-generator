@@ -11,6 +11,7 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _, WindowExt as _, h_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
@@ -426,21 +427,19 @@ impl Editor {
             .bg(cx.theme().popover)
             .shadow_md()
             .child(
-                Button::new("change-accept")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Check)
-                    .tooltip(accept_tip)
-                    .disabled(stale.is_some())
-                    .on_click(cx.listener(move |editor, _, window, cx| {
-                        editor.decide(Verdict::Accept(index), window, cx);
-                    })),
+                rg_ui::floating_button(
+                    Button::new("change-accept").small().icon(IconName::Check),
+                    cx,
+                )
+                .tooltip(accept_tip)
+                .disabled(stale.is_some())
+                .when(stale.is_some(), gpui_kit::Styled::cursor_default)
+                .on_click(cx.listener(move |editor, _, window, cx| {
+                    editor.decide(Verdict::Accept(index), window, cx);
+                })),
             )
             .child(
-                Button::new("change-reject")
-                    .ghost()
-                    .small()
-                    .icon(IconName::X)
+                rg_ui::floating_button(Button::new("change-reject").small().icon(IconName::X), cx)
                     .tooltip(rg_i18n::trf("Reject: {title}", &[("title", &title)]))
                     .on_click(cx.listener(move |editor, _, window, cx| {
                         editor.decide(Verdict::Reject(index), window, cx);

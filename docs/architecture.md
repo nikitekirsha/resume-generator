@@ -195,8 +195,9 @@ below it.
   components; Esc closes every overlay.
 - **Updates** (`updates/`): a check a day and on request, the download with its checksum, and
   installing on restart. The decisions are in `rg_update`; the requests use `ureq` with `rustls`
-  on a background thread and carry no user data. A build checks only when it was built with
-  `UPDATE_FEED=owner/repository`.
+  on a background thread and carry no user data. A build checks the releases of the repository
+  in the workspace manifest, or of `UPDATE_FEED=owner/repository` when it was built with one; an
+  empty `UPDATE_FEED` builds without update checks.
 - **Unsafe code.** The workspace denies `unsafe_code`. The one exception is
   `platform/keep_on_top.rs`, which reaches the `NSWindow` of the Fill a form window through its
   raw handle to keep it above other apps' windows on macOS.

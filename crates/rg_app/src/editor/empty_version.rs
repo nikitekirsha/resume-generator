@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
     AnyElement, Bounds, Context, FontWeight, IntoElement, ParentElement as _, Pixels, Styled as _,
@@ -29,6 +29,24 @@ const TITLE_SIZE: f32 = 18.;
 const HINT_SIZE: f32 = 14.;
 /// The room between the lines of the message, in pixels.
 const LINE_GAP: f32 = 10.;
+
+/// The colour a secondary button is drawn from on the paper; its fill is this colour at a fifth
+/// of its strength.
+const BUTTON_INK: u32 = 0xC8_C8_D0;
+/// The fill of that button under the pointer.
+const BUTTON_HOVER: u32 = 0xEC_EC_F0;
+/// The fill of that button while it is pressed.
+const BUTTON_PRESSED: u32 = 0xE2_E2_E8;
+
+/// A secondary button on the white paper, beside the primary one, whatever the interface's
+/// theme: a light gray fill and ink text.
+fn on_paper(cx: &gpui_kit::App) -> ButtonCustomVariant {
+    ButtonCustomVariant::new(cx)
+        .color(rgb(BUTTON_INK).into())
+        .foreground(rgb(TITLE_INK).into())
+        .hover(rgb(BUTTON_HOVER).into())
+        .active(rgb(BUTTON_PRESSED).into())
+}
 
 /// The lowest point of what `page` draws, in points: the header and its rule.
 fn content_bottom(page: &Page) -> f32 {
@@ -115,7 +133,7 @@ impl Editor {
                         )
                         .child(
                             Button::new("empty-version-include")
-                                .outline()
+                                .custom(on_paper(cx))
                                 .label(tr("Choose what's included"))
                                 .on_click(cx.listener(|editor, _, _, cx| {
                                     editor.show_tab(InspectorTab::Content, cx);

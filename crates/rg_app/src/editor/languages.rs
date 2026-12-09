@@ -8,7 +8,7 @@ use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
     Styled as _, Window, div, px,
@@ -24,8 +24,6 @@ use crate::dialogs;
 
 /// The width of the dialog.
 const DIALOG_WIDTH: f32 = 560.;
-/// The width of a row's `⋯` button.
-const ACTIONS_WIDTH: f32 = 28.;
 
 /// The languages "Add a language" offers.
 type Addable = Vec<Choice<LangTag>>;
@@ -77,7 +75,7 @@ impl Editor {
                         Some(tr("Each language is a separate translation of the same resume. Switch between them in the title bar.").into()),
                         cx,
                     )
-                    .child(v_flex().gap_1().children(rows))
+                    .child(v_flex().gap_2().children(rows))
                     .child(
                         v_form().child(
                             field().label(tr("Add a language").into_owned()).child(
@@ -140,29 +138,23 @@ fn language_row(
             )),
         )
     };
-    let actions = if status.primary {
-        // The main language cannot be removed and is primary already; the room keeps the tags
-        // in one column.
-        div().w(px(ACTIONS_WIDTH)).into_any_element()
-    } else {
-        language_actions(editor, &status.lang, &name, index).into_any_element()
-    };
+    // The main language cannot be removed and is primary already: it has no menu.
+    let actions = (!status.primary).then(|| language_actions(editor, &status.lang, &name, index));
+    let name = div().truncate().child(name.clone());
     h_flex()
         .w_full()
-        .gap_3()
-        .px_2()
-        .py_2()
+        .gap_2()
+        .py_1()
         .items_center()
-        .rounded(cx.theme().radius)
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().child(name))
+                .child(name)
                 .child(rg_ui::caption(role, cx)),
         )
         .child(tag)
-        .child(actions)
+        .children(actions)
         .into_any_element()
 }
 

@@ -10,7 +10,7 @@ mod layout;
 mod theme;
 
 pub use layout::{
-    buttons, caption, card, code, dialog_body, empty_state, heading, hover_border, panel, problem,
-    section, stack, title,
+    FLOATING_HOVER, buttons, caption, card, choice_row, code, dialog_body, empty_state,
+    floating_button, heading, hover_border, panel, problem, section, stack, switch_row, title,
 };
 pub use theme::{FONT_SIZE, init};

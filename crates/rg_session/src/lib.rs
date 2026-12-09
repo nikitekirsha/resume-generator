@@ -31,6 +31,7 @@ mod editing;
 mod error;
 mod examples;
 mod export;
+mod findings;
 mod form;
 mod history_list;
 mod ids;
@@ -81,6 +82,7 @@ pub use edit::Draft;
 pub use editing::{BulletEnd, EditableField};
 pub use error::{Result, SessionError};
 pub use export::{ExportOptions, ExportedFile};
+pub use findings::FindingStep;
 pub use form::{FillForm, FormField, FormFields, form_fields};
 pub use history_list::{HistoryDay, HistoryState, history_days, snapshot_title};
 pub use import_review::recognition_summary;
@@ -106,7 +108,9 @@ pub use proposals::{
     ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
     ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
-pub use rg_check::{CheckReport, Finding, KeywordHit, KeywordMatch, Target, language_name};
+pub use rg_check::{
+    CheckReport, Finding, KeywordHit, KeywordMatch, MissingContact, Rule, Target, language_name,
+};
 pub use rg_import::{
     Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
     ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,

@@ -10,7 +10,8 @@
 # Environment:
 #   WINDOWS_CERTIFICATE           base64 of a code-signing .pfx: signs the executable and the
 #   WINDOWS_CERTIFICATE_PASSWORD  installer with signtool (the Windows SDK) when both are set.
-#   UPDATE_FEED                   owner/repository: turns update checks on in this build.
+#   UPDATE_FEED                   owner/repository whose releases are the updates (default: this
+#                               repository).
 #   PACKAGE_OUTPUT                where the packages go (default target\package).
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')

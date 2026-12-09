@@ -16,14 +16,14 @@ use gpui_kit::{
 };
 use rg_app::agents::Agents;
 use rg_app::data::AppData;
-use rg_app::editor::{Editor, InspectorTab, Zoom};
+use rg_app::editor::{Editor, InspectorTab, PickerKind, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
 use rg_model::{
     Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, NodeKind, SectionBody, SectionKind,
 };
 use rg_scene::ValueKind;
-use rg_session::{CardAction, DateField, DateProblem, IncludedNode, LibraryItem};
+use rg_session::{CardAction, DateField, DateProblem, IncludedNode, LibraryItem, Rule};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -1079,13 +1079,39 @@ fn the_toolbar_stays_while_the_pointer_travels_from_its_block_onto_it(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn dragging_a_bullet_by_its_handle_moves_it_below_the_next(cx: &mut TestAppContext) {
+fn the_plus_of_a_bullets_handle_adds_a_bullet_below_and_a_click_on_its_grip_moves_nothing(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let bullets = app.bullets();
+    app.hover_block(&bullets[0].0);
+
+    app.act(|window, cx| window.click("block-handle-grip", cx));
+    assert_eq!(app.bullets(), bullets, "the grip only drags");
+    assert!(app.editing().is_none());
+
+    app.hover_block(&bullets[0].0);
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    let after = app.bullets();
+    assert_eq!(after.len(), bullets.len() + 1);
+    assert_eq!(after[0], bullets[0]);
+    assert_eq!(after[1].1, "", "an empty bullet below the first");
+    assert_eq!(
+        app.editing().map(|(field, _, _)| field.node),
+        Some(after[1].0.clone()),
+        "and the caret in it"
+    );
+}
+
+#[gpui_kit::test]
+fn dragging_a_bullet_by_its_grip_moves_it_below_the_next(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
     let bullets = app.bullets();
     app.hover_block(&bullets[0].0);
     let mut handle = None;
-    app.act(|window, _| handle = Some(window.find("block-handle").bounds().center()));
+    app.act(|window, _| handle = Some(window.find("block-handle-grip").bounds().center()));
     let below = app.block_point(&bullets[1].0, |bounds| {
         point(bounds.origin.x + px(20.), bounds.bottom() - px(1.))
     });
@@ -1177,7 +1203,7 @@ fn a_phone_number_added_to_the_contacts_is_formatted_and_kept(cx: &mut TestAppCo
     app.open_product_designer();
     let contacts = app.read(|editor, _| editor.session().resume().contacts.len());
     app.hover_block(&NodeId::contacts());
-    app.act(|window, cx| window.click("block-handle", cx));
+    app.act(|window, cx| window.click("block-handle-add", cx));
     assert!(
         app.read(|editor, _| editor.picker().is_some()),
         "the contact opens"
@@ -1363,6 +1389,97 @@ fn ticking_an_entry_in_whats_included_shows_it_on_the_page(cx: &mut TestAppConte
     assert!(
         shows_on_page(&mut app, entry),
         "ticking its box shows it again"
+    );
+}
+
+#[gpui_kit::test]
+fn the_check_adds_a_missing_linkedin_profile_from_the_start_of_its_address(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let linkedin = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .contacts
+            .iter()
+            .find(
+                |contact| matches!(contact, Contact::Link { url, .. } if url.contains("linkedin")),
+            )
+            .map(|contact| contact.id().clone())
+            .expect("the example has a LinkedIn profile")
+    });
+    app.click_value(&linkedin, ValueKind::Link);
+    app.act(|window, cx| window.click("contact-remove", cx));
+    app.act(|window, cx| window.click("screening", cx));
+    let index = app
+        .read(|editor, _| {
+            let hints = editor.session().check().hints.clone();
+            hints.iter().position(|hint| hint.rule == Rule::NoLinkedIn)
+        })
+        .expect("the check misses the profile");
+
+    app.act(|window, cx| window.click(format!("hint-open-{index}"), cx));
+    eprintln!(
+        "DEBUG picker {:?}",
+        app.read(|editor, _| editor.picker().cloned())
+    );
+    assert!(
+        matches!(
+            app.read(|editor, _| editor.picker().cloned()),
+            Some(PickerKind::Contact {
+                contact: None,
+                draft: Some(_)
+            })
+        ),
+        "a new contact opens on the page"
+    );
+    app.act(|window, cx| window.input("jane", cx));
+    app.act(|window, cx| window.press("enter", cx));
+
+    let profiles = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .contacts
+            .iter()
+            .filter_map(|contact| match contact {
+                Contact::Link { url, .. } => Some(url.clone()),
+                _ => None,
+            })
+            .filter(|url| url.contains("linkedin.com/in/jane"))
+            .count()
+    });
+    assert_eq!(
+        profiles, 1,
+        "the profile typed after the address's start is kept"
+    );
+}
+
+#[gpui_kit::test]
+fn a_new_contacts_draft_alone_is_not_kept(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.read(|editor, _| editor.session().resume().contacts.len());
+    let finding = rg_session::Finding {
+        rule: Rule::NoLinkedIn,
+        title: String::new(),
+        detail: String::new(),
+        targets: vec![rg_session::Target::NewContact(
+            rg_session::MissingContact::LinkedIn,
+        )],
+    };
+    let editor = app.editor().unwrap();
+    app.act(|window, cx| {
+        editor.update(cx, |editor, cx| editor.act_on_finding(&finding, window, cx));
+    });
+    app.act(|window, cx| window.press("escape", cx));
+
+    assert_eq!(app.read(|editor, _| editor.picker().cloned()), None);
+    assert_eq!(
+        app.read(|editor, _| editor.session().resume().contacts.len()),
+        before
     );
 }
 
@@ -2037,4 +2154,79 @@ fn the_edit_menu_copies_and_pastes_in_a_text_field(cx: &mut TestAppContext) {
         vec!["Example: Data analyst, Spanish".to_owned()],
         "the search holds the pasted text"
     );
+}
+
+#[gpui_kit::test]
+fn the_text_of_a_switch_row_flips_it_and_the_text_of_a_radio_row_chooses_it(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    let suggests = |app: &mut App| {
+        app.cx
+            .update(|cx| cx.global::<AppData>().settings().editing.suggest_values)
+    };
+    let before = suggests(&mut app);
+    app.cx
+        .update(|cx| rg_app::settings::open(rg_app::settings::Pane::General, cx));
+    app.settle();
+
+    app.in_settings(|window, cx| window.click_at("suggest-values", point(px(12.), px(8.)), cx));
+    assert_eq!(
+        suggests(&mut app),
+        !before,
+        "a click on the title flips the switch"
+    );
+    app.in_settings(|window, cx| window.click(("suggest-values", 1usize), cx));
+    assert_eq!(
+        suggests(&mut app),
+        before,
+        "and so does a click on the switch, once"
+    );
+
+    app.cx.update(|cx| {
+        Agents::of(cx).update(cx, |agents, cx| {
+            agents.set_mode(rg_session::AgentMode::ReadOnly, cx);
+        });
+        rg_app::settings::open(rg_app::settings::Pane::Agents, cx);
+    });
+    app.settle();
+    app.in_settings(|window, cx| {
+        window.click_at(("agent-mode-row", 0usize), point(px(60.), px(8.)), cx);
+    });
+    assert_eq!(
+        app.cx.update(|cx| Agents::mode(cx)),
+        rg_session::AgentMode::AskFirst
+    );
+}
+
+#[gpui_kit::test]
+fn the_schedule_of_backups_shows_only_while_they_are_automatic(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.cx
+        .update(|cx| rg_app::settings::open(rg_app::settings::Pane::Storage, cx));
+    app.settle();
+    // How often and how many to keep are the pane's only dropdowns.
+    let dropdowns = |app: &mut App| {
+        let mut count = 0;
+        app.in_settings(|window, _| count = window.find_all("btn").len());
+        count
+    };
+    let by_hand = |app: &mut App| {
+        let mut shown = false;
+        app.in_settings(|window, _| shown = window.try_find("back-up-now").is_some());
+        shown
+    };
+    assert_eq!(dropdowns(&mut app), 0);
+    assert!(by_hand(&mut app), "backing up by hand stays");
+
+    app.in_settings(|window, cx| window.click("back-up-automatically", cx));
+
+    assert!(app.cx.update(|cx| {
+        cx.global::<AppData>()
+            .settings()
+            .storage
+            .back_up_automatically
+    }));
+    assert_eq!(dropdowns(&mut app), 2);
+    assert!(by_hand(&mut app));
 }

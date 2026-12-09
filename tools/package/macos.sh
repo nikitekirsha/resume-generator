@@ -16,7 +16,8 @@
 #                           runtime and a secure timestamp.
 #   APPLE_NOTARY_PROFILE    a `notarytool store-credentials` profile name: notarizes the app and
 #                           the image and staples the tickets (needs APPLE_SIGNING_IDENTITY).
-#   UPDATE_FEED             owner/repository: turns update checks on in this build.
+#   UPDATE_FEED             owner/repository whose releases are the updates (default: this
+#                         repository); empty turns update checks off.
 #   PACKAGE_OUTPUT          where the app and the image go (default target/package).
 set -euo pipefail
 # shellcheck source=tools/package/common.sh

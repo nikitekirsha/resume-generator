@@ -11,7 +11,8 @@ app_version() {
 }
 
 # Builds the application in release mode, for `$1` when a target triple is given. UPDATE_FEED
-# (owner/repository), when set, is read by the compiler and turns update checks on in this build.
+# (owner/repository), when set, is read by the compiler and names where updates come from; set and
+# empty, it builds without update checks.
 build_release() {
   if [ $# -gt 0 ]; then
     (cd "$repository_root" && cargo build --release --locked -p rg_app --target "$1")

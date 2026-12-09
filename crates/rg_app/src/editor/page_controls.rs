@@ -328,7 +328,7 @@ impl Editor {
         );
     }
 
-    /// The handle was clicked: a bullet gets a bullet below it, an entry the next entry, a
+    /// The handle's plus was clicked: a bullet gets a bullet below it, an entry the next entry, a
     /// section the menu of sections to add below it, the contact line a new contact.
     pub(super) fn add_below(
         &mut self,
@@ -352,7 +352,10 @@ impl Editor {
                 cx,
             ),
             BlockKind::Contacts => self.open_picker(
-                PickerKind::Contact { contact: None },
+                PickerKind::Contact {
+                    contact: None,
+                    draft: None,
+                },
                 block.page,
                 block.rect,
                 window,
@@ -448,8 +451,8 @@ impl Editor {
         cx.notify();
     }
 
-    /// The main button went up: a dragged block lands where the line shows, and a handle
-    /// clicked without moving adds below its block.
+    /// The main button went up: a dragged block lands where the line shows; a grip let go
+    /// where it was pressed leaves the block where it is.
     pub(super) fn release_block(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(drag) = self.page_controls.drag.take() else {
             return;
@@ -466,7 +469,7 @@ impl Editor {
                     cx,
                 );
             }
-            None => self.add_below(&drag.block, window, cx),
+            None => cx.notify(),
         }
     }
 }

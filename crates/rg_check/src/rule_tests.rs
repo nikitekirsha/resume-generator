@@ -6,7 +6,7 @@ use rg_model::{
     SectionKind, TextScope, VersionPatch,
 };
 
-use crate::finding::{Rule, Target};
+use crate::finding::{MissingContact, Rule, Target};
 use crate::testing::{
     add_bullet, check_at_today, clear_text, de, edit, en, entry, error, hint, month, rules,
     section_id, senior, set_dates, set_english, skill_id, version_id, year,
@@ -316,7 +316,8 @@ fn no_email_is_a_hint_with_the_designs_wording() {
     let finding = hint(&report, Rule::NoEmail).unwrap();
     assert_eq!(finding.title, "No email in the contacts");
     assert_eq!(finding.detail, "Screening tools file contacts from it.");
-    assert_eq!(finding.targets, [Target::Node(NodeId::contacts())]);
+    assert_eq!(finding.targets, [Target::NewContact(MissingContact::Email)]);
+    assert!(Rule::NoEmail.adds_missing());
     assert!(report.ready);
     assert!(hint(&senior_report(), Rule::NoEmail).is_none());
 }
@@ -364,9 +365,11 @@ fn a_missing_linkedin_link_is_a_soft_hint() {
     let (mut resume, version) = senior();
     remove_contact(&mut resume, is_linkedin);
     let report = check_at_today(&resume, &version, &en());
+    let finding = hint(&report, Rule::NoLinkedIn).unwrap();
+    assert_eq!(finding.title, "No LinkedIn link");
     assert_eq!(
-        hint(&report, Rule::NoLinkedIn).unwrap().title,
-        "No LinkedIn link"
+        finding.targets,
+        [Target::NewContact(MissingContact::LinkedIn)]
     );
     assert_eq!(Rule::NoLinkedIn.weight(), 2);
     assert!(hint(&senior_report(), Rule::NoLinkedIn).is_none());

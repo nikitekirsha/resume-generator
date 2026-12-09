@@ -318,7 +318,26 @@ mod screens {
                 .expect("the Settings window opens");
             pictures.take_window(window, name);
         }
+        pictures
+            .cx
+            .update(|cx| rg_app::settings::open(Pane::Storage, cx));
         let (window, _) = pictures.cx.update(rg_app::settings::window).unwrap();
+        let flip = |pictures: &mut Pictures| {
+            pictures
+                .cx
+                .update_window(window, |_, window, cx| {
+                    window.click("back-up-automatically", cx);
+                })
+                .unwrap();
+            pictures.settle();
+        };
+        flip(pictures);
+        pictures.take_window(window, "settings-storage-automatic");
+        flip(pictures);
+        pictures
+            .cx
+            .update(|cx| rg_app::settings::open(Pane::Keyboard, cx));
+        pictures.settle();
         pictures
             .cx
             .update_window(window, |_, window, cx| {

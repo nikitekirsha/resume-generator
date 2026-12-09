@@ -27,7 +27,7 @@ mod vocabulary;
 
 pub use check::{RESUME_LANGUAGES, check, check_at, language_name};
 pub use content::Place;
-pub use finding::{Finding, Rule, Target};
+pub use finding::{Finding, MissingContact, Rule, Target};
 pub use fit::fit_to_job;
 pub use keywords::{KeywordHit, KeywordMatch, TitleMatch, match_job};
 pub use layout::{LayoutFacts, check_layout};

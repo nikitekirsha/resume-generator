@@ -21,12 +21,15 @@ pub struct GithubReleases {
 }
 
 impl GithubReleases {
-    /// The repository this build was made to update from (`UPDATE_FEED=owner/name` when it was
-    /// built); `None` for a build without one, which never checks.
+    /// The repository this build updates from: `UPDATE_FEED=owner/name` when it was built, the
+    /// workspace's own repository for a release build without it; `None` for a debug build
+    /// without it or when it was set to anything else (an empty value turns checks off).
     pub fn of_this_build() -> Option<Self> {
-        option_env!("UPDATE_FEED")
-            .filter(|feed| is_repository(feed))
-            .map(Self::new)
+        let configured = option_env!("UPDATE_FEED");
+        if cfg!(debug_assertions) && configured.is_none() {
+            return None;
+        }
+        feed(configured, env!("CARGO_PKG_REPOSITORY")).map(Self::new)
     }
 
     fn new(repository: &str) -> Self {
@@ -60,6 +63,18 @@ fn tls() -> TlsConfig {
         .provider(TlsProvider::Rustls)
         .unversioned_rustls_crypto_provider(Arc::new(provider))
         .build()
+}
+
+/// The repository to update from: `configured` when the build named one, otherwise the GitHub
+/// repository at `manifest`, the address in the workspace manifest.
+fn feed<'a>(configured: Option<&'a str>, manifest: &'a str) -> Option<&'a str> {
+    let feed = configured.unwrap_or_else(|| {
+        manifest
+            .trim_end_matches('/')
+            .strip_prefix("https://github.com/")
+            .unwrap_or_default()
+    });
+    is_repository(feed).then_some(feed)
 }
 
 /// Whether `feed` names a repository: `owner/name`, each of letters, digits, `-`, `_` and `.`.
@@ -140,5 +155,14 @@ mod tests {
         assert!(!is_repository("someone/"));
         assert!(!is_repository("some one/app"));
         assert!(!is_repository("someone/app/releases"));
+    }
+
+    #[test]
+    fn a_build_updates_from_its_own_repository_unless_it_names_another_or_none() {
+        let manifest = "https://github.com/someone/resume-generator";
+        assert_eq!(feed(None, manifest), Some("someone/resume-generator"));
+        assert_eq!(feed(Some("other/fork"), manifest), Some("other/fork"));
+        assert_eq!(feed(Some(""), manifest), None);
+        assert_eq!(feed(None, "https://example.com/someone/app"), None);
     }
 }

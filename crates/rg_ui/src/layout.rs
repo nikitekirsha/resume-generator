@@ -1,13 +1,18 @@
 //! Layout helpers: the text roles and spacing of every surface.
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::empty::{
     Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle,
 };
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Hsla, ParentElement as _, SharedString, Styled as _, div,
+    AnyElement, App, Div, ElementId, Hsla, InteractiveElement as _, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 /// A group heading inside a panel, dialog or list (Section role).
@@ -70,6 +75,78 @@ pub fn problem(text: impl Into<SharedString>, cx: &App) -> Div {
         )
         .child(div().flex_1().min_w_0().child(text.into()))
 }
+
+/// A row that sets a choice: a switch, a radio button or a checkbox with its title and
+/// description. The whole row is the hit target, with a pointer and a hover background that
+/// reaches 8 past the content on either side, so the content keeps the column's left edge.
+pub fn choice_row(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
+    let hover = cx.theme().accent;
+    h_flex()
+        .id(id)
+        .gap_3()
+        .items_center()
+        .mx_neg_2()
+        .px_2()
+        .py_1()
+        .rounded(cx.theme().radius)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+}
+
+/// A switch with its title and description as one row that flips it anywhere: `toggle` gets
+/// the new state. The switch's own id is `(id, 1)`.
+pub fn switch_row(
+    id: &'static str,
+    title: SharedString,
+    description: Option<SharedString>,
+    on: bool,
+    toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> Stateful<Div> {
+    let toggle = Rc::new(toggle);
+    let flip = Rc::clone(&toggle);
+    // The switch and the row set the same state, so a click both of them hear sets it once.
+    choice_row(id, cx)
+        .justify_between()
+        .on_click(move |_, window, cx| flip(!on, window, cx))
+        .child(
+            v_flex()
+                .flex_1()
+                .max_w_3_5()
+                .child(div().child(title.clone()))
+                .children(description.map(|description| {
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(description)
+                })),
+        )
+        .child(
+            Switch::new((id, 1usize))
+                .checked(on)
+                .accessibility_label(title)
+                .on_click(move |on, window, cx| toggle(*on, window, cx)),
+        )
+}
+
+/// `button` as a quiet button on a surface that floats over the page (a toolbar, a handle, a
+/// chip): a pointer, and a hover background that shows on the floating surface's color.
+pub fn floating_button(button: Button, cx: &App) -> Button {
+    let foreground = cx.theme().foreground;
+    button
+        .custom(
+            ButtonCustomVariant::new(cx)
+                .foreground(foreground)
+                .hover(foreground.opacity(FLOATING_HOVER))
+                .active(foreground.opacity(FLOATING_PRESSED)),
+        )
+        .cursor_pointer()
+}
+
+/// How strong the hover background of a floating button and of a handle's part is.
+pub const FLOATING_HOVER: f32 = 0.1;
+/// How strong the background of a pressed floating button is.
+const FLOATING_PRESSED: f32 = 0.16;
 
 /// A row of buttons, 8 apart.
 pub fn buttons() -> Div {

@@ -7,6 +7,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{Context, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 use rg_i18n::{tr, trf, trn};
 use rg_session::{Finding, ScoreBand};
@@ -164,7 +165,8 @@ fn problems(
         .collect()
 }
 
-/// A problem as a row: its icon, its title and advice, and Open when it has a place.
+/// A problem as a row: its icon, its title and advice, and Open when it has a place, or Add
+/// when what it lacks can be added.
 fn problem(
     finding: &Finding,
     kind: Problem,
@@ -175,14 +177,20 @@ fn problem(
         Problem::Error => (IconName::CircleMinus, cx.theme().danger, "error-open"),
         Problem::Hint => (IconName::TriangleAlert, cx.theme().warning, "hint-open"),
     };
-    let open = finding.targets.first().cloned().map(|target| {
+    let action = (!finding.targets.is_empty()).then(|| {
+        let (label, tip) = if finding.rule.adds_missing() {
+            (tr("Add"), None)
+        } else {
+            (tr("Open"), Some(tr("Go to the text and fix it")))
+        };
+        let finding = finding.clone();
         Button::new(SharedString::from(format!("{id}-{index}")))
             .outline()
             .small()
-            .label(tr("Open"))
-            .tooltip(tr("Go to the text and fix it"))
+            .label(label)
+            .when_some(tip, Button::tooltip)
             .on_click(cx.listener(move |editor, _, window, cx| {
-                editor.open_finding(&target, window, cx);
+                editor.act_on_finding(&finding, window, cx);
             }))
     });
     h_flex()
@@ -207,5 +215,5 @@ fn problem(
                         .then(|| rg_ui::caption(finding.detail.clone(), cx)),
                 ),
         )
-        .children(open)
+        .children(action)
 }

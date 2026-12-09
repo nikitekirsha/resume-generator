@@ -470,6 +470,76 @@ fn the_job_post_of_the_open_version_is_read_back() {
     assert_eq!(session.job_text(), "Rust and Terraform");
 }
 
+/// A finding of `rule` that points at `targets`.
+fn finding(rule: Rule, targets: Vec<rg_session::Target>) -> rg_session::Finding {
+    rg_session::Finding {
+        rule,
+        title: String::new(),
+        detail: String::new(),
+        targets,
+    }
+}
+
+#[test]
+fn a_finding_about_something_missing_adds_it_and_one_about_something_there_opens_it() {
+    use rg_session::{ContactInput, ContactKind, FindingStep, MissingContact, Target};
+    let env = env();
+    let session = env.open_sample();
+    let step = |rule, target| session.finding_step(&finding(rule, vec![target]));
+
+    assert_eq!(
+        step(
+            Rule::NoLinkedIn,
+            Target::NewContact(MissingContact::LinkedIn)
+        ),
+        Some(FindingStep::AddContact(ContactInput {
+            kind: ContactKind::Link,
+            value: "linkedin.com/in/".to_owned(),
+            region: None,
+        }))
+    );
+    assert!(matches!(
+        step(Rule::NoEmail, Target::NewContact(MissingContact::Email)),
+        Some(FindingStep::AddContact(ContactInput { kind: ContactKind::Email, value, .. }))
+            if value.is_empty()
+    ));
+    let contact = session.resume().contacts[0].id().clone();
+    assert_eq!(
+        step(Rule::InvalidEmail, Target::Node(contact.clone())),
+        Some(FindingStep::EditContact(contact))
+    );
+    let entry = job(session.resume(), "Clinic Labs").id.clone();
+    assert_eq!(
+        step(Rule::MissingDates, Target::Node(entry.clone())),
+        Some(FindingStep::EditDates(entry.clone()))
+    );
+    assert!(
+        matches!(step(Rule::NotNewestFirst, Target::Node(entry.clone())), Some(FindingStep::Edit(field)) if field.node == entry),
+        "the order is fixed by moving the entry, which opens"
+    );
+    let experience = section_id(session.resume(), SectionKind::Experience);
+    assert_eq!(
+        step(Rule::EmptySection, Target::Node(experience.clone())),
+        Some(FindingStep::AddTo(experience))
+    );
+    let summary = section_id(session.resume(), SectionKind::Summary);
+    assert!(
+        matches!(step(Rule::EmptySection, Target::Node(summary.clone())), Some(FindingStep::Edit(field)) if field.node == summary),
+        "an empty text is filled in where it is"
+    );
+    let version = session.version().clone();
+    assert_eq!(
+        step(Rule::NoSections, Target::Node(version)),
+        Some(FindingStep::ShowIncluded)
+    );
+    assert_eq!(
+        session.finding_step(&finding(Rule::TooManyPages, Vec::new())),
+        None
+    );
+    assert!(Rule::NoLinkedIn.adds_missing() && Rule::EmptySection.adds_missing());
+    assert!(!Rule::InvalidEmail.adds_missing() && !Rule::NotNewestFirst.adds_missing());
+}
+
 #[test]
 fn open_on_a_finding_goes_to_its_field_or_the_first_field_of_its_node() {
     let env = env();

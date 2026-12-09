@@ -1,13 +1,13 @@
 //! Contact rules: an email, a phone with a country code, a `LinkedIn` link, valid addresses.
 
+use rg_model::LinkKind;
 use rg_model::resolve::{ResolvedBody, ResolvedContactValue, ResolvedResume};
-use rg_model::{LinkKind, NodeId};
 
 use crate::address::{PhoneState, is_valid_email, is_valid_url, phone_state};
 use crate::check::Findings;
 use rg_i18n::{tr, trf, trn};
 
-use crate::finding::{Finding, Rule, Target};
+use crate::finding::{Finding, MissingContact, Rule, Target};
 
 pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
     let mut has_email = false;
@@ -98,7 +98,7 @@ fn contact_hints(
                 tr("No email in the contacts"),
                 tr("Screening tools file contacts from it."),
             )
-            .with_targets(vec![Target::Node(NodeId::contacts())]),
+            .with_targets(vec![Target::NewContact(MissingContact::Email)]),
         );
     }
     if !phones_without_code.is_empty() {
@@ -118,7 +118,7 @@ fn contact_hints(
                 tr("No LinkedIn link"),
                 tr("Recruiters look for a profile. Add one if you have it."),
             )
-            .with_targets(vec![Target::Node(NodeId::contacts())]),
+            .with_targets(vec![Target::NewContact(MissingContact::LinkedIn)]),
         );
     }
 }

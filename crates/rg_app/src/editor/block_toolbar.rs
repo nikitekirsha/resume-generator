@@ -3,7 +3,7 @@
 //! and the line where a dragged block lands.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::separator::Separator;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{
@@ -113,15 +113,52 @@ impl Editor {
         } else {
             HANDLE_WIDTH
         };
-        let tip = SharedString::from(if adds_only {
+        let add_tip = SharedString::from(if adds_only {
             tr("Add a contact").into_owned()
         } else {
-            tr("Click to add below. Drag to move").into_owned()
+            tr("Add below").into_owned()
         });
         let muted = cx.theme().muted_foreground;
-        let hover = cx.theme().accent;
+        let hover = cx.theme().foreground.opacity(rg_ui::FLOATING_HOVER);
+        let part = |id: &'static str| {
+            h_flex()
+                .id(id)
+                .test_support()
+                .h_full()
+                .flex_1()
+                .justify_center()
+                .items_center()
+                .rounded(cx.theme().radius)
+                .text_color(muted)
+                .hover(move |style| style.bg(hover))
+        };
+        let added = block.clone();
+        let add = part("block-handle-add")
+            .cursor_pointer()
+            .child(Icon::new(IconName::Plus).xsmall())
+            .tooltip(move |window, cx| Tooltip::new(add_tip.clone()).build(window, cx))
+            // The press is the handle's, not the page's under it.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |editor, _, window, cx| {
+                editor.add_below(&added, window, cx);
+            }));
         let pressed = block.clone();
-        div()
+        let grip = (!adds_only).then(|| {
+            part("block-handle-grip")
+                .cursor_grab()
+                .child(Icon::new(IconName::GripVertical).xsmall())
+                .tooltip(|window, cx| {
+                    Tooltip::new(tr("Drag to move").into_owned()).build(window, cx)
+                })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
+                        editor.grab_block(pressed.clone(), event.position, cx);
+                        cx.stop_propagation();
+                    }),
+                )
+        });
+        h_flex()
             .id("block-handle")
             .test_support()
             .absolute()
@@ -131,29 +168,9 @@ impl Editor {
             .h(px(HANDLE_HEIGHT))
             .occlude()
             .popover_style(cx)
-            .hover(move |style| style.bg(hover))
-            .when(adds_only, Styled::cursor_pointer)
-            .when(!adds_only, Styled::cursor_grab)
-            .child(
-                h_flex()
-                    .size_full()
-                    .justify_center()
-                    .items_center()
-                    .text_color(muted)
-                    .child(Icon::new(IconName::Plus).xsmall())
-                    .when(!adds_only, |row| {
-                        row.child(Icon::new(IconName::GripVertical).xsmall())
-                    }),
-            )
+            .child(add)
+            .children(grip)
             .child(self.surface_marker(0.))
-            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
-                    editor.grab_block(pressed.clone(), event.position, cx);
-                    cx.stop_propagation();
-                }),
-            )
             .into_any_element()
     }
 
@@ -162,7 +179,9 @@ impl Editor {
         let (x, y, width, _) = scaled(target.rect, pixels);
         let entry = target.kind == BlockKind::Entry;
         let version = self.location().1.to_owned();
-        let button = |id: &'static str, icon: IconName| Button::new(id).ghost().icon(icon);
+        let button = |id: &'static str, icon: IconName| {
+            rg_ui::floating_button(Button::new(id).icon(icon), cx)
+        };
         let act =
             |act: fn(&mut Editor, &PageBlock, &mut gpui_kit::Window, &mut Context<Editor>)| {
                 let block = target.clone();
@@ -217,6 +236,7 @@ impl Editor {
                         Some(CONTEXT),
                     )
                     .disabled(!entry)
+                    .when(!entry, Styled::cursor_default)
                     .on_click(act(Editor::duplicate_block)),
             )
             .child(
@@ -234,14 +254,14 @@ impl Editor {
             )
             .when_some(add, |bar, (label, block)| {
                 bar.child(Separator::vertical().h_5()).child(
-                    Button::new("block-add")
-                        .ghost()
-                        .icon(IconName::Plus)
-                        .label(label)
-                        .on_click(cx.listener(move |editor, _, window, cx| {
-                            let after = (block.kind == BlockKind::Entry).then_some(&block.node);
-                            editor.add_to(&block.section, after, window, cx);
-                        })),
+                    rg_ui::floating_button(
+                        Button::new("block-add").icon(IconName::Plus).label(label),
+                        cx,
+                    )
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        let after = (block.kind == BlockKind::Entry).then_some(&block.node);
+                        editor.add_to(&block.section, after, window, cx);
+                    })),
                 )
             })
             .child(self.surface_marker(TOOLBAR_GAP + OUTLINE_INSET));

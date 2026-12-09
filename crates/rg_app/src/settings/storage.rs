@@ -6,7 +6,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::setting::{SettingField, SettingGroup, SettingItem, SettingPage};
+use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     App, Context, Entity, IntoElement as _, ParentElement as _, PathPromptOptions, SharedString,
@@ -20,7 +20,7 @@ use rg_session::{
 
 use rg_store::StoreStats;
 
-use super::{SettingsWindow, change, current, options, report};
+use super::{Section, SettingsWindow, change, current, options, pane, report, toggle_row};
 use crate::app_actions::MainWindow;
 use crate::backups;
 use crate::data::AppData;
@@ -38,6 +38,7 @@ pub(super) fn page(
     let root = data.workspace().root().to_path_buf();
     let backups = data.backup_folder();
     let settings = data.settings();
+    let automatic = settings.storage.back_up_automatically;
     let last_backup = settings.storage.last_backup.map(|taken| {
         let when = last_backup_when(taken, data.workspace().now(), &jiff::tz::TimeZone::system());
         trf("Last backup {when}", &[("when", &when)])
@@ -46,41 +47,40 @@ pub(super) fn page(
         || tr("Plain JSON files plus photos, readable without this app.").into_owned(),
         storage_summary,
     );
-    let mut backup_group = SettingGroup::new().title(tr("Backups")).items([
-        SettingItem::new(
-            tr("Back up automatically"),
-            SettingField::switch(
-                |cx| current(cx).storage.back_up_automatically,
-                |on, cx| {
-                    change(cx, |settings| settings.storage.back_up_automatically = on);
-                    backups::back_up_if_due(cx);
-                },
-            ),
-        )
-        .description(tr("A copy of everything, as a ZIP, in the folder below.").into_owned()),
-        SettingItem::new(tr("How often"), frequency_field()),
-        SettingItem::new(tr("Keep"), keep_field()),
-        SettingItem::render({
-            let this = this.clone();
-            move |_, _, cx| backup_buttons(&this, &backups, cx)
-        }),
-    ]);
-    if let Some(last_backup) = last_backup {
-        backup_group = backup_group.description(last_backup);
-    }
-    SettingPage::new(tr("Storage"))
-        .icon(IconName::HardDrive)
-        .group(
-            SettingGroup::new()
-                .title(tr("Where your resumes are saved"))
+    let switch = toggle_row(
+        "back-up-automatically",
+        tr("Back up automatically"),
+        Some(tr("A copy of everything, as a ZIP, in the folder below.").into()),
+        |cx| current(cx).storage.back_up_automatically,
+        |on, cx| {
+            change(cx, |settings| settings.storage.back_up_automatically = on);
+            backups::back_up_if_due(cx);
+        },
+    );
+    // How often and how many matter to automatic backups only; backing up by hand and the
+    // folder both kinds go to stay.
+    let schedule = automatic.then(|| {
+        [
+            SettingItem::new(tr("How often"), frequency_field()).id("backup-frequency"),
+            SettingItem::new(tr("Keep"), keep_field()).id("backups-kept"),
+        ]
+    });
+    let page = SettingPage::new(tr("Storage")).icon(IconName::HardDrive);
+    pane(
+        page,
+        [
+            Section::new(tr("Where your resumes are saved")).item(SettingItem::render({
+                let this = this.clone();
+                move |_, _, cx| data_folder(&this, &root, &summary, cx)
+            })),
+            Section::new(tr("Backups"))
+                .item(switch)
+                .items(schedule.into_iter().flatten())
                 .item(SettingItem::render({
                     let this = this.clone();
-                    move |_, _, cx| data_folder(&this, &root, &summary, cx)
+                    move |_, _, cx| backup_buttons(&this, &backups, last_backup.as_deref(), cx)
                 })),
-        )
-        .group(backup_group)
-        .group(
-            SettingGroup::new().item(
+            Section::untitled().item(
                 SettingItem::new(
                     tr("Version history"),
                     SettingField::render({
@@ -102,7 +102,8 @@ pub(super) fn page(
                         .into_owned(),
                 ),
             ),
-        )
+        ],
+    )
 }
 
 /// The data folder's path with Reveal and Change..., and what it holds.
@@ -195,8 +196,14 @@ fn keep_field() -> SettingField<SharedString> {
     )
 }
 
-/// Back up now and Restore from backup..., over the folder backups go to.
-fn backup_buttons(this: &Entity<SettingsWindow>, folder: &Path, cx: &App) -> gpui_kit::AnyElement {
+/// Back up now and Restore from backup..., over the folder backups go to and when the last one
+/// was made.
+fn backup_buttons(
+    this: &Entity<SettingsWindow>,
+    folder: &Path,
+    last_backup: Option<&str>,
+    cx: &App,
+) -> gpui_kit::AnyElement {
     let restore = this.clone();
     let backed_up = this.clone();
     v_flex()
@@ -224,6 +231,7 @@ fn backup_buttons(this: &Entity<SettingsWindow>, folder: &Path, cx: &App) -> gpu
                 ),
         )
         .child(rg_ui::caption(folder.display().to_string(), cx))
+        .children(last_backup.map(|text| rg_ui::caption(text.to_owned(), cx)))
         .into_any_element()
 }
 

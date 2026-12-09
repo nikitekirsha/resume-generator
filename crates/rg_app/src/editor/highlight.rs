@@ -1,47 +1,76 @@
-//! Going to the place a finding of the check is about: the caret in its field, and a dashed
-//! outline around the place for a moment.
+//! What the button of a check finding does: the caret in the text it is about, the popover of
+//! its contact or dates, or what it says is missing added; a dashed outline around the place
+//! for a moment.
 
 use std::time::Duration;
 
 use gpui_kit::{AnyElement, Context, Window};
-use rg_scene::Rect;
-use rg_session::Target;
+use rg_model::{Contact, NodeId};
+use rg_scene::{Rect, ValueKind};
+use rg_session::{Finding, FindingStep};
 
 use super::Editor;
 use super::block_toolbar::outline;
 use super::inspector::InspectorTab;
+use super::pickers::PickerKind;
 
 /// How long the outline stays around the place.
 const HIGHLIGHT_TIME: Duration = Duration::from_millis(1500);
 
 impl Editor {
-    /// Goes to what `target` points at: the caret in its field and the place outlined; for a
-    /// version, what it includes in the Content tab.
-    pub(super) fn open_finding(
+    /// Does what the button of `finding` offers: goes to the text, contact, dates or block it
+    /// is about with the place outlined, adds what it says is missing, or shows what the
+    /// version includes.
+    pub fn act_on_finding(
         &mut self,
-        target: &Target,
+        finding: &Finding,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let node = match target {
-            Target::Field(field) => field.node.clone(),
-            Target::Node(node) => node.clone(),
-        };
-        if self.session().resume().version(&node).is_some() {
-            self.show_tab(InspectorTab::Content, cx);
+        let Some(step) = self.session().finding_step(finding) else {
             return;
-        }
-        let place = self.session().place_on_page(&node);
-        let found = self.session().field_to_open(target);
-        if let Some(field) = found {
-            self.edit_field(&field, window, cx);
-        } else {
-            self.stop_editing(window, cx);
-            if let Some((page, rect)) = place {
-                self.go_to_place(page, rect.y, cx);
+        };
+        match step {
+            FindingStep::Edit(field) => {
+                let place = self.session().place_on_page(&field.node);
+                self.edit_field(&field, window, cx);
+                self.highlight(place, cx);
             }
+            FindingStep::Show(node) => {
+                let place = self.session().place_on_page(&node);
+                self.stop_editing(window, cx);
+                if let Some((page, rect)) = place {
+                    self.go_to_place(page, rect.y, cx);
+                }
+                self.highlight(place, cx);
+            }
+            FindingStep::EditContact(contact) => {
+                let value = self
+                    .session()
+                    .contact(&contact)
+                    .and_then(|stored| contact_value(&stored));
+                let kind = PickerKind::Contact {
+                    contact: Some(contact.clone()),
+                    draft: None,
+                };
+                self.open_picker_on(kind, &contact, value, window, cx);
+            }
+            FindingStep::EditDates(entry) => {
+                let kind = PickerKind::Dates {
+                    entry: entry.clone(),
+                };
+                self.open_picker_on(kind, &entry, Some(ValueKind::Dates), window, cx);
+            }
+            FindingStep::AddTo(section) => self.add_to(&section, None, window, cx),
+            FindingStep::AddContact(draft) => {
+                let kind = PickerKind::Contact {
+                    contact: None,
+                    draft: Some(draft),
+                };
+                self.open_picker_on(kind, &NodeId::contacts(), None, window, cx);
+            }
+            FindingStep::ShowIncluded => self.show_tab(InspectorTab::Content, cx),
         }
-        self.highlight(place, cx);
     }
 
     /// Outlines `place` (a page and a rectangle on it) for a moment.
@@ -77,5 +106,15 @@ impl Editor {
     /// Whether a place on the page is outlined now.
     pub fn highlighted(&self) -> bool {
         self.highlight.is_some()
+    }
+}
+
+/// How the page shows `contact`: an address, a number or a link; `None` for a place.
+fn contact_value(contact: &Contact) -> Option<ValueKind> {
+    match contact {
+        Contact::Email { .. } => Some(ValueKind::Email),
+        Contact::Phone { .. } => Some(ValueKind::Phone),
+        Contact::Link { .. } => Some(ValueKind::Link),
+        Contact::Location { .. } => None,
     }
 }

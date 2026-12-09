@@ -11,7 +11,7 @@ use gpui_kit::{
     Render, Styled as _, Subscription, WeakEntity, Window, div,
 };
 use rg_i18n::{tr, trf};
-use rg_model::{Contact, NodeId};
+use rg_model::NodeId;
 use rg_session::{ContactInput, ContactKind, Intent, phone_region_choices};
 
 use super::super::Editor;
@@ -26,7 +26,8 @@ pub struct ContactPicker {
     kind: ContactKind,
     input: Entity<InputState>,
     region: String,
-    /// What the popover showed when it opened; nothing is stored while it is unchanged.
+    /// What the popover showed when it opened; nothing is stored while it is unchanged, so a
+    /// new contact's start alone is not kept.
     opened: Option<ContactInput>,
     /// The person tried to keep a value that is not one of its kind: it says why.
     checked: bool,
@@ -36,26 +37,27 @@ pub struct ContactPicker {
 }
 
 impl ContactPicker {
-    /// The popover for the contact `contact` stored as `stored`, or for a new one; phone
-    /// numbers without a country code are read in `region`.
+    /// The popover for the contact `contact`, or for a new one, showing `opened`: the stored
+    /// contact, or what a new one starts as. Phone numbers without a country code are read in
+    /// `region`.
     pub fn new(
         editor: WeakEntity<Editor>,
         contact: Option<NodeId>,
-        stored: Option<&Contact>,
+        opened: Option<ContactInput>,
         region: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let opened = stored.and_then(ContactInput::of);
         let (kind, value) = opened
             .as_ref()
             .map_or((ContactKind::Email, String::new()), |input| {
                 (input.kind, input.value.clone())
             });
         let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(placeholder(kind))
-                .default_value(value)
+            // Set rather than given as the default, so that the caret follows the text.
+            let mut field = InputState::new(window, cx).placeholder(placeholder(kind));
+            field.set_value(value, window, cx);
+            field
         });
         let subscriptions = vec![cx.subscribe_in(
             &input,

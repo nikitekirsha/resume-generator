@@ -18,7 +18,7 @@ use gpui_kit::{
 use rg_model::{FieldKind, FieldRef, ItemsDisplay, NodeId};
 use rg_scene::hit::lines;
 use rg_scene::{Rect, SourceTarget, ValueKind};
-use rg_session::TagKind;
+use rg_session::{ContactInput, TagKind};
 
 use super::Editor;
 pub use add_section::AddSectionMenu;
@@ -59,6 +59,8 @@ pub enum PickerKind {
     Contact {
         /// The contact; `None` adds one.
         contact: Option<NodeId>,
+        /// What a new contact starts as; an empty email address without it.
+        draft: Option<ContactInput>,
     },
     /// The settings of a section.
     SectionSettings {
@@ -160,11 +162,15 @@ impl Editor {
                 };
                 PickerView::Tags(cx.new(|cx| TagsPicker::new(editor, &line, window, cx)))
             }
-            PickerKind::Contact { contact } => {
+            PickerKind::Contact { contact, draft } => {
                 let region = Self::phone_region(cx);
-                let stored = contact.as_ref().and_then(|id| self.session().contact(id));
+                let opened = contact
+                    .as_ref()
+                    .and_then(|id| self.session().contact(id))
+                    .and_then(|stored| ContactInput::of(&stored))
+                    .or_else(|| draft.clone());
                 PickerView::Contact(cx.new(|cx| {
-                    ContactPicker::new(editor, contact.clone(), stored.as_ref(), region, window, cx)
+                    ContactPicker::new(editor, contact.clone(), opened, region, window, cx)
                 }))
             }
             PickerKind::SectionSettings { section } => {
@@ -226,7 +232,7 @@ impl Editor {
     fn save_contact(
         &mut self,
         contact: Option<&NodeId>,
-        input: &rg_session::ContactInput,
+        input: &ContactInput,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -282,6 +288,7 @@ impl Editor {
             {
                 PickerKind::Contact {
                     contact: Some(node),
+                    draft: None,
                 }
             }
             _ => return,
@@ -340,6 +347,42 @@ impl Editor {
             let page = *page;
             self.open_tags(label.node.clone(), label, page, window, cx);
         }
+    }
+
+    /// Opens the picker of `kind` under the value `value` of `node`, or under `node` itself
+    /// where the page shows no such value, with the page scrolled to it.
+    pub(super) fn open_picker_on(
+        &mut self,
+        kind: PickerKind,
+        node: &NodeId,
+        value: Option<ValueKind>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let on_value = value.and_then(|value| {
+            let target = SourceTarget::Value {
+                node: node.clone(),
+                value,
+            };
+            let page = lines(&self.session().page().document, &target)
+                .first()
+                .map(|(page, _)| *page)?;
+            Some((page, self.anchor_of(&target, page)?))
+        });
+        let shown = on_value
+            .or_else(|| self.session().place_on_page(node))
+            .or_else(|| {
+                let blocks = self.session().page_blocks().blocks;
+                blocks
+                    .into_iter()
+                    .find(|block| &block.node == node)
+                    .map(|block| (block.page, block.rect))
+            });
+        let Some((page, anchor)) = shown else {
+            return;
+        };
+        self.go_to_place(page, anchor.y, cx);
+        self.open_picker(kind, page, anchor, window, cx);
     }
 
     /// Where `target` shows on page `page`: the bounds of its lines there.

@@ -11,7 +11,8 @@
 # libzstd-dev), and `appimagetool` (the AppImage of https://github.com/AppImage/appimagetool) on
 # PATH or named by APPIMAGETOOL.
 # Environment:
-#   UPDATE_FEED     owner/repository: turns update checks on in this build.
+#   UPDATE_FEED     owner/repository whose releases are the updates (default: this
+#                 repository); empty turns update checks off.
 #   PACKAGE_OUTPUT  where the AppImage goes (default target/package).
 #   APPIMAGETOOL    the appimagetool program.
 set -euo pipefail

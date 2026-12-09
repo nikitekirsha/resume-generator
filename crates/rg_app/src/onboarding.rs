@@ -6,7 +6,6 @@ use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::stepper::{Stepper, StepperItem};
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{IndexPath, Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::{
@@ -206,23 +205,34 @@ impl Onboarding {
                 Tab::new().label("A4").flex_1(),
                 Tab::new().label(tr("US Letter")).flex_1(),
             ]);
-        let agents = Switch::new("allow-agents")
-            .checked(self.allow_agents)
-            .accessibility_label(trf(
-                "Allow agents on {computer}",
-                &[("computer", &computer())],
-            ))
-            .on_click(cx.listener(|this, on: &bool, _, cx| {
-                this.allow_agents = *on;
-                cx.notify();
-            }));
+        let this = cx.entity().downgrade();
+        let agents = rg_ui::switch_row(
+            "allow-agents",
+            trf("Allow agents on {computer}", &[("computer", &computer())]).into(),
+            Some(
+                tr("Lets tools like Claude Code propose edits. Each one is reviewed by you. Off is fine.")
+                    .into(),
+            ),
+            self.allow_agents,
+            move |on, _, cx| {
+                this.update(cx, |this, cx| {
+                    this.allow_agents = on;
+                    cx.notify();
+                })
+                .ok();
+            },
+            cx,
+        );
         v_flex()
             .gap_4()
             .child(
                 v_flex()
                     .gap_1()
                     .child(rg_ui::title(tr("Two quick defaults")))
-                    .child(rg_ui::caption(tr("Change any of this later in Settings."), cx)),
+                    .child(rg_ui::caption(
+                        tr("Change any of this later in Settings."),
+                        cx,
+                    )),
             )
             .child(
                 v_form()
@@ -232,15 +242,7 @@ impl Onboarding {
                             .label(tr("Phone region").into_owned())
                             .child(Select::new(&self.region)),
                     )
-                    .child(
-                        field()
-                            .label(trf("Allow agents on {computer}", &[("computer", &computer())]))
-                            .description(
-                                tr("Lets tools like Claude Code propose edits. Each one is reviewed by you. Off is fine.")
-                                    .into_owned(),
-                            )
-                            .child(agents),
-                    ),
+                    .child(field().child(agents)),
             )
             .child(
                 h_flex()

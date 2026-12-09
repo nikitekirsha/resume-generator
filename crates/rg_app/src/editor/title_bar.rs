@@ -2,12 +2,17 @@
 //! palette, undo and redo, the resume's menu and the export.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::breadcrumb::{Breadcrumb, BreadcrumbItem};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{Disableable as _, Sizable as _, TitleBar, h_flex};
-use gpui_kit::{Context, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, TitleBar, h_flex,
+};
+use gpui_kit::{
+    Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
+};
 use rg_i18n::{tr, trf};
 use rg_session::{LanguageStatus, language_name};
 
@@ -50,19 +55,7 @@ pub(super) fn render(
                         editor.toggle_outline(&ToggleOutline, window, cx);
                     })),
             )
-            .child(
-                Button::new("back")
-                    .ghost()
-                    .small()
-                    .icon(IconName::ChevronLeft)
-                    .tooltip_with_action(tr("Back to the library"), &GoToLibrary, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, _, cx| editor.leave(cx))),
-            )
-            .child(
-                Breadcrumb::new()
-                    .child(BreadcrumbItem::new(resume.to_owned()))
-                    .child(BreadcrumbItem::new(version.to_owned())),
-            )
+            .child(location(resume, version, cx))
             .child({
                 let chip = language_chip(editor, cx).into_any_element();
                 tour::mark(editor, TourTarget::Language, chip, cx)
@@ -120,6 +113,54 @@ pub(super) fn render(
                 cx,
             )),
     )
+}
+
+/// Where the resume is: the way back to the library, which takes the resume's name too, and
+/// the version open. The names sit a pixel higher than the line's middle, where their letters
+/// look centered beside the icons.
+fn location(resume: &str, version: &str, cx: &mut Context<Editor>) -> impl IntoElement {
+    let (muted, hover) = (cx.theme().muted_foreground, cx.theme().accent);
+    let name = |text: &str| {
+        div()
+            .relative()
+            .top(px(-1.))
+            .truncate()
+            .child(text.to_owned())
+    };
+    h_flex()
+        .min_w_0()
+        .gap_1p5()
+        .items_center()
+        .child(
+            h_flex()
+                .id("back")
+                .min_w_0()
+                .h_6()
+                .pl_1()
+                .pr_2()
+                .gap_1()
+                .items_center()
+                .rounded(cx.theme().radius)
+                .text_color(muted)
+                .cursor_pointer()
+                .hover(move |style| style.bg(hover))
+                .tooltip(|window, cx| {
+                    Tooltip::new(tr("Back to the library").into_owned())
+                        .action(&GoToLibrary, Some(CONTEXT))
+                        .build(window, cx)
+                })
+                .on_click(cx.listener(|editor, _, _, cx| editor.leave(cx)))
+                .child(Icon::new(IconName::ChevronLeft).small().flex_none())
+                .child(name(resume))
+                .test_support(),
+        )
+        .child(
+            Icon::new(IconName::ChevronRight)
+                .size_3p5()
+                .flex_none()
+                .text_color(muted),
+        )
+        .child(name(version))
 }
 
 /// Undo, named after what it would undo.
