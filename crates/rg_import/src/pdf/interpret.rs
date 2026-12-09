@@ -1,6 +1,7 @@
 //! A small interpreter of page content streams: it follows the text state and reports every
 //! shown character with its position, width, size and weight.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use lopdf::content::{Content, Operation};
@@ -90,8 +91,54 @@ struct Scope<'a> {
 
 /// Forms inside forms are followed this deep.
 const MAX_FORM_DEPTH: usize = 6;
-/// A page that shows more glyphs than this is not a resume; stop reading it.
-const MAX_GLYPHS: usize = 200_000;
+
+/// How much work reading one document may take, shared by its pages and every form they draw,
+/// however deep: a form that draws itself many times uses up the budget instead of multiplying
+/// the work. A resume needs a small part of it; a document that uses it up is read no further.
+pub(super) struct Budget {
+    glyphs: Cell<usize>,
+    operations: Cell<usize>,
+    content_bytes: Cell<usize>,
+}
+
+impl Budget {
+    /// The budget of one document.
+    pub(super) fn of_document() -> Self {
+        Self::new(200_000, 2_000_000, 64 * 1024 * 1024)
+    }
+
+    pub(super) fn new(glyphs: usize, operations: usize, content_bytes: usize) -> Self {
+        Self {
+            glyphs: Cell::new(glyphs),
+            operations: Cell::new(operations),
+            content_bytes: Cell::new(content_bytes),
+        }
+    }
+
+    /// Takes `amount` from `left`; `false` when not that much is left, which ends the reading.
+    fn spend(left: &Cell<usize>, amount: usize) -> bool {
+        let rest = left.get().checked_sub(amount);
+        left.set(rest.unwrap_or(0));
+        rest.is_some()
+    }
+
+    fn glyph(&self) -> bool {
+        Self::spend(&self.glyphs, 1)
+    }
+
+    fn operation(&self) -> bool {
+        Self::spend(&self.operations, 1)
+    }
+
+    fn content(&self, bytes: usize) -> bool {
+        Self::spend(&self.content_bytes, bytes)
+    }
+
+    /// Whether anything is left to read with.
+    fn left(&self) -> bool {
+        self.glyphs.get() > 0 && self.operations.get() > 0 && self.content_bytes.get() > 0
+    }
+}
 
 fn deref_dict<'a>(doc: &'a Document, object: &'a Object) -> Option<&'a Dictionary> {
     doc.dereference(object).ok()?.1.as_dict().ok()
@@ -155,6 +202,7 @@ impl<'a> Scope<'a> {
 struct Interpreter<'a, 'f> {
     doc: &'a Document,
     scope: &'f Scope<'a>,
+    budget: &'f Budget,
     depth: usize,
     ctm: Matrix,
     stack: Vec<Matrix>,
@@ -199,6 +247,9 @@ impl Interpreter<'_, '_> {
             let vertical = (page_matrix[2].powi(2) + page_matrix[3].powi(2)).sqrt();
             let rotated = page_matrix[1].abs() > 0.1 * page_matrix[0].abs().max(f32::EPSILON);
             if !code.text.is_empty() && !rotated && !code.text.trim().is_empty() {
+                if !self.budget.glyph() {
+                    return;
+                }
                 self.glyphs.push(Glyph {
                     text: code.text.clone(),
                     x0: trm[4],
@@ -223,7 +274,7 @@ impl Interpreter<'_, '_> {
 
     /// Runs a form `XObject`: its content is drawn with its own matrix and resources.
     fn form(&mut self, name: &[u8]) {
-        if self.depth >= MAX_FORM_DEPTH || self.glyphs.len() > MAX_GLYPHS {
+        if self.depth >= MAX_FORM_DEPTH || !self.budget.left() {
             return;
         }
         let Some(id) = self.scope.forms.get(name) else {
@@ -245,6 +296,9 @@ impl Interpreter<'_, '_> {
         let Ok(content) = stream.decompressed_content() else {
             return;
         };
+        if !self.budget.content(content.len()) {
+            return;
+        }
         let Ok(Content { operations }) = Content::decode(&content) else {
             return;
         };
@@ -257,16 +311,25 @@ impl Interpreter<'_, '_> {
         let mut inner = Interpreter {
             doc: self.doc,
             scope: own.as_ref().unwrap_or(self.scope),
+            budget: self.budget,
             depth: self.depth + 1,
             ctm: multiply(&matrix, &self.ctm),
             stack: Vec::new(),
             text: TextState::default(),
             glyphs: Vec::new(),
         };
-        for operation in &operations {
-            inner.operation(operation);
-        }
+        inner.run(&operations);
         self.glyphs.append(&mut inner.glyphs);
+    }
+
+    /// Runs `operations` while the budget lasts.
+    fn run(&mut self, operations: &[Operation]) {
+        for operation in operations {
+            if !self.budget.operation() {
+                return;
+            }
+            self.operation(operation);
+        }
     }
 
     fn operation(&mut self, op: &Operation) {
@@ -355,24 +418,121 @@ impl Interpreter<'_, '_> {
     }
 }
 
-/// Every character a page shows, in the order the content stream shows it.
-pub(super) fn page_glyphs(doc: &Document, page: ObjectId) -> Vec<Glyph> {
+/// Every character a page shows, in the order the content stream shows it, as far as `budget`
+/// reaches.
+pub(super) fn page_glyphs(doc: &Document, page: ObjectId, budget: &Budget) -> Vec<Glyph> {
     let scope = Scope::of_page(doc, page);
     let content = doc.get_page_content(page);
+    if !budget.content(content.len()) {
+        return Vec::new();
+    }
     let Ok(Content { operations }) = Content::decode(&content) else {
         return Vec::new();
     };
     let mut interpreter = Interpreter {
         doc,
         scope: &scope,
+        budget,
         depth: 0,
         ctm: IDENTITY,
         stack: Vec::new(),
         text: TextState::default(),
         glyphs: Vec::new(),
     };
-    for operation in &operations {
-        interpreter.operation(operation);
-    }
+    interpreter.run(&operations);
     interpreter.glyphs
+}
+
+#[cfg(test)]
+mod tests {
+    use lopdf::{Stream, dictionary};
+
+    use super::*;
+
+    /// A page that shows "Jane" and then a form that shows "x" and draws itself 20 times: read in
+    /// full that is 20^6 forms.
+    fn self_drawing_form() -> (Document, ObjectId) {
+        let mut doc = Document::with_version("1.5");
+        let font = doc.add_object(dictionary! {
+            "Type" => "Font",
+            "Subtype" => "Type1",
+            "BaseFont" => "Helvetica",
+            "Encoding" => "WinAnsiEncoding",
+        });
+        let form = doc.new_object_id();
+        let mut operations = vec![
+            Operation::new("BT", vec![]),
+            Operation::new("Tf", vec!["F1".into(), 10.into()]),
+            Operation::new("Tj", vec![Object::string_literal("x")]),
+            Operation::new("ET", vec![]),
+        ];
+        operations.extend((0..20).map(|_| Operation::new("Do", vec!["Fm".into()])));
+        let resources = dictionary! {
+            "Font" => dictionary! { "F1" => font },
+            "XObject" => dictionary! { "Fm" => form },
+        };
+        doc.objects.insert(
+            form,
+            Object::Stream(Stream::new(
+                dictionary! {
+                    "Type" => "XObject",
+                    "Subtype" => "Form",
+                    "Resources" => resources.clone(),
+                },
+                Content { operations }.encode().unwrap(),
+            )),
+        );
+        let page_content = Content {
+            operations: vec![
+                Operation::new("BT", vec![]),
+                Operation::new("Tf", vec!["F1".into(), 10.into()]),
+                Operation::new("Tj", vec![Object::string_literal("Jane")]),
+                Operation::new("ET", vec![]),
+                Operation::new("Do", vec!["Fm".into()]),
+            ],
+        };
+        let content = doc.add_object(Stream::new(dictionary! {}, page_content.encode().unwrap()));
+        let pages = doc.new_object_id();
+        let page = doc.add_object(dictionary! {
+            "Type" => "Page",
+            "Parent" => pages,
+            "Contents" => content,
+            "Resources" => resources,
+            "MediaBox" => vec![0.into(), 0.into(), 595.into(), 842.into()],
+        });
+        doc.objects.insert(
+            pages,
+            Object::Dictionary(dictionary! {
+                "Type" => "Pages",
+                "Kids" => vec![page.into()],
+                "Count" => 1,
+            }),
+        );
+        (doc, page)
+    }
+
+    #[test]
+    fn forms_that_draw_themselves_share_one_budget_with_the_page() {
+        let (doc, page) = self_drawing_form();
+        let budget = Budget::new(500, 5_000, 1 << 20);
+        let glyphs = page_glyphs(&doc, page, &budget);
+        assert!(glyphs.len() <= 500, "{} glyphs", glyphs.len());
+        assert_eq!(
+            glyphs
+                .iter()
+                .take(4)
+                .map(|g| g.text.as_str())
+                .collect::<String>(),
+            "Jane"
+        );
+        assert!(!budget.left());
+    }
+
+    #[test]
+    fn a_page_read_after_the_budget_ran_out_shows_nothing() {
+        let (doc, page) = self_drawing_form();
+        let budget = Budget::new(500, 5_000, 1 << 20);
+        page_glyphs(&doc, page, &budget);
+        assert_eq!(page_glyphs(&doc, page, &budget), []);
+    }
 }

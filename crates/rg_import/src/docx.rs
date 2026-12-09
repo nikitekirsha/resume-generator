@@ -21,14 +21,32 @@ fn invalid(message: impl ToString) -> ImportError {
     ImportError::InvalidDocx(message.to_string())
 }
 
+/// The most a part of the document may unpack to. The text and styles of a resume are a few
+/// hundred kilobytes; more is a damaged or hostile file.
+const MAX_PART_BYTES: u64 = 32 * 1024 * 1024;
+
 fn read_part(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     name: &str,
 ) -> Result<Option<Vec<u8>>, ImportError> {
+    read_part_within(archive, name, MAX_PART_BYTES)
+}
+
+/// [`read_part`], refusing a part that unpacks to more than `limit` bytes.
+fn read_part_within(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    name: &str,
+    limit: u64,
+) -> Result<Option<Vec<u8>>, ImportError> {
     match archive.by_name(name) {
-        Ok(mut file) => {
+        Ok(file) => {
             let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).map_err(invalid)?;
+            file.take(limit.saturating_add(1))
+                .read_to_end(&mut bytes)
+                .map_err(invalid)?;
+            if bytes.len() as u64 > limit {
+                return Err(invalid(format!("{name} is too large")));
+            }
             Ok(Some(bytes))
         }
         Err(zip::result::ZipError::FileNotFound) => Ok(None),
@@ -329,4 +347,32 @@ pub(crate) fn read(bytes: &[u8]) -> Result<Vec<Line>, ImportError> {
         }
     }
     Ok(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write as _;
+
+    use super::*;
+
+    fn archive_with(name: &str, bytes: &[u8]) -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        zip.start_file(name, options).unwrap();
+        zip.write_all(bytes).unwrap();
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn a_part_that_unpacks_past_the_limit_is_refused() {
+        let bytes = archive_with("word/document.xml", &vec![b' '; 64 * 1024]);
+        let mut archive = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+        assert!(matches!(
+            read_part_within(&mut archive, "word/document.xml", 4096),
+            Err(ImportError::InvalidDocx(_))
+        ));
+        let small = read_part_within(&mut archive, "word/document.xml", 64 * 1024).unwrap();
+        assert_eq!(small.map(|part| part.len()), Some(64 * 1024));
+    }
 }

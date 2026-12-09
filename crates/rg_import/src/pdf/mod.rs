@@ -30,8 +30,9 @@ pub(crate) fn read(bytes: &[u8]) -> Result<PdfText, ImportError> {
     let pages = document.get_pages();
     let mut lines: Vec<Line> = Vec::new();
     let mut has_text = false;
+    let budget = interpret::Budget::of_document();
     for page in pages.values() {
-        let glyphs = interpret::page_glyphs(&document, *page);
+        let glyphs = interpret::page_glyphs(&document, *page, &budget);
         has_text |= glyphs
             .iter()
             .any(|g| g.text.chars().any(char::is_alphanumeric));
