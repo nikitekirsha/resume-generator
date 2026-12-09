@@ -30,7 +30,8 @@ fn hidden(name: &str) -> bool {
 
 /// Moves the data folder `from` into the folder `to`.
 ///
-/// When `to` has no files (it may not exist yet), every file of the store in `from` is copied
+/// When `to` has no files (it may not exist yet, and is made only once every check passed),
+/// every file of the store in `from` is copied
 /// (the resume files, `index.json`, `library.json` and the assets, history, trash and imports
 /// folders; hidden files and anything else, such as backups, exports or the application's
 /// settings, stay), each copy is compared byte for byte with its original, every resume is loaded
@@ -41,9 +42,8 @@ fn hidden(name: &str) -> bool {
 /// resumes it is left alone and [`MoveOutcome::TargetHoldsLibrary`] says so. A folder with other
 /// files, the same folder, and nested folders are refused with [`StoreError::UnusableFolder`].
 pub fn move_data_folder(from: &Path, to: &Path) -> Result<MoveOutcome> {
-    fs::create_dir_all(to).map_err(StoreError::io(to))?;
     let source = fs::canonicalize(from).map_err(StoreError::io(from))?;
-    let target = fs::canonicalize(to).map_err(StoreError::io(to))?;
+    let target = resolved(to)?;
     let refuse = |reason| StoreError::UnusableFolder {
         path: target.clone(),
         reason,
@@ -54,18 +54,21 @@ pub fn move_data_folder(from: &Path, to: &Path) -> Result<MoveOutcome> {
     if target.starts_with(&source) || source.starts_with(&target) {
         return Err(refuse(FolderProblem::Nested));
     }
-    let resumes = count_resume_files(&target)?;
-    if resumes > 0 {
-        return Ok(MoveOutcome::TargetHoldsLibrary { resumes });
-    }
-    if has_files(&target)? {
-        return Err(refuse(FolderProblem::NotEmpty));
+    if target.exists() {
+        let resumes = count_resume_files(&target)?;
+        if resumes > 0 {
+            return Ok(MoveOutcome::TargetHoldsLibrary { resumes });
+        }
+        if has_files(&target)? {
+            return Err(refuse(FolderProblem::NotEmpty));
+        }
     }
 
     let files = store_files(&source)?;
     let mut copy = Copy::default();
     if let Err(error) = copy
-        .run(&source, &target, &files)
+        .make_folder(&target)
+        .and_then(|()| copy.run(&source, &target, &files))
         .and_then(|()| verify(&source, &target, &files))
     {
         copy.undo();
@@ -121,6 +124,31 @@ impl Copy {
         }
         for folder in self.folders.iter().rev() {
             let _ = fs::remove_dir(folder);
+        }
+    }
+}
+
+/// `path` with its links and relative parts resolved, also when it does not exist yet: the part
+/// that exists is resolved and the missing folders are added to it.
+fn resolved(path: &Path) -> Result<PathBuf> {
+    let mut missing = Vec::new();
+    let mut existing = path;
+    loop {
+        match fs::canonicalize(existing) {
+            Ok(found) => {
+                return Ok(missing
+                    .iter()
+                    .rev()
+                    .fold(found, |path, name| path.join(name)));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let (Some(name), Some(parent)) = (existing.file_name(), existing.parent()) else {
+                    return Err(StoreError::io(path)(error));
+                };
+                missing.push(name);
+                existing = parent;
+            }
+            Err(error) => return Err(StoreError::io(path)(error)),
         }
     }
 }

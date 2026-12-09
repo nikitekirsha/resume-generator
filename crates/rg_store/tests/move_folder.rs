@@ -51,7 +51,8 @@ fn a_target_with_other_files_the_same_folder_and_nested_folders_are_refused() {
     let busy = env.dir.path().join("Busy");
     fs::create_dir_all(&busy).unwrap();
     fs::write(busy.join("notes.txt"), "keep").unwrap();
-    for target in [busy, env.root().to_owned(), env.root().join("inside")] {
+    let inside = env.root().join("inside").join("deeper");
+    for target in [busy, env.root().to_owned(), inside.clone()] {
         assert!(
             matches!(
                 move_data_folder(env.root(), &target),
@@ -62,6 +63,30 @@ fn a_target_with_other_files_the_same_folder_and_nested_folders_are_refused() {
         );
     }
     assert!(env.root().join("data-engineer.json").exists());
+    assert!(
+        !env.root().join("inside").exists(),
+        "a refused folder is not made"
+    );
+}
+
+#[test]
+fn a_failed_copy_into_a_new_folder_removes_the_folder_again() {
+    let env = env();
+    env.with_fixture();
+    fs::write(env.root().join("unreadable.json"), "{}").unwrap();
+    let target = env.dir.path().join("New").join("place");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let file = env.root().join("unreadable.json");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+        assert!(move_data_folder(env.root(), &target).is_err());
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(!env.dir.path().join("New").exists());
+    }
+    let outcome = move_data_folder(env.root(), &target).unwrap();
+    assert!(matches!(outcome, MoveOutcome::Moved { .. }));
+    assert!(target.join("data-engineer.json").exists());
 }
 
 #[test]
