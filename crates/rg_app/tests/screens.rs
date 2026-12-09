@@ -610,8 +610,9 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
     }
 
     /// The controls of the page: the toolbar over an entry, the section's settings, a bullet
-    /// rewritten for the open version, the dates with a date that cannot be stored, the tags of
-    /// a skill group, a contact, a version that shows no section and the sections to add.
+    /// rewritten for the open version, the dates, a contact, the tags of a skill group and its
+    /// name, a language, a list's settings, a version that shows no section and the sections
+    /// to add.
     fn page_control_screens(pictures: &mut Pictures) {
         let editor = editor(pictures);
         let (entry, bullet, skill, phone, sections) = pictures.cx.update(|cx| {
@@ -661,13 +662,7 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         own_text_screen(pictures, bullet);
 
         click_value(pictures, &entry, ValueKind::Dates);
-        pictures.press("secondary-a");
-        pictures
-            .cx
-            .update_window(pictures.window, |_, window, cx| window.input("now", cx))
-            .unwrap();
-        pictures.press("enter");
-        pictures.take("page-dates-error");
+        pictures.take("page-dates");
         pictures.press("escape");
 
         click_value(pictures, &phone, ValueKind::Phone);
@@ -691,11 +686,103 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         if let Some(place) = skills {
             pictures.press(&format!("secondary-shift-{}", place + 1));
         }
-        click_text(pictures, &FieldRef::new(skill, FieldKind::Skill), 0, 1);
+        click_text(
+            pictures,
+            &FieldRef::new(skill.clone(), FieldKind::Skill),
+            0,
+            1,
+        );
         pictures.take("page-tags");
         pictures.press("escape");
+        let group = pictures.cx.update(|cx| {
+            let line = editor.read(cx).session().tag_line(&skill);
+            line.map(|line| line.owner)
+                .expect("the skill is in a group")
+        });
+        click_text(pictures, &FieldRef::new(group, FieldKind::GroupLabel), 0, 1);
+        pictures.take("page-skill-group");
+        pictures.press("escape");
 
+        language_screen(pictures);
+        list_settings_screen(pictures);
         empty_version_screens(pictures, sections);
+    }
+
+    /// The popover of a spoken language and its level.
+    fn language_screen(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let found = pictures.cx.update(|cx| {
+            let outline = editor.read(cx).outline();
+            let session = editor.read(cx).session();
+            session
+                .resume()
+                .sections
+                .iter()
+                .find_map(|section| match &section.body {
+                    SectionBody::Languages(items) => {
+                        let place = outline
+                            .sections
+                            .iter()
+                            .position(|row| row.id == section.id)?;
+                        Some((place, items.first()?.id.clone()))
+                    }
+                    _ => None,
+                })
+        });
+        let Some((place, item)) = found else {
+            return;
+        };
+        pictures.press(&format!("secondary-shift-{}", place + 1));
+        click_text(pictures, &FieldRef::new(item, FieldKind::Language), 0, 1);
+        pictures.take("page-language");
+        pictures.press("escape");
+    }
+
+    /// A bulleted list added from the page, and its settings that make it a text or a list in
+    /// a row.
+    fn list_settings_screen(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let (first, list) = pictures.cx.update(|cx| {
+            let editor = editor.read(cx);
+            let first = editor.outline().sections.first().map(|row| row.id.clone());
+            let list = editor
+                .session()
+                .addable_sections()
+                .iter()
+                .position(|kind| *kind == SectionKind::ItemList);
+            (first, list)
+        });
+        let (Some(first), Some(list)) = (first, list) else {
+            return;
+        };
+        pictures.press("secondary-shift-1");
+        hover_block(pictures, &first);
+        pictures.click("block-handle-add");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(("add-section", list), cx);
+                window.input("Chess, hiking and rowing", cx);
+            })
+            .unwrap();
+        pictures.press("escape");
+        let added = pictures.cx.update(|cx| {
+            let session = editor.read(cx).session();
+            session
+                .resume()
+                .sections
+                .iter()
+                .find(|section| section.kind == SectionKind::ItemList)
+                .map(|section| section.id.clone())
+        });
+        if let Some(added) = added {
+            hover_block(pictures, &added);
+            pictures.click("block-settings");
+            pictures.take("page-list-settings");
+            pictures.press("escape");
+        }
+        pictures.press("secondary-z");
+        pictures.press("secondary-z");
     }
 
     /// A bullet rewritten for the open version while it is edited: its chip and its dot.
@@ -844,6 +931,20 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.right_click("section-1");
         pictures.take("editor-section-menu");
         pictures.press("escape");
+
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.within("section-1").click("caret", cx);
+            })
+            .unwrap();
+        pictures.take("editor-outline-entries");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.within("section-1").click("caret", cx);
+            })
+            .unwrap();
 
         pictures.click("more");
         pictures.take("editor-more-menu");

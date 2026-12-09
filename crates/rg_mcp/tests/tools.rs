@@ -528,10 +528,10 @@ fn created_nodes_come_back_with_their_ids_and_a_ref_names_them_within_the_propos
     let arguments = json!({
         "resume_id": env.resume,
         "changes": [
-            { "kind": "add_section", "title": "Add projects", "reason": "Side work counts.",
-              "section_type": "projects", "ref": "projects" },
+            { "kind": "add_section", "title": "Add certifications", "reason": "They count.",
+              "section_type": "certifications", "ref": "certifications" },
             { "kind": "add_entry", "title": "Add the planner", "reason": "Real users.",
-              "section": "ref:projects", "fields": { "title": "Route planner",
+              "section": "ref:certifications", "fields": { "title": "Route planner",
               "link": "github.com/alex/routes" }, "ref": "planner" },
             { "kind": "add_bullet", "title": "Say what it did", "reason": "A number helps.",
               "entry": "ref:planner", "text": "Used by 40 drivers a day" },
@@ -548,7 +548,10 @@ fn created_nodes_come_back_with_their_ids_and_a_ref_names_them_within_the_propos
     assert!(!failed, "{result}");
     let created = result["created"].as_array().unwrap();
     let refs: Vec<&Value> = created.iter().map(|node| &node["ref"]).collect();
-    assert_eq!(refs, [&json!("projects"), &json!("planner"), &Value::Null]);
+    assert_eq!(
+        refs,
+        [&json!("certifications"), &json!("planner"), &Value::Null]
+    );
     assert_eq!(created[1]["kind"], json!("add_entry"));
     env.workspace.accept_all(&env.resume).unwrap();
     let resume = env.workspace.resume_copy(&env.resume).unwrap();
@@ -557,9 +560,9 @@ fn created_nodes_come_back_with_their_ids_and_a_ref_names_them_within_the_propos
         .iter()
         .find(|s| json!(s.id) == created[0]["id"])
         .unwrap();
-    assert_eq!(section.kind, rg_model::SectionKind::Projects);
+    assert_eq!(section.kind, rg_model::SectionKind::Certifications);
     let rg_model::SectionBody::Entries(entries) = &section.body else {
-        panic!("projects hold entries");
+        panic!("certifications hold entries");
     };
     assert_eq!(json!(entries[0].id), created[1]["id"]);
     assert_eq!(entries[0].link.as_deref(), Some("github.com/alex/routes"));

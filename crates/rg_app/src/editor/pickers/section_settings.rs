@@ -1,5 +1,5 @@
-//! The settings of a section: how its items show, the label before the keywords of its
-//! entries, hiding it in the open version and deleting it.
+//! The settings of a section: how its items show, a free section as a text or a list, the
+//! label before the keywords of its entries, hiding it in the open version and deleting it.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::form::{Field, field, v_form};
@@ -15,7 +15,7 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trf};
 use rg_model::{BodyKind, FieldKind, FieldRef, ItemsDisplay, NodeId};
-use rg_session::{Intent, SectionInfo, TextTarget};
+use rg_session::{Intent, SectionForm, SectionInfo, TextTarget};
 
 use super::super::{Editor, flows};
 
@@ -107,11 +107,75 @@ impl SectionSettings {
         cx.notify();
     }
 
+    /// Shows the free section as a text, a bulleted list or a list in a row. A text and a list
+    /// are sections of different kinds, so the section that takes its place gets the settings.
+    fn set_form(&mut self, form: SectionForm, window: &mut Window, cx: &mut Context<Self>) {
+        let section = self.section.clone();
+        let replaced = self
+            .editor
+            .update(cx, |editor, cx| {
+                let done = editor.session().apply(Intent::SetSectionForm {
+                    section: section.clone(),
+                    form,
+                });
+                let created = done
+                    .as_ref()
+                    .ok()
+                    .and_then(|change| change.created.first().cloned());
+                // The settings move to the new section before the page is read back, which
+                // closes a picker whose section is gone.
+                if let Some(created) = &created {
+                    editor.section_replaced(&section, created, window, cx);
+                }
+                editor.after(done, window, cx);
+                created
+            })
+            .ok()
+            .flatten();
+        if let Some(created) = replaced {
+            self.section = created;
+        }
+        let info = self
+            .editor
+            .upgrade()
+            .and_then(|editor| editor.read(cx).session().section_info(&self.section));
+        if let Some(info) = info {
+            self.info = info;
+        }
+        cx.notify();
+    }
+
+    /// "Text", "Bulleted list" or "List in a row", for the free sections.
+    fn render_form(&self, cx: &Context<Self>) -> Field {
+        let selected = match self.info.form {
+            Some(SectionForm::Text) | None => 0,
+            Some(SectionForm::BulletedList) => 1,
+            Some(SectionForm::ListInRow) => 2,
+        };
+        field().label(tr("Show as").into_owned()).child(
+            TabBar::new("section-form")
+                .segmented()
+                .small()
+                .selected_index(selected)
+                .on_click(cx.listener(|settings, index: &usize, window, cx| {
+                    let form = match index {
+                        0 => SectionForm::Text,
+                        1 => SectionForm::BulletedList,
+                        _ => SectionForm::ListInRow,
+                    };
+                    settings.set_form(form, window, cx);
+                }))
+                .child(Tab::new().label(tr("Text")).flex_1())
+                .child(Tab::new().label(tr("Bulleted list")).flex_1())
+                .child(Tab::new().label(tr("List in a row")).flex_1()),
+        )
+    }
+
     fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let node = self.section.clone();
         self.editor
             .update(cx, |editor, cx| {
-                editor.drop_picker(cx);
+                editor.drop_picker(window, cx);
                 editor.forget_hover();
                 editor.apply(
                     Intent::SetIncluded {
@@ -129,7 +193,7 @@ impl SectionSettings {
         let (section, name) = (self.section.clone(), self.name.clone());
         self.editor
             .update(cx, |editor, cx| {
-                editor.drop_picker(cx);
+                editor.drop_picker(window, cx);
                 flows::delete_section(editor, &section, &name, window, cx);
             })
             .ok();
@@ -170,8 +234,9 @@ impl Render for SectionSettings {
         let version = self.editor.upgrade().map_or_else(String::new, |editor| {
             editor.read(cx).location().1.to_owned()
         });
-        let items = matches!(self.info.body, BodyKind::SkillGroups | BodyKind::Items);
-        let has_settings = items || self.keywords_label.is_some();
+        let form = self.info.form.is_some();
+        let items = !form && matches!(self.info.body, BodyKind::SkillGroups | BodyKind::Items);
+        let has_settings = form || items || self.keywords_label.is_some();
         let danger = cx.theme().danger;
         v_flex()
             .track_focus(&self.focus)
@@ -183,6 +248,7 @@ impl Render for SectionSettings {
             .when(has_settings, |body| {
                 body.child(
                     v_form()
+                        .when(form, |body| body.child(self.render_form(cx)))
                         .when(items, |form| form.child(self.render_items(cx)))
                         .when_some(self.keywords_label.as_ref(), |form, input| {
                             form.child(

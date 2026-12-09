@@ -925,6 +925,39 @@ fn a_ref_no_earlier_change_gave_or_one_given_twice_is_refused() {
 }
 
 #[test]
+fn an_agent_cannot_add_a_second_section_of_a_kind_that_appears_once() {
+    let env = env();
+    let sample = sample(&env);
+    let second = change(
+        "More projects",
+        ChangeAction::AddSection {
+            section_type: "projects".to_owned(),
+            section_title: None,
+            position: None,
+        },
+    );
+    let error = env
+        .workspace
+        .submit_proposal(request(&sample, vec![second]))
+        .unwrap_err();
+    assert!(error.to_string().contains("only text and list"), "{error}");
+    let free = change(
+        "A list",
+        ChangeAction::AddSection {
+            section_type: "item_list".to_owned(),
+            section_title: None,
+            position: None,
+        },
+    );
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let submission = env
+        .workspace
+        .submit_proposal(request(&sample, vec![free.clone(), free]))
+        .unwrap();
+    assert!(matches!(submission, Submission::Applied { .. }));
+}
+
+#[test]
 fn a_dry_run_checks_the_changes_keeps_nothing_and_works_in_read_only_mode() {
     let env = env();
     let sample = sample(&env);

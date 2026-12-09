@@ -81,6 +81,19 @@ impl FieldOnPage<'_> {
         )
     }
 
+    /// Every line of the field's text, blank ones included, with their pages; the hint of an
+    /// empty field is not its text.
+    pub fn lines(&self) -> Vec<(usize, rg_scene::Rect)> {
+        rg_scene::hit::runs_of(self.document, self.target)
+            .filter(|(_, run)| {
+                run.source
+                    .as_ref()
+                    .is_some_and(|source| !source.placeholder)
+            })
+            .map(|(page, run)| (page, run.bounds()))
+            .collect()
+    }
+
     /// The rectangles of the text `range`, one per line, with their pages.
     pub fn range(&self, range: &Range<usize>) -> Vec<(usize, rg_scene::Rect)> {
         rg_scene::hit::selection(

@@ -78,7 +78,7 @@ impl AddSectionMenu {
         let after = self.after.clone();
         self.editor
             .update(cx, |editor, cx| {
-                editor.drop_picker(cx);
+                editor.drop_picker(window, cx);
                 let added = editor.session().insert_section(kind, after.as_ref());
                 editor.edit_created(added, window, cx);
             })

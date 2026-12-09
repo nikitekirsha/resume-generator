@@ -103,6 +103,9 @@ pub(crate) struct ShapedLine {
     pub baseline: f32,
     /// Width of the content without trailing spaces.
     pub width: f32,
+    /// Byte range of the paragraph text the line holds, empty for the line after a final
+    /// break; `None` for a line put together from separately shaped pieces.
+    pub text: Option<Range<usize>>,
     /// The runs left to right.
     pub runs: Vec<ShapedRun>,
 }
@@ -339,6 +342,7 @@ impl Shaper {
                 height: metrics.line_height,
                 baseline: metrics.baseline,
                 width: metrics.advance - metrics.hanging_advance + width_change,
+                text: Some(line.text_range()),
                 runs,
             });
         }

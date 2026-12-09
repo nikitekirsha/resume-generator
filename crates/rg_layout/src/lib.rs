@@ -28,6 +28,7 @@ use rg_model::{DateStyle, FieldRef, PageSize, ResolvedResume};
 use rg_scene::{Document, Item, Role, Size};
 use rg_theme::Theme;
 
+pub use build::field_hint;
 pub use locale::Language;
 
 use build::{Builder, scene_color};

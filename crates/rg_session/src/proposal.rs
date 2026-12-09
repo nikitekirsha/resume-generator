@@ -7,15 +7,16 @@
 use std::collections::HashMap;
 
 use rg_model::{
-    Accent, AccentName, FieldKind, FieldRef, LangTag, LinkKind, NodeId, Op, PartialDate, Resume,
-    SectionBody, SectionKind, ThemeRef, is_email_address, is_web_address, parse_phone_input,
-    resolve,
+    Accent, AccentName, DateEnd, DateError, DateInput, FieldKind, FieldRef, LangTag, LinkKind,
+    NodeId, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, is_email_address,
+    is_web_address, parse_phone_input, resolve,
 };
 use rg_theme::{builtin, builtin_by_id};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::edit::{Context, DraftChange, Edit, prepare};
+use crate::dates::{DateProblem, read_date};
+use crate::edit::{Context, Edit, entry_of, prepare};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::{
@@ -193,7 +194,8 @@ pub enum ChangeAction {
         #[serde(default)]
         region: Option<String>,
     },
-    /// Adds a section, shown in the proposal's version.
+    /// Adds a section, shown in the proposal's version. A resume has one section of each type
+    /// at most, but any number of `text_block` and `item_list` sections.
     AddSection {
         /// `summary`, `experience`, `education`, `skills`, `languages`, `projects`,
         /// `certifications`, `publications`, `volunteering`, `awards`, `text_block` or
@@ -416,14 +418,10 @@ impl Planner {
                 resume: &self.scratch,
                 version,
                 lang: &self.lang,
-                today: self.today,
                 ids: &mut self.ids,
             };
             prepare(&mut cx, intent)?
         };
-        if let DraftChange::Set(draft) = prepared.draft {
-            return Err(SessionError::NotApplicable(draft.reason));
-        }
         let edit = prepared
             .edit
             .ok_or_else(|| SessionError::NotApplicable(NOTHING_CHANGES.to_owned()))?;
@@ -619,18 +617,17 @@ impl Planner {
                         planned.ops.extend(edit.ops);
                     }
                 }
-                for (field, text) in [
-                    (DateField::Start, &fields.start),
-                    (DateField::End, &fields.end),
-                ] {
-                    if let Some(text) = text.as_ref().filter(|t| !t.trim().is_empty()) {
-                        let edit = self.run_here(Intent::SetDate {
-                            entry: entry.clone(),
-                            field,
-                            text: text.clone(),
-                        })?;
-                        planned.ops.extend(edit.ops);
-                    }
+                let dates: Vec<(DateField, String)> = [
+                    (DateField::Start, fields.start.clone()),
+                    (DateField::End, fields.end.clone()),
+                ]
+                .into_iter()
+                .filter_map(|(field, text)| {
+                    text.filter(|t| !t.trim().is_empty()).map(|t| (field, t))
+                })
+                .collect();
+                if !dates.is_empty() {
+                    planned.ops.extend(self.set_dates(&entry, &dates)?);
                 }
                 if let Some(link) = fields
                     .link
@@ -816,7 +813,10 @@ impl Planner {
                             ))
                         })?;
                 let edit = self.run_here(Intent::Insert {
-                    content: NewContent::Section { kind },
+                    content: NewContent::Section {
+                        kind,
+                        with_blank: false,
+                    },
                     index: position,
                 })?;
                 let section = edit.created.first().cloned().ok_or_else(|| {
@@ -884,30 +884,47 @@ impl Planner {
         Ok(planned)
     }
 
-    /// Sets the dates in order; when the first one alone would make the range invalid (a new
-    /// start after the old end), the other goes first.
+    /// Sets the dates typed for `entry` ("mar 2021", "2021-03", "present"): every end given is
+    /// read against today, the range they make must keep the end after the start, and the
+    /// ends that differ from the stored ones are set.
     fn set_dates(&mut self, entry: &NodeId, dates: &[(DateField, String)]) -> Result<Vec<Op>> {
-        let run = |planner: &mut Self, order: &mut dyn Iterator<Item = &(DateField, String)>| {
-            let mut ops = Vec::new();
-            for (field, text) in order {
-                let edit = planner.run_here(Intent::SetDate {
+        let current = entry_of(&self.scratch, entry)?.dates;
+        let mut wanted = current;
+        let mut picked = Vec::new();
+        for (field, text) in dates {
+            let date = read_date(*field, text, self.today)?;
+            match (field, date) {
+                (DateField::Start, Some(DateInput::Date(start))) => wanted.start = Some(start),
+                (DateField::Start, _) => wanted.start = None,
+                (DateField::End, None) => wanted.end = DateEnd::None,
+                (DateField::End, Some(DateInput::Date(end))) => wanted.end = DateEnd::Date(end),
+                (DateField::End, Some(DateInput::Present)) => wanted.end = DateEnd::Present,
+            }
+            picked.push((*field, date));
+        }
+        wanted.validate().map_err(|error| match error {
+            DateError::EndBeforeStart => DateProblem::EndBeforeStart,
+            DateError::InvalidMonth => DateProblem::NotADate,
+        })?;
+        if wanted == current {
+            return Err(SessionError::NotApplicable(NOTHING_CHANGES.to_owned()));
+        }
+        let mut ops = Vec::new();
+        for (field, date) in picked {
+            let changed = match field {
+                DateField::Start => wanted.start != current.start,
+                DateField::End => wanted.end != current.end,
+            };
+            if changed {
+                let edit = self.run_here(Intent::SetDate {
                     entry: entry.clone(),
-                    field: *field,
-                    text: text.clone(),
+                    field,
+                    date,
                 })?;
                 ops.extend(edit.ops);
             }
-            Ok::<_, SessionError>(ops)
-        };
-        let before = self.scratch.clone();
-        match run(self, &mut dates.iter()) {
-            Ok(ops) => Ok(ops),
-            Err(first_error) if dates.len() > 1 => {
-                self.scratch = before;
-                run(self, &mut dates.iter().rev()).map_err(|_| first_error)
-            }
-            Err(error) => Err(error),
         }
+        Ok(ops)
     }
 
     /// The link of an entry, which must be one.

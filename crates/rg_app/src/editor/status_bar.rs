@@ -19,7 +19,6 @@ pub fn save_text(status: &SaveStatus) -> String {
         SaveStatus::Saved if cfg!(target_os = "macos") => tr("Saved on this Mac"),
         SaveStatus::Saved => tr("Saved"),
         SaveStatus::Saving => tr("Saving..."),
-        SaveStatus::Unsaved => tr("Unsaved changes"),
         SaveStatus::CouldNotSave { .. } => tr("Could not save"),
         SaveStatus::ChangedElsewhere { .. } => tr("Changed in another window"),
     }

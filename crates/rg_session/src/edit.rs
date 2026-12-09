@@ -4,17 +4,17 @@ use std::borrow::Cow;
 
 use rg_check::{fit_to_job, match_job};
 use rg_i18n::{tr, trf};
-use rg_model::{BodyKind, CoalesceKey, NodeKind};
+use rg_model::{BodyKind, CoalesceKey, ItemsDisplay, NodeKind};
 use rg_model::{
-    Bullet, Contact, DateEnd, DateError, DateInput, DateRange, Entry, FieldRef, IdSource, Item,
-    Keyword, LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, PartialDate,
-    Resume, Section, SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope,
-    VersionPatch, ops::insert_in_version,
+    Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
+    LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, Resume, Section,
+    SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope, VersionPatch,
+    ops::insert_in_version,
 };
 use rg_store::SnapshotReason;
 
 use crate::bullets;
-use crate::dates::{DateProblem, read_date};
+use crate::dates::DateProblem;
 use crate::error::{Result, SessionError};
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
@@ -22,28 +22,6 @@ use crate::intent::{
 use crate::job_actions;
 use crate::tree::{Place, includable_ancestors, includable_kind, list_len, noun, place_of};
 use crate::versions;
-
-/// A value that cannot be stored yet, kept by the session outside the document.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Draft {
-    /// The entry the date belongs to.
-    pub node: NodeId,
-    /// Start or end.
-    pub field: DateField,
-    /// What the user typed.
-    pub text: String,
-    /// Why it cannot be stored, in the interface language.
-    pub reason: String,
-}
-
-/// What an intent does to the drafts.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub(crate) enum DraftChange {
-    #[default]
-    Keep,
-    Set(Draft),
-    Clear(NodeId, DateField),
-}
 
 /// A snapshot of the state before the edit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,7 +71,6 @@ impl Edit {
 pub(crate) struct Prepared {
     /// The group to apply; `None` when the intent changes nothing.
     pub edit: Option<Edit>,
-    pub draft: DraftChange,
 }
 
 impl Prepared {
@@ -102,10 +79,7 @@ impl Prepared {
     }
 
     pub(crate) fn of(edit: Edit) -> Self {
-        Self {
-            edit: Some(edit),
-            draft: DraftChange::Keep,
-        }
+        Self { edit: Some(edit) }
     }
 }
 
@@ -114,7 +88,6 @@ pub(crate) struct Context<'a> {
     pub resume: &'a Resume,
     pub version: &'a NodeId,
     pub lang: &'a LangTag,
-    pub today: PartialDate,
     pub ids: &'a mut dyn IdSource,
 }
 
@@ -145,10 +118,13 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             after,
             target,
         } => bullets::paste(cx, &bullet, &before, &pasted, &after, target),
-        Intent::SetDate { entry, field, text } => set_date(cx, &entry, field, &text),
+        Intent::SetDate { entry, field, date } => set_date(cx, &entry, field, date),
         Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
         Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
         Intent::ReplaceContact { contact, with } => replace_contact(cx, &contact, with),
+        Intent::SetSectionForm { section, form } => {
+            crate::section_form::set_form(cx, &section, form)
+        }
         Intent::SetItemsDisplay { section, display } => {
             let current = cx
                 .resume
@@ -288,7 +264,8 @@ pub(crate) fn set_text(
     Prepared::of(Edit::new(tr("Typing"), vec![op]).coalescing(key))
 }
 
-fn entry_of<'a>(resume: &'a Resume, id: &NodeId) -> Result<&'a Entry> {
+/// The entry `id` of `resume`.
+pub(crate) fn entry_of<'a>(resume: &'a Resume, id: &NodeId) -> Result<&'a Entry> {
     resume
         .sections
         .iter()
@@ -301,56 +278,56 @@ fn entry_of<'a>(resume: &'a Resume, id: &NodeId) -> Result<&'a Entry> {
         .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not an entry")))
 }
 
-fn set_date(cx: &Context<'_>, entry: &NodeId, field: DateField, text: &str) -> Result<Prepared> {
+fn set_date(
+    cx: &Context<'_>,
+    entry: &NodeId,
+    field: DateField,
+    date: Option<DateInput>,
+) -> Result<Prepared> {
     let current = entry_of(cx.resume, entry)?.dates;
-    let rejected = |reason: String| Prepared {
-        edit: None,
-        draft: DraftChange::Set(Draft {
+    let range = with_date(current, field, date)?;
+    if range == current {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(
+        tr("Change dates"),
+        vec![Op::SetValue {
             node: entry.clone(),
-            field,
-            text: text.to_owned(),
-            reason,
-        }),
-    };
-    let parsed = match read_date(field, text, cx.today) {
-        Ok(parsed) => parsed,
-        Err(problem) => return Ok(rejected(problem.to_string())),
-    };
-    let mut range = current;
-    match (field, parsed) {
+            value: NodeValue::Dates(range),
+        }],
+    )))
+}
+
+/// `range` with `field` set to `date`; the other end follows a date that would put the end
+/// before the start. Only the end can be the present.
+fn with_date(range: DateRange, field: DateField, date: Option<DateInput>) -> Result<DateRange> {
+    let mut range = range;
+    match (field, date) {
         (DateField::Start, None) => range.start = None,
-        (DateField::Start, Some(DateInput::Date(date))) => range.start = Some(date),
+        (DateField::Start, Some(DateInput::Date(start))) => {
+            if let DateEnd::Date(end) = range.end
+                && !start.is_not_after(&end)
+            {
+                range.end = DateEnd::Date(start);
+            }
+            range.start = Some(start);
+        }
         (DateField::Start, Some(DateInput::Present)) => {
-            return Ok(rejected(DateProblem::StartsNow.to_string()));
+            return Err(SessionError::Dates(DateProblem::StartsNow));
         }
         (DateField::End, None) => range.end = DateEnd::None,
-        (DateField::End, Some(DateInput::Date(date))) => range.end = DateEnd::Date(date),
+        (DateField::End, Some(DateInput::Date(end))) => {
+            if range.start.is_some_and(|start| !start.is_not_after(&end)) {
+                range.start = Some(end);
+            }
+            range.end = DateEnd::Date(end);
+        }
         (DateField::End, Some(DateInput::Present)) => range.end = DateEnd::Present,
     }
-    if let Err(error) = range.validate() {
-        let problem = match error {
-            DateError::EndBeforeStart => DateProblem::EndBeforeStart,
-            DateError::InvalidMonth => DateProblem::NotADate,
-        };
-        return Ok(rejected(problem.to_string()));
-    }
-    let clear = DraftChange::Clear(entry.clone(), field);
-    if range == current {
-        return Ok(Prepared {
-            edit: None,
-            draft: clear,
-        });
-    }
-    Ok(Prepared {
-        edit: Some(Edit::new(
-            tr("Change dates"),
-            vec![Op::SetValue {
-                node: entry.clone(),
-                value: NodeValue::Dates(range),
-            }],
-        )),
-        draft: clear,
-    })
+    range
+        .validate()
+        .map_err(|_| SessionError::Dates(DateProblem::NotADate))?;
+    Ok(range)
 }
 
 fn set_entry_link(cx: &Context<'_>, entry: &NodeId, link: Option<String>) -> Result<Prepared> {
@@ -462,13 +439,44 @@ fn rename_resume(cx: &Context<'_>, name: &str) -> Result<Prepared> {
     ))
 }
 
-fn empty_body(kind: SectionKind) -> SectionBody {
+/// The body of a new section of `kind`: an empty text, or with `with_blank` one empty entry,
+/// skill group, language or item to start typing in, and nothing without.
+fn new_body(cx: &mut Context<'_>, kind: SectionKind, with_blank: bool) -> SectionBody {
     match kind.body_kind() {
         BodyKind::Prose => SectionBody::Prose(Text::new()),
-        BodyKind::Entries => SectionBody::Entries(Vec::new()),
-        BodyKind::SkillGroups => SectionBody::SkillGroups(Vec::new()),
-        BodyKind::Languages => SectionBody::Languages(Vec::new()),
-        BodyKind::Items => SectionBody::Items(Vec::new()),
+        BodyKind::Entries if !with_blank => SectionBody::Entries(Vec::new()),
+        BodyKind::SkillGroups if !with_blank => SectionBody::SkillGroups(Vec::new()),
+        BodyKind::Languages if !with_blank => SectionBody::Languages(Vec::new()),
+        BodyKind::Items if !with_blank => SectionBody::Items(Vec::new()),
+        BodyKind::Entries => SectionBody::Entries(vec![empty_entry(cx)]),
+        BodyKind::SkillGroups => SectionBody::SkillGroups(vec![SkillGroup {
+            id: cx.ids.next_id(),
+            label: Text::new(),
+            skills: Vec::new(),
+        }]),
+        BodyKind::Languages => SectionBody::Languages(vec![LanguageItem {
+            id: cx.ids.next_id(),
+            language: Text::new(),
+            level: Text::new(),
+        }]),
+        BodyKind::Items => SectionBody::Items(vec![Item {
+            id: cx.ids.next_id(),
+            text: Text::new(),
+        }]),
+    }
+}
+
+fn empty_entry(cx: &mut Context<'_>) -> Entry {
+    Entry {
+        id: cx.ids.next_id(),
+        title: Text::new(),
+        organization: Text::new(),
+        place: Text::new(),
+        description: Text::new(),
+        dates: DateRange::default(),
+        bullets: Vec::new(),
+        keywords: Vec::new(),
+        link: None,
     }
 }
 
@@ -492,35 +500,38 @@ fn contact_node(cx: &mut Context<'_>, contact: NewContact) -> NodeData {
     })
 }
 
-fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
+/// What `content` becomes. A section of a kind the resume already has is refused unless the
+/// kind repeats.
+fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
     let lang = cx.lang.clone();
     let body = |section: NodeId| ParentRef::SectionBody { section };
-    match content {
-        NewContent::Section { kind } => Insertion {
-            label: tr("Add section"),
-            parent: ParentRef::Sections,
-            nodes: vec![NodeData::Section(Section {
-                id: cx.ids.next_id(),
-                kind,
-                title: None,
-                settings: SectionSettings::default(),
-                body: empty_body(kind),
-            })],
-        },
+    Ok(match content {
+        NewContent::Section { kind, with_blank } => {
+            if !kind.repeats() && cx.resume.sections.iter().any(|s| s.kind == kind) {
+                return Err(SessionError::SectionExists(kind));
+            }
+            let id = cx.ids.next_id();
+            let mut settings = SectionSettings::default();
+            if with_blank && kind == SectionKind::ItemList {
+                // "Add section" offers it as a bulleted list.
+                settings.items = ItemsDisplay::AsBullets;
+            }
+            Insertion {
+                label: tr("Add section"),
+                parent: ParentRef::Sections,
+                nodes: vec![NodeData::Section(Section {
+                    id,
+                    kind,
+                    title: None,
+                    settings,
+                    body: new_body(cx, kind, with_blank),
+                })],
+            }
+        }
         NewContent::Entry { section } => Insertion {
             label: tr("Add entry"),
             parent: body(section),
-            nodes: vec![NodeData::Entry(Entry {
-                id: cx.ids.next_id(),
-                title: Text::new(),
-                organization: Text::new(),
-                place: Text::new(),
-                description: Text::new(),
-                dates: DateRange::default(),
-                bullets: Vec::new(),
-                keywords: Vec::new(),
-                link: None,
-            })],
+            nodes: vec![NodeData::Entry(empty_entry(cx))],
         },
         NewContent::Bullets { entry, texts } => Insertion {
             label: if texts.len() > 1 {
@@ -590,7 +601,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Insertion {
             parent: ParentRef::Contacts,
             nodes: vec![contact_node(cx, contact)],
         },
-    }
+    })
 }
 
 pub(crate) fn insert(
@@ -602,7 +613,7 @@ pub(crate) fn insert(
         label,
         parent,
         nodes,
-    } = insertion(cx, content);
+    } = insertion(cx, content)?;
     let len = list_len(cx.resume, &parent).ok_or_else(|| {
         SessionError::NotApplicable("content cannot be added to that node".to_owned())
     })?;

@@ -10,13 +10,12 @@ use rg_store::{Clock, Loaded, Revision, SnapshotId, SnapshotInfo, SnapshotReason
 
 use crate::autosave::{Autosave, SaveStatus};
 use crate::change::{Change, tooltip};
-use crate::edit::{self, Context, Draft, DraftChange, Edit};
+use crate::edit::{self, Context, Edit};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::Intent;
 use crate::pipeline::SharedLayouter;
 use crate::restore::replace_content;
-use crate::time::today;
 use crate::views::ComputeCounts;
 
 /// What a workspace hands to the sessions it opens.
@@ -50,7 +49,6 @@ pub struct Session {
     pub(crate) lang: LangTag,
     pub(crate) document_revision: u64,
     pub(crate) autosave: Autosave,
-    pub(crate) drafts: Vec<Draft>,
     pub(crate) conflict: Option<Conflict>,
     pub(crate) views: crate::view_cache::Views,
     pub(crate) counts: ComputeCounts,
@@ -84,7 +82,6 @@ impl Session {
             version,
             document_revision: 0,
             autosave: Autosave::new(),
-            drafts: Vec::new(),
             conflict: None,
             views: crate::view_cache::Views::default(),
             counts: ComputeCounts::default(),
@@ -182,30 +179,13 @@ impl Session {
                 resume: &self.resume,
                 version: &self.version,
                 lang: &self.lang,
-                today: today(now),
                 ids: &mut self.shared.ids,
             };
             edit::prepare(&mut cx, intent)?
         };
-        self.update_drafts(prepared.draft);
         match prepared.edit {
             Some(edit) => self.commit(edit, now),
             None => Ok(self.base_change(false, None)),
-        }
-    }
-
-    fn update_drafts(&mut self, change: DraftChange) {
-        match change {
-            DraftChange::Keep => {}
-            DraftChange::Set(draft) => {
-                self.drafts
-                    .retain(|d| !(d.node == draft.node && d.field == draft.field));
-                self.drafts.push(draft);
-            }
-            DraftChange::Clear(node, field) => {
-                self.drafts
-                    .retain(|d| !(d.node == node && d.field == field));
-            }
         }
     }
 
@@ -241,8 +221,8 @@ impl Session {
     }
 
     /// Bookkeeping after the document changed: the revision, the autosave clock, the open
-    /// version and language when they vanished (undoing "New version"), drafts of nodes that
-    /// are gone. Returns whether the open version or language changed.
+    /// version and language when they vanished (undoing "New version"). Returns whether the
+    /// open version or language changed.
     fn document_changed(&mut self, now: Timestamp) -> bool {
         self.document_revision += 1;
         self.autosave.changed(now);
@@ -257,9 +237,6 @@ impl Session {
             self.lang = self.resume.languages.primary.clone();
             moved = true;
         }
-        let known: std::collections::HashSet<NodeId> =
-            self.resume.nodes().into_iter().map(|(id, _)| id).collect();
-        self.drafts.retain(|d| known.contains(&d.node));
         moved
     }
 
@@ -325,16 +302,9 @@ impl Session {
         )
     }
 
-    /// Values that cannot be stored yet, such as a date that is not a date. They live outside
-    /// the document until the field holds a valid value; while there are any the save status
-    /// is "Unsaved changes".
-    pub fn drafts(&self) -> &[Draft] {
-        &self.drafts
-    }
-
     /// The save status for `now`.
     pub fn save_status(&self, now: Timestamp) -> SaveStatus {
-        self.autosave.status(now, !self.drafts.is_empty())
+        self.autosave.status(now)
     }
 
     /// ⌘S: keeps the current state in the history as "Saved · Marked with ⌘S".

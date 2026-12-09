@@ -53,6 +53,7 @@ mod proposal;
 mod proposals;
 mod restore;
 mod save;
+mod section_form;
 mod session;
 mod settings;
 mod settings_text;
@@ -74,11 +75,10 @@ pub use bullets::pastes_as_bullets;
 pub use change::Change;
 pub use contacts::{ContactInput, ContactKind};
 pub use dates::{
-    DateProblem, date_text, dates_text, month_name, read_date, read_dates, short_month_name,
+    DateProblem, dates_text, month_name, read_date, read_dates, short_month_name, year_choices,
 };
 pub use design::{Customization, ThemeChoice, built_in_themes, font_families};
 pub use diff::DiffSummary;
-pub use edit::Draft;
 pub use editing::{BulletEnd, EditableField};
 pub use error::{Result, SessionError};
 pub use export::{ExportOptions, ExportedFile};
@@ -100,7 +100,7 @@ pub use own_text::OwnTextMark;
 pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
-pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
+pub use pickers::{FieldPicker, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{
@@ -125,6 +125,7 @@ pub use rg_theme::{
     ThemeCustomization,
 };
 pub use save::{DiskCheck, Flush, SaveJob, SaveReport};
+pub use section_form::SectionForm;
 pub use session::Session;
 pub use settings::{
     AgentMode, AgentSettings, BackupFrequency, DEFAULT_KEEP_BACKUPS, DEFAULT_THEME_ID,
@@ -138,7 +139,7 @@ pub use settings_text::{
 pub use states::StatePreview;
 pub use storage::{BackupReport, backup_due};
 pub use views::{
-    ComputeCounts, ContactsRow, IncludedNode, IncludedTree, Outline, ScoreBand, SectionRow,
-    StatusBar, Untranslated, VersionRow,
+    ComputeCounts, ContactsRow, EntryRow, IncludedNode, IncludedTree, Outline, ScoreBand,
+    SectionRow, StatusBar, Untranslated, VersionRow,
 };
 pub use workspace::{CleanUp, LibraryItem, ResumeListing, VersionListing, Workspace};

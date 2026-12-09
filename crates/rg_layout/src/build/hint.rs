@@ -18,7 +18,7 @@ pub(super) fn contacts() -> Cow<'static, str> {
 /// The hint of an empty field of `kind`, named by what it means in the section that holds it;
 /// `None` for the fields that have no text of their own (a section's title falls back to the
 /// name of its kind).
-pub(super) fn field(kind: FieldKind, section: Option<SectionKind>) -> Option<Cow<'static, str>> {
+pub fn field(kind: FieldKind, section: Option<SectionKind>) -> Option<Cow<'static, str>> {
     use SectionKind::{
         Awards, Certifications, Education, Experience, Projects, Publications, Summary, TextBlock,
         Volunteering,

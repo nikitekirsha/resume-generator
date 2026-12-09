@@ -11,8 +11,8 @@ pub struct Change {
     /// The document revision after the action. It grows by one for every change of the
     /// document, undo and redo included, and is what cached views are keyed by.
     pub document_revision: u64,
-    /// Whether the document changed. False for an intent that turned out to be a no-op, for a
-    /// date that is kept as a draft and for switching version or language.
+    /// Whether the document changed. False for an intent that turned out to be a no-op and for
+    /// switching version or language.
     pub document_changed: bool,
     /// Whether the open version or language changed (a new version is opened by creating it;
     /// undoing its creation opens another one).

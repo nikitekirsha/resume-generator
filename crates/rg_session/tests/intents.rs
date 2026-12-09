@@ -5,12 +5,12 @@ mod common;
 use common::{content, env, job, lang, section_id, version_id};
 use pretty_assertions::assert_eq;
 use rg_model::{
-    Accent, AccentName, Contact, DateEnd, FieldKind, FieldRef, ItemsDisplay, LinkKind, NodeId,
-    PageSize, PartialDate, SectionBody, SectionKind, ThemeRef, resolve,
+    Accent, AccentName, Contact, DateEnd, DateInput, FieldKind, FieldRef, ItemsDisplay, LinkKind,
+    NodeId, PageSize, PartialDate, SectionBody, SectionKind, ThemeRef, resolve,
 };
 use rg_session::{
-    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, Session, SessionError,
-    TextTarget, VersionStart,
+    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, SectionForm, Session,
+    SessionError, TextTarget, VersionStart,
 };
 
 fn bullet_field(session: &Session, organization: &str, index: usize) -> FieldRef {
@@ -158,8 +158,12 @@ fn an_own_text_applies_to_the_open_version_only_and_empty_returns_to_the_shared_
     assert!(!text_in(&session, &senior));
 }
 
+fn date(year: u16, month: Option<u8>) -> DateInput {
+    DateInput::Date(PartialDate { year, month })
+}
+
 #[test]
-fn a_typed_date_sets_the_start_of_an_entry() {
+fn a_picked_date_sets_the_start_of_an_entry() {
     let env = env();
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
@@ -168,7 +172,7 @@ fn a_typed_date_sets_the_start_of_an_entry() {
         Intent::SetDate {
             entry: entry.clone(),
             field: DateField::Start,
-            text: "mar 2019".into(),
+            date: Some(date(2019, Some(3))),
         },
         "Change dates",
     );
@@ -181,29 +185,28 @@ fn a_typed_date_sets_the_start_of_an_entry() {
             month: Some(3)
         })
     );
-    assert_eq!(session.drafts(), []);
 }
 
 #[test]
-fn now_ends_a_range_as_present_and_empty_clears_it() {
+fn the_present_ends_a_range_and_none_clears_it() {
     let env = env();
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let end = |session: &mut Session, text: &str| {
+    let end = |session: &mut Session, date: Option<DateInput>| {
         session
             .apply(Intent::SetDate {
                 entry: entry.clone(),
                 field: DateField::End,
-                text: text.to_owned(),
+                date,
             })
             .unwrap()
     };
-    end(&mut session, "now");
+    end(&mut session, Some(DateInput::Present));
     assert_eq!(
         job(session.resume(), "Clinic Labs").dates.end,
         DateEnd::Present
     );
-    end(&mut session, "");
+    end(&mut session, None);
     assert_eq!(
         job(session.resume(), "Clinic Labs").dates.end,
         DateEnd::None
@@ -211,64 +214,72 @@ fn now_ends_a_range_as_present_and_empty_clears_it() {
 }
 
 #[test]
-fn a_value_that_is_not_a_date_stays_a_draft_and_the_document_is_untouched() {
+fn an_end_picked_before_the_start_takes_the_start_along_in_one_step() {
     let env = env();
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let before = content(session.resume());
-    let change = session
-        .apply(Intent::SetDate {
-            entry: entry.clone(),
-            field: DateField::Start,
-            text: "mar 2x".into(),
-        })
-        .unwrap();
-    assert!(!change.document_changed);
-    assert_eq!(content(session.resume()), before);
-    assert!(!session.can_undo());
-    let [draft] = session.drafts() else {
-        panic!("{:?}", session.drafts());
-    };
-    assert_eq!(draft.text, "mar 2x");
-    assert_eq!(draft.node, entry);
-    assert_ne!(draft.reason, "");
-}
-
-#[test]
-fn an_end_before_the_start_and_a_start_of_now_are_drafts_too() {
-    let env = env();
-    let mut session = env.open_sample();
-    let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let mut set = |field, text: &str| {
+    let mut set = |field, date| {
         session
             .apply(Intent::SetDate {
                 entry: entry.clone(),
                 field,
-                text: text.to_owned(),
+                date,
             })
-            .unwrap()
+            .unwrap();
     };
-    assert!(!set(DateField::End, "jan 2010").document_changed);
-    assert!(!set(DateField::Start, "now").document_changed);
-    assert_eq!(session.drafts().len(), 2);
+    set(DateField::Start, Some(date(2020, Some(5))));
+    set(DateField::End, Some(date(2022, None)));
+    set(DateField::End, Some(date(2018, Some(2))));
+    let dates = job(session.resume(), "Clinic Labs").dates;
+    assert_eq!(dates.start, Some(PartialDate::new(2018, Some(2)).unwrap()));
+    assert_eq!(
+        dates.end,
+        DateEnd::Date(PartialDate::new(2018, Some(2)).unwrap())
+    );
+    session.undo().unwrap();
+    let dates = job(session.resume(), "Clinic Labs").dates;
+    assert_eq!(dates.start, Some(PartialDate::new(2020, Some(5)).unwrap()));
 }
 
 #[test]
-fn fixing_a_draft_applies_the_date_and_clears_the_draft() {
+fn a_start_picked_after_the_end_takes_the_end_along() {
     let env = env();
     let mut session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
-    for (text, changed) in [("mar 2x", false), ("mar 2020", true)] {
-        let change = session
+    let mut set = |field, date| {
+        session
             .apply(Intent::SetDate {
                 entry: entry.clone(),
-                field: DateField::Start,
-                text: text.to_owned(),
+                field,
+                date,
             })
             .unwrap();
-        assert_eq!(change.document_changed, changed, "{text}");
-    }
-    assert_eq!(session.drafts(), []);
+    };
+    set(DateField::Start, Some(date(2015, None)));
+    set(DateField::End, Some(date(2017, Some(6))));
+    set(DateField::Start, Some(date(2019, Some(1))));
+    let dates = job(session.resume(), "Clinic Labs").dates;
+    assert_eq!(
+        dates.end,
+        DateEnd::Date(PartialDate::new(2019, Some(1)).unwrap())
+    );
+}
+
+#[test]
+fn the_present_cannot_start_a_range() {
+    let env = env();
+    let mut session = env.open_sample();
+    let entry = job(session.resume(), "Clinic Labs").id.clone();
+    let refused = session.apply(Intent::SetDate {
+        entry,
+        field: DateField::Start,
+        date: Some(DateInput::Present),
+    });
+    assert!(matches!(
+        refused,
+        Err(SessionError::Dates(rg_session::DateProblem::StartsNow))
+    ));
+    assert!(!session.can_undo());
 }
 
 #[test]
@@ -454,6 +465,7 @@ fn every_kind_of_content_can_be_added_as_one_step_and_is_undone_by_one_undo() {
         .apply(Intent::Insert {
             content: NewContent::Section {
                 kind: SectionKind::ItemList,
+                with_blank: true,
             },
             index: None,
         })
@@ -463,6 +475,7 @@ fn every_kind_of_content_can_be_added_as_one_step_and_is_undone_by_one_undo() {
         (
             NewContent::Section {
                 kind: SectionKind::Awards,
+                with_blank: true,
             },
             "Add section",
         ),
@@ -1357,4 +1370,304 @@ fn customizing_the_theme_stores_a_custom_theme_and_dragging_is_one_step() {
         }))
         .unwrap();
     assert!(!unchanged.document_changed);
+}
+
+#[test]
+fn a_new_section_comes_with_one_empty_entry_in_one_undo_step() {
+    let env = env();
+    let mut session = env.open_sample();
+    let before = content(session.resume());
+    let projects = section_id(session.resume(), SectionKind::Projects);
+    session.apply(Intent::Remove { node: projects }).unwrap();
+    let removed = content(session.resume());
+    let change = session
+        .apply(Intent::Insert {
+            content: NewContent::Section {
+                kind: SectionKind::Projects,
+                with_blank: true,
+            },
+            index: None,
+        })
+        .unwrap();
+    let section = change.created[0].clone();
+    let SectionBody::Entries(entries) = &session.resume().sections.last().unwrap().body else {
+        panic!("projects hold entries");
+    };
+    assert_eq!(entries.len(), 1);
+    assert_eq!(
+        session.first_field(&section),
+        Some(FieldRef::new(entries[0].id.clone(), FieldKind::Title)),
+        "the caret goes to the title of the empty entry"
+    );
+    session.undo().unwrap();
+    assert_eq!(content(session.resume()), removed);
+    session.undo().unwrap();
+    assert_eq!(content(session.resume()), before);
+}
+
+#[test]
+fn a_new_skills_languages_or_list_section_holds_one_empty_group_language_or_item() {
+    let env = env();
+    let mut session = env.open_sample();
+    for kind in [SectionKind::Skills, SectionKind::Languages] {
+        let id = section_id(session.resume(), kind);
+        session.apply(Intent::Remove { node: id }).unwrap();
+    }
+    for kind in [
+        SectionKind::Skills,
+        SectionKind::Languages,
+        SectionKind::ItemList,
+        SectionKind::TextBlock,
+    ] {
+        session
+            .apply(Intent::Insert {
+                content: NewContent::Section {
+                    kind,
+                    with_blank: true,
+                },
+                index: None,
+            })
+            .unwrap();
+        let section = session.resume().sections.last().unwrap();
+        let held = match &section.body {
+            SectionBody::SkillGroups(groups) => groups.len(),
+            SectionBody::Languages(items) => items.len(),
+            SectionBody::Items(items) => items.len(),
+            SectionBody::Prose(text) => usize::from(text.is_empty()),
+            SectionBody::Entries(_) => 0,
+        };
+        assert_eq!(held, 1, "{kind:?}");
+        let field = session.first_field(&section.id.clone()).unwrap();
+        let expected = match kind {
+            SectionKind::Skills => FieldKind::GroupLabel,
+            SectionKind::Languages => FieldKind::Language,
+            SectionKind::ItemList => FieldKind::Item,
+            _ => FieldKind::Prose,
+        };
+        assert_eq!(field.field, expected);
+    }
+}
+
+#[test]
+fn a_second_section_of_a_kind_that_appears_once_is_refused_and_free_ones_repeat() {
+    let env = env();
+    let mut session = env.open_sample();
+    let before = content(session.resume());
+    let second = session.apply(Intent::Insert {
+        content: NewContent::Section {
+            kind: SectionKind::Projects,
+            with_blank: true,
+        },
+        index: None,
+    });
+    assert!(matches!(
+        second,
+        Err(SessionError::SectionExists(SectionKind::Projects))
+    ));
+    assert_eq!(content(session.resume()), before);
+    for _ in 0..2 {
+        for kind in [SectionKind::TextBlock, SectionKind::ItemList] {
+            session
+                .apply(Intent::Insert {
+                    content: NewContent::Section {
+                        kind,
+                        with_blank: true,
+                    },
+                    index: None,
+                })
+                .unwrap();
+        }
+    }
+    let free = session
+        .resume()
+        .sections
+        .iter()
+        .filter(|s| s.kind.repeats())
+        .count();
+    assert_eq!(free, 4);
+}
+
+#[test]
+fn undo_and_redo_reach_each_of_two_sections_of_the_same_kind_by_its_id() {
+    let env = env();
+    let mut resume = rg_model::fixtures::alex_morgan();
+    let projects = resume
+        .sections
+        .iter()
+        .find(|s| s.kind == SectionKind::Projects)
+        .unwrap()
+        .clone();
+    let mut ids = rg_model::SeededIds::new(9);
+    let mut copy = projects.clone();
+    copy.id = rg_model::IdSource::next_id(&mut ids);
+    if let SectionBody::Entries(entries) = &mut copy.body {
+        for entry in entries {
+            entry.id = rg_model::IdSource::next_id(&mut ids);
+            for bullet in &mut entry.bullets {
+                bullet.id = rg_model::IdSource::next_id(&mut ids);
+            }
+            for keyword in &mut entry.keywords {
+                keyword.id = rg_model::IdSource::next_id(&mut ids);
+            }
+        }
+    }
+    let (first, second) = (projects.id.clone(), copy.id.clone());
+    resume.sections.push(copy);
+    let id = env.workspace.create_from_draft(resume).unwrap();
+    let mut session = env.workspace.open_session(&id).unwrap();
+
+    let start = content(session.resume());
+    let title = FieldRef::new(second.clone(), FieldKind::SectionTitle);
+    set_text(&mut session, &title, "Side projects");
+    let titled = content(session.resume());
+    session.add_to_section(&second, None).unwrap();
+    let added = content(session.resume());
+    session
+        .apply(Intent::Remove {
+            node: first.clone(),
+        })
+        .unwrap();
+    session
+        .apply(Intent::Remove {
+            node: second.clone(),
+        })
+        .unwrap();
+
+    session.undo().unwrap();
+    assert!(session.resume().sections.iter().any(|s| s.id == second));
+    assert!(!session.resume().sections.iter().any(|s| s.id == first));
+    session.undo().unwrap();
+    assert_eq!(content(session.resume()), added);
+    session.undo().unwrap();
+    assert_eq!(content(session.resume()), titled);
+    session.undo().unwrap();
+    assert_eq!(content(session.resume()), start);
+    for _ in 0..2 {
+        session.redo().unwrap();
+    }
+    assert_eq!(content(session.resume()), added);
+}
+
+fn free_section(session: &Session, kind: SectionKind) -> rg_model::Section {
+    session
+        .resume()
+        .sections
+        .iter()
+        .rev()
+        .find(|s| s.kind == kind)
+        .unwrap()
+        .clone()
+}
+
+#[test]
+fn a_text_section_becomes_a_list_line_by_line_and_back_in_one_undo_step() {
+    let env = env();
+    let mut session = env.open_sample();
+    session
+        .apply(Intent::Insert {
+            content: NewContent::Section {
+                kind: SectionKind::TextBlock,
+                with_blank: true,
+            },
+            index: Some(1),
+        })
+        .unwrap();
+    let text = free_section(&session, SectionKind::TextBlock);
+    set_text(
+        &mut session,
+        &FieldRef::new(text.id.clone(), FieldKind::SectionTitle),
+        "Hobbies",
+    );
+    set_text(
+        &mut session,
+        &FieldRef::new(text.id.clone(), FieldKind::Prose),
+        "• Chess\n\nHiking\nRowing",
+    );
+    let before = content(session.resume());
+    let change = session
+        .apply(Intent::SetSectionForm {
+            section: text.id.clone(),
+            form: SectionForm::BulletedList,
+        })
+        .unwrap();
+    assert_eq!(change.label.as_deref(), Some("Change section form"));
+    let list = free_section(&session, SectionKind::ItemList);
+    assert_eq!(change.created, vec![list.id.clone()]);
+    assert_eq!(
+        session.resume().sections[1].id,
+        list.id,
+        "in the same place"
+    );
+    assert_eq!(
+        list.title.as_ref().and_then(|t| t.get(&lang("en"))),
+        Some("Hobbies")
+    );
+    assert_eq!(list.settings.items, ItemsDisplay::AsBullets);
+    let SectionBody::Items(items) = &list.body else {
+        panic!("a list holds items");
+    };
+    let texts: Vec<_> = items
+        .iter()
+        .map(|i| i.text.get(&lang("en")).unwrap())
+        .collect();
+    assert_eq!(texts, ["Chess", "Hiking", "Rowing"]);
+    let hiding = |session: &Session, id: &NodeId| -> Vec<NodeId> {
+        session
+            .resume()
+            .versions
+            .iter()
+            .filter(|v| v.excluded.contains(id))
+            .map(|v| v.id.clone())
+            .collect()
+    };
+    let hid_text = before
+        .versions
+        .iter()
+        .filter(|v| v.excluded.contains(&text.id))
+        .count();
+    assert!(hid_text > 0);
+    assert_eq!(
+        hiding(&session, &list.id).len(),
+        hid_text,
+        "hidden where the text was hidden"
+    );
+
+    session
+        .apply(Intent::SetSectionForm {
+            section: list.id.clone(),
+            form: SectionForm::ListInRow,
+        })
+        .unwrap();
+    assert_eq!(
+        free_section(&session, SectionKind::ItemList).settings.items,
+        ItemsDisplay::InRow
+    );
+    session
+        .apply(Intent::SetSectionForm {
+            section: list.id.clone(),
+            form: SectionForm::Text,
+        })
+        .unwrap();
+    let back = free_section(&session, SectionKind::TextBlock);
+    let SectionBody::Prose(prose) = &back.body else {
+        panic!("a text holds prose");
+    };
+    assert_eq!(prose.get(&lang("en")), Some("Chess\nHiking\nRowing"));
+
+    for _ in 0..3 {
+        session.undo().unwrap();
+    }
+    assert_eq!(content(session.resume()), before);
+}
+
+#[test]
+fn only_a_text_or_a_list_section_changes_its_form() {
+    let env = env();
+    let mut session = env.open_sample();
+    let projects = section_id(session.resume(), SectionKind::Projects);
+    let refused = session.apply(Intent::SetSectionForm {
+        section: projects,
+        form: SectionForm::Text,
+    });
+    assert!(matches!(refused, Err(SessionError::NotApplicable(_))));
 }

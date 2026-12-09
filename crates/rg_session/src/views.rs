@@ -31,6 +31,28 @@ pub struct SectionRow {
     pub count: Option<usize>,
     /// Whether the open version hides the section.
     pub hidden: bool,
+    /// The entries of a section of entries, in order; empty for other sections.
+    pub entries: Vec<EntryRow>,
+}
+
+impl SectionRow {
+    /// How many of its entries the open version hides.
+    pub fn hidden_entries(&self) -> usize {
+        self.entries.iter().filter(|entry| entry.hidden).count()
+    }
+}
+
+/// An entry under its section in the outline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryRow {
+    /// The entry.
+    pub id: NodeId,
+    /// Its title in the open language, else its organization, else the hint of an empty title.
+    pub label: String,
+    /// Whether the label is the hint: the entry has neither title nor organization.
+    pub untitled: bool,
+    /// Whether the open version hides the entry.
+    pub hidden: bool,
 }
 
 /// A version row of the outline.
@@ -180,6 +202,43 @@ fn section_label(
     )
 }
 
+fn entry_rows(
+    section: &Section,
+    version: &Version,
+    lang: &LangTag,
+    primary: &LangTag,
+) -> Vec<EntryRow> {
+    let SectionBody::Entries(entries) = &section.body else {
+        return Vec::new();
+    };
+    entries
+        .iter()
+        .map(|entry| {
+            let shown = |kind: FieldKind, text: &Text| {
+                let field = FieldRef::new(entry.id.clone(), kind);
+                shown_text(version, &field, Some(text), lang, primary)
+                    .map(str::trim)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_owned)
+            };
+            let named = shown(FieldKind::Title, &entry.title)
+                .or_else(|| shown(FieldKind::Organization, &entry.organization));
+            let untitled = named.is_none();
+            let label = named.unwrap_or_else(|| {
+                rg_layout::field_hint(FieldKind::Title, Some(section.kind))
+                    .unwrap_or_default()
+                    .into_owned()
+            });
+            EntryRow {
+                id: entry.id.clone(),
+                label,
+                untitled,
+                hidden: version.excluded.contains(&entry.id),
+            }
+        })
+        .collect()
+}
+
 fn count_of(body: &SectionBody) -> Option<usize> {
     match body {
         SectionBody::Prose(_) => None,
@@ -215,6 +274,7 @@ pub(crate) fn outline(
                 label: section_label(section, open, lang, primary),
                 count: count_of(&section.body),
                 hidden: open.excluded.contains(&section.id),
+                entries: entry_rows(section, open, lang, primary),
             })
             .collect(),
         versions: resume

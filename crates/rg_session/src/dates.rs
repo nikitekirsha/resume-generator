@@ -1,5 +1,5 @@
-//! Dates as a person types them: "mar 21", "3/2021", "now", or a month picked and a year typed,
-//! and why a text is not stored.
+//! Dates as agents and imports write them ("mar 21", "3/2021", "now") and why a text is not a
+//! date, the years the date picker offers, and the names of the months.
 
 use rg_i18n::tr;
 use rg_model::{DateEnd, DateError, DateInput, DateRange, ParseError, PartialDate, parse_date};
@@ -70,7 +70,10 @@ pub fn read_dates(start: &str, end: &str, today: PartialDate) -> Result<DateRang
 /// The texts that [`read_dates`] reads back into `dates`: "3/2021" or "2021" for a date, "now"
 /// for an end that has not come.
 pub fn dates_text(dates: &DateRange) -> (String, String) {
-    let text = |date: &PartialDate| date_text(date.month, &date.year.to_string());
+    let text = |date: &PartialDate| match date.month {
+        Some(month) => format!("{month}/{}", date.year),
+        None => date.year.to_string(),
+    };
     let start = dates.start.as_ref().map_or_else(String::new, text);
     let end = match &dates.end {
         DateEnd::None => String::new(),
@@ -80,17 +83,24 @@ pub fn dates_text(dates: &DateRange) -> (String, String) {
     (start, end)
 }
 
-/// The text a month picked from a list and the year field make together: a four-digit year
-/// with the month (`3/2021`, or `2021` without a month). Anything else typed into the year
-/// field is passed on as typed, so a whole date ("mar 21", "now") can be typed there and a
-/// year of another length is refused by [`read_date`].
-pub fn date_text(month: Option<u8>, year: &str) -> String {
-    let year = year.trim();
-    let four_digits = year.len() == 4 && year.bytes().all(|b| b.is_ascii_digit());
-    match month {
-        Some(month) if four_digits => format!("{month}/{year}"),
-        _ => year.to_owned(),
+/// The earliest year the date picker offers.
+const FIRST_YEAR: u16 = 1950;
+/// How many years past this one the date picker offers, for a degree or a job not begun yet.
+const YEARS_AHEAD: u16 = 5;
+
+/// The years the date picker offers for an end of an entry's dates, latest first: from five
+/// years after `this_year` down to 1950, none before `from` (the start's year, for the end),
+/// and `kept` (the year stored now) wherever it falls.
+pub fn year_choices(this_year: u16, kept: Option<u16>, from: Option<u16>) -> Vec<u16> {
+    let first = from.unwrap_or(FIRST_YEAR).max(FIRST_YEAR);
+    let mut years: Vec<u16> = (first..=this_year.saturating_add(YEARS_AHEAD))
+        .rev()
+        .collect();
+    if let Some(kept) = kept.filter(|kept| !years.contains(kept)) {
+        let at = years.partition_point(|year| *year > kept);
+        years.insert(at, kept);
     }
+    years
 }
 
 /// The name of month `month` (1 to 12) in the interface language, like "January".
@@ -211,11 +221,22 @@ mod tests {
     }
 
     #[test]
-    fn a_picked_month_joins_a_four_digit_year_only() {
-        assert_eq!(date_text(Some(3), "2021"), "3/2021");
-        assert_eq!(date_text(None, " 2021 "), "2021");
-        assert_eq!(date_text(Some(3), "21"), "21");
-        assert_eq!(date_text(Some(3), "mar 21"), "mar 21");
-        assert_eq!(date_text(Some(3), ""), "");
+    fn the_picker_offers_five_years_ahead_down_to_1950_and_keeps_the_stored_year() {
+        let years = year_choices(2026, None, None);
+        assert_eq!(years.first(), Some(&2031));
+        assert_eq!(years.last(), Some(&1950));
+        assert_eq!(years.len(), 82);
+        let older = year_choices(2026, Some(1942), None);
+        assert_eq!(older.last(), Some(&1942));
+        let later = year_choices(2026, Some(2040), None);
+        assert_eq!(later.first(), Some(&2040));
+        assert_eq!(year_choices(2026, Some(2001), None), years);
+    }
+
+    #[test]
+    fn the_end_is_offered_no_year_before_the_start() {
+        let years = year_choices(2026, None, Some(2019));
+        assert_eq!(years.last(), Some(&2019));
+        assert_eq!(years.first(), Some(&2031));
     }
 }

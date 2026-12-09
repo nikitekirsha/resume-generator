@@ -43,7 +43,7 @@ impl TextMarks {
         let selection = text.selection();
         let composing = text.marked().filter(|marked| !marked.is_empty());
         let caret = field.caret(text.head());
-        let lines = field.range(&(0..text.text().len()));
+        let lines = field.lines();
         let lines = if lines.is_empty() {
             caret.iter().copied().collect()
         } else {

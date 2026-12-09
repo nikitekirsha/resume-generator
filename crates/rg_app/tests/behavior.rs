@@ -20,10 +20,11 @@ use rg_app::editor::{Editor, InspectorTab, PickerKind, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
 use rg_model::{
-    Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, NodeKind, SectionBody, SectionKind,
+    BodyKind, Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, NodeKind, SectionBody,
+    SectionKind,
 };
 use rg_scene::ValueKind;
-use rg_session::{CardAction, DateField, DateProblem, IncludedNode, LibraryItem, Rule};
+use rg_session::{CardAction, IncludedNode, LibraryItem, Rule, SectionForm};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -383,17 +384,9 @@ impl App {
         self.act(|window, cx| window.click_with_options(("page", page), options, cx));
     }
 
-    /// The dates of `entry` as stored, and why the start typed was not stored.
-    fn dates(&mut self, entry: &NodeId) -> (DateRange, Option<String>) {
-        self.read(|editor, _| {
-            let dates = editor.session().entry_dates(entry).unwrap();
-            let start = dates
-                .drafts
-                .into_iter()
-                .find(|draft| draft.field == DateField::Start)
-                .map(|draft| draft.reason);
-            (dates.dates, start)
-        })
+    /// The dates of `entry` as stored.
+    fn dates(&mut self, entry: &NodeId) -> DateRange {
+        self.read(|editor, _| editor.session().entry_dates(entry).unwrap())
     }
 
     /// Replaces the text of the field that has the focus with `text` and presses Return.
@@ -1160,41 +1153,27 @@ fn command_backspace_deletes_the_entry_under_the_pointer_once_confirmed(cx: &mut
 }
 
 #[gpui_kit::test]
-fn typed_dates_are_stored_and_now_cannot_start_a_job(cx: &mut TestAppContext) {
+fn a_year_picked_from_the_list_is_stored_at_once(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
     let entry = app.entry();
+    let before = app.dates(&entry.id).start.expect("the entry has a start");
     app.click_value(&entry.id, ValueKind::Dates);
     assert!(
         app.read(|editor, _| editor.picker().is_some()),
         "the dates open"
     );
 
-    app.type_and_return("mar 21");
-    let (dates, problem) = app.dates(&entry.id);
-    let start = dates.start.unwrap();
-    assert_eq!((start.year, start.month), (2021, Some(3)));
-    assert_eq!(problem, None);
+    app.act(|window, cx| window.press("enter", cx));
+    app.act(|window, cx| window.press("down", cx));
+    app.act(|window, cx| window.press("enter", cx));
 
-    app.type_and_return("now");
-    let (dates, problem) = app.dates(&entry.id);
-    assert_eq!(dates.start.unwrap().year, 2021, "the start stays");
-    assert_eq!(problem, Some(DateProblem::StartsNow.to_string()));
-}
-
-#[gpui_kit::test]
-fn a_year_that_is_not_four_digits_is_refused(cx: &mut TestAppContext) {
-    let mut app = App::with_examples(cx.clone());
-    app.open_product_designer();
-    let entry = app.entry();
-    let before = app.dates(&entry.id).0;
-    app.click_value(&entry.id, ValueKind::Dates);
-
-    app.type_and_return("21");
-
-    let (dates, problem) = app.dates(&entry.id);
-    assert_eq!(dates, before);
-    assert_eq!(problem, Some(DateProblem::Year.to_string()));
+    let start = app.dates(&entry.id).start.expect("the start stays a date");
+    assert_eq!(
+        (start.year, start.month),
+        (before.year - 1, before.month),
+        "the year one below the stored one is stored with the same month"
+    );
 }
 
 #[gpui_kit::test]
@@ -2229,4 +2208,266 @@ fn the_schedule_of_backups_shows_only_while_they_are_automatic(cx: &mut TestAppC
     }));
     assert_eq!(dropdowns(&mut app), 2);
     assert!(by_hand(&mut app));
+}
+
+#[gpui_kit::test]
+fn a_section_added_from_the_menu_has_an_entry_to_type_in_and_one_undo_takes_it_away(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.section_order();
+    app.hover_block(&before[0]);
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    let kinds = app.read(|editor, _| editor.session().addable_sections());
+    let (index, kind) = kinds
+        .iter()
+        .copied()
+        .enumerate()
+        .find(|(_, kind)| kind.body_kind() == BodyKind::Entries)
+        .expect("a kind of entries is offered");
+    app.act(|window, cx| window.click(("add-section", index), cx));
+
+    let after = app.section_order();
+    assert_eq!(after.len(), before.len() + 1);
+    let (field, text, _) = app.editing().expect("the caret is in the new section");
+    assert_eq!((field.field, text.as_str()), (FieldKind::Title, ""));
+    assert!(
+        !app.read(|editor, _| editor.session().addable_sections())
+            .contains(&kind),
+        "the kind is not offered twice"
+    );
+
+    app.act(|window, cx| window.press("escape", cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert_eq!(app.section_order(), before, "one undo removes the section");
+}
+
+#[gpui_kit::test]
+fn the_outline_lists_the_entries_of_a_section_and_their_eyes_hide_and_show_them(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let experience = app.section(SectionKind::Experience);
+    let index = app
+        .section_order()
+        .iter()
+        .position(|id| *id == experience)
+        .expect("the outline lists Experience");
+    let row = format!("section-{index}");
+    let row_of = |app: &mut App| {
+        app.read(|editor, _| {
+            editor
+                .outline()
+                .sections
+                .iter()
+                .find(|row| row.id == experience)
+                .cloned()
+                .expect("the row of Experience")
+        })
+    };
+    let first = row_of(&mut app).entries[0].clone();
+    assert!(!first.hidden);
+
+    app.act(|window, cx| window.within(row.clone()).click("caret", cx));
+    app.act(|window, cx| window.click(format!("entry-eye-{index}-0"), cx));
+    let hidden = row_of(&mut app);
+    assert!(hidden.entries[0].hidden, "the eye hides the entry");
+    assert_eq!(hidden.hidden_entries(), 1);
+    assert!(app.read(|editor, _| editor.session().place_on_page(&first.id).is_none()));
+
+    app.act(|window, cx| window.click(format!("entry-eye-{index}-0"), cx));
+    assert!(!row_of(&mut app).entries[0].hidden, "and shows it again");
+    assert!(app.read(|editor, _| editor.session().place_on_page(&first.id).is_some()));
+}
+
+#[gpui_kit::test]
+fn a_click_on_a_skill_groups_name_opens_its_tags_where_the_name_is_typed(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let skills = app.first_skills();
+    let group = app.read(|editor, _| {
+        editor
+            .session()
+            .tag_line(&skills[0].0)
+            .expect("the skill is in a line")
+            .owner
+    });
+    app.open_first_skills();
+    let label = FieldRef::new(group.clone(), FieldKind::GroupLabel);
+    app.act(|window, cx| window.press("escape", cx));
+    app.click_text(&label, 0, 1);
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::Tags {
+            owner: group.clone(),
+            naming: true
+        })
+    );
+    assert!(app.editing().is_none(), "the name is not typed on the page");
+
+    app.type_and_return("Design tools");
+    let name = app.read(|editor, _| {
+        editor
+            .session()
+            .editable_field(&label)
+            .map(|field| field.text)
+    });
+    assert_eq!(name.as_deref(), Some("Design tools"));
+}
+
+#[gpui_kit::test]
+fn a_click_on_a_language_opens_its_picker_and_the_level_is_typed_there(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let item = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .sections
+            .iter()
+            .find_map(|section| match &section.body {
+                SectionBody::Languages(items) => items.first().map(|item| item.id.clone()),
+                _ => None,
+            })
+            .expect("a language")
+    });
+    let level = FieldRef::new(item.clone(), FieldKind::Level);
+    let languages = app.section(SectionKind::Languages);
+    let place = app
+        .section_order()
+        .iter()
+        .position(|id| *id == languages)
+        .expect("the outline lists Languages");
+    app.act(|window, cx| window.press(&command(&format!("shift-{}", place + 1)), cx));
+    app.click_text(&FieldRef::new(item.clone(), FieldKind::Language), 0, 1);
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::Language {
+            item: item.clone(),
+            at_level: false
+        })
+    );
+    assert!(app.editing().is_none());
+
+    app.act(|window, cx| window.press("enter", cx));
+    app.type_and_return("C2");
+    let shown = app.read(|editor, _| {
+        editor
+            .session()
+            .editable_field(&level)
+            .map(|field| field.text)
+    });
+    assert_eq!(shown.as_deref(), Some("C2"));
+    assert!(
+        app.read(|editor, _| editor.picker().is_none()),
+        "Return in the level closes the popover"
+    );
+}
+
+#[gpui_kit::test]
+fn a_bulleted_list_from_the_menu_becomes_a_text_in_its_settings_and_back_by_undo(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.section_order();
+    app.hover_block(&before[0]);
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    let kinds = app.read(|editor, _| editor.session().addable_sections());
+    let index = kinds
+        .iter()
+        .position(|kind| *kind == SectionKind::ItemList)
+        .expect("a list is offered");
+    app.act(|window, cx| window.click(("add-section", index), cx));
+    app.act(|window, cx| window.input("Chess", cx));
+    app.act(|window, cx| window.press("escape", cx));
+    let list = app.section(SectionKind::ItemList);
+    let info = app.read(|editor, _| editor.session().section_info(&list).unwrap());
+    assert_eq!(info.form, Some(SectionForm::BulletedList));
+
+    app.hover_block(&list);
+    app.act(|window, cx| window.click("block-settings", cx));
+    app.act(|window, cx| window.within("section-form").click(0usize, cx));
+    let text = app.section(SectionKind::TextBlock);
+    let prose = app.read(|editor, _| {
+        editor
+            .session()
+            .editable_field(&FieldRef::new(text.clone(), FieldKind::Prose))
+            .map(|field| field.text)
+    });
+    assert_eq!(prose.as_deref(), Some("Chess"), "the item became a line");
+
+    app.act(|window, cx| window.press("escape", cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    let info = app.read(|editor, _| editor.session().section_info(&list));
+    assert_eq!(
+        info.and_then(|info| info.form),
+        Some(SectionForm::BulletedList)
+    );
+}
+
+#[gpui_kit::test]
+fn the_settings_of_a_list_turned_into_a_text_stay_open_on_the_text_and_close_when_undo_removes_it(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.section_order();
+    app.hover_block(&before[0]);
+    app.act(|window, cx| window.click("block-handle-add", cx));
+    let kinds = app.read(|editor, _| editor.session().addable_sections());
+    let index = kinds
+        .iter()
+        .position(|kind| *kind == SectionKind::ItemList)
+        .expect("a list is offered");
+    app.act(|window, cx| window.click(("add-section", index), cx));
+    app.act(|window, cx| window.input("Chess", cx));
+    app.act(|window, cx| window.press("escape", cx));
+    let list = app.section(SectionKind::ItemList);
+    app.hover_block(&list);
+    app.act(|window, cx| window.click("block-settings", cx));
+
+    app.act(|window, cx| window.within("section-form").click(0usize, cx));
+    let text = app.section(SectionKind::TextBlock);
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::SectionSettings {
+            section: text.clone()
+        }),
+        "the settings follow the section that took the list's place"
+    );
+    app.act(|window, cx| window.within("section-form").click(2usize, cx));
+    let row = app.section(SectionKind::ItemList);
+    let info = app.read(|editor, _| editor.session().section_info(&row).unwrap());
+    assert_eq!(
+        info.form,
+        Some(SectionForm::ListInRow),
+        "and change it again"
+    );
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::SectionSettings { section: row })
+    );
+
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(
+        app.read(|editor, _| editor.picker().is_none()),
+        "Esc closes them"
+    );
+    app.act(|window, cx| window.press(&command("z"), cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    let after = app.read(|editor, _| editor.session().has_node(&list));
+    assert!(after, "two undos bring the list back");
+
+    app.hover_block(&list);
+    app.act(|window, cx| window.click("block-settings", cx));
+    app.act(|window, cx| window.within("section-form").click(0usize, cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert!(
+        app.read(|editor, _| editor.picker().is_none()),
+        "undo takes the text away and its settings with it"
+    );
+    assert!(app.read(|editor, _| editor.session().has_node(&list)));
 }

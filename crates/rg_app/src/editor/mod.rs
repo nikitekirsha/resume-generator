@@ -336,6 +336,7 @@ impl Editor {
         self.pages = pages_of(&mut lock(&self.session));
         self.read_blocks();
         self.desk.pages_stale = false;
+        self.drop_stale_picker(window, cx);
         self.refresh_views(window, cx);
     }
 

@@ -1,8 +1,9 @@
-//! A line of tags: the skills of a group, the keywords of an entry, the items of a list in a
-//! row. Typing suggests terms; Return or a comma adds, Backspace in the empty field removes the
-//! last tag, a tag's cross removes it and dragging a tag moves it. With the field empty, Left and
-//! Right select a tag, the word keys (Option with them on macOS) move it, and Backspace or
-//! Delete removes it; Return in the empty field and Tab close the popover.
+//! A line of tags: the skills of a group under the group's name, the keywords of an entry, the
+//! items of a list in a row. Typing suggests terms; Return or a comma adds, Backspace in the
+//! empty field removes the last tag, a tag's cross removes it and dragging a tag moves it. With
+//! the field empty, Left and Right select a tag, the word keys (Option with them on macOS) move
+//! it, and Backspace or Delete removes it; Return in the empty field and Tab close the popover.
+//! Return in the group's name goes to the field.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -20,8 +21,8 @@ use gpui_kit::{
     Styled as _, Subscription, TestSupportExt as _, WeakEntity, Window, div,
 };
 use rg_i18n::{tr, trf};
-use rg_model::NodeId;
-use rg_session::{Intent, TagKind, TagLine, TagSuggestion, drop_before};
+use rg_model::{FieldKind, FieldRef, NodeId};
+use rg_session::{Intent, TagKind, TagLine, TagSuggestion, TextTarget, drop_before};
 
 use super::super::Editor;
 use crate::data::AppData;
@@ -50,6 +51,10 @@ pub struct TagsPicker {
     editor: WeakEntity<Editor>,
     owner: NodeId,
     input: Entity<InputState>,
+    /// The name of a skill group, typed above its skills.
+    name: Option<Entity<InputState>>,
+    /// Whether the keyboard starts in the name.
+    naming: bool,
     /// The suggestion Return adds.
     highlighted: usize,
     /// The tag the arrow keys selected.
@@ -58,15 +63,17 @@ pub struct TagsPicker {
 }
 
 impl TagsPicker {
-    /// The popover for the tags of `line`.
+    /// The popover for the tags of `line`; with `naming` the keyboard starts in the name of a
+    /// skill group, as it does for a group without one.
     pub fn new(
         editor: WeakEntity<Editor>,
         line: &TagLine,
+        naming: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder(line)));
-        let subscriptions = vec![cx.subscribe_in(
+        let mut subscriptions = vec![cx.subscribe_in(
             &input,
             window,
             |picker, _, event: &InputEvent, window, cx| match event {
@@ -75,14 +82,66 @@ impl TagsPicker {
                 _ => {}
             },
         )];
+        let name = (line.kind == TagKind::Skills).then(|| {
+            let label = line.label.clone().unwrap_or_default();
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(tr("Group"))
+                    .default_value(label)
+            })
+        });
+        let unnamed = line
+            .label
+            .as_deref()
+            .is_none_or(|label| label.trim().is_empty());
+        if let Some(name) = &name {
+            subscriptions.push(cx.subscribe_in(
+                name,
+                window,
+                |picker, name, event: &InputEvent, window, cx| match event {
+                    InputEvent::Change => {
+                        let value = name.read(cx).value().to_string();
+                        picker.rename(value, window, cx);
+                    }
+                    InputEvent::PressEnter { .. } => {
+                        picker.input.update(cx, |input, cx| input.focus(window, cx));
+                    }
+                    _ => {}
+                },
+            ));
+        }
         Self {
             editor,
             owner: line.owner.clone(),
             input,
+            naming: name.is_some() && (naming || unnamed),
+            name,
             highlighted: 0,
             selected: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// Stores `value` as the name of the skill group, as the open version shows it.
+    fn rename(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
+        let field = FieldRef::new(self.owner.clone(), FieldKind::GroupLabel);
+        self.editor
+            .update(cx, |editor, cx| {
+                let target = editor
+                    .session()
+                    .editable_field(&field)
+                    .map_or(TextTarget::Shared, |shown| shown.target());
+                editor.apply(
+                    Intent::SetText {
+                        field,
+                        value,
+                        target,
+                    },
+                    window,
+                    cx,
+                );
+            })
+            .ok();
     }
 
     /// The line as the open version shows it now.
@@ -120,7 +179,7 @@ impl TagsPicker {
     fn add_highlighted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let suggestions = self.suggestions(cx);
         if suggestions.is_empty() && self.input.read(cx).value().trim().is_empty() {
-            self.close(cx);
+            self.close(window, cx);
             return;
         }
         let text = suggestions.get(self.highlighted).map_or_else(
@@ -159,8 +218,10 @@ impl TagsPicker {
     }
 
     /// Closes the popover.
-    fn close(&self, cx: &mut Context<Self>) {
-        self.editor.update(cx, Editor::drop_picker).ok();
+    fn close(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor
+            .update(cx, |editor, cx| editor.drop_picker(window, cx))
+            .ok();
     }
 
     /// Moves the selected tag one place left or right (`right`).
@@ -391,7 +452,10 @@ fn heading(line: &TagLine) -> String {
 
 impl Focusable for TagsPicker {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.input.focus_handle(cx)
+        match &self.name {
+            Some(name) if self.naming => name.focus_handle(cx),
+            _ => self.input.focus_handle(cx),
+        }
     }
 }
 
@@ -400,9 +464,13 @@ impl Render for TagsPicker {
         let Some(line) = self.line(cx) else {
             return v_flex().into_any_element();
         };
+        let top = match &self.name {
+            Some(name) => Input::new(name).small().into_any_element(),
+            None => rg_ui::heading(heading(&line), cx).into_any_element(),
+        };
         v_flex()
             .gap_3()
-            .child(rg_ui::heading(heading(&line), cx))
+            .child(top)
             .child(Self::render_tags(&line, self.selected, cx))
             .child(
                 div()
@@ -430,8 +498,8 @@ impl Render for TagsPicker {
                     .capture_action(cx.listener(|picker, _: &Delete, window, cx| {
                         picker.remove_by_key(false, window, cx);
                     }))
-                    .capture_action(cx.listener(|picker, _: &IndentInline, _, cx| {
-                        picker.close(cx);
+                    .capture_action(cx.listener(|picker, _: &IndentInline, window, cx| {
+                        picker.close(window, cx);
                         cx.stop_propagation();
                     }))
                     .child(Input::new(&self.input).small()),

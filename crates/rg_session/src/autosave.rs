@@ -37,8 +37,6 @@ pub enum SaveStatus {
     Saved,
     /// "Saving...": a save has been running for 400 ms.
     Saving,
-    /// "Unsaved changes": a field holds a value that cannot be stored yet.
-    Unsaved,
     /// "Could not save": the disk refused. The changes stay in the session; retry or choose
     /// another folder.
     CouldNotSave {
@@ -174,8 +172,8 @@ impl Autosave {
         self.resolved();
     }
 
-    /// The status for `now`. `has_drafts` says that a field holds a value that cannot be stored.
-    pub(crate) fn status(&self, now: Timestamp, has_drafts: bool) -> SaveStatus {
+    /// The status for `now`.
+    pub(crate) fn status(&self, now: Timestamp) -> SaveStatus {
         if let Some(disk) = &self.conflict {
             return SaveStatus::ChangedElsewhere { disk: disk.clone() };
         }
@@ -183,9 +181,6 @@ impl Autosave {
             return SaveStatus::CouldNotSave {
                 reason: failure.reason.clone(),
             };
-        }
-        if has_drafts {
-            return SaveStatus::Unsaved;
         }
         match self.saving {
             Some((since, _)) if millis_between(since, now) >= SAVING_SHOWN_AFTER_MS => {
@@ -211,7 +206,7 @@ mod tests {
     fn a_clean_document_is_never_due() {
         let machine = Autosave::new();
         assert!(!machine.is_due(plus_millis(start(), 10_000)));
-        assert_eq!(machine.status(start(), false), SaveStatus::Saved);
+        assert_eq!(machine.status(start()), SaveStatus::Saved);
     }
 
     #[test]
@@ -241,19 +236,10 @@ mod tests {
         let begin = plus_millis(start(), 300);
         let generation = machine.begin(begin, false).unwrap();
         assert!(machine.is_saving());
-        assert_eq!(
-            machine.status(plus_millis(begin, 399), false),
-            SaveStatus::Saved
-        );
-        assert_eq!(
-            machine.status(plus_millis(begin, 400), false),
-            SaveStatus::Saving
-        );
+        assert_eq!(machine.status(plus_millis(begin, 399)), SaveStatus::Saved);
+        assert_eq!(machine.status(plus_millis(begin, 400)), SaveStatus::Saving);
         machine.succeeded(generation, plus_millis(begin, 500));
-        assert_eq!(
-            machine.status(plus_millis(begin, 500), false),
-            SaveStatus::Saved
-        );
+        assert_eq!(machine.status(plus_millis(begin, 500)), SaveStatus::Saved);
         assert!(!machine.is_dirty());
     }
 
@@ -277,7 +263,7 @@ mod tests {
         let generation = machine.begin(plus_millis(start(), 300), false).unwrap();
         machine.failed(generation, "disk full".into());
         assert_eq!(
-            machine.status(plus_millis(start(), 400), false),
+            machine.status(plus_millis(start(), 400)),
             SaveStatus::CouldNotSave {
                 reason: "disk full".into()
             }
@@ -299,9 +285,8 @@ mod tests {
     }
 
     #[test]
-    fn drafts_show_unsaved_and_a_conflict_stops_saving() {
+    fn a_conflict_stops_saving_until_it_is_resolved() {
         let mut machine = Autosave::new();
-        assert_eq!(machine.status(start(), true), SaveStatus::Unsaved);
         machine.changed(start());
         let disk = DiskCopy {
             modified: start(),
@@ -311,12 +296,12 @@ mod tests {
         };
         machine.conflicted(disk.clone());
         assert_eq!(
-            machine.status(start(), true),
+            machine.status(start()),
             SaveStatus::ChangedElsewhere { disk }
         );
         assert!(!machine.is_due(plus_millis(start(), 10_000)));
         machine.resolved();
-        assert_eq!(machine.status(start(), false), SaveStatus::Saved);
+        assert_eq!(machine.status(start()), SaveStatus::Saved);
         assert!(!machine.is_dirty());
     }
 }

@@ -15,6 +15,31 @@ pub(crate) struct Parsed {
     pub notes: Vec<Note>,
 }
 
+impl Parsed {
+    /// Adds `section`, read with `notes`. A kind that appears once joins the section of its kind
+    /// read earlier (a second "Projects" heading adds its projects to the first), and its notes
+    /// follow it there.
+    pub fn add_section(&mut self, section: ParsedSection, notes: Vec<Note>) {
+        let read_at = self.sections.len();
+        let earlier = (!section.kind.repeats())
+            .then(|| self.sections.iter().position(|s| s.kind == section.kind))
+            .flatten();
+        let at = earlier.unwrap_or(read_at);
+        self.notes.extend(notes.into_iter().map(|note| {
+            Note {
+                section: note
+                    .section
+                    .map(|index| if index == read_at { at } else { index }),
+                ..note
+            }
+        }));
+        match earlier {
+            Some(index) => self.sections[index].join(section),
+            None => self.sections.push(section),
+        }
+    }
+}
+
 /// A line that fits nowhere.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Note {
@@ -33,6 +58,33 @@ pub(crate) struct ParsedSection {
     pub keywords_label: Option<String>,
     /// Items were written in one line, not as a list.
     pub items_in_row: bool,
+}
+
+impl ParsedSection {
+    /// Takes in what `more`, a later section of the same kind, holds: its entries, groups,
+    /// languages or items after these, its text in a paragraph of its own.
+    fn join(&mut self, more: Self) {
+        match (&mut self.body, more.body) {
+            (ParsedBody::Prose(text), ParsedBody::Prose(more)) => {
+                if text.is_empty() {
+                    *text = more;
+                } else if !more.is_empty() {
+                    text.push_str("\n\n");
+                    text.push_str(&more);
+                }
+            }
+            (ParsedBody::Entries(entries), ParsedBody::Entries(more)) => entries.extend(more),
+            (ParsedBody::SkillGroups(groups), ParsedBody::SkillGroups(more)) => {
+                groups.extend(more);
+            }
+            (ParsedBody::Languages(items), ParsedBody::Languages(more)) => items.extend(more),
+            (ParsedBody::Items(items), ParsedBody::Items(more)) => items.extend(more),
+            _ => {}
+        }
+        if self.keywords_label.is_none() {
+            self.keywords_label = more.keywords_label;
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

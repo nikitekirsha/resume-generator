@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use rg_model::{LangTag, NodeId, OpError, ParseError};
+use rg_model::{LangTag, NodeId, OpError, ParseError, SectionKind};
 use rg_store::StoreError;
 
 /// Why an operation of the workspace or a session failed. User input never panics: a bad value
@@ -39,6 +39,9 @@ pub enum SessionError {
     /// date set on a contact).
     #[error("{0}")]
     NotApplicable(String),
+    /// A second section of a kind that appears once; only the free text and list repeat.
+    #[error("the resume already has a {0:?} section; only text and list sections repeat")]
+    SectionExists(SectionKind),
     /// The resume handed in (an import draft) is not a valid document.
     #[error("the resume is not valid: {0}")]
     InvalidResume(String),

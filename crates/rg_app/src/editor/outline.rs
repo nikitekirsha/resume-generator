@@ -14,14 +14,17 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, ElementId, Entity, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window, div,
 };
-use rg_i18n::tr;
+use rg_i18n::{tr, trf};
 use rg_model::{NodeId, SectionKind};
-use rg_session::{Intent, NewContent, SectionRow, VersionRow, drop_before};
+use rg_session::{EntryRow, Intent, SectionRow, VersionRow, drop_before};
 
 use super::{Editor, flows, versions};
 use crate::commands::{OUTLINE_CONTEXT, OpenSelected, SelectNext, SelectPrevious};
+
+/// How strongly the label of a hidden or untitled entry shows.
+const DIMMED: f32 = 0.5;
 
 /// What is being dragged in the outline.
 #[derive(Clone)]
@@ -204,7 +207,7 @@ pub fn section_kind_name(kind: SectionKind) -> String {
         SectionKind::Volunteering => tr("Volunteering"),
         SectionKind::Awards => tr("Awards"),
         SectionKind::TextBlock => tr("Text block"),
-        SectionKind::ItemList => tr("List of items"),
+        SectionKind::ItemList => tr("Bulleted list"),
     }
     .into_owned()
 }
@@ -236,8 +239,9 @@ pub(super) fn render(
                     &this,
                     "contacts-eye",
                     NodeId::contacts(),
-                    Some(outline.contacts.count),
+                    count_caption(Some(outline.contacts.count), 0),
                     outline.contacts.hidden,
+                    true,
                 ))
                 .on_click({
                     let this = this.clone();
@@ -364,21 +368,41 @@ fn go_to(
     }
 }
 
-/// The count and the eye that hides `node` in the open version or shows it again.
+/// What the count beside a row says: how many things it holds, and how many entries of them
+/// the open version hides. Nothing when it holds nothing.
+fn count_caption(count: Option<usize>, hidden: usize) -> Option<String> {
+    let count = count.filter(|count| *count > 0)?;
+    Some(if hidden > 0 {
+        trf(
+            "{count} · {hidden} hidden",
+            &[
+                ("count", &count.to_string()),
+                ("hidden", &hidden.to_string()),
+            ],
+        )
+    } else {
+        count.to_string()
+    })
+}
+
+/// The count and the eye that hides `node` in the open version or shows it again. A row without
+/// a disclosure chevron keeps the chevron's room empty (`caret_room`), so every eye lines up.
 fn eye_suffix(
     this: &Entity<Editor>,
     id: impl Into<SharedString>,
     node: NodeId,
-    count: Option<usize>,
+    count: Option<String>,
     hidden: bool,
+    caret_room: bool,
 ) -> impl Fn(&mut Window, &mut App) -> AnyElement + 'static {
     let (this, id) = (this.clone(), id.into());
     move |_, cx| {
         let (this, node) = (this.clone(), node.clone());
+        let room = SharedString::from(format!("{id}-caret-room"));
         rg_ui::buttons()
             .gap_1()
-            .when_some(count.filter(|count| *count > 0), |row, count| {
-                row.child(rg_ui::caption(count.to_string(), cx))
+            .when_some(count.clone(), |row, count| {
+                row.child(rg_ui::caption(count, cx))
             })
             .child(
                 Button::new(id.clone())
@@ -409,6 +433,17 @@ fn eye_suffix(
                         });
                     }),
             )
+            .when(caret_room, |row| {
+                // The suffix spaces its parts closer than the row spaces the chevron.
+                row.child(
+                    div().ml_1().invisible().child(
+                        Button::new(room)
+                            .xsmall()
+                            .ghost()
+                            .icon(IconName::ChevronRight),
+                    ),
+                )
+            })
             .into_any_element()
     }
 }
@@ -501,17 +536,24 @@ fn section_row(
     let icon = section_icon(section.kind);
     let hidden = section.hidden;
     let menu = section_menu(this, &id, &section.label, index, last, hidden);
+    let entries = section
+        .entries
+        .iter()
+        .enumerate()
+        .map(|(at, entry)| entry_item(this, entry, index, at));
     let item = SidebarMenuItem::new(section.label.clone())
         .icon(icon)
         .suffix(eye_suffix(
             this,
             format!("section-eye-{index}"),
             id.clone(),
-            section.count,
+            count_caption(section.count, section.hidden_entries()),
             hidden,
+            section.entries.is_empty(),
         ))
         .context_menu(menu)
-        .on_click(go_to(this, Some(id.clone())));
+        .on_click(go_to(this, Some(id.clone())))
+        .children(entries);
     let drop: Drop = {
         let (this, order, target) = (this.clone(), order.clone(), id.clone());
         Rc::new(move |dragged, window, cx| {
@@ -534,6 +576,31 @@ fn section_row(
     )
 }
 
+/// The entry `entry`, number `at` of the section at `index`: a click shows it on the page; hidden
+/// and untitled entries are dimmed.
+fn entry_item(this: &Entity<Editor>, entry: &EntryRow, index: usize, at: usize) -> SidebarMenuItem {
+    let node = entry.id.clone();
+    let dimmed = entry.hidden || entry.untitled;
+    let mut label = StyleRefinement::default();
+    if dimmed {
+        label = label.opacity(DIMMED);
+    }
+    let this_click = this.clone();
+    SidebarMenuItem::new(entry.label.clone())
+        .label_style(label)
+        .suffix(eye_suffix(
+            this,
+            format!("entry-eye-{index}-{at}"),
+            node.clone(),
+            None,
+            entry.hidden,
+            true,
+        ))
+        .on_click(move |_, window, cx| {
+            this_click.update(cx, |editor, cx| editor.show_node(&node, window, cx));
+        })
+}
+
 fn add_section_row(this: &Entity<Editor>, editor: &Editor) -> Row {
     // The kinds open inline under the row, like any other group of the outline.
     let kinds = editor.session().addable_sections().into_iter().map(|kind| {
@@ -542,14 +609,8 @@ fn add_section_row(this: &Entity<Editor>, editor: &Editor) -> Row {
             .icon(section_icon(kind))
             .on_click(move |_, window, cx| {
                 this.update(cx, |editor, cx| {
-                    editor.apply(
-                        Intent::Insert {
-                            content: NewContent::Section { kind },
-                            index: None,
-                        },
-                        window,
-                        cx,
-                    );
+                    let added = editor.session().insert_section(kind, None);
+                    editor.edit_created(added, window, cx);
                 });
             })
     });

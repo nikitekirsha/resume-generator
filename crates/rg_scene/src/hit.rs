@@ -88,19 +88,28 @@ fn hit_area(run: &TextRun) -> Rect {
 }
 
 /// The caret rectangle for `position`: page index and a zero-width rectangle spanning the line
-/// box. At the boundary between two runs the earlier run wins.
+/// box. At the boundary between two runs the earlier run wins, unless it ends with a line break:
+/// the position after a break is at the start of the next line.
 pub fn caret(document: &Document, position: &TextPosition) -> Option<(usize, Rect)> {
-    runs_of(document, &position.target).find_map(|(page, run)| {
-        let source = run.source.as_ref()?;
+    let mut after_break = None;
+    for (page, run) in runs_of(document, &position.target) {
+        let Some(source) = run.source.as_ref() else {
+            continue;
+        };
         if position.offset < source.range.start || position.offset > source.range.end {
-            return None;
+            continue;
         }
         let x = x_at_run_offset(run, position.offset - source.range.start);
-        Some((
-            page,
-            Rect::new(x, run.origin.y - run.ascent, 0.0, run.ascent + run.descent),
-        ))
-    })
+        let rect = Rect::new(x, run.origin.y - run.ascent, 0.0, run.ascent + run.descent);
+        let breaks_here = position.offset == source.range.end
+            && source.range.start < source.range.end
+            && run.text.ends_with('\n');
+        if !breaks_here {
+            return Some((page, rect));
+        }
+        after_break.get_or_insert((page, rect));
+    }
+    after_break
 }
 
 /// Selection rectangles for the byte range `start..end` of `target`, one per run it touches.

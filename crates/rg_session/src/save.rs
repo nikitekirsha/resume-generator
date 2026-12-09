@@ -228,7 +228,7 @@ impl Session {
         }
     }
 
-    /// Makes `resume` the document: after loading the disk copy. Clears undo and drafts and
+    /// Makes `resume` the document: after loading the disk copy. Clears undo and
     /// keeps the open version and language when they still exist.
     fn replace_with(&mut self, resume: Resume, revision: Revision, issues: Vec<rg_model::Issue>) {
         self.resume = resume;
@@ -236,7 +236,6 @@ impl Session {
         self.store_revision = revision;
         self.issues = issues;
         self.history = rg_model::History::new();
-        self.drafts.clear();
         self.conflict = None;
         self.autosave.reset();
         self.document_revision += 1;

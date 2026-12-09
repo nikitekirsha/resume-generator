@@ -163,13 +163,16 @@ pub(crate) fn parse(lines: &[Line], context: Context) -> Parsed {
             section: None,
         }));
     if !header.prose.is_empty() {
-        parsed.sections.push(ParsedSection {
-            kind: SectionKind::Summary,
-            title: None,
-            body: ParsedBody::Prose(header.prose.join(" ")),
-            keywords_label: None,
-            items_in_row: false,
-        });
+        parsed.add_section(
+            ParsedSection {
+                kind: SectionKind::Summary,
+                title: None,
+                body: ParsedBody::Prose(header.prose.join(" ")),
+                keywords_label: None,
+                items_in_row: false,
+            },
+            Vec::new(),
+        );
     }
     let (left_edge, right_edge) = edges(&lines);
     let entry_context = |kind| EntryContext {
@@ -193,16 +196,18 @@ pub(crate) fn parse(lines: &[Line], context: Context) -> Parsed {
                 &entry_context(SectionKind::Experience),
                 parsed.sections.len(),
             );
-            parsed.notes.extend(section.1);
-            parsed.sections.push(section.0);
+            parsed.add_section(section.0, section.1);
         } else if !rest.is_empty() {
-            parsed.sections.push(ParsedSection {
-                kind: SectionKind::Summary,
-                title: None,
-                body: ParsedBody::Prose(parse_prose(&rest)),
-                keywords_label: None,
-                items_in_row: false,
-            });
+            parsed.add_section(
+                ParsedSection {
+                    kind: SectionKind::Summary,
+                    title: None,
+                    body: ParsedBody::Prose(parse_prose(&rest)),
+                    keywords_label: None,
+                    items_in_row: false,
+                },
+                Vec::new(),
+            );
         }
         return parsed;
     }
@@ -211,8 +216,7 @@ pub(crate) fn parse(lines: &[Line], context: Context) -> Parsed {
         let body: Vec<&Line> = lines[heading.index + 1..end].iter().collect();
         let index = parsed.sections.len();
         let (section, notes) = read_section(heading, &body, context, &entry_context, index);
-        parsed.notes.extend(notes);
-        parsed.sections.push(section);
+        parsed.add_section(section, notes);
     }
     parsed
 }
@@ -409,6 +413,28 @@ mod tests {
     }
 
     #[test]
+    fn a_kind_that_appears_once_joins_its_earlier_section_and_custom_ones_repeat() {
+        let parsed = parse_text(
+            "Alex Morgan\n\nPROJECTS\nTracker | 2020 - 2021\n- Built it\n\nMY HOBBIES\n- Chess\n\nEXPERIENCE\nEngineer, Org | 2019 - 2021\n\nPROJECTS\nPlanner | 2022 - 2023\n- Planned it\n\nMY CLUBS\n- Rowing",
+        );
+        let kinds: Vec<_> = parsed.sections.iter().map(|s| s.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                SectionKind::Projects,
+                SectionKind::ItemList,
+                SectionKind::Experience,
+                SectionKind::ItemList
+            ]
+        );
+        let ParsedBody::Entries(projects) = &parsed.sections[0].body else {
+            panic!("{:?}", parsed.sections[0].body);
+        };
+        let titles: Vec<_> = projects.iter().map(|p| p.title.as_str()).collect();
+        assert_eq!(titles, ["Tracker", "Planner"]);
+    }
+
+    #[test]
     fn german_and_russian_headings_are_recognized() {
         let de = parse_text(
             "Anna Berg\n\nBerufserfahrung\nEntwicklerin, Firma | 03/2019 - heute\n\nAusbildung\nBSc, TU | 2012 - 2016",
@@ -434,7 +460,7 @@ mod tests {
     #[test]
     fn a_synonym_heading_keeps_its_own_title_and_a_default_heading_does_not() {
         let parsed = parse_text(
-            "Alex\n\nWORK HISTORY\nEngineer, Org | 2020 - 2021\n\nEXPERIENCE\nEngineer, Org | 2020 - 2021",
+            "Alex\n\nWORK HISTORY\nEngineer, Org | 2020 - 2021\n\nEDUCATION\nBSc, TU Berlin | 2012 - 2016",
         );
         assert_eq!(parsed.sections[0].title.as_deref(), Some("Work History"));
         assert_eq!(parsed.sections[1].title, None);

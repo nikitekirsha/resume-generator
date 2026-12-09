@@ -52,6 +52,12 @@ pub enum BodyKind {
 }
 
 impl SectionKind {
+    /// Whether a resume may hold several sections of this kind: only the free ones, a text and
+    /// a list, repeat; every other kind appears once.
+    pub fn repeats(self) -> bool {
+        matches!(self, Self::TextBlock | Self::ItemList)
+    }
+
     /// The one body variant sections of this kind may hold.
     pub fn body_kind(self) -> BodyKind {
         match self {

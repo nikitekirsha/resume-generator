@@ -247,6 +247,51 @@ fn the_outline_lists_sections_with_counts_hidden_marks_and_version_scores() {
 }
 
 #[test]
+fn the_outline_lists_the_entries_of_a_section_with_the_hidden_ones_marked_and_counted() {
+    let env = env();
+    let mut session = env.open_sample();
+    let experience = section_id(session.resume(), SectionKind::Experience);
+    session
+        .apply(Intent::Insert {
+            content: NewContent::Entry {
+                section: experience.clone(),
+            },
+            index: None,
+        })
+        .unwrap();
+    let outline = session.outline();
+    let row = outline
+        .sections
+        .iter()
+        .find(|row| row.id == experience)
+        .unwrap();
+    let entries: Vec<_> = row
+        .entries
+        .iter()
+        .map(|e| (e.label.as_str(), e.untitled, e.hidden))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("Senior Data Engineer", false, false),
+            ("Data Engineer", false, false),
+            ("Junior Data Analyst", false, true),
+            ("Role", true, false),
+        ]
+    );
+    assert_eq!(row.hidden_entries(), 1);
+    let skills = outline
+        .sections
+        .iter()
+        .find(|row| row.kind == SectionKind::Skills)
+        .unwrap();
+    assert!(
+        skills.entries.is_empty(),
+        "only sections of entries list them"
+    );
+}
+
+#[test]
 fn the_outline_is_cached_per_revision_and_scores_follow_the_edits() {
     let env = env();
     let mut session = env.open_sample();
@@ -304,13 +349,14 @@ fn a_section_without_a_title_is_called_by_the_name_of_its_kind() {
         .apply(Intent::Insert {
             content: NewContent::Section {
                 kind: SectionKind::Certifications,
+                with_blank: true,
             },
             index: None,
         })
         .unwrap();
     let row = session.outline().sections.pop().unwrap();
     assert_eq!(row.label, "Certifications");
-    assert_eq!(row.count, Some(0));
+    assert_eq!(row.count, Some(1), "a new section holds one empty entry");
     assert!(!row.hidden, "new content is visible in the open version");
 }
 

@@ -124,7 +124,7 @@ screening check.
 
 ## Input parsing
 
-`parse_date` accepts "mar 21", "Mar 2021", "march 2021", "3/21", "3/2021", "03.2021", "2021-03",
+Agents and import send dates as text; the editor only picks them. `parse_date` accepts "mar 21", "Mar 2021", "march 2021", "3/21", "3/2021", "03.2021", "2021-03",
 "2021", and "now", "present" or "today" for an ongoing end. A two-digit year up to five years after
 the current one is in the 2000s, otherwise in the 1900s.
 

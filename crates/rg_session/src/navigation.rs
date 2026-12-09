@@ -2,21 +2,18 @@
 //! language, the sections "Add section" offers, and the time on the workspace's clock.
 
 use jiff::Timestamp;
-use rg_model::{LangTag, NodeId, SectionKind};
+use rg_model::{LangTag, NodeId, PartialDate, SectionKind};
 
 use crate::session::Session;
 
-/// The sections a resume has at most once, offered by "Add section" only while it has none.
-const ONCE: [SectionKind; 5] = [
+/// The kinds of section in the order "Add section" lists them; all but the free text and list
+/// appear once in a resume.
+const ADDABLE: [SectionKind; 12] = [
     SectionKind::Summary,
     SectionKind::Experience,
     SectionKind::Education,
     SectionKind::Skills,
     SectionKind::Languages,
-];
-
-/// The sections a resume can have several of, in the order "Add section" lists them.
-const MANY: [SectionKind; 7] = [
     SectionKind::Projects,
     SectionKind::Certifications,
     SectionKind::Publications,
@@ -63,6 +60,11 @@ impl Session {
         self.shared.clock.now()
     }
 
+    /// Today's year and month on the workspace's clock, as dates are read against it.
+    pub fn today(&self) -> PartialDate {
+        crate::time::today(self.now())
+    }
+
     /// The version `step` places after the open one in the list (−1 is the previous one), going
     /// round at either end; `None` when the resume has one version.
     pub fn neighbour_version(&self, step: isize) -> Option<NodeId> {
@@ -77,13 +79,12 @@ impl Session {
         neighbour(&languages, &self.lang, step)
     }
 
-    /// The kinds of section "Add section" offers, in its order: summary, experience, education,
-    /// skills and languages while the resume has none of that kind, then the kinds a resume can
-    /// have several of.
+    /// The kinds of section "Add section" offers, in its order: every kind the resume does
+    /// not have yet, and the free text and list always.
     pub fn addable_sections(&self) -> Vec<SectionKind> {
-        ONCE.into_iter()
-            .filter(|kind| !self.resume.sections.iter().any(|s| s.kind == *kind))
-            .chain(MANY)
+        ADDABLE
+            .into_iter()
+            .filter(|kind| kind.repeats() || !self.resume.sections.iter().any(|s| s.kind == *kind))
             .collect()
     }
 }
@@ -151,11 +152,14 @@ mod tests {
     }
 
     #[test]
-    fn add_section_offers_a_kind_the_resume_has_once_only_while_it_is_missing() {
+    fn add_section_offers_a_kind_the_resume_has_only_while_it_is_missing_and_free_ones_always() {
         let (_dir, mut session) = session();
         let offered = session.addable_sections();
         assert!(!offered.contains(&SectionKind::Experience));
-        assert!(offered.contains(&SectionKind::Projects));
+        assert!(!offered.contains(&SectionKind::Projects));
+        assert!(offered.contains(&SectionKind::Volunteering));
+        assert!(offered.contains(&SectionKind::TextBlock));
+        assert!(offered.contains(&SectionKind::ItemList));
         let experience = session
             .resume()
             .sections

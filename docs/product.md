@@ -34,14 +34,20 @@ Platforms: macOS, Windows, Linux. Interface: dark theme only.
 
 ### Editing on the page
 - Content is edited in place on the sheet; there are no content forms. The outline on the left
-  jumps to, reorders (by dragging) and hides sections.
+  jumps to, reorders (by dragging) and hides sections; a section of entries opens to list its
+  entries, each with its own eye, and its count says how many the version hides.
+- A resume has one section of each kind, except the free text block and list, which may repeat.
+  A new section comes with an empty entry, group, language or item and the caret in it. A text
+  block or list can be shown as a text, a bulleted list or a list in a row; lines become items
+  and back.
 - An entry or section under the pointer gets a dashed outline, a handle in the margin (click
   adds below, drag moves) and a toolbar: move up and down, hide in this version, section
   settings, duplicate, delete, and add an entry, group, item or language.
 - Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
-- Small values use pickers: skills, tools, places and languages are tag inputs with suggestions;
-  dates accept "mar 21", "3/2021", "now"; phone numbers are formatted while typing.
+- Small values use pickers: a skill group (its name and skills), tools and items in a row are
+  tag inputs with suggestions; a language and its level have their own popover; dates are a year
+  and a month to pick, with "now" for the end; phone numbers are formatted while typing.
 
 ### Import
 - Sources: PDF, DOCX, pasted or dropped plain text, a JSON backup. The library offers three ways

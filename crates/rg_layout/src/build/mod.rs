@@ -6,6 +6,8 @@
 mod entry;
 mod header;
 mod hint;
+
+pub use hint::field as field_hint;
 mod section;
 
 use std::borrow::Cow;
@@ -493,6 +495,10 @@ impl<'a> Builder<'a> {
                     drafts.push(self.flow.draft(dot, Layer::Back, rich.nodes[run.seg]));
                 }
             }
+            if let Some(text) = line.text.as_ref().filter(|_| line.runs.is_empty()) {
+                let origin = Point::new(x + dx, ascent);
+                drafts.extend(self.blank_line_run(rich, text.start, origin, ascent, descent));
+            }
             if let Some((at, offset)) = missing
                 && at == line_index
             {
@@ -507,6 +513,45 @@ impl<'a> Builder<'a> {
             });
         }
         out
+    }
+
+    /// The empty run of a line that a line break left blank, at byte `at` of the paragraph:
+    /// it gives the line to the field the break is in, so the caret can sit there and the
+    /// field's outline and block reach down to it.
+    fn blank_line_run(
+        &mut self,
+        rich: &Rich,
+        at: usize,
+        origin: Point,
+        ascent: f32,
+        descent: f32,
+    ) -> Option<DraftId> {
+        let mut start = 0;
+        let mut found = None;
+        for (index, seg) in rich.segs.iter().enumerate() {
+            let end = start + seg.text.len();
+            if (start..=end).contains(&at) && matches!(seg.origin, Origin::Source { .. }) {
+                found = Some((index, at - start));
+                if at < end {
+                    break;
+                }
+            }
+            start = end;
+        }
+        let (index, local) = found?;
+        let seg = &rich.segs[index];
+        let item = Item::Text(TextRun {
+            font: seg.font,
+            size: seg.size,
+            color: seg.color,
+            origin,
+            ascent,
+            descent,
+            text: String::new(),
+            glyphs: Vec::new(),
+            source: text_source(seg, &(local..local)),
+        });
+        Some(self.flow.draft(item, Layer::Front, rich.nodes[index]))
     }
 
     /// The empty run of the field being edited at `origin`, on a line with the given metrics.
@@ -725,6 +770,7 @@ fn empty_line() -> crate::shaper::ShapedLine {
         height: 0.0,
         baseline: 0.0,
         width: 0.0,
+        text: None,
         runs: Vec::new(),
     }
 }

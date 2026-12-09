@@ -5,6 +5,7 @@
 mod add_section;
 mod contact;
 mod dates;
+mod language;
 mod section_settings;
 mod tags;
 
@@ -15,15 +16,16 @@ use gpui_kit::{
     Anchor, AnyElement, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement,
     ParentElement as _, Styled as _, Window, div, px,
 };
-use rg_model::{FieldKind, FieldRef, ItemsDisplay, NodeId};
+use rg_model::{FieldKind, FieldRef, NodeId};
 use rg_scene::hit::lines;
 use rg_scene::{Rect, SourceTarget, ValueKind};
-use rg_session::{ContactInput, TagKind};
+use rg_session::{ContactInput, FieldPicker};
 
 use super::Editor;
 pub use add_section::AddSectionMenu;
 pub use contact::ContactPicker;
 pub use dates::DatesPicker;
+pub use language::LanguagePicker;
 pub use section_settings::SectionSettings;
 pub use tags::TagsPicker;
 
@@ -31,6 +33,8 @@ pub use tags::TagsPicker;
 const DATES_WIDTH: f32 = 260.;
 /// The width of the tags picker.
 const TAGS_WIDTH: f32 = 300.;
+/// The width of the language picker.
+const LANGUAGE_WIDTH: f32 = 260.;
 /// The width of the contact picker.
 const CONTACT_WIDTH: f32 = 280.;
 /// The width of the section settings.
@@ -54,6 +58,15 @@ pub enum PickerKind {
     Tags {
         /// The group, the entry or the section.
         owner: NodeId,
+        /// Whether the keyboard starts in the group's name rather than in a new tag.
+        naming: bool,
+    },
+    /// A language and its level.
+    Language {
+        /// The language item.
+        item: NodeId,
+        /// Whether the keyboard starts in the level rather than in the language.
+        at_level: bool,
     },
     /// A contact, or a new one.
     Contact {
@@ -74,11 +87,26 @@ pub enum PickerKind {
     },
 }
 
+impl PickerKind {
+    /// The node the picker edits; `None` for a new contact and the sections to add at the end.
+    fn node(&self) -> Option<&NodeId> {
+        match self {
+            Self::Dates { entry } => Some(entry),
+            Self::Tags { owner, .. } => Some(owner),
+            Self::Language { item, .. } => Some(item),
+            Self::Contact { contact, .. } => contact.as_ref(),
+            Self::SectionSettings { section } => Some(section),
+            Self::AddSection { after } => after.as_ref(),
+        }
+    }
+}
+
 /// The view of an open picker.
 #[derive(Clone)]
 enum PickerView {
     Dates(Entity<DatesPicker>),
     Tags(Entity<TagsPicker>),
+    Language(Entity<LanguagePicker>),
     Contact(Entity<ContactPicker>),
     SectionSettings(Entity<SectionSettings>),
     AddSection(Entity<AddSectionMenu>),
@@ -89,6 +117,7 @@ impl PickerView {
         match self {
             Self::Dates(view) => view.clone().into_any_element(),
             Self::Tags(view) => view.clone().into_any_element(),
+            Self::Language(view) => view.clone().into_any_element(),
             Self::Contact(view) => view.clone().into_any_element(),
             Self::SectionSettings(view) => view.clone().into_any_element(),
             Self::AddSection(view) => view.clone().into_any_element(),
@@ -99,6 +128,7 @@ impl PickerView {
         match self {
             Self::Dates(view) => view.focus_handle(cx),
             Self::Tags(view) => view.focus_handle(cx),
+            Self::Language(view) => view.focus_handle(cx),
             Self::Contact(view) => view.focus_handle(cx),
             Self::SectionSettings(view) => view.focus_handle(cx),
             Self::AddSection(view) => view.focus_handle(cx),
@@ -109,6 +139,7 @@ impl PickerView {
         match self {
             Self::Dates(_) => DATES_WIDTH,
             Self::Tags(_) => TAGS_WIDTH,
+            Self::Language(_) => LANGUAGE_WIDTH,
             Self::Contact(_) => CONTACT_WIDTH,
             Self::SectionSettings(_) => SETTINGS_WIDTH,
             Self::AddSection(_) => ADD_SECTION_WIDTH,
@@ -122,7 +153,10 @@ impl PickerView {
 
     /// Whether the text it edits is tinted while it is open.
     fn tints(&self) -> bool {
-        matches!(self, Self::Dates(_) | Self::Tags(_) | Self::Contact(_))
+        matches!(
+            self,
+            Self::Dates(_) | Self::Tags(_) | Self::Language(_) | Self::Contact(_)
+        )
     }
 }
 
@@ -135,6 +169,8 @@ pub struct OpenPicker {
     /// What it hangs under, in points on its page.
     anchor: Rect,
     view: PickerView,
+    /// What has the keyboard inside it; read once, as the picker may be busy when it closes.
+    focus: FocusHandle,
 }
 
 impl Editor {
@@ -156,11 +192,22 @@ impl Editor {
             PickerKind::Dates { entry } => PickerView::Dates(
                 cx.new(|cx| DatesPicker::new(editor, entry.clone(), &self.session(), window, cx)),
             ),
-            PickerKind::Tags { owner } => {
+            PickerKind::Tags { owner, naming } => {
                 let Some(line) = self.session().tag_line(owner) else {
                     return;
                 };
-                PickerView::Tags(cx.new(|cx| TagsPicker::new(editor, &line, window, cx)))
+                PickerView::Tags(cx.new(|cx| TagsPicker::new(editor, &line, *naming, window, cx)))
+            }
+            PickerKind::Language { item, at_level } => {
+                let shown = |kind| {
+                    self.session()
+                        .editable_field(&FieldRef::new(item.clone(), kind))
+                        .map_or_else(String::new, |field| field.text)
+                };
+                let texts = (shown(FieldKind::Language), shown(FieldKind::Level));
+                PickerView::Language(cx.new(|cx| {
+                    LanguagePicker::new(editor, item.clone(), texts, *at_level, window, cx)
+                }))
             }
             PickerKind::Contact { contact, draft } => {
                 let region = Self::phone_region(cx);
@@ -190,41 +237,107 @@ impl Editor {
             }
         };
         self.picker_serial += 1;
+        let focus = view.focus(cx);
         self.picker = Some(OpenPicker {
             serial: self.picker_serial,
             kind,
             page,
             anchor,
             view,
+            focus,
         });
         cx.notify();
     }
 
     /// Closes the open picker; a contact typed in it is kept when it is one.
     pub(super) fn close_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = self.picker.take() else {
+        let Some(open) = self.take_picker(window, cx) else {
             return;
         };
-        match &open.view {
-            PickerView::Contact(view) => {
-                if let Some((contact, input)) = view.read(cx).kept(cx) {
-                    self.save_contact(contact.as_ref(), &input, window, cx);
-                }
-            }
-            PickerView::Dates(view) => {
-                for intent in view.read(cx).unsent_dates(cx) {
-                    self.apply(intent, window, cx);
-                }
-            }
-            _ => {}
+        if let PickerView::Contact(view) = &open.view
+            && let Some((contact, input)) = view.read(cx).kept(cx)
+        {
+            self.save_contact(contact.as_ref(), &input, window, cx);
         }
-        cx.notify();
+    }
+
+    /// Closes the open picker when the node it edits is gone, as after an undo.
+    pub(super) fn drop_stale_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(node) = self
+            .picker
+            .as_ref()
+            .and_then(|open| open.kind.node().cloned())
+        else {
+            return;
+        };
+        if !self.session().has_node(&node) {
+            self.take_picker(window, cx);
+        }
+    }
+
+    /// The section `old` was replaced by `new` (a text turned into a list or back): the
+    /// settings of `old` follow it, hanging from the top of `new`, or close when the page does
+    /// not show it; the pointer's block and the outline's row follow too.
+    pub(super) fn section_replaced(
+        &mut self,
+        old: &NodeId,
+        new: &NodeId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.forget_hover();
+        if self.outline_cursor.as_ref() == Some(&super::outline::OutlineStop::Section(old.clone()))
+        {
+            self.outline_cursor = Some(super::outline::OutlineStop::Section(new.clone()));
+        }
+        let follows = matches!(
+            self.picker.as_ref().map(|open| &open.kind),
+            Some(PickerKind::SectionSettings { section }) if section == old
+        );
+        if !follows {
+            return;
+        }
+        let blocks = self.session().page_blocks();
+        let top = blocks
+            .blocks
+            .iter()
+            .find(|block| &block.node == new)
+            .map(|block| {
+                (
+                    block.page,
+                    Rect::new(block.rect.x, block.rect.y, block.rect.width, 0.),
+                )
+            });
+        match (top, self.picker.as_mut()) {
+            (Some((page, anchor)), Some(open)) => {
+                open.kind = PickerKind::SectionSettings {
+                    section: new.clone(),
+                };
+                open.page = page;
+                open.anchor = anchor;
+                cx.notify();
+            }
+            _ => {
+                self.take_picker(window, cx);
+            }
+        }
     }
 
     /// Closes the open picker as it is, from the picker itself once it kept what it holds.
-    pub(super) fn drop_picker(&mut self, cx: &mut Context<Self>) {
-        self.picker = None;
+    pub(super) fn drop_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_picker(window, cx);
+    }
+
+    /// Takes the open picker away; the keyboard it had goes back to the editor, so the
+    /// editor's keys (undo, the palette) work at once.
+    fn take_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<OpenPicker> {
+        let open = self.picker.take()?;
+        let had_keys = open.focus.contains_focused(window, cx) || window.focused(cx).is_none();
+        if had_keys {
+            self.focus.focus(window, cx);
+        }
         cx.notify();
+        Some(open)
     }
 
     /// Stores what the contact popover holds for `contact` (a new contact for `None`); a value
@@ -298,55 +411,44 @@ impl Editor {
         }
     }
 
-    /// Whether a press on `field` opens the picker of its line of tags rather than editing it:
-    /// skills, keywords, and items shown in a row.
-    pub(super) fn opens_tags(&self, field: &FieldRef) -> Option<NodeId> {
-        let line = match field.field {
-            FieldKind::Skill | FieldKind::Keyword | FieldKind::Item => {
-                self.session().tag_line(&field.node)?
-            }
-            _ => return None,
-        };
-        let in_row = line.kind != TagKind::Items
-            || self
-                .session()
-                .section_info(&line.owner)
-                .is_some_and(|info| info.items == ItemsDisplay::InRow);
-        in_row.then_some(line.owner)
-    }
-
-    /// Opens the picker of the tags of `owner`, hanging under `field` on page `page`.
-    pub(super) fn open_tags(
+    /// Opens the picker `picker` that edits `field`, hanging under the field on page `page`;
+    /// without a page, on the first page that shows the field, scrolled to it.
+    pub(super) fn open_field_picker(
         &mut self,
-        owner: NodeId,
+        picker: FieldPicker,
         field: &FieldRef,
-        page: usize,
+        page: Option<usize>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let target = SourceTarget::Field {
             field: field.clone(),
         };
-        if let Some(anchor) = self.anchor_of(&target, page) {
-            self.open_picker(PickerKind::Tags { owner }, page, anchor, window, cx);
-        }
-    }
-
-    /// Return in a skill group's label: the popover of its skills opens under the label.
-    pub(super) fn open_group_tags(
-        &mut self,
-        label: &FieldRef,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let target = SourceTarget::Field {
-            field: label.clone(),
+        let first = || {
+            lines(&self.session().page().document, &target)
+                .first()
+                .map(|(page, _)| *page)
         };
-        let shown = lines(&self.session().page().document, &target);
-        if let Some((page, _)) = shown.first() {
-            let page = *page;
-            self.open_tags(label.node.clone(), label, page, window, cx);
+        let Some(on) = page.or_else(first) else {
+            return;
+        };
+        let Some(anchor) = self.anchor_of(&target, on) else {
+            return;
+        };
+        if page.is_none() {
+            self.go_to_place(on, anchor.y, cx);
         }
+        let kind = match picker {
+            FieldPicker::Tags { owner } => PickerKind::Tags {
+                owner,
+                naming: field.field == FieldKind::GroupLabel,
+            },
+            FieldPicker::Language { item } => PickerKind::Language {
+                item,
+                at_level: field.field == FieldKind::Level,
+            },
+        };
+        self.open_picker(kind, on, anchor, window, cx);
     }
 
     /// Opens the picker of `kind` under the value `value` of `node`, or under `node` itself
@@ -442,7 +544,7 @@ impl Editor {
             } else {
                 Anchor::TopLeft
             })
-            .track_focus(&open.view.focus(cx))
+            .track_focus(&open.focus)
             .on_open_change(move |open, window, cx| {
                 if !*open {
                     editor

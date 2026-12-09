@@ -189,8 +189,8 @@ impl Editor {
         self.start_editing(field, Caret::End, window, cx);
     }
 
-    /// Starts editing `field` with the caret where `caret` says; nothing happens when the open
-    /// version does not show the field.
+    /// Starts editing `field` with the caret where `caret` says, or opens the picker the field
+    /// is edited in; nothing happens when the open version does not show the field.
     fn start_editing(
         &mut self,
         field: &FieldRef,
@@ -198,6 +198,11 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let picker = self.session().field_picker(field);
+        if let Some(picker) = picker {
+            self.open_field_picker(picker, field, None, window, cx);
+            return;
+        }
         let Some(shown) = self.session().editable_field(field) else {
             return;
         };
@@ -373,8 +378,9 @@ impl Editor {
                 return;
             }
         };
-        if let Some(owner) = self.opens_tags(&field) {
-            self.open_tags(owner, &field, page, window, cx);
+        let picker = self.session().field_picker(&field);
+        if let Some(picker) = picker {
+            self.open_field_picker(picker, &field, Some(page), window, cx);
             return;
         }
         let offset = usize::try_from(offset).unwrap_or(0);
@@ -631,11 +637,7 @@ impl Editor {
             return;
         };
         let Some(bullet) = editing.field.bullet().cloned() else {
-            let field = editing.field.field.clone();
             self.stop_editing(window, cx);
-            if field.field == FieldKind::GroupLabel {
-                self.open_group_tags(&field, window, cx);
-            }
             return;
         };
         let text = editing.text.text().to_owned();

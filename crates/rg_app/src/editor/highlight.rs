@@ -36,14 +36,7 @@ impl Editor {
                 self.edit_field(&field, window, cx);
                 self.highlight(place, cx);
             }
-            FindingStep::Show(node) => {
-                let place = self.session().place_on_page(&node);
-                self.stop_editing(window, cx);
-                if let Some((page, rect)) = place {
-                    self.go_to_place(page, rect.y, cx);
-                }
-                self.highlight(place, cx);
-            }
+            FindingStep::Show(node) => self.show_node(&node, window, cx),
             FindingStep::EditContact(contact) => {
                 let value = self
                     .session()
@@ -74,6 +67,16 @@ impl Editor {
     }
 
     /// Outlines `place` (a page and a rectangle on it) for a moment.
+    /// Scrolls the page to `node` and outlines it for a moment; editing text ends.
+    pub(super) fn show_node(&mut self, node: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        let place = self.session().place_on_page(node);
+        self.stop_editing(window, cx);
+        if let Some((page, rect)) = place {
+            self.go_to_place(page, rect.y, cx);
+        }
+        self.highlight(place, cx);
+    }
+
     fn highlight(&mut self, place: Option<(usize, Rect)>, cx: &mut Context<Self>) {
         self.highlight = place;
         self.highlight_timer = if place.is_some() {

@@ -5,9 +5,7 @@ mod common;
 use common::{Env, content, env, job};
 use pretty_assertions::assert_eq;
 use rg_model::{FieldKind, FieldRef, NodeId};
-use rg_session::{
-    DateField, DiskCheck, Flush, Intent, SaveStatus, Session, SessionError, TextTarget,
-};
+use rg_session::{DiskCheck, Flush, Intent, SaveStatus, Session, SessionError, TextTarget};
 
 fn edit(session: &mut Session, text: &str) {
     let bullet = job(session.resume(), "Clinic Labs").bullets[0].id.clone();
@@ -301,65 +299,6 @@ fn the_file_watcher_reloads_a_clean_session_and_raises_a_conflict_for_a_dirty_on
         a.save_status(env.now()),
         SaveStatus::ChangedElsewhere { .. }
     ));
-}
-
-#[test]
-fn a_date_that_cannot_be_stored_keeps_the_status_unsaved_until_it_is_fixed() {
-    let env = env();
-    let mut session = env.open_sample();
-    let id = session.resume().id.clone();
-    let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let date = |session: &mut Session, text: &str| {
-        session
-            .apply(Intent::SetDate {
-                entry: entry.clone(),
-                field: DateField::Start,
-                text: text.to_owned(),
-            })
-            .unwrap();
-    };
-    date(&mut session, "mar 2x");
-    assert_eq!(session.save_status(env.now()), SaveStatus::Unsaved);
-    // Other edits still reach the disk meanwhile; the draft does not.
-    edit(&mut session, "saved despite the draft");
-    assert_eq!(session.flush_if_due(env.advance_ms(300)), Flush::Saved);
-    assert_eq!(session.save_status(env.now()), SaveStatus::Unsaved);
-    assert_eq!(bullet_text(&on_disk(&env, &id)), "saved despite the draft");
-    date(&mut session, "mar 2019");
-    assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
-    assert_eq!(session.drafts(), []);
-    assert_eq!(session.flush_if_due(env.advance_ms(300)), Flush::Saved);
-    assert!(
-        job(&on_disk(&env, &id), "Clinic Labs")
-            .dates
-            .start
-            .is_some()
-    );
-}
-
-#[test]
-fn a_draft_for_a_node_that_undo_removed_is_dropped() {
-    let env = env();
-    let mut session = env.open_sample();
-    let section = common::section_id(session.resume(), rg_model::SectionKind::Experience);
-    let change = session
-        .apply(Intent::Insert {
-            content: rg_session::NewContent::Entry { section },
-            index: None,
-        })
-        .unwrap();
-    session
-        .apply(Intent::SetDate {
-            entry: change.created[0].clone(),
-            field: DateField::End,
-            text: "never".into(),
-        })
-        .unwrap();
-    assert_eq!(session.drafts().len(), 1);
-    session.undo().unwrap();
-    session.undo().unwrap();
-    assert_eq!(session.drafts(), []);
-    assert_eq!(session.save_status(env.now()), SaveStatus::Saved);
 }
 
 #[test]

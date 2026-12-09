@@ -6,10 +6,10 @@ mod common;
 use common::{content, env, job, lang, section_id};
 use pretty_assertions::assert_eq;
 use rg_model::{BodyKind, Contact, FieldKind, FieldRef, NodeId, SectionBody, SectionKind};
-use rg_scene::Point;
+use rg_scene::{Point, SourceTarget, hit};
 use rg_session::{
-    BlockKind, ContactInput, ContactKind, DateField, DateProblem, Intent, NewContact, NewContent,
-    TagKind, TagSuggestion, date_text,
+    BlockKind, ContactInput, ContactKind, FieldPicker, Intent, NewContact, NewContent, TagKind,
+    TagSuggestion, TextTarget,
 };
 
 #[test]
@@ -126,21 +126,63 @@ fn a_contact_turns_into_another_kind_at_the_same_place() {
 }
 
 #[test]
-fn the_dates_view_carries_the_stored_dates_and_the_drafts() {
+fn a_text_with_line_breaks_takes_every_line_it_shows_blank_ones_included() {
     let env = env();
     let mut session = env.open_sample();
+    let summary = section_id(session.resume(), SectionKind::Summary);
+    let field = FieldRef::new(summary.clone(), FieldKind::Prose);
+    let target = SourceTarget::Field {
+        field: field.clone(),
+    };
+    let set = |session: &mut rg_session::Session, text: &str| {
+        session
+            .apply(Intent::SetText {
+                field: field.clone(),
+                value: text.to_owned(),
+                target: TextTarget::Shared,
+            })
+            .unwrap();
+    };
+    set(&mut session, "One");
+    let one_line = session.page_blocks().of(&summary).unwrap().rect;
+    let text = "One\n\nThree\n";
+    set(&mut session, text);
+    let document = &session.page().document;
+    let lines = hit::lines(document, &target);
+    assert_eq!(lines.len(), 4, "a run for each of the four lines");
+    let line_height = lines[1].1.y - lines[0].1.y;
+    let caret = |offset: usize| {
+        let position = hit::TextPosition {
+            target: target.clone(),
+            offset: u32::try_from(offset).unwrap(),
+        };
+        hit::caret(document, &position).unwrap().1.y
+    };
+    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
+    assert!(
+        near(caret(4), lines[1].1.y),
+        "after a break the caret is on the next line"
+    );
+    assert!(
+        near(caret(text.len()), lines[3].1.y),
+        "and on the blank last line"
+    );
+    let block = session.page_blocks().of(&summary).unwrap().rect;
+    assert!(
+        (block.height - one_line.height - 3. * line_height).abs() < 0.5,
+        "the block reaches down to the last line: {block:?} {one_line:?}"
+    );
+}
+
+#[test]
+fn the_dates_of_an_entry_are_read_for_its_picker() {
+    let env = env();
+    let session = env.open_sample();
     let entry = job(session.resume(), "Clinic Labs").id.clone();
-    session
-        .apply(Intent::SetDate {
-            entry: entry.clone(),
-            field: rg_session::DateField::End,
-            text: "mar 2x".into(),
-        })
-        .unwrap();
-    let view = session.entry_dates(&entry).unwrap();
-    assert_eq!(view.dates, job(session.resume(), "Clinic Labs").dates);
-    assert_eq!(view.drafts.len(), 1);
-    assert_eq!(view.drafts[0].text, "mar 2x");
+    assert_eq!(
+        session.entry_dates(&entry).unwrap(),
+        job(session.resume(), "Clinic Labs").dates
+    );
     assert!(session.entry_dates(&NodeId::header()).is_err());
 }
 
@@ -177,6 +219,7 @@ fn a_new_section_is_added_to_the_open_version_only_and_has_settings() {
         .apply(Intent::Insert {
             content: NewContent::Section {
                 kind: SectionKind::ItemList,
+                with_blank: true,
             },
             index: None,
         })
@@ -357,6 +400,74 @@ fn tab_visits_every_text_field_in_reading_order_including_empty_ones() {
     );
     assert_eq!(at(format!("{}.bullet", entry.bullets[0].id)), title + 4);
     assert!(order.iter().all(|f| !f.ends_with(".section_title")));
+}
+
+#[test]
+fn skills_languages_keywords_and_items_in_a_row_open_a_picker_and_tab_skips_them() {
+    let env = env();
+    let session = env.open_sample();
+    let resume = session.resume().clone();
+    let picker_of = |field: FieldRef| session.field_picker(&field);
+    for section in &resume.sections {
+        match &section.body {
+            SectionBody::SkillGroups(groups) => {
+                let group = &groups[0];
+                let tags = Some(FieldPicker::Tags {
+                    owner: group.id.clone(),
+                });
+                assert_eq!(
+                    picker_of(FieldRef::new(group.id.clone(), FieldKind::GroupLabel)),
+                    tags
+                );
+                let skill = group.skills[0].id.clone();
+                assert_eq!(picker_of(FieldRef::new(skill, FieldKind::Skill)), tags);
+            }
+            SectionBody::Languages(items) => {
+                let item = items[0].id.clone();
+                let language = Some(FieldPicker::Language { item: item.clone() });
+                assert_eq!(
+                    picker_of(FieldRef::new(item.clone(), FieldKind::Language)),
+                    language
+                );
+                assert_eq!(picker_of(FieldRef::new(item, FieldKind::Level)), language);
+            }
+            _ => {}
+        }
+    }
+    let project = job(&resume, "Northwind Logistics").clone();
+    let mut session = session;
+    let keyword = session
+        .apply(Intent::Insert {
+            content: NewContent::Keyword {
+                entry: project.id.clone(),
+                text: "dbt".to_owned(),
+            },
+            index: None,
+        })
+        .unwrap()
+        .created[0]
+        .clone();
+    let picker_of = |field: FieldRef| session.field_picker(&field);
+    assert_eq!(
+        picker_of(FieldRef::new(keyword, FieldKind::Keyword)),
+        Some(FieldPicker::Tags {
+            owner: project.id.clone()
+        })
+    );
+    assert_eq!(
+        picker_of(FieldRef::new(project.id.clone(), FieldKind::Title)),
+        None,
+        "a title is typed on the page"
+    );
+    let order = session.field_order();
+    assert!(order.iter().all(|field| !matches!(
+        field.field,
+        FieldKind::Skill
+            | FieldKind::GroupLabel
+            | FieldKind::Keyword
+            | FieldKind::Language
+            | FieldKind::Level
+    )));
 }
 
 #[test]
@@ -618,41 +729,6 @@ fn a_contact_is_added_changed_and_turned_into_another_kind_from_what_was_typed()
         session.contact(&replaced),
         Some(Contact::Email { address, .. }) if address == "alex@example.com"
     ));
-}
-
-#[test]
-fn now_as_a_start_and_a_year_of_two_digits_are_kept_as_drafts_with_the_reason() {
-    let env = env();
-    let mut session = env.open_sample();
-    let entry = job(session.resume(), "Clinic Labs").id.clone();
-    let before = job(session.resume(), "Clinic Labs").dates;
-    for (text, problem) in [
-        ("now", DateProblem::StartsNow),
-        (date_text(Some(3), "21").as_str(), DateProblem::Year),
-        ("1850", DateProblem::Year),
-    ] {
-        let change = session
-            .apply(Intent::SetDate {
-                entry: entry.clone(),
-                field: DateField::Start,
-                text: text.to_owned(),
-            })
-            .unwrap();
-        assert!(!change.document_changed, "{text}");
-        let dates = session.entry_dates(&entry).unwrap();
-        assert_eq!(dates.dates, before);
-        assert_eq!(dates.drafts[0].reason, problem.to_string(), "{text}");
-    }
-    session
-        .apply(Intent::SetDate {
-            entry: entry.clone(),
-            field: DateField::Start,
-            text: date_text(Some(3), "2015"),
-        })
-        .unwrap();
-    let dates = session.entry_dates(&entry).unwrap();
-    assert_eq!(dates.drafts, []);
-    assert_eq!(dates.dates.start.unwrap().year, 2015);
 }
 
 #[test]

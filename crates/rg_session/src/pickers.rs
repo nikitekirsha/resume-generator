@@ -8,9 +8,9 @@ use rg_model::{
 };
 
 use crate::change::Change;
-use crate::edit::Draft;
 use crate::error::{Result, SessionError};
 use crate::intent::{Intent, NewContent};
+use crate::section_form::SectionForm;
 use crate::session::Session;
 use crate::tree::place_of;
 
@@ -32,15 +32,6 @@ impl TagSuggestion {
     }
 }
 
-/// The dates of an entry and the typed text that is not a date yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EntryDates {
-    /// The dates stored in the document.
-    pub dates: DateRange,
-    /// What was typed for the start or the end and could not be stored, with the reason.
-    pub drafts: Vec<Draft>,
-}
-
 /// What a line of tags edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TagKind {
@@ -59,6 +50,22 @@ pub struct Tag {
     pub id: NodeId,
     /// Its text as the open version shows it.
     pub text: String,
+}
+
+/// The popover a field is edited in rather than by typing on the page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FieldPicker {
+    /// The line of tags of this skill group, entry or list section; a group's label is edited
+    /// at its top.
+    Tags {
+        /// The group, the entry or the section.
+        owner: NodeId,
+    },
+    /// A language and its level.
+    Language {
+        /// The language item.
+        item: NodeId,
+    },
 }
 
 /// A line of tags: the skills of a group, the keywords of an entry, the items of a list.
@@ -85,6 +92,9 @@ pub struct SectionInfo {
     pub items: ItemsDisplay,
     /// The label printed before the keywords of each entry (sections of entries), as shown.
     pub keywords_label: String,
+    /// How a free section shows: a text, a bulleted list or a list in a row; `None` for the
+    /// other sections.
+    pub form: Option<SectionForm>,
 }
 
 impl TagLine {
@@ -210,8 +220,8 @@ impl Session {
     }
 
     /// The field a new node is edited in first: a bullet's text, an entry's title, a skill
-    /// group's label, a language's name, an item's text, a text section's prose. `None` for
-    /// anything else.
+    /// group's label, a language's name, an item's text, a text section's prose, and for
+    /// another section the first field of what it holds first. `None` for anything else.
     pub fn first_field(&self, node: &NodeId) -> Option<FieldRef> {
         let kind = match place_of(&self.resume, node)?.kind {
             NodeKind::Bullet => FieldKind::Bullet,
@@ -219,10 +229,18 @@ impl Session {
             NodeKind::SkillGroup => FieldKind::GroupLabel,
             NodeKind::LanguageItem => FieldKind::Language,
             NodeKind::Item => FieldKind::Item,
-            NodeKind::Section
-                if self.section_info(node).map(|info| info.body) == Some(BodyKind::Prose) =>
-            {
-                FieldKind::Prose
+            NodeKind::Section => {
+                let section = self.resume.sections.iter().find(|s| &s.id == node)?;
+                let first = match &section.body {
+                    SectionBody::Prose(_) => {
+                        return Some(FieldRef::new(node.clone(), FieldKind::Prose));
+                    }
+                    SectionBody::Entries(entries) => entries.first().map(|e| &e.id),
+                    SectionBody::SkillGroups(groups) => groups.first().map(|g| &g.id),
+                    SectionBody::Languages(items) => items.first().map(|i| &i.id),
+                    SectionBody::Items(items) => items.first().map(|i| &i.id),
+                };
+                return self.first_field(first?);
             }
             _ => return None,
         };
@@ -247,17 +265,21 @@ impl Session {
             .join(" · ")
     }
 
-    /// Adds a section of `kind` right below the section `after`, or at the end without one.
+    /// Adds a section of `kind` right below the section `after`, or at the end without one,
+    /// with one blank entry, group, language or item to type in.
     pub fn insert_section(&mut self, kind: SectionKind, after: Option<&NodeId>) -> Result<Change> {
         let index = after.and_then(|after| self.index_after(after));
         self.apply(Intent::Insert {
-            content: NewContent::Section { kind },
+            content: NewContent::Section {
+                kind,
+                with_blank: true,
+            },
             index,
         })
     }
 
-    /// The dates of `entry` and the drafts that wait for a valid date.
-    pub fn entry_dates(&self, entry: &NodeId) -> Result<EntryDates> {
+    /// The dates of `entry`.
+    pub fn entry_dates(&self, entry: &NodeId) -> Result<DateRange> {
         let found = self
             .resume
             .sections
@@ -269,15 +291,7 @@ impl Session {
             .flatten()
             .find(|candidate| &candidate.id == entry)
             .ok_or_else(|| SessionError::NotApplicable(format!("{entry} is not an entry")))?;
-        Ok(EntryDates {
-            dates: found.dates,
-            drafts: self
-                .drafts
-                .iter()
-                .filter(|draft| &draft.node == entry)
-                .cloned()
-                .collect(),
-        })
+        Ok(found.dates)
     }
 
     /// Where a node added right below `node` goes in the list `node` is in: its position plus
@@ -355,6 +369,32 @@ impl Session {
         None
     }
 
+    /// The picker `field` is edited in: a skill group's label and skills, an entry's keywords,
+    /// the items of a list shown in a row, a language and its level. `None` for a field typed
+    /// on the page.
+    pub fn field_picker(&self, field: &FieldRef) -> Option<FieldPicker> {
+        match field.field {
+            FieldKind::Language | FieldKind::Level => Some(FieldPicker::Language {
+                item: field.node.clone(),
+            }),
+            FieldKind::Skill | FieldKind::GroupLabel | FieldKind::Keyword | FieldKind::Item => {
+                let line = self.tag_line(&field.node)?;
+                let in_row = line.kind != TagKind::Items
+                    || self
+                        .section_info(&line.owner)
+                        .is_some_and(|info| info.items == ItemsDisplay::InRow);
+                in_row.then_some(FieldPicker::Tags { owner: line.owner })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the resume holds the section, entry, bullet, tag, item, language or contact
+    /// `node`.
+    pub fn has_node(&self, node: &NodeId) -> bool {
+        place_of(&self.resume, node).is_some()
+    }
+
     /// The settings of `section`.
     pub fn section_info(&self, section: &NodeId) -> Option<SectionInfo> {
         let found = self.resume.sections.iter().find(|s| &s.id == section)?;
@@ -369,6 +409,7 @@ impl Session {
             body: found.kind.body_kind(),
             items: found.settings.items,
             keywords_label,
+            form: SectionForm::of(found),
         })
     }
 }

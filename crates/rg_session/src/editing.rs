@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use rg_check::Target;
 use rg_model::resolve::{ResolvedBody, ResolvedResume, ResolvedText};
-use rg_model::{FieldKind, FieldRef, NodeId, NodeKind, resolve};
+use rg_model::{FieldKind, FieldRef, ItemsDisplay, NodeId, NodeKind, SectionBody, resolve};
 use rg_scene::SourceTarget;
 use rg_scene::hit::runs_of;
 
@@ -185,8 +185,37 @@ impl Session {
 
     /// The text fields of the open version in reading order, empty ones included, which is the
     /// order Tab visits them. Section titles and the keywords label are left out: they are
-    /// shown by default text or only when the section has keywords.
+    /// shown by default text or only when the section has keywords. So are the fields edited in
+    /// a picker (see [`Session::field_picker`]).
     pub fn field_order(&self) -> Vec<FieldRef> {
+        let in_row: Vec<&NodeId> = self
+            .resume
+            .sections
+            .iter()
+            .filter(|section| section.settings.items == ItemsDisplay::InRow)
+            .filter_map(|section| match &section.body {
+                SectionBody::Items(items) => Some(items.iter().map(|item| &item.id)),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        self.texts_in_order()
+            .into_iter()
+            .filter(|field| match field.field {
+                FieldKind::Skill
+                | FieldKind::GroupLabel
+                | FieldKind::Keyword
+                | FieldKind::Language
+                | FieldKind::Level => false,
+                FieldKind::Item => !in_row.contains(&&field.node),
+                _ => true,
+            })
+            .collect()
+    }
+
+    /// Every text field of the open version in reading order but section titles and the
+    /// keywords label.
+    fn texts_in_order(&self) -> Vec<FieldRef> {
         resolve(&self.resume, &self.version, &self.lang)
             .texts()
             .into_iter()
@@ -204,7 +233,7 @@ impl Session {
     /// shows it, else the first field in reading order of the node it is about or of what that
     /// node holds. `None` when the page shows no such field.
     pub fn field_to_open(&self, target: &Target) -> Option<FieldRef> {
-        let order = self.field_order();
+        let order = self.texts_in_order();
         if let Target::Field(field) = target
             && order.contains(field)
         {

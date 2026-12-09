@@ -140,7 +140,7 @@ impl ContactPicker {
         self.removed = true;
         self.editor
             .update(cx, |editor, cx| {
-                editor.drop_picker(cx);
+                editor.drop_picker(window, cx);
                 if let Some((contact, input)) = kept {
                     editor.save_contact(contact.as_ref(), &input, window, cx);
                 }
@@ -156,7 +156,7 @@ impl ContactPicker {
         self.removed = true;
         self.editor
             .update(cx, |editor, cx| {
-                editor.drop_picker(cx);
+                editor.drop_picker(window, cx);
                 editor.apply(Intent::Remove { node: contact }, window, cx);
             })
             .ok();

@@ -2,10 +2,12 @@
 //! into ops, applies them as one undo group and reports a [`Change`](crate::Change).
 
 use rg_model::{
-    Accent, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op, PageSize,
-    ParentRef, SectionKind, ThemeRef,
+    Accent, DateInput, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op,
+    PageSize, ParentRef, SectionKind, ThemeRef,
 };
 use rg_theme::ThemeCustomization;
+
+use crate::section_form::SectionForm;
 
 /// Whose text a [`Intent::SetText`] edits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,12 +27,12 @@ pub enum BulletPlacement {
     After,
 }
 
-/// Which end of an entry's dates is typed.
+/// Which end of an entry's dates is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DateField {
     /// The start.
     Start,
-    /// The end ("now" means still going).
+    /// The end, which can be the present.
     End,
 }
 
@@ -86,6 +88,10 @@ pub enum NewContent {
     Section {
         /// The kind.
         kind: SectionKind,
+        /// Whether it holds one blank entry, skill group, language or item to type in, as a
+        /// person adds it (a list then shows as bullets); an agent adds the section bare and
+        /// fills it.
+        with_blank: bool,
     },
     /// An empty entry (job, school, project) in a section of entries.
     Entry {
@@ -221,16 +227,16 @@ pub enum Intent {
         /// Shared or the version's own text for the bullet that stays.
         target: TextTarget,
     },
-    /// Types a date of an entry ("mar 21", "3/2021", "now"). A value that is not a date, or
-    /// that would end before it starts, is kept as a draft and the document is unchanged until
-    /// the field holds a valid date. An empty value clears the date.
+    /// Sets the start or the end of an entry's dates; `None` removes it, and only the end can
+    /// be the present. A date that would put the end before the start takes the other end
+    /// along, so every date picked is stored.
     SetDate {
         /// The entry.
         entry: NodeId,
         /// Start or end.
         field: DateField,
-        /// What the user typed.
-        text: String,
+        /// The date picked.
+        date: Option<DateInput>,
     },
     /// Sets the link of an entry.
     SetEntryLink {
@@ -253,6 +259,14 @@ pub enum Intent {
         contact: NodeId,
         /// What it becomes.
         with: NewContact,
+    },
+    /// Shows a free section as a text, a bulleted list or a list in a row; lines become items
+    /// and items lines.
+    SetSectionForm {
+        /// The text or list section.
+        section: NodeId,
+        /// The form.
+        form: SectionForm,
     },
     /// "Show the items": in a row or as bullets.
     SetItemsDisplay {
