@@ -28,6 +28,12 @@ impl From<std::io::Error> for InstallError {
     }
 }
 
+impl From<rg_update::UpdateError> for InstallError {
+    fn from(error: rg_update::UpdateError) -> Self {
+        Self(error.to_string())
+    }
+}
+
 /// Installs the package at `package` the way this platform does.
 pub fn install(package: &Path) -> Result<Installed, InstallError> {
     let executable = env::current_exe()?;

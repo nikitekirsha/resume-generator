@@ -228,5 +228,8 @@ the local server and moving the data folder.
   or signed and notarized when the signing identity and notary profile are set; universal with
   `UNIVERSAL=1`) and a disk image; on Windows a per-user installer with Inno Setup and a ZIP; on
   Linux an AppImage. Each checks that the bridge fails with one clear line when no app runs.
-- Updates read the latest published GitHub release, download the package for the platform,
-  verify it against `SHA256SUMS` and install it on restart.
+- Updates read the latest published GitHub release over HTTPS only (redirects included), download
+  the package for the platform into a hidden `.update` folder of the application's own folder,
+  made anew for each download and readable only by the user, stop when more arrives than the
+  release lists, verify it against `SHA256SUMS`, hash it again right before installing and
+  install it on restart.

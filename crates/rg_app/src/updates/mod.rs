@@ -19,7 +19,7 @@ use gpui_kit::{
     ParentElement as _, Styled as _, Task,
 };
 use rg_i18n::{tr, trf};
-use rg_update::{Checked, Platform, ReleaseSource, UpdateCheck, UpdateOffer};
+use rg_update::{Checked, Platform, ReleaseSource, UpdateCheck, UpdateOffer, VerifiedPackage};
 
 use crate::data::AppData;
 pub use github::GithubReleases;
@@ -29,6 +29,9 @@ pub use install::{InstallError, Installed};
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How often the download's progress is shown again.
 const PROGRESS_TICK: Duration = Duration::from_millis(200);
+/// The folder in the application's own folder that a download goes to; hidden, so that the
+/// library and its backups leave it out when the application's folder is the data folder.
+const DOWNLOAD_FOLDER: &str = ".update";
 
 /// Where an update stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +58,7 @@ pub enum UpdateState {
         /// What was downloaded.
         offer: UpdateOffer,
         /// The verified package.
-        package: PathBuf,
+        package: VerifiedPackage,
     },
     /// The package is being installed.
     Installing(UpdateOffer),
@@ -92,11 +95,12 @@ impl Updates {
     pub fn init(cx: &mut App) {
         let source = GithubReleases::of_this_build()
             .map(|source| Arc::new(source) as Arc<dyn ReleaseSource>);
+        let folder = cx.global::<AppData>().home().join(DOWNLOAD_FOLDER);
         let updates = cx.new(|_| Self {
             state: UpdateState::Idle,
             source,
             platform: Platform::from_system(std::env::consts::OS),
-            folder: std::env::temp_dir().join("resume-generator-update"),
+            folder,
             dismissed: None,
             work: Task::ready(()),
         });
@@ -212,8 +216,8 @@ impl Updates {
         let downloaded = cx.background_spawn({
             let (offer, received) = (offer.clone(), Arc::clone(&received));
             async move {
-                // An earlier download is never reused: the new one is verified from scratch.
-                let _ = std::fs::remove_dir_all(&folder);
+                // An earlier download is never reused: the folder is made anew and the package
+                // verified from scratch.
                 rg_update::download_offer(&*source, &offer, &folder, &mut |bytes| {
                     received.store(bytes, Ordering::Relaxed);
                 })
@@ -250,7 +254,7 @@ impl Updates {
     fn downloaded(
         &mut self,
         offer: UpdateOffer,
-        downloaded: Result<PathBuf, rg_update::UpdateError>,
+        downloaded: Result<VerifiedPackage, rg_update::UpdateError>,
         cx: &mut Context<Self>,
     ) {
         self.state = match downloaded {
@@ -295,7 +299,12 @@ impl Updates {
         let (offer, package) = (offer.clone(), package.clone());
         self.state = UpdateState::Installing(offer.clone());
         cx.notify();
-        let installed = cx.background_spawn(async move { install::install(&package) });
+        let installed = cx.background_spawn(async move {
+            // The package waited in its folder since the download: it is installed only as it
+            // was verified.
+            package.verify_again()?;
+            install::install(&package.path)
+        });
         self.work = cx.spawn(async move |this, cx| {
             let installed = installed.await;
             let _ = this.update(cx, |updates, cx| match installed {

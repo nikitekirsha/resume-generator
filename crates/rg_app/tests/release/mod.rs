@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use rg_update::{ReleaseSource, UpdateError, package_name};
+use rg_update::{ReleaseAsset, ReleaseSource, UpdateError, package_name};
 use sha2::{Digest as _, Sha256};
 
 /// The version the recorded release offers.
@@ -52,7 +52,7 @@ impl ReleaseSource for Newer {
 
     fn download(
         &self,
-        _: &str,
+        _: &ReleaseAsset,
         to: &Path,
         progress: &mut dyn FnMut(u64),
     ) -> Result<(), UpdateError> {

@@ -12,11 +12,11 @@ mod platform;
 mod release;
 mod source;
 
-pub use checksums::{expected_checksum, verify_file};
+pub use checksums::{expected_checksum, file_checksum, verify_file};
 pub use error::UpdateError;
 pub use platform::{Platform, package_name};
 pub use release::{ReleaseAsset, UpdateCheck, UpdateOffer, check};
-pub use source::{Checked, ReleaseSource, check_source, download_offer};
+pub use source::{Checked, ReleaseSource, VerifiedPackage, check_source, download_offer};
 
 /// The name of the release asset that lists the SHA-256 of every package.
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS";

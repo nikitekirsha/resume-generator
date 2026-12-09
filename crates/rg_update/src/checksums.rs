@@ -21,9 +21,19 @@ pub fn expected_checksum(sums: &str, file_name: &str) -> Result<String, UpdateEr
         .ok_or_else(|| UpdateError::NotListed(file_name.to_owned()))
 }
 
-/// Checks that the file at `path` has the hash `sums` lists for `file_name`.
-pub fn verify_file(path: &Path, sums: &str, file_name: &str) -> Result<(), UpdateError> {
+/// Checks that the file at `path` has the hash `sums` lists for `file_name`, and returns that
+/// hash.
+pub fn verify_file(path: &Path, sums: &str, file_name: &str) -> Result<String, UpdateError> {
     let expected = expected_checksum(sums, file_name)?;
+    if file_checksum(path)? == expected {
+        Ok(expected)
+    } else {
+        Err(UpdateError::Mismatch(file_name.to_owned()))
+    }
+}
+
+/// The SHA-256 of the file at `path`, in lower-case hex.
+pub fn file_checksum(path: &Path) -> Result<String, UpdateError> {
     let io = |source| UpdateError::Io {
         path: path.to_owned(),
         source,
@@ -38,15 +48,10 @@ pub fn verify_file(path: &Path, sums: &str, file_name: &str) -> Result<(), Updat
         }
         hasher.update(&buffer[..read]);
     }
-    let actual = hasher
+    Ok(hasher
         .finalize()
         .iter()
-        .fold(String::new(), |hex, byte| hex + &format!("{byte:02x}"));
-    if actual == expected {
-        Ok(())
-    } else {
-        Err(UpdateError::Mismatch(file_name.to_owned()))
-    }
+        .fold(String::new(), |hex, byte| hex + &format!("{byte:02x}")))
 }
 
 #[cfg(test)]
@@ -93,7 +98,10 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("package");
         std::fs::write(&path, b"package").unwrap();
-        verify_file(&path, &sums(), "Resume-Generator-1.1.0-macos.dmg").unwrap();
+        assert_eq!(
+            verify_file(&path, &sums(), "Resume-Generator-1.1.0-macos.dmg").unwrap(),
+            HASH
+        );
     }
 
     #[test]

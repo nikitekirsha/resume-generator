@@ -6,12 +6,14 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rg_update::{ReleaseSource, UpdateError};
+use rg_update::{ReleaseAsset, ReleaseSource, UpdateError};
 use ureq::Agent;
 use ureq::tls::{TlsConfig, TlsProvider};
 
 /// How long a request may wait for the server before it gives up.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+/// How long a request may wait for the next bytes before it gives up.
+const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The releases of a GitHub repository.
 pub struct GithubReleases {
@@ -35,7 +37,9 @@ impl GithubReleases {
     fn new(repository: &str) -> Self {
         let agent = Agent::config_builder()
             .tls_config(tls())
+            .https_only(true)
             .timeout_connect(Some(CONNECT_TIMEOUT))
+            .timeout_per_read(Some(READ_TIMEOUT))
             .user_agent(concat!("resume-generator/", env!("CARGO_PKG_VERSION")))
             .build()
             .new_agent();
@@ -118,7 +122,7 @@ impl ReleaseSource for GithubReleases {
 
     fn download(
         &self,
-        url: &str,
+        asset: &ReleaseAsset,
         to: &Path,
         progress: &mut dyn FnMut(u64),
     ) -> Result<(), UpdateError> {
@@ -126,8 +130,10 @@ impl ReleaseSource for GithubReleases {
             path: to.to_path_buf(),
             source,
         };
-        let mut response = self.get(url).map_err(network)?;
-        let mut body = response.body_mut().with_config().limit(u64::MAX).reader();
+        let mut response = self.get(&asset.url).map_err(network)?;
+        // One byte past the size lets a longer body show as too large rather than cut off.
+        let limit = asset.size.saturating_add(1);
+        let mut body = response.body_mut().with_config().limit(limit).reader();
         let mut file = File::create(to).map_err(io)?;
         let mut buffer = vec![0; 64 * 1024];
         let mut received = 0;
@@ -136,8 +142,11 @@ impl ReleaseSource for GithubReleases {
             if read == 0 {
                 break;
             }
-            file.write_all(&buffer[..read]).map_err(io)?;
             received += read as u64;
+            if received > asset.size {
+                return Err(UpdateError::TooLarge(asset.name.clone()));
+            }
+            file.write_all(&buffer[..read]).map_err(io)?;
             progress(received);
         }
         file.sync_all().map_err(io)

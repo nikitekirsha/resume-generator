@@ -29,6 +29,9 @@ pub enum UpdateError {
     /// The checksum file does not list the package.
     #[error("The checksums do not list {0}")]
     NotListed(String),
+    /// More arrived than the release says the file has.
+    #[error("{0} is larger than the release says")]
+    TooLarge(String),
     /// The file's hash is not the listed one.
     #[error("{0} does not match its checksum")]
     Mismatch(String),
