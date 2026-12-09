@@ -1,5 +1,7 @@
 //! Writing the document: the autosave driver, conflicts and what to do about them.
 
+use std::sync::Arc;
+
 use jiff::Timestamp;
 use rg_model::Resume;
 use rg_store::{Revision, StoreError};
@@ -43,6 +45,14 @@ impl Session {
         let Some(generation) = self.autosave.begin(now, force) else {
             return Flush::NotDue;
         };
+        let writes = Arc::clone(&self.shared.writes);
+        let _writing = match writes.enter() {
+            Ok(writing) => writing,
+            Err(error) => {
+                self.autosave.failed(generation, error.message());
+                return Flush::CouldNotSave;
+            }
+        };
         let mut resume = self.resume.clone();
         match self.shared.store.save(&mut resume, self.store_revision) {
             Ok(revision) => {
@@ -60,7 +70,8 @@ impl Session {
                 Flush::ChangedElsewhere
             }
             Err(error) => {
-                self.autosave.failed(generation, error.to_string());
+                self.autosave
+                    .failed(generation, SessionError::from(error).message());
                 Flush::CouldNotSave
             }
         }
@@ -79,6 +90,8 @@ impl Session {
     /// "Keep this one": this window's copy overwrites the file; the other copy goes to the
     /// history as "Changed in another window".
     pub fn resolve_keep_mine(&mut self) -> Result<Change> {
+        let writes = Arc::clone(&self.shared.writes);
+        let _writing = writes.enter()?;
         let conflict = self.conflict.take().ok_or(SessionError::NotApplicable(
             "the file has not changed elsewhere".to_owned(),
         ))?;
@@ -110,6 +123,8 @@ impl Session {
     /// "Take the other copy": the file's content replaces this window's; this window's copy goes
     /// to the history. Undo history is cleared.
     pub fn resolve_take_disk(&mut self) -> Result<Change> {
+        let writes = Arc::clone(&self.shared.writes);
+        let _writing = writes.enter()?;
         let conflict = self.conflict.take().ok_or(SessionError::NotApplicable(
             "the file has not changed elsewhere".to_owned(),
         ))?;

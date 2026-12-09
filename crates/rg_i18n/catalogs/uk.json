@@ -776,6 +776,8 @@
   "The import is thrown away. The original file is not touched.": "Імпорт буде відкинуто. Вихідний файл не змінюється.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Відкрито інсталятор. Ця копія портативна і лишається як є; інсталятор створить окрему встановлену копію.",
   "The library already holds this resume, so nothing changed.": "Це резюме вже є в бібліотеці, тож нічого не змінилося.",
+  "The library is being moved to another folder. Try again when it is done.": "Бібліотека переноситься в іншу папку. Спробуйте знову, коли це завершиться.",
+  "The library is being restored from a backup. Try again when it is done.": "Бібліотека відновлюється з резервної копії. Спробуйте знову, коли це завершиться.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Новий AppImage готовий у папці {folder}. Запустіть його, а старий видаліть.",
   "The new version could not be put in place: {reason}": "Не вдалося встановити нову версію замість старої: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "Іншу копію збережено {when} без змін.",

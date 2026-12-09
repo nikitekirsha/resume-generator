@@ -129,6 +129,7 @@ impl Workspace {
         id: &NodeId,
         change: impl FnOnce(&mut ResumeState),
     ) -> Result<()> {
+        let _writing = self.writes.enter()?;
         let _guard = self.lock_state();
         let mut state = LibraryState::read(self.root());
         let before = state.clone();
@@ -147,6 +148,10 @@ impl Workspace {
 
     /// Drops the library state of resumes that are neither in the library nor in the trash.
     pub(crate) fn prune_state(&self, known: &BTreeSet<NodeId>) -> Result<()> {
+        // Pruning is tidying: while the library is restored or moved it waits for the next read.
+        let Ok(_writing) = self.writes.enter() else {
+            return Ok(());
+        };
         let _guard = self.lock_state();
         let mut state = LibraryState::read(self.root());
         if state.retain_known(known) {

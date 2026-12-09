@@ -338,6 +338,12 @@ impl Proposals {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Takes over the proposals of `other`, whose library moved to this workspace's folder.
+    pub(crate) fn take_from(&self, other: &Self) {
+        let taken = std::mem::take(&mut *other.state());
+        *self.state() = taken;
+    }
+
     fn emit(&self, events: &[ProposalEvent]) {
         let listeners: Vec<ProposalListener> = self
             .listeners

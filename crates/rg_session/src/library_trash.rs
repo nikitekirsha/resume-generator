@@ -80,6 +80,7 @@ fn removed_in(removed: Timestamp, now: Timestamp) -> String {
 impl Workspace {
     /// Moves a resume to the trash, where it stays 30 days. Works for a damaged file too.
     pub fn move_to_trash(&self, id: &NodeId) -> Result<()> {
+        let _writing = self.writes.enter()?;
         Ok(self.store.trash(id)?)
     }
 
@@ -95,11 +96,13 @@ impl Workspace {
 
     /// Puts a resume back into the library; returns its file name.
     pub fn restore_from_trash(&self, id: &NodeId) -> Result<String> {
+        let _writing = self.writes.enter()?;
         Ok(self.store.restore_from_trash(id)?)
     }
 
     /// Deletes a resume in the trash for good, with its version history.
     pub fn delete_from_trash(&self, id: &NodeId) -> Result<()> {
+        let _writing = self.writes.enter()?;
         Ok(self.store.delete_from_trash(id)?)
     }
 }

@@ -756,6 +756,8 @@
   "The import is thrown away. The original file is not touched.": "导入内容将被丢弃。原始文件不会改动。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "安装程序已打开。此副本为便携版，保持不变；安装程序会另外设置一个已安装的副本。",
   "The library already holds this resume, so nothing changed.": "资料库中已有此简历，因此没有任何更改。",
+  "The library is being moved to another folder. Try again when it is done.": "正在把资料库移到另一个文件夹。完成后再试一次。",
+  "The library is being restored from a backup. Try again when it is done.": "正在从备份恢复资料库。完成后再试一次。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新的 AppImage 已在 {folder} 中准备好。运行它，然后删除旧版本。",
   "The new version could not be put in place: {reason}": "无法放置新版本：{reason}",
   "The other copy was saved {when} with nothing changed in it.": "另一份副本于{when}保存，没有任何更改。",

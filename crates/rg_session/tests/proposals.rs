@@ -2180,3 +2180,22 @@ fn appending_keeps_the_decisions_made_on_the_waiting_proposal() {
         [Decision::Accepted, Decision::Pending, Decision::Pending]
     );
 }
+
+#[test]
+fn proposals_waiting_for_review_move_with_the_library() {
+    let env = env();
+    let sample = sample(&env);
+    env.workspace
+        .submit_proposal(request(&sample, vec![set_bullet(&sample, "Moved along")]))
+        .unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let to = elsewhere.path().join("Moved");
+    env.workspace.move_data_folder(&to).unwrap();
+
+    let moved = env.workspace.open_moved(&to).unwrap();
+
+    assert_eq!(moved.pending_proposals().len(), 1);
+    moved.accept_all(&sample.resume).unwrap();
+    let resume = moved.resume_copy(&sample.resume).unwrap();
+    assert!(format!("{resume:?}").contains("Moved along"));
+}

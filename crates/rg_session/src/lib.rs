@@ -152,7 +152,7 @@ pub use settings_text::{
     byte_size, checked_when, last_backup_when, restore_summary, storage_summary,
 };
 pub use states::StatePreview;
-pub use storage::{BackupReport, backup_due};
+pub use storage::{BackupReport, StorageHold, backup_due};
 pub use views::{
     ComputeCounts, ContactsRow, EntryRow, IncludedNode, IncludedTree, Outline, ScoreBand,
     SectionRow, StatusBar, Untranslated, VersionRow,

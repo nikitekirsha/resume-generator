@@ -96,6 +96,8 @@ impl Session {
     }
 
     fn snapshot_before_export(&mut self, detail: String) -> Result<()> {
+        let writes = std::sync::Arc::clone(&self.shared.writes);
+        let _writing = writes.enter()?;
         self.shared
             .store
             .snapshot(&self.resume, SnapshotReason::BeforeExport, Some(detail))?;

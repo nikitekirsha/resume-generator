@@ -766,6 +766,8 @@
   "The import is thrown away. The original file is not touched.": "A importação será descartada. O arquivo original não é alterado.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "O instalador foi aberto. Esta cópia é portátil e fica como está; o instalador cria uma cópia instalada separada.",
   "The library already holds this resume, so nothing changed.": "A biblioteca já contém este currículo, então nada mudou.",
+  "The library is being moved to another folder. Try again when it is done.": "A biblioteca está sendo movida para outra pasta. Tente de novo quando terminar.",
+  "The library is being restored from a backup. Try again when it is done.": "A biblioteca está sendo restaurada de um backup. Tente de novo quando terminar.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "O novo AppImage está pronto em {folder}. Execute-o e depois apague o antigo.",
   "The new version could not be put in place: {reason}": "Não foi possível colocar a nova versão no lugar: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "A outra cópia foi salva {when} sem nenhuma alteração.",

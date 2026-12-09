@@ -756,6 +756,8 @@
   "The import is thrown away. The original file is not touched.": "インポートは破棄されます。元のファイルは変更されません。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "インストーラーを開きました。この複製はポータブル版でそのまま残ります。インストーラーは別にインストール済みのコピーを作成します。",
   "The library already holds this resume, so nothing changed.": "ライブラリにはすでにこの履歴書があるため、何も変更されませんでした。",
+  "The library is being moved to another folder. Try again when it is done.": "ライブラリを別のフォルダに移動しています。終わってからもう一度お試しください。",
+  "The library is being restored from a backup. Try again when it is done.": "ライブラリをバックアップから復元しています。終わってからもう一度お試しください。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新しい AppImage が {folder} にあります。実行してから、古いものを削除してください。",
   "The new version could not be put in place: {reason}": "新しいバージョンを配置できませんでした: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "もう一方のコピーは{when}に変更なしで保存されました。",

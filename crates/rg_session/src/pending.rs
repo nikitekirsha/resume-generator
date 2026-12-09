@@ -280,6 +280,7 @@ impl Workspace {
     /// backup, which keeps its own design. The original file is kept next to the resume when the
     /// settings say so. Returns the new resume's id.
     pub fn create_from_import(&self, id: &NodeId) -> Result<NodeId> {
+        let _writing = self.writes.enter()?;
         let mut pending = self.load_pending(id)?;
         let mut ids = self.ids.clone();
         let open: Vec<_> = pending
@@ -327,6 +328,7 @@ impl Workspace {
 
     /// Throws a pending import away, a damaged one too.
     pub fn discard_import(&self, id: &NodeId) -> Result<()> {
+        let _writing = self.writes.enter()?;
         let dir = self.draft_dir(id);
         if !dir.exists() {
             return Err(SessionError::UnknownImport(id.clone()));
@@ -335,6 +337,7 @@ impl Workspace {
     }
 
     fn save_pending(&self, pending: &PendingImport) -> Result<()> {
+        let _writing = self.writes.enter()?;
         let dir = self.draft_dir(&pending.id);
         let io = |path: PathBuf| move |source| SessionError::Io { path, source };
         fs::create_dir_all(&dir).map_err(io(dir.clone()))?;

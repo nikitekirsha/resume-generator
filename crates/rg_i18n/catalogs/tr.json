@@ -766,6 +766,8 @@
   "The import is thrown away. The original file is not touched.": "İçe aktarma atılır. Orijinal dosyaya dokunulmaz.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Yükleyici açıldı. Bu kopya taşınabilirdir ve olduğu gibi kalır; yükleyici ayrı, kurulu bir kopya oluşturur.",
   "The library already holds this resume, so nothing changed.": "Kitaplıkta bu özgeçmiş zaten var, bu yüzden hiçbir şey değişmedi.",
+  "The library is being moved to another folder. Try again when it is done.": "Kitaplık başka bir klasöre taşınıyor. Bittiğinde tekrar deneyin.",
+  "The library is being restored from a backup. Try again when it is done.": "Kitaplık bir yedekten geri yükleniyor. Bittiğinde tekrar deneyin.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Yeni AppImage {folder} klasöründe hazır. Çalıştırın, sonra eskisini silin.",
   "The new version could not be put in place: {reason}": "Yeni sürüm yerine konamadı: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "Diğer kopya {when} hiçbir değişiklik olmadan kaydedildi.",

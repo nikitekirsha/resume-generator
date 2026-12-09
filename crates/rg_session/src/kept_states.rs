@@ -92,6 +92,8 @@ impl Session {
             }
             return Ok(None);
         }
+        let writes = std::sync::Arc::clone(&self.shared.writes);
+        let _writing = writes.enter()?;
         let id = self
             .shared
             .store

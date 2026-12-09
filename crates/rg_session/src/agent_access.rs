@@ -78,6 +78,8 @@ impl Workspace {
             let mut session = shared.lock().unwrap_or_else(PoisonError::into_inner);
             return work(&mut session);
         }
+        // Read, changed and saved as one write, so a restore or a move never comes between.
+        let _writing = self.writes.enter()?;
         let mut session = self.load_session(id)?;
         let result = work(&mut session)?;
         match session.save_now(self.clock.now()) {

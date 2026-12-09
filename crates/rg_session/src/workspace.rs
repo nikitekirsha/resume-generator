@@ -20,6 +20,7 @@ use crate::pending::PendingItem;
 use crate::pipeline::{EditorAids, SharedLayouter, check_version, layout_version, new_layouter};
 use crate::session::{Session, Shared};
 use crate::settings::Settings;
+use crate::storage::Writes;
 use crate::thumbnail::SharedThumbnails;
 use crate::time::SharedClock;
 
@@ -100,6 +101,8 @@ pub struct Workspace {
     pub(crate) state_lock: Arc<Mutex<()>>,
     pub(crate) thumbnails: SharedThumbnails,
     pub(crate) agents: crate::agent_access::AgentAccess,
+    /// The gate of every write to the folder, which a restore or a move closes.
+    pub(crate) writes: Arc<Writes>,
 }
 
 impl Workspace {
@@ -109,12 +112,21 @@ impl Workspace {
         Self::open_with_shared_clock(root.into(), Arc::new(clock))
     }
 
-    /// Opens the data folder at `root` with this workspace's clock and settings: the library
-    /// after its folder moved there, or the one found there.
+    /// Opens the library found in the folder `root` with this workspace's clock and settings.
+    /// Agents' proposals waiting here stay here: they are for this library's resumes.
     pub fn open_another(&self, root: impl Into<PathBuf>) -> Result<Self> {
         let other = Self::open_with_shared_clock(root.into(), Arc::clone(&self.clock))?;
         other.set_settings(&self.settings());
         Ok(other)
+    }
+
+    /// Opens this library at the folder `root` it moved to (see
+    /// [`Workspace::move_data_folder`]), with this workspace's clock and settings and the
+    /// agents' proposals waiting for review.
+    pub fn open_moved(&self, root: impl Into<PathBuf>) -> Result<Self> {
+        let moved = self.open_another(root)?;
+        moved.agents.proposals.take_from(&self.agents.proposals);
+        Ok(moved)
     }
 
     fn open_with_shared_clock(root: PathBuf, clock: Arc<dyn Clock>) -> Result<Self> {
@@ -128,6 +140,7 @@ impl Workspace {
             state_lock: Arc::default(),
             thumbnails: SharedThumbnails::default(),
             agents: crate::agent_access::AgentAccess::default(),
+            writes: Arc::default(),
         })
     }
 
@@ -236,6 +249,7 @@ impl Workspace {
             .versions
             .push(Version::new(self.next_id(), &rg_i18n::tr("Main")));
         self.settings().apply_new_resume_defaults(&mut resume);
+        let _writing = self.writes.enter()?;
         self.store.create(&resume)?;
         Ok(resume.id)
     }
@@ -254,6 +268,7 @@ impl Workspace {
         let now = self.clock.now();
         draft.created = now;
         draft.modified = now;
+        let _writing = self.writes.enter()?;
         self.store.create(&draft)?;
         Ok(draft.id)
     }
@@ -276,6 +291,7 @@ impl Workspace {
     /// Copies a resume as "<title> copy", with its photo and kept original. Returns the id of
     /// the copy.
     pub fn duplicate(&self, id: &NodeId) -> Result<NodeId> {
+        let _writing = self.writes.enter()?;
         let source = self.store.load(id)?.resume;
         let mut copy = source.clone();
         copy.id = self.next_id();
@@ -309,6 +325,7 @@ impl Workspace {
                 "A resume needs a name".to_owned(),
             ));
         }
+        let _writing = self.writes.enter()?;
         let mut loaded = self.store.load(id)?;
         name.clone_into(&mut loaded.resume.name);
         self.store.save(&mut loaded.resume, loaded.revision)?;
@@ -335,6 +352,7 @@ impl Workspace {
                 ids: self.ids.clone(),
                 layouter: Arc::clone(&self.layouter),
                 settings: Arc::clone(&self.settings),
+                writes: Arc::clone(&self.writes),
             },
             loaded,
         ))
@@ -364,6 +382,7 @@ impl Workspace {
     /// Replaces a damaged or missing resume file with a saved state. The damaged bytes are kept
     /// next to the history.
     pub fn restore_saved_state(&self, id: &NodeId, snapshot: &SnapshotId) -> Result<()> {
+        let _writing = self.writes.enter()?;
         self.store.restore(id, snapshot)?;
         Ok(())
     }
@@ -375,6 +394,7 @@ impl Workspace {
 
     /// Deletes history older than 90 days and trash older than 30. Run it when the app starts.
     pub fn clean_up(&self) -> Result<CleanUp> {
+        let _writing = self.writes.enter()?;
         Ok(CleanUp {
             snapshots: self.store.prune_history(HISTORY_RETENTION_DAYS)?,
             trashed: self.store.purge_trash(TRASH_RETENTION_DAYS)?,

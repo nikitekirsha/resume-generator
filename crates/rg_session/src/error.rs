@@ -8,6 +8,8 @@ use rg_import::ImportError;
 use rg_model::{LangTag, NodeId, OpError, ParseError, SectionKind};
 use rg_store::{FolderProblem, MigrateError, StoreError};
 
+use crate::storage::StorageHold;
+
 /// Why an operation of the workspace or a session failed. User input never panics: a bad value
 /// comes back as one of these and the document is unchanged.
 #[derive(Debug, thiserror::Error)]
@@ -130,6 +132,12 @@ pub enum SessionError {
     /// Dates typed for an entry cannot be read.
     #[error(transparent)]
     Dates(#[from] crate::dates::DateProblem),
+    /// A restore or a move of the library runs, and the library takes no other change meanwhile.
+    #[error("{}", match .0 {
+        StorageHold::Restoring => "the library is being restored from a backup; try again when it is done",
+        StorageHold::Moving => "the library is being moved to another folder; try again when it is done",
+    })]
+    LibraryBusy(StorageHold),
 }
 
 /// Result of the session layer.
@@ -193,6 +201,14 @@ impl SessionError {
             }
             Self::Zip(reason) => trf("Couldn't write the ZIP: {reason}", &[("reason", reason)]),
             Self::Dates(problem) => problem.message(),
+            Self::LibraryBusy(StorageHold::Restoring) => {
+                tr("The library is being restored from a backup. Try again when it is done.")
+                    .into_owned()
+            }
+            Self::LibraryBusy(StorageHold::Moving) => {
+                tr("The library is being moved to another folder. Try again when it is done.")
+                    .into_owned()
+            }
             // Theme files are worded for the person already; the rest only a defect or an
             // agent's request causes.
             _ => self.to_string(),

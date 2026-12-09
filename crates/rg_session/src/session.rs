@@ -27,6 +27,8 @@ pub(crate) struct Shared {
     pub ids: SharedIds,
     pub layouter: SharedLayouter,
     pub settings: crate::workspace::SharedSettings,
+    /// The workspace's gate of writes, which a restore or a move closes.
+    pub writes: Arc<crate::storage::Writes>,
 }
 
 /// The file's revision that the conflict was reported for; resolving names it again.
@@ -162,6 +164,7 @@ impl Session {
         if let Some(before) = &edit.snapshot_before {
             // Prove the group applies before anything is written to the history.
             apply_all(&mut self.resume.clone(), edit.ops.clone())?;
+            let _writing = self.shared.writes.enter()?;
             self.shared
                 .store
                 .snapshot(&self.resume, before.reason, Some(before.detail.clone()))?;
@@ -260,6 +263,7 @@ impl Session {
 
     /// Keeps the current state in the history, marked by hand ("Saved · Marked with ⌘S").
     pub fn mark_state(&mut self) -> Result<SnapshotId> {
+        let _writing = self.shared.writes.enter()?;
         let id = self
             .shared
             .store
@@ -284,9 +288,11 @@ impl Session {
         // Prove the restore before anything is written to the history.
         let mut trial = self.resume.clone();
         apply_all(&mut trial, ops.clone())?;
+        let writing = self.shared.writes.enter()?;
         self.shared
             .store
             .snapshot(&self.resume, SnapshotReason::BeforeRestore, None)?;
+        drop(writing);
         self.kept_states.kept(&self.resume);
         let now = self.shared.clock.now();
         self.commit(Edit::new(tr("Restore state"), ops), now)
