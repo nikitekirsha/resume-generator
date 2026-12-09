@@ -89,15 +89,30 @@ impl Builder<'_> {
             keep_next: true,
             ..Piece::default()
         };
-        // Title inset from the left edge, and the text's own line.
+        // Title inset from the start edge, and the text's own line. A language written right to
+        // left starts at the right edge, and the rule, bar and chip are mirrored.
+        let rtl = self.shaper.is_rtl();
         let (text_x, align, width) = match style {
+            HeadingStyle::Chip if rtl => (
+                left,
+                Align::Left,
+                Some(self.width - t.heading.chip_padding_x),
+            ),
             HeadingStyle::Chip => (left + t.heading.chip_padding_x, Align::Left, None),
+            HeadingStyle::Bar if rtl => (
+                left,
+                Align::Left,
+                Some(self.width - t.heading.bar_width - t.heading.bar_gap),
+            ),
             HeadingStyle::Bar => (
                 left + t.heading.bar_width + t.heading.bar_gap,
                 Align::Left,
                 None,
             ),
             HeadingStyle::Centered => (left, Align::Center, Some(self.width)),
+            HeadingStyle::Rule | HeadingStyle::Plain if rtl => {
+                (left, Align::Left, Some(self.width))
+            }
             HeadingStyle::Rule | HeadingStyle::Plain => (left, Align::Left, None),
         };
         let lines = self.lines(&rich, text_x, width, align);
@@ -115,17 +130,26 @@ impl Builder<'_> {
         match style {
             HeadingStyle::Plain => {}
             HeadingStyle::Rule => {
-                let rule_x = text_x + text_width + t.spacing.heading_inner_gap;
+                let (rule_x, rule_end) = if rtl {
+                    (left, right - text_width - t.spacing.heading_inner_gap)
+                } else {
+                    (text_x + text_width + t.spacing.heading_inner_gap, right)
+                };
                 let rule = Rect::new(
                     rule_x,
                     (text_height - t.heading.rule_width) / 2.0,
-                    (right - rule_x).max(0.0),
+                    (rule_end - rule_x).max(0.0),
                     t.heading.rule_width,
                 );
                 self.artifact_rect(&mut piece, section_node, rule, 0.0, rule_color);
             }
             HeadingStyle::Bar => {
-                let bar = Rect::new(left, 0.0, t.heading.bar_width, text_height);
+                let bar_x = if rtl {
+                    right - t.heading.bar_width
+                } else {
+                    left
+                };
+                let bar = Rect::new(bar_x, 0.0, t.heading.bar_width, text_height);
                 self.artifact_rect(
                     &mut piece,
                     section_node,
@@ -135,12 +159,9 @@ impl Builder<'_> {
                 );
             }
             HeadingStyle::Chip => {
-                let pill = Rect::new(
-                    left,
-                    0.0,
-                    text_width + 2.0 * t.heading.chip_padding_x,
-                    height,
-                );
+                let pill_width = text_width + 2.0 * t.heading.chip_padding_x;
+                let pill_x = if rtl { right - pill_width } else { left };
+                let pill = Rect::new(pill_x, 0.0, pill_width, height);
                 self.artifact_rect(
                     &mut piece,
                     section_node,
@@ -411,7 +432,10 @@ impl Builder<'_> {
         stacking: Stacking,
     ) {
         let indent = self.theme.tokens.entry.bullet_indent;
-        let lines = self.lines(rich, x + indent, Some(width - indent), Align::Left);
+        // In a language written right to left the marker hangs at the right.
+        let rtl = self.shaper.is_rtl();
+        let text_x = if rtl { x } else { x + indent };
+        let lines = self.lines(rich, text_x, Some(width - indent), Align::Left);
         let range = self.stack(lines, stacking, None);
         let Some(first) = range.clone().next() else {
             return;
@@ -423,7 +447,11 @@ impl Builder<'_> {
         let mut marker = Rich::default();
         let glyph = self.theme.layout.bullet.character();
         self.decor(&mut marker, Face::Bullet, &glyph.to_string(), glyph, label);
-        let marker_lines = self.lines(&marker, x, None, Align::Left);
+        let marker_lines = if rtl {
+            self.lines(&marker, x + width - indent, Some(indent), Align::Left)
+        } else {
+            self.lines(&marker, x, None, Align::Left)
+        };
         let mut piece = std::mem::take(&mut self.flow.pieces[first]);
         for line in &marker_lines {
             for &id in &line.drafts {

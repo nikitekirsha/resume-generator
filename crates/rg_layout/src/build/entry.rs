@@ -145,14 +145,26 @@ impl Builder<'_> {
         } else {
             columns.width - dates_width - TITLE_DATES_GAP
         };
+        // The dates sit at the end of the title's line: on the right, or on the left in a
+        // language written right to left.
+        let rtl = self.shaper.is_rtl();
+        let title_x = if rtl && !dates.is_empty() {
+            columns.x + dates_width + TITLE_DATES_GAP
+        } else {
+            columns.x
+        };
         let mut title_lines = if title.is_empty() && !self.is_placeholder(&title) {
             Vec::new()
         } else {
-            self.lines(&title, columns.x, Some(title_width), Align::Left)
+            self.lines(&title, title_x, Some(title_width), Align::Left)
         };
         // The dates share the title's first line, on its baseline.
         if !dates.is_empty() {
-            let dates_x = columns.x + columns.width - dates_width;
+            let dates_x = if rtl {
+                columns.x
+            } else {
+                columns.x + columns.width - dates_width
+            };
             let dates_lines = self.lines(&dates, dates_x, Some(dates_width), Align::Left);
             if let Some(date_line) = dates_lines.into_iter().next() {
                 if title_lines.is_empty() {

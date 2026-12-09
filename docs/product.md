@@ -33,6 +33,14 @@ elsewhere ⌘ is Ctrl.
   is set in a font installed on the computer that has it, on the page and in the PDF alike, and
   that font is embedded too. Emoji, and characters no installed font has, cannot go into the PDF:
   the page shows them as boxes and the check lists them as an error.
+- A resume in a language written right to left (Arabic, Hebrew, Persian, Urdu and others) is laid
+  out from the right: paragraphs start at the right margin, bullets hang at the right, the dates
+  of an entry stand at the left of its title, and section headings, their rules, bars and chips
+  are mirrored. Contacts and the items of a row keep their order from left to right, each in its
+  own direction, so phone numbers and addresses read as written. Not mirrored: the timeline and
+  the cards. Editing on the page places the caret as in left-to-right text. Text extractors that
+  go by the position of words (`pdftotext -raw`) read right-to-left words in the order they stand
+  on the page; tagged-PDF readers and `pdftotext -layout` read them in order.
 - ZIP with every version in every language of the resume (File menu, command palette).
 - Plain text in reading order ("What a parser receives").
 - JSON copy for moving or backup.

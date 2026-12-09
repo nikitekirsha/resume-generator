@@ -903,3 +903,123 @@ fn the_text_column_is_the_themes_also_on_a_page_with_one_short_line() {
         "{bounds:?}"
     );
 }
+
+/// The text runs of a page that show `target`.
+fn runs_of<'a>(page: &'a rg_scene::Page, target: &SourceTarget) -> Vec<&'a TextRun> {
+    page.items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Text(run) if run.source.as_ref().is_some_and(|s| &s.target == target) => {
+                Some(run)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The left and right edge of the glyphs of some runs.
+fn extent(runs: &[&TextRun]) -> (f32, f32) {
+    let glyphs = runs.iter().flat_map(|run| &run.glyphs);
+    let left = glyphs.clone().map(|g| g.x).fold(f32::MAX, f32::min);
+    let right = glyphs.map(|g| g.x + g.advance).fold(f32::MIN, f32::max);
+    (left, right)
+}
+
+#[test]
+fn a_resume_in_hebrew_starts_at_the_right_with_bullets_and_dates_mirrored() {
+    let resume = sample_resume();
+    let mut resolved = resolved(&resume, "en");
+    resolved.lang = rg_model::LangTag::parse("he").unwrap();
+    "דנה כהן".clone_into(&mut resolved.header.name.text);
+    "מהנדסת תוכנה".clone_into(&mut resolved.header.headline.text);
+    let experience = resolved
+        .sections
+        .iter_mut()
+        .find(|s| s.kind == SectionKind::Experience)
+        .unwrap();
+    let ResolvedBody::Entries(entries) = &mut experience.body else {
+        panic!("experience holds entries");
+    };
+    let entry = &mut entries[0];
+    "מהנדסת נתונים בכירה".clone_into(&mut entry.title.text);
+    "בניתי מערכת תשלומים".clone_into(&mut entry.bullets[0].text.text);
+    let (entry_id, title, bullet) = (
+        entry.id.clone(),
+        entry.title.field.clone(),
+        entry.bullets[0].text.field.clone(),
+    );
+    let theme = standard();
+    let laid = Layouter::new().layout(&resolved, theme, PageSize::A4, &options("en"));
+    let page = &laid.document.pages[0];
+    let right = page.size.width - theme.tokens.spacing.page_x - theme.tokens.header.padding_right;
+
+    let headline = runs_of(
+        page,
+        &SourceTarget::Field {
+            field: resolved.header.headline.field.clone(),
+        },
+    );
+    let (_, headline_right) = extent(&headline);
+    assert!(
+        (headline_right - right).abs() < 0.5,
+        "the headline ends at the right margin: {headline_right} {right}"
+    );
+
+    let (title_left, _) = extent(&runs_of(page, &SourceTarget::Field { field: title }));
+    let dates = runs_of(
+        page,
+        &SourceTarget::Value {
+            node: entry_id,
+            value: ValueKind::Dates,
+        },
+    );
+    let (_, dates_right) = extent(&dates);
+    assert!(dates_right < title_left, "the dates are left of the title");
+
+    let bullet_runs = runs_of(page, &SourceTarget::Field { field: bullet });
+    let (_, text_right) = extent(&bullet_runs);
+    let marker = theme.layout.bullet.character().to_string();
+    let baseline = bullet_runs[0].origin.y;
+    let marker_run = page
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Text(run) if run.text == marker && (run.origin.y - baseline).abs() < 1.0 => {
+                Some(run)
+            }
+            _ => None,
+        })
+        .expect("the bullet has a marker on its first line");
+    assert!(
+        marker_run.origin.x > text_right,
+        "the marker is right of its text"
+    );
+
+    let phone = page
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Text(run)
+                if run.source.as_ref().is_some_and(|s| {
+                    matches!(
+                        s.target,
+                        SourceTarget::Value {
+                            value: ValueKind::Phone,
+                            ..
+                        }
+                    )
+                }) =>
+            {
+                Some(run)
+            }
+            _ => None,
+        })
+        .expect("the sample has a phone number");
+    assert!(
+        phone
+            .glyphs
+            .windows(2)
+            .all(|pair| pair[0].x < pair[1].x && pair[0].cluster.start <= pair[1].cluster.start),
+        "the phone number reads from left to right"
+    );
+}

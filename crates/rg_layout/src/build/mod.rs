@@ -445,6 +445,8 @@ impl<'a> Builder<'a> {
         for (line_index, line) in shaped.lines.iter().enumerate() {
             let available = width.unwrap_or(line.width);
             let dx = match align {
+                // A right-to-left paragraph starts at the right edge.
+                Align::Left if self.shaper.is_rtl() => available - ink_right(rich, line),
                 Align::Left => 0.0,
                 Align::Center => ((available - line.width) / 2.0).max(0.0),
             };
@@ -718,9 +720,9 @@ impl<'a> Builder<'a> {
         let mut current: Option<crate::shaper::ShapedLine> = None;
         let widths: Vec<f32> = units
             .iter()
-            .map(|unit| self.shaper.shape(&unit.segs, None).width())
+            .map(|unit| self.shaper.shape_own_direction(&unit.segs).width())
             .collect();
-        let separator_width = self.shaper.shape(&separator.segs, None).width();
+        let separator_width = self.shaper.shape_own_direction(&separator.segs).width();
         for (index, unit) in units.iter().enumerate() {
             let mut line = current.take().unwrap_or_else(empty_line);
             let offset = line.width;
@@ -807,6 +809,23 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// Where the letters of a line end, from the paragraph's left edge: spaces at either end are
+/// left out. A line with no letters ends at its width.
+fn ink_right(rich: &Rich, line: &crate::shaper::ShapedLine) -> f32 {
+    line.runs
+        .iter()
+        .flat_map(|run| {
+            let text = &rich.segs[run.seg].text;
+            run.glyphs.iter().filter(move |glyph| {
+                text.get(glyph.cluster.clone())
+                    .is_some_and(|cluster| !cluster.trim().is_empty())
+            })
+        })
+        .map(|glyph| glyph.x + glyph.advance)
+        .reduce(f32::max)
+        .unwrap_or(line.width)
+}
+
 /// How far a line may exceed its width before the fields on it count as overflowing, in points.
 const OVERFLOW_TOLERANCE: f32 = 0.5;
 
@@ -839,7 +858,8 @@ impl Appended<'_> {
         node: Option<NodeIdx>,
     ) {
         let base = self.combined.segs.len();
-        let shaped = text_engine.shape(&unit.segs, None);
+        // Each unit keeps its own direction: a contact is often a number or an address.
+        let shaped = text_engine.shape_own_direction(&unit.segs);
         self.unprintable
             .extend(shaped.unprintable.iter().map(|&(seg, ch)| (base + seg, ch)));
         append(self.combined, self.line, unit, shaped, offset, node);

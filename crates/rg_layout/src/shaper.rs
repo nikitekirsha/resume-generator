@@ -14,7 +14,7 @@ use parley::style::{
     FontFamily, FontFeatures, FontStyle, FontWeight, LineHeight as ParleyLineHeight, OverflowWrap,
     TextStyle,
 };
-use parley::{FontContext, Layout, LayoutContext, PositionedLayoutItem};
+use parley::{BaseDirection, FontContext, Layout, LayoutContext, PositionedLayoutItem};
 use rg_fonts::{FontId, advance, font_bytes, font_for, fonts, glyph_id, units_per_em};
 use rg_scene::{Color, SourceTarget};
 
@@ -139,6 +139,8 @@ pub(crate) struct Shaper {
     /// The language of the text (a BCP 47 tag): it chooses between the regional styles of
     /// Chinese characters and how Chinese and Japanese lines break.
     lang: String,
+    /// Whether the language is written right to left: paragraphs then start at the right.
+    rtl: bool,
 }
 
 /// The common, contextual, discretionary and historic ligatures, off. Parley reads the CSS
@@ -163,6 +165,7 @@ impl Shaper {
             font_by_blob: HashMap::new(),
             fallbacks: HashMap::new(),
             lang: String::new(),
+            rtl: false,
         };
         for font in fonts() {
             shaper.register(font.id);
@@ -195,9 +198,15 @@ impl Shaper {
     pub fn set_language(&mut self, lang: &str) {
         if self.lang != lang {
             lang.clone_into(&mut self.lang);
+            self.rtl = is_right_to_left(lang);
             // Which installed font shows a character can depend on the language.
             self.fallbacks.clear();
         }
+    }
+
+    /// Whether the text is in a language written right to left.
+    pub fn is_rtl(&self) -> bool {
+        self.rtl
     }
 
     /// The font file that shows `ch` for text requested in `font`: the file itself, the same
@@ -226,6 +235,28 @@ impl Shaper {
     /// fit it, where there are break opportunities and inside a word wider than the line;
     /// without, it is one line.
     pub fn shape(&mut self, segments: &[Seg], width: Option<f32>) -> Shaped {
+        // Text in a right-to-left language reads from the right even where it starts with a
+        // word in Latin letters; elsewhere each paragraph takes the direction of its first letter.
+        let direction = if self.rtl {
+            BaseDirection::Rtl
+        } else {
+            BaseDirection::Auto
+        };
+        self.shape_in(segments, width, direction)
+    }
+
+    /// Shapes `segments` as one line in the direction of its first letter, whatever the
+    /// language: a phone number or an address among right-to-left text keeps its order.
+    pub fn shape_own_direction(&mut self, segments: &[Seg]) -> Shaped {
+        self.shape_in(segments, None, BaseDirection::Auto)
+    }
+
+    fn shape_in(
+        &mut self,
+        segments: &[Seg],
+        width: Option<f32>,
+        direction: BaseDirection,
+    ) -> Shaped {
         let text: String = segments.iter().map(|s| s.text.as_str()).collect();
         if text.is_empty() {
             return Shaped {
@@ -247,6 +278,7 @@ impl Shaper {
         let mut builder = self
             .context
             .tree_builder(&mut self.fonts, 1.0, false, &root);
+        builder.set_base_direction(direction);
         for (range, index, font) in &ranges {
             let seg = &segments[*index];
             let name = self.family_names.get(font).map_or("", String::as_str);
@@ -433,6 +465,19 @@ fn keep_word_gaps(runs: &mut [ShapedRun], segments: &[Seg]) -> f32 {
     content_shift
 }
 
+/// Languages written right to left, by their primary BCP 47 subtag.
+const RIGHT_TO_LEFT: &[&str] = &[
+    "ar", "ckb", "dv", "fa", "he", "iw", "ps", "sd", "ug", "ur", "yi",
+];
+
+/// Whether a language (a BCP 47 tag) is written right to left.
+pub(crate) fn is_right_to_left(lang: &str) -> bool {
+    let primary = lang.split(['-', '_']).next().unwrap_or_default();
+    RIGHT_TO_LEFT
+        .iter()
+        .any(|tag| tag.eq_ignore_ascii_case(primary))
+}
+
 #[cfg(test)]
 mod tests {
     use rg_fonts::{Face, Family, find};
@@ -586,6 +631,16 @@ mod tests {
         for glyph in [comma, space] {
             let natural = advance(pt_sans, u32::from(glyph.id)).unwrap() * scale;
             assert!((glyph.advance - natural).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn arabic_hebrew_persian_and_urdu_are_written_right_to_left() {
+        for lang in ["ar", "he", "iw", "fa", "ur", "ar-EG", "he_IL"] {
+            assert!(is_right_to_left(lang), "{lang}");
+        }
+        for lang in ["en", "ru", "ja", "hi", "arn", ""] {
+            assert!(!is_right_to_left(lang), "{lang}");
         }
     }
 }

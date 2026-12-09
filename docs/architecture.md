@@ -115,6 +115,11 @@ PDF, and the PDF writer refuses such a glyph with an `ExportError::Unprintable` 
 characters. Chinese, Japanese, Thai and the other scripts without spaces break lines with
 dictionaries compiled into the binary (parley's `complex-scripts`).
 
+The resume's language sets the base direction: in a language written right to left every
+paragraph is shaped right to left and set flush right, and the builder mirrors the bullet marker,
+the dates column and the heading decorations. Contacts and the items of a row are shaped one by
+one in the direction of their own first letter.
+
 ## Screening check
 
 `rg_check` reads a resume, version and language and never changes them. Errors block the PDF
