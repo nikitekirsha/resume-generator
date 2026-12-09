@@ -109,9 +109,17 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   `append` adds to the waiting one instead.
 - The app names agents by their client: Claude Code, Codex, Cursor and other known clients by
   their product names, others by the name they gave, and "An agent" when they gave none.
-- Agents never write to the document directly. A proposal is marked on the page (a bar and a
-  tint on each changed block, with accept and reject beside it) and listed in the Agent tab;
-  each change is accepted or rejected, or all at once. Accepting is one undo step and one history
+- Agents never write to the document directly. A proposal is marked on the page of the open
+  version (a bar and a tint on each changed block) and listed in the Agent tab, whose rows go to
+  their changes; each change is accepted or rejected, or all at once. Every change has a card
+  that names its kind, says in words what it changes ("Density: Regular → Compact"), gives the
+  agent's title and reason and has labeled Accept and Reject: beside its block, or at the top of
+  the page for a change without one (a design, a new version, a language, the resume's name). A
+  change for another version is reviewed in that version: the strip names the version the changes
+  are in as a link, and which version is open when that is another, and "Next change" opens
+  the version of the next one. While a design change is looked at, the page is drawn with
+  the proposed design (Current / Proposed compares it with the look now) and the Design tab lists
+  the proposed values, marking the ones that change. Accepting is one undo step and one history
   snapshot. Proposals are validated against the same schema as the editor and rejected with a
   readable reason.
 

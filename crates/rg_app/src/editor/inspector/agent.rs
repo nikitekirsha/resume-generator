@@ -11,14 +11,16 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AnyElement, App, Context, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div,
 };
-use rg_i18n::{tr, trn};
+use rg_i18n::{tr, trf, trn};
 use rg_mcp::ServerStatus;
 use rg_session::{AgentMode, ChangeReview, Decision};
 
 use crate::agents::{Agents, activity_line, last_seen_text, mode_explanation, mode_title};
 use crate::data::AppData;
+use crate::editor::proposal::verdict_tip;
 use crate::editor::{Editor, ProposalView, Verdict};
 
 /// The modes in the order the segmented control shows them.
@@ -46,7 +48,7 @@ pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElem
     }
     panel = panel.child(connected(status.as_ref(), cx)).child(modes(cx));
     if let Some(proposal) = editor.proposal() {
-        panel = panel.child(waiting(proposal, cx));
+        panel = panel.child(waiting(proposal, editor.location().1, cx));
     }
     panel.child(activity(status.as_ref(), cx))
 }
@@ -165,7 +167,7 @@ fn modes(cx: &mut Context<Editor>) -> impl IntoElement {
 }
 
 /// The proposal waiting for review: every change with its own accept and reject.
-fn waiting(proposal: &ProposalView, cx: &mut Context<Editor>) -> impl IntoElement {
+fn waiting(proposal: &ProposalView, open: &str, cx: &mut Context<Editor>) -> impl IntoElement {
     let pending = proposal.pending();
     rg_ui::section(
         trn(
@@ -203,37 +205,79 @@ fn waiting(proposal: &ProposalView, cx: &mut Context<Editor>) -> impl IntoElemen
         proposal
             .changes()
             .iter()
-            .map(|change| change_row(change, cx).into_any_element()),
+            .map(|change| change_row(change, proposal, open, cx).into_any_element()),
     )
 }
 
-/// One proposed change: its title and reason, each setting a design change sets, and accept
-/// and reject while it is undecided.
-fn change_row(change: &ChangeReview, cx: &mut Context<Editor>) -> impl IntoElement {
+/// One proposed change: its kind and title, what it changes in words, the agent's reason, the
+/// version it is in when that is not the open one, and accept and reject while it is
+/// undecided. Clicking it looks at the change where it shows.
+fn change_row(
+    change: &ChangeReview,
+    proposal: &ProposalView,
+    open: &str,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement {
     let index = change.index;
+    let looked_at = proposal.card_open() && proposal.current() == index;
     let decided = match change.decision {
         Decision::Pending => None,
         Decision::Accepted => Some(tr("Accepted")),
         Decision::Rejected => Some(tr("Rejected")),
     };
+    let hover = cx.theme().accent;
     let text = v_flex()
+        .id(("agent-change", index))
         .flex_1()
         .min_w_0()
         .gap_1()
-        .child(div().child(change.title.clone()))
-        .children((!change.reason.is_empty()).then(|| rg_ui::caption(change.reason.clone(), cx)))
+        .mx_neg_2()
+        .px_2()
+        .py_1()
+        .rounded(cx.theme().radius)
+        .cursor_pointer()
+        .hover(move |style| style.bg(hover))
+        .when(looked_at, |row| row.bg(hover))
+        .on_click(cx.listener(move |editor, _, window, cx| {
+            editor.review_change(index, window, cx);
+        }))
+        .child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    Tag::secondary()
+                        .small()
+                        .flex_none()
+                        .child(change.label.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(change.title.clone()),
+                ),
+        )
         .children(
             change
-                .settings
+                .details
                 .iter()
-                .map(|setting| rg_ui::caption(setting.line(), cx)),
+                .map(|line| rg_ui::caption(line.clone(), cx).line_clamp(2)),
+        )
+        .children((!change.reason.is_empty()).then(|| rg_ui::caption(change.reason.clone(), cx)))
+        .children(
+            (change.version_name != open).then(|| {
+                rg_ui::caption(trf("In \"{name}\"", &[("name", &change.version_name)]), cx)
+            }),
         )
         .children(change.stale.clone().map(|stale| {
             div()
                 .text_xs()
                 .text_color(cx.theme().warning)
                 .child(SharedString::from(stale))
-        }));
+        }))
+        .test_support();
     let row = h_flex().w_full().gap_2().items_start().child(text);
     if let Some(decided) = decided {
         return row.child(rg_ui::caption(decided, cx));
@@ -243,7 +287,12 @@ fn change_row(change: &ChangeReview, cx: &mut Context<Editor>) -> impl IntoEleme
             .ghost()
             .small()
             .icon(IconName::Check)
-            .tooltip(tr("Accept"))
+            .tooltip(
+                change
+                    .stale
+                    .clone()
+                    .unwrap_or_else(|| verdict_tip(true, change)),
+            )
             .disabled(change.stale.is_some())
             .on_click(cx.listener(move |editor, _, window, cx| {
                 editor.decide(Verdict::Accept(index), window, cx);
@@ -254,7 +303,7 @@ fn change_row(change: &ChangeReview, cx: &mut Context<Editor>) -> impl IntoEleme
             .ghost()
             .small()
             .icon(IconName::X)
-            .tooltip(tr("Reject"))
+            .tooltip(verdict_tip(false, change))
             .on_click(cx.listener(move |editor, _, window, cx| {
                 editor.decide(Verdict::Reject(index), window, cx);
             })),

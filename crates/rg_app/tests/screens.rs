@@ -483,6 +483,63 @@ mod screens {
             }]}),
         );
         pictures.take("editor-agent-design-proposal");
+        review_screens(pictures, &mut agent, &resume);
+    }
+
+    /// The review of a design proposal with the page as proposed and as it is, and of changes
+    /// for another version and for the resume, which show in cards.
+    fn review_screens(pictures: &mut Pictures, agent: &mut super::agent::Agent, resume: &str) {
+        let editor = editor(pictures);
+        pictures.run("Open the Design tab");
+        pictures.take("editor-design-review-proposed");
+        let window = pictures.window;
+        let compare = |pictures: &mut Pictures, current: bool| {
+            pictures
+                .cx
+                .update_window(window, |_, window, cx| {
+                    editor.update(cx, |editor, cx| editor.compare_design(current, window, cx));
+                })
+                .unwrap();
+            pictures.settle();
+        };
+        compare(pictures, true);
+        pictures.take("editor-design-review-current");
+        compare(pictures, false);
+        pictures.click("proposal-reject-all");
+        pictures.settle();
+
+        let other = pictures.cx.update(|cx| {
+            let editor = editor.read(cx);
+            editor
+                .outline()
+                .versions
+                .iter()
+                .find(|version| !version.open)
+                .map(|version| version.id.as_str().to_owned())
+        });
+        agent.call(
+            "propose_changes",
+            &serde_json::json!({ "resume_id": resume, "changes": [{
+                "kind": "set_design", "title": "A calmer accent", "reason": "Matches the brand.",
+                "version": other, "accent": "teal",
+            }]}),
+        );
+        pictures.take("editor-proposal-elsewhere");
+        pictures.click("proposal-next");
+        pictures.settle();
+        pictures.take("editor-proposal-other-version");
+        agent.call(
+            "propose_changes",
+            &serde_json::json!({ "resume_id": resume, "append": true, "changes": [{
+                "kind": "create_version", "title": "A version for Stripe",
+                "reason": "The post asks for payments.", "name": "Payments · Stripe",
+            }]}),
+        );
+        pictures.settle();
+        pictures.click("change-accept");
+        pictures.settle();
+        pictures.run("Open the Agent tab");
+        pictures.take("editor-proposal-version-card");
         pictures.click("proposal-reject-all");
         pictures.settle();
     }

@@ -944,7 +944,8 @@ impl Planner {
                     planned.ops.extend(edit.ops);
                     planned.after = Some(text);
                 } else {
-                    planned.after = Some(section_type);
+                    let title = rg_layout::Language::from_tag(&self.lang).default_title(kind);
+                    planned.after = Some(title.to_owned());
                 }
                 planned.target = Some(section.clone());
                 planned.created = Some(section);

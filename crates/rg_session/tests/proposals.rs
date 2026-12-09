@@ -9,8 +9,8 @@ use pretty_assertions::assert_eq;
 use rg_model::{NodeId, SectionKind};
 use rg_session::{
     AgentMode, BulletGlyph, ChangeAction, ChangeKind, Decision, DesignPatch, EntryFields,
-    HeadingChoice, Intent, Mark, ProposalEvent, ProposalRequest, ProposalStatus, ProposedChange,
-    SessionError, Submission, ThemeCustomization,
+    HeadingChoice, Intent, Mark, Placement, ProposalEvent, ProposalRequest, ProposalStatus,
+    ProposedChange, SessionError, Submission, ThemeCustomization,
 };
 use serde_json::{Value, json};
 
@@ -170,7 +170,7 @@ fn the_preview_page_shows_additions_and_edits_and_keeps_removals_with_their_bloc
         .unwrap();
     let page = env
         .workspace
-        .proposal_page(&sample.resume)
+        .proposal_page(&sample.resume, &sample.senior, None)
         .unwrap()
         .unwrap();
     let text = rg_export::plain_text(&page.document);
@@ -225,7 +225,7 @@ fn a_change_to_the_headline_is_marked_on_its_line_across_the_column() {
         .unwrap();
     let page = env
         .workspace
-        .proposal_page(&sample.resume)
+        .proposal_page(&sample.resume, &sample.senior, None)
         .unwrap()
         .unwrap();
     let mark = &page.marks[0];
@@ -381,7 +381,7 @@ fn a_change_the_document_moved_away_from_is_stale_and_cannot_be_accepted() {
     assert!(matches!(refused, Err(SessionError::StaleChange(_))));
     let page = env
         .workspace
-        .proposal_page(&sample.resume)
+        .proposal_page(&sample.resume, &sample.senior, None)
         .unwrap()
         .unwrap();
     assert_eq!(page.marks[0].rects.len(), 0);
@@ -1438,4 +1438,237 @@ fn a_waiting_proposal_tells_each_change_and_what_the_resume_would_become() {
     assert_eq!(changes[1].decision, Decision::Pending);
     assert_eq!(changes[1].title, "Lead with the result");
     assert_eq!(changes[1].stale, None);
+}
+
+#[test]
+fn a_design_change_draws_the_page_with_the_proposed_design_only_while_it_is_looked_at() {
+    let env = env();
+    let sample = sample(&env);
+    let compact = design(json!({ "theme": "compact", "density": "compact" }));
+    env.workspace
+        .submit_proposal(request(&sample, vec![change("Tighter", compact)]))
+        .unwrap();
+
+    let as_is = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, None)
+        .unwrap()
+        .unwrap();
+    let proposed = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, Some(0))
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(as_is.proposed_design, None);
+    assert_eq!(as_is.marks[0].place, Placement::Card);
+    assert_ne!(
+        as_is.document, proposed.document,
+        "the proposed design changes how the page looks"
+    );
+    let rows = proposed
+        .proposed_design
+        .expect("the page shows the proposed design");
+    let changed: Vec<(String, String, String)> = rows
+        .iter()
+        .filter_map(|row| {
+            row.current
+                .clone()
+                .map(|current| (row.label.clone(), current, row.value.clone()))
+        })
+        .collect();
+    assert_eq!(
+        changed,
+        [
+            (
+                "Theme".to_owned(),
+                "Standard".to_owned(),
+                "Compact".to_owned()
+            ),
+            (
+                "Density".to_owned(),
+                "Regular".to_owned(),
+                "Compact".to_owned()
+            ),
+            (
+                "Section gap".to_owned(),
+                "12 pt".to_owned(),
+                "8 pt".to_owned()
+            ),
+        ]
+    );
+    let review = &proposed.review.changes[0];
+    assert_eq!(review.label, "Design");
+    assert_eq!(
+        review.details,
+        ["Theme: Standard → Compact", "Density: Regular → Compact"]
+    );
+
+    env.workspace
+        .decide_change(&sample.resume, 0, Decision::Rejected)
+        .unwrap();
+    let unchanged = env.workspace.resume_copy(&sample.resume).unwrap();
+    assert_eq!(
+        unchanged.version(&sample.senior).unwrap().design.density,
+        rg_model::Density::Regular,
+        "rejecting leaves the design as it was"
+    );
+}
+
+#[test]
+fn a_change_for_another_version_is_reviewed_in_that_version() {
+    let env = env();
+    let sample = sample(&env);
+    let startup = version_id(
+        &env.workspace.resume_copy(&sample.resume).unwrap(),
+        "Startup",
+    );
+    let accent = design(json!({ "version": startup.to_string(), "accent": "teal" }));
+    env.workspace
+        .submit_proposal(request(&sample, vec![change("Some color", accent)]))
+        .unwrap();
+
+    let senior = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, Some(0))
+        .unwrap()
+        .unwrap();
+    let there = env
+        .workspace
+        .proposal_page(&sample.resume, &startup, Some(0))
+        .unwrap()
+        .unwrap();
+
+    let review = &senior.review.changes[0];
+    assert_eq!(
+        (&review.version, review.version_name.as_str()),
+        (&startup, "Startup")
+    );
+    assert!(review.shows_design);
+    assert_eq!(senior.marks[0].place, Placement::OtherVersion);
+    assert_eq!(
+        senior.proposed_design, None,
+        "the open version keeps its look"
+    );
+    assert_eq!(there.version, startup);
+    assert_eq!(there.marks[0].place, Placement::Card);
+    assert!(there.proposed_design.is_some());
+}
+
+#[test]
+fn changes_to_the_resume_and_its_versions_read_in_words() {
+    let env = env();
+    let sample = sample(&env);
+    let changes = vec![
+        create_version("Acme"),
+        change(
+            "Rename",
+            ChangeAction::RenameResume {
+                name: "Alex Morgan, data".to_owned(),
+            },
+        ),
+        change(
+            "Speak French",
+            ChangeAction::AddLanguage {
+                tag: "fr".to_owned(),
+            },
+        ),
+        change(
+            "Lead in German",
+            ChangeAction::SetPrimaryLanguage {
+                tag: "de".to_owned(),
+            },
+        ),
+        change(
+            "Hide in Startup",
+            ChangeAction::HideInVersion {
+                node: sample.bullet.to_string(),
+                version: version_id(
+                    &env.workspace.resume_copy(&sample.resume).unwrap(),
+                    "Startup",
+                )
+                .to_string(),
+            },
+        ),
+    ];
+    env.workspace
+        .submit_proposal(request(&sample, changes))
+        .unwrap();
+    let page = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, None)
+        .unwrap()
+        .unwrap();
+
+    let words: Vec<(String, Vec<String>)> = page
+        .review
+        .changes
+        .iter()
+        .map(|change| (change.label.clone(), change.details.clone()))
+        .collect();
+    assert_eq!(
+        words[0],
+        ("New version".to_owned(), vec!["Acme".to_owned()])
+    );
+    assert_eq!(
+        words[1],
+        (
+            "Resume name".to_owned(),
+            vec!["Data engineer → Alex Morgan, data".to_owned()]
+        )
+    );
+    assert_eq!(
+        words[2],
+        ("New language".to_owned(), vec!["French".to_owned()])
+    );
+    assert_eq!(
+        words[3],
+        (
+            "Main language".to_owned(),
+            vec!["English → German".to_owned()]
+        )
+    );
+    assert_eq!(words[4].0, "Hidden in a version");
+    assert_eq!(words[4].1[1], "Version: Startup");
+    let places: Vec<Placement> = page.marks.iter().map(|mark| mark.place).collect();
+    assert_eq!(
+        places,
+        [
+            Placement::Card,
+            Placement::Card,
+            Placement::Card,
+            Placement::Card,
+            Placement::OtherVersion,
+        ]
+    );
+}
+
+#[test]
+fn a_text_change_reads_as_the_text_now_and_the_text_proposed_on_its_block() {
+    let env = env();
+    let sample = sample(&env);
+    let before = text_of(&env, &sample);
+    env.workspace
+        .submit_proposal(request(
+            &sample,
+            vec![set_bullet(&sample, "Cut cost by 85%")],
+        ))
+        .unwrap();
+
+    let page = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, None)
+        .unwrap()
+        .unwrap();
+
+    let change = &page.review.changes[0];
+    assert_eq!(change.label, "Text");
+    assert_eq!(
+        change.details,
+        [
+            format!("Now: {before}"),
+            "Proposed: Cut cost by 85%".to_owned()
+        ]
+    );
+    assert_eq!(page.marks[0].place, Placement::Blocks);
 }

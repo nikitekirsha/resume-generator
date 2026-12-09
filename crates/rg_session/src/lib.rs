@@ -24,6 +24,7 @@ mod autosave;
 mod blocks;
 mod bullets;
 mod change;
+mod change_words;
 mod contacts;
 mod dates;
 mod design;
@@ -86,8 +87,8 @@ pub use dates::{
     DateProblem, dates_text, month_name, read_date, read_dates, short_month_name, year_choices,
 };
 pub use design::{
-    Customization, DesignChange, DesignSetting, SettingChange, ThemeChoice, built_in_themes,
-    font_families,
+    Customization, DesignChange, DesignRow, DesignSetting, SettingChange, ThemeChoice,
+    built_in_themes, font_families,
 };
 pub use diff::DiffSummary;
 pub use editing::{BulletEnd, EditableField};
@@ -117,8 +118,8 @@ pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{
     Applied, ChangeMark, ChangeReview, ChangeStatus, CreatedNode, Decision, Mark, MarkRect,
-    ProposalEvent, ProposalListener, ProposalPage, ProposalRequest, ProposalReview, ProposalStatus,
-    ProposalSummary, ReviewOutcome, Submission, Subscription,
+    Placement, ProposalEvent, ProposalListener, ProposalPage, ProposalRequest, ProposalReview,
+    ProposalStatus, ProposalSummary, ReviewOutcome, Submission, Subscription,
 };
 pub use rg_check::{
     CheckReport, Finding, KeywordHit, KeywordMatch, MissingContact, Rule, Target, language_name,

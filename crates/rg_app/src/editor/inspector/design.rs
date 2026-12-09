@@ -2,24 +2,28 @@
 //! customization in place of them while customizing.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::form::{Field, field, v_form};
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::tag::Tag;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Colorize as _, Sizable as _, StyledExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    Window, div, px, rgb,
+    TestSupportExt as _, Window, div, px, rgb,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
 use rg_session::{
-    AccentSwatch, BulletGlyph, DesignPatch, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
+    AccentSwatch, BulletGlyph, DesignPatch, DesignRow, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
     SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
 };
 use rg_ui::Choice;
@@ -299,13 +303,65 @@ impl Editor {
     }
 }
 
-/// The Design tab of `editor`.
+/// The Design tab of `editor`: the design a proposal under review would give the version while
+/// the page shows it, else the controls.
 pub(super) fn render(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    if let Some(proposal) = editor.proposal()
+        && let Some(rows) = proposal.proposed_design()
+    {
+        return proposed(proposal.agent(), rows, cx).into_any_element();
+    }
     if editor.controls.customizing {
         customize(editor, cx).into_any_element()
     } else {
         design(editor, cx).into_any_element()
     }
+}
+
+/// Every setting of the design `agent` proposes, the ones it changes marked as proposed with
+/// the value they have now.
+fn proposed(agent: &str, rows: &[DesignRow], cx: &mut Context<Editor>) -> impl IntoElement {
+    let note = trf(
+        "{agent} proposes this design, and the page shows it. Accept or reject it in the card at the top of the page.",
+        &[("agent", &rg_session::agent_name(agent))],
+    );
+    rg_ui::panel()
+        .id("design-proposed")
+        .child(Alert::info("design-proposed-note", note).small())
+        .child(
+            rg_ui::section(tr("Proposed design"), cx).children(rows.iter().map(|row| {
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .items_start()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(row.label.clone()),
+                    )
+                    .child(
+                        v_flex()
+                            .items_end()
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .children(
+                                        row.current
+                                            .is_some()
+                                            .then(|| Tag::info().small().child(tr("Proposed"))),
+                                    )
+                                    .child(div().font_medium().child(row.value.clone())),
+                            )
+                            .children(row.current.clone().map(|current| {
+                                rg_ui::caption(trf("Now: {value}", &[("value", &current)]), cx)
+                            })),
+                    )
+            })),
+        )
+        .test_support()
 }
 
 /// The theme, the page, the font and the accent.

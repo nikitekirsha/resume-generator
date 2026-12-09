@@ -68,6 +68,7 @@ pub use inspector::InspectorTab;
 pub use outline::{section_icon, section_kind_name};
 pub use page_editing::Editing;
 pub use pickers::PickerKind;
+use proposal::Focus;
 pub use proposal::{ProposalView, Verdict};
 pub use zoom::Zoom;
 
@@ -178,7 +179,7 @@ impl Editor {
             |editor, _, news, window, cx| editor.hear(news, window, cx),
         ));
         cx.defer_in(window, |editor, window, cx| {
-            editor.read_proposal(None, window, cx);
+            editor.read_proposal(Focus::Keep, window, cx);
             if editor.proposal.is_none() && Self::tour_due(cx) {
                 editor.start_tour(window, cx);
             }
@@ -353,7 +354,8 @@ impl Editor {
     }
 
     /// Reads the page and the views back from the session after a change, shows them, and
-    /// takes the session's text for the field being edited.
+    /// takes the session's text for the field being edited. A proposal under review is read
+    /// again for the version and the document as they are now.
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.follow_session(window, cx);
         self.pages = pages_of(&mut lock(&self.session));
@@ -361,6 +363,9 @@ impl Editor {
         self.desk.pages_stale = false;
         self.drop_stale_picker(window, cx);
         self.refresh_views(window, cx);
+        if self.proposal.is_some() {
+            self.read_proposal(Focus::Keep, window, cx);
+        }
     }
 
     /// Reads the outline, the status bar and the inspector back from the session.
@@ -496,7 +501,7 @@ impl Editor {
                 self.refresh(window, cx);
             }
             AgentNews::ProposalChanged { resume } if *resume == self.id => {
-                self.read_proposal(None, window, cx);
+                self.read_proposal(Focus::Keep, window, cx);
             }
             _ => {}
         }
@@ -552,14 +557,14 @@ impl Editor {
         cx.notify();
     }
 
-    /// Esc in the editor: closes the popover of a proposed change, else ends the preview.
+    /// Esc in the editor: closes the card of a proposed change, else ends the preview.
     fn close_preview(
         &mut self,
         _: &commands::ClosePreview,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.close_change_popover(cx) || !self.previewing {
+        if self.close_change_card(window, cx) || !self.previewing {
             return;
         }
         self.end_preview(cx);

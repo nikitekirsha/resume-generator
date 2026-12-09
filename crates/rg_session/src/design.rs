@@ -103,6 +103,21 @@ pub enum DesignSetting {
 }
 
 impl DesignSetting {
+    /// Every setting, in the Design tab's order and then the Customize panel's.
+    pub const ALL: [Self; 11] = [
+        Self::Theme,
+        Self::Accent,
+        Self::Paper,
+        Self::Density,
+        Self::Font,
+        Self::FitToOnePage,
+        Self::Photo,
+        Self::Heading,
+        Self::Bullet,
+        Self::SectionGap,
+        Self::LineHeight,
+    ];
+
     /// The settings `patch` and `customization` set, in the Design tab's order.
     pub(crate) fn set_by(patch: &DesignPatch, customization: &ThemeCustomization) -> Vec<Self> {
         [
@@ -230,6 +245,36 @@ impl SettingChange {
             ],
         )
     }
+}
+
+/// One setting of a design a page under review is drawn with, as the Design tab lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesignRow {
+    /// Which setting it is.
+    pub setting: DesignSetting,
+    /// Its name.
+    pub label: String,
+    /// Its value in the proposed design.
+    pub value: String,
+    /// Its value now, when the proposal changes it.
+    pub current: Option<String>,
+}
+
+/// Every setting of `proposed`, each with its value in `current` when that differs.
+pub(crate) fn design_rows(current: &VersionDesign, proposed: &VersionDesign) -> Vec<DesignRow> {
+    DesignSetting::ALL
+        .into_iter()
+        .map(|setting| {
+            let value = setting.value(proposed);
+            let now = setting.value(current);
+            DesignRow {
+                setting,
+                label: setting.label(),
+                current: (now != value).then_some(now),
+                value,
+            }
+        })
+        .collect()
 }
 
 impl DesignChange {

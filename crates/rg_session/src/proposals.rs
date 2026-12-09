@@ -13,7 +13,8 @@ use rg_model::{FieldRef, LangTag, NodeId, Op, Resume, apply_all, resolve};
 use rg_scene::{Document, Rect};
 
 use crate::blocks::BlockMap;
-use crate::design::{DesignChange, SettingChange};
+use crate::change_words;
+use crate::design::{DesignChange, DesignRow, SettingChange, design_rows};
 use crate::error::{Result, SessionError};
 use crate::intent::Intent;
 use crate::pipeline::{EditorAids, layout_version};
@@ -88,6 +89,18 @@ pub struct ChangeReview {
     pub after: Option<String>,
     /// For a design change, each setting it changes with its value before and after.
     pub settings: Vec<SettingChange>,
+    /// The version the review shows the change in: the one it is for, or the proposal's while
+    /// that version is still to be created by the proposal.
+    pub version: NodeId,
+    /// That version's name.
+    pub version_name: String,
+    /// What kind of change it is, in words: "Design", "New version".
+    pub label: String,
+    /// What it changes, a line each: "Theme: Standard → Compact".
+    pub details: Vec<String>,
+    /// For a design change, whether the page can be drawn with the proposed design: its version
+    /// exists already.
+    pub shows_design: bool,
     /// What was decided.
     pub decision: Decision,
     /// Why the change cannot be accepted any more: the document changed under it.
@@ -354,6 +367,18 @@ pub enum Mark {
     Other,
 }
 
+/// Where the review shows a change on the page of a version.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placement {
+    /// Marked on its blocks.
+    Blocks,
+    /// In a card at the top of the page: the change has no block on it, like a design or a new
+    /// version.
+    Card,
+    /// In another version, which the review opens to show it.
+    OtherVersion,
+}
+
 /// A block of a change on a page, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MarkRect {
@@ -372,6 +397,8 @@ pub struct ChangeMark {
     pub mark: Mark,
     /// Its blocks; empty for a change without one.
     pub rects: Vec<MarkRect>,
+    /// Where the review shows it on this page.
+    pub place: Placement,
 }
 
 /// The page of a proposal under review.
@@ -379,6 +406,11 @@ pub struct ChangeMark {
 pub struct ProposalPage {
     /// The proposal.
     pub review: ProposalReview,
+    /// The version the page is laid out for.
+    pub version: NodeId,
+    /// Every setting of the design the page is drawn with, when that is the proposed design of
+    /// a change waiting for a decision.
+    pub proposed_design: Option<Vec<DesignRow>>,
     /// The page laid out with the proposal's additions and edits applied and its removals
     /// still present.
     pub document: Document,
@@ -420,8 +452,8 @@ fn edited_field(ops: &[Op]) -> Option<&FieldRef> {
     fields.all(|other| other == field).then_some(field)
 }
 
-/// Whether the preview applies the change: removals stay on the page, and a theme or a new
-/// version would not show on it.
+/// Whether the preview applies the change: removals stay on the page, and a new version would
+/// not show on it. A design shows while its change is looked at or once it is accepted.
 fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
     match kind {
         ChangeKind::SetField
@@ -869,6 +901,8 @@ impl Workspace {
 
     fn review_of(stored: &Stored, current: &Resume) -> ProposalReview {
         let stale = staleness(current, &stored.changes);
+        let proposed = with_changes(current, &stored.changes);
+        let version_name = |id: &NodeId| current.version(id).map_or_default(|v| v.name.clone());
         ProposalReview {
             id: stored.id,
             agent: stored.agent.clone(),
@@ -886,20 +920,33 @@ impl Workspace {
                 .iter()
                 .zip(stale)
                 .enumerate()
-                .map(|(index, ((change, decision), stale))| ChangeReview {
-                    index,
-                    kind: change.kind,
-                    title: change.title.clone(),
-                    reason: change.reason.clone(),
-                    target: change.target.clone(),
-                    before: change.before.clone(),
-                    after: change.after.clone(),
-                    settings: change
-                        .design
-                        .as_ref()
-                        .map_or_default(DesignChange::readable),
-                    decision: *decision,
-                    stale,
+                .map(|(index, ((change, decision), stale))| {
+                    let exists = current.version(&change.version).is_some();
+                    let version = if exists {
+                        change.version.clone()
+                    } else {
+                        stored.version.clone()
+                    };
+                    ChangeReview {
+                        index,
+                        kind: change.kind,
+                        title: change.title.clone(),
+                        reason: change.reason.clone(),
+                        target: change.target.clone(),
+                        before: change.before.clone(),
+                        after: change.after.clone(),
+                        settings: change
+                            .design
+                            .as_ref()
+                            .map_or_default(DesignChange::readable),
+                        version_name: version_name(&version),
+                        version,
+                        label: change_words::label(change.kind),
+                        details: change_words::details(change, &proposed),
+                        shows_design: change.kind == ChangeKind::SetDesign && exists,
+                        decision: *decision,
+                        stale,
+                    }
                 })
                 .collect(),
         }
@@ -1083,45 +1130,73 @@ impl Workspace {
         Ok(applied)
     }
 
-    /// The page of the pending proposal of a resume: laid out with the additions and edits of
-    /// the changes that were not rejected (and still apply) in place and the removals still
-    /// present, with how each change is marked and the blocks it covers. `None` when the resume
-    /// has no pending proposal.
-    pub fn proposal_page(&self, resume: &NodeId) -> Result<Option<ProposalPage>> {
+    /// The page of the pending proposal of a resume as version `version` shows it (the
+    /// proposal's version when `version` does not exist): laid out with the additions and edits
+    /// of the changes that were not rejected (and still apply) in place and the removals still
+    /// present, with how each change is marked and where the review shows it. Accepted design
+    /// changes of the version are drawn, and so is change `design` while it waits, so the person
+    /// sees what it does. `None` when the resume has no pending proposal.
+    pub fn proposal_page(
+        &self,
+        resume: &NodeId,
+        version: &NodeId,
+        design: Option<usize>,
+    ) -> Result<Option<ProposalPage>> {
         let Some(stored) = self.stored_for(resume) else {
             return Ok(None);
         };
         let current = self.resume_copy(resume)?;
         let review = Self::review_of(&stored, &current);
-        let mut preview = current;
-        for ((change, _), shown) in stored.changes.iter().zip(&review.changes) {
-            if shown.decision != Decision::Rejected
-                && shown.stale.is_none()
-                && previewed(change.kind, change.version == stored.version)
-            {
-                // The change was proven to apply in order by the staleness check.
-                let _ = apply_all(&mut preview, change.ops.clone());
+        let page_version = if current.version(version).is_some() {
+            version.clone()
+        } else {
+            stored.version.clone()
+        };
+        let mut preview = current.clone();
+        let mut drawn_design = false;
+        for ((change, _), reviewed) in stored.changes.iter().zip(&review.changes) {
+            if reviewed.decision == Decision::Rejected || reviewed.stale.is_some() {
+                continue;
+            }
+            let here = change.version == page_version;
+            let draws = if change.kind == ChangeKind::SetDesign {
+                here && (reviewed.decision == Decision::Accepted || design == Some(reviewed.index))
+            } else {
+                previewed(change.kind, here)
+            };
+            // The change was proven to apply in order by the staleness check.
+            if draws && apply_all(&mut preview, change.ops.clone()).is_ok() {
+                drawn_design |=
+                    design == Some(reviewed.index) && reviewed.decision == Decision::Pending;
             }
         }
+        let proposed_design = drawn_design.then(|| {
+            let design_of = |resume: &Resume| {
+                resume
+                    .version(&page_version)
+                    .map_or_default(|v| v.design.clone())
+            };
+            design_rows(&design_of(&current), &design_of(&preview))
+        });
         let layout = layout_version(
             &self.layouter,
             &preview,
-            &stored.version,
+            &page_version,
             &stored.lang,
             &EditorAids::default(),
         );
-        let resolved = resolve(&preview, &stored.version, &stored.lang);
+        let resolved = resolve(&preview, &page_version, &stored.lang);
         let map = BlockMap::of(&layout, &resolved);
         let marks = review
             .changes
             .iter()
             .zip(&stored.changes)
-            .map(|(shown, (change, _))| {
-                let mark = mark_of(shown.kind, change.version == stored.version);
+            .map(|(reviewed, (change, _))| {
+                let mark = mark_of(reviewed.kind, change.version == page_version);
                 let shows = mark != Mark::Other
-                    && shown.decision != Decision::Rejected
-                    && shown.stale.is_none();
-                let rects = shown
+                    && reviewed.decision != Decision::Rejected
+                    && reviewed.stale.is_none();
+                let rects: Vec<MarkRect> = reviewed
                     .target
                     .as_ref()
                     .filter(|_| shows)
@@ -1131,15 +1206,25 @@ impl Workspace {
                             .map(|(page, rect)| MarkRect { page, rect })
                             .collect()
                     });
+                let place = if !rects.is_empty() {
+                    Placement::Blocks
+                } else if reviewed.version == page_version {
+                    Placement::Card
+                } else {
+                    Placement::OtherVersion
+                };
                 ChangeMark {
-                    index: shown.index,
+                    index: reviewed.index,
                     mark,
                     rects,
+                    place,
                 }
             })
             .collect();
         Ok(Some(ProposalPage {
             review,
+            version: page_version,
+            proposed_design,
             pages: layout.report.pages,
             document: layout.document,
             marks,

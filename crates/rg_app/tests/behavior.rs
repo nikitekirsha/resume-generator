@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use rg_app::agents::Agents;
 use rg_app::data::AppData;
-use rg_app::editor::{Editor, InspectorTab, PickerKind, Zoom};
+use rg_app::editor::{Editor, InspectorTab, PickerKind, ProposalView, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
 use rg_model::{
@@ -1958,6 +1958,290 @@ fn a_proposed_design_change_lists_each_setting_and_accepting_it_sets_them(cx: &m
     assert_eq!(
         design.font,
         rg_model::FontChoice::Family("PT Serif".to_owned())
+    );
+}
+
+impl App {
+    /// Has `agent` propose `changes` to the open resume and lets the review read them.
+    fn propose(&mut self, agent: &mut Agent, changes: &serde_json::Value) {
+        let resume = self.resume_id();
+        let (failed, said) = agent.call(
+            "propose_changes",
+            &serde_json::json!({ "resume_id": resume, "changes": changes }),
+        );
+        assert!(!failed, "{said}");
+        self.settle();
+    }
+
+    /// The id of the version called `name`.
+    fn version_named(&mut self, name: &str) -> String {
+        self.read(|editor, _| {
+            editor
+                .outline()
+                .versions
+                .iter()
+                .find(|version| version.name == name)
+                .map(|version| version.id.as_str().to_owned())
+                .expect("the resume has the version")
+        })
+    }
+
+    /// The label and the details of the change the review looks at.
+    fn looked_at(&mut self) -> Option<(String, Vec<String>)> {
+        self.read(|editor, _| {
+            let proposal = editor.proposal()?;
+            let change = &proposal.changes()[proposal.current()];
+            Some((change.label.clone(), change.details.clone()))
+        })
+    }
+
+    fn compare_design(&mut self, current: bool) {
+        let editor = self.editor().expect("the editor is open");
+        self.act(|window, cx| {
+            editor.update(cx, |editor, cx| editor.compare_design(current, window, cx));
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn a_design_change_for_another_version_is_reviewed_there_with_the_proposed_look(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let other = app.version_named("Design systems · Atlas Bank");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([{
+            "kind": "set_design", "title": "Fit more on a page", "reason": "It runs long.",
+            "version": other, "theme": "compact", "density": "compact",
+        }]),
+    );
+    assert_eq!(
+        app.read(|editor, _| editor.location().1.to_owned()),
+        "Product design"
+    );
+    assert!(app.read(|editor, _| editor.proposal().is_some_and(ProposalView::elsewhere)));
+    assert!(
+        !app.shows("change-card"),
+        "the change is not in the open version"
+    );
+    let named = app.read(|editor, _| {
+        editor
+            .proposal()
+            .map(|proposal| proposal.named_version().1.to_owned())
+    });
+    assert_eq!(
+        named.as_deref(),
+        Some("Design systems · Atlas Bank"),
+        "the strip names the version the change is in"
+    );
+
+    app.act(|window, cx| window.click("proposal-next", cx));
+
+    assert_eq!(
+        app.read(|editor, _| editor.location().1.to_owned()),
+        "Design systems · Atlas Bank",
+        "the review opens the version the change is for"
+    );
+    assert!(app.shows("change-card"), "the card at the top of the page");
+    let (label, details) = app.looked_at().unwrap();
+    assert_eq!(label, "Design");
+    assert!(
+        details.contains(&"Density: Regular → Compact".to_owned()),
+        "{details:?}"
+    );
+    let proposed = |app: &mut App| {
+        app.read(|editor, _| {
+            editor
+                .proposal()
+                .and_then(ProposalView::proposed_design)
+                .is_some()
+        })
+    };
+    assert!(
+        proposed(&mut app),
+        "the page is drawn with the proposed design"
+    );
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenDesignTab), cx));
+    assert!(
+        app.shows("design-proposed"),
+        "the Design tab shows the proposed values"
+    );
+    app.compare_design(true);
+    assert!(!proposed(&mut app), "the current look to compare with");
+    assert!(!app.shows("design-proposed"));
+    app.compare_design(false);
+    assert!(proposed(&mut app));
+
+    app.act(|window, cx| window.click("change-accept", cx));
+
+    assert_eq!(app.pending_changes(), None);
+    let design = app.read(|editor, _| editor.session().design());
+    assert_eq!(design.density, rg_model::Density::Compact);
+    app.act(|window, cx| window.press(&command("z"), cx));
+    let design = app.read(|editor, _| editor.session().design());
+    assert_eq!(design.density, rg_model::Density::Regular, "one undo step");
+}
+
+#[gpui_kit::test]
+fn rejecting_a_design_change_leaves_the_page_as_it_was(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let pages = app.read(|editor, _| editor.session().page().document.clone());
+    let mut agent = app.connect_agent("Claude Code");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([{
+            "kind": "set_design", "title": "Plainer", "reason": "Reads calmer.",
+            "theme": "classic",
+        }]),
+    );
+    assert!(app.shows("change-card"));
+
+    app.act(|window, cx| window.click("change-reject", cx));
+
+    assert_eq!(app.pending_changes(), None);
+    let after = app.read(|editor, _| editor.session().page().document.clone());
+    assert_eq!(after, pages);
+}
+
+#[gpui_kit::test]
+fn a_new_version_is_proposed_in_a_card_that_names_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([{
+            "kind": "create_version", "title": "A version for Stripe",
+            "reason": "The post asks for payments.", "name": "Payments · Stripe",
+        }]),
+    );
+
+    assert!(app.shows("change-card"));
+    assert!(!app.shows("change-popover"), "nothing on the page to mark");
+    assert_eq!(
+        app.looked_at(),
+        Some((
+            "New version".to_owned(),
+            vec!["Payments · Stripe".to_owned()]
+        ))
+    );
+    app.act(|window, cx| window.click("change-accept", cx));
+    let versions: Vec<String> = app.read(|editor, _| {
+        editor
+            .outline()
+            .versions
+            .iter()
+            .map(|v| v.name.clone())
+            .collect()
+    });
+    assert!(
+        versions.contains(&"Payments · Stripe".to_owned()),
+        "{versions:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn a_new_name_for_the_resume_is_proposed_in_a_card_with_both_names(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([{
+            "kind": "rename_resume", "title": "A clearer name",
+            "reason": "Says the role.", "name": "Product designer, fintech",
+        }]),
+    );
+
+    assert!(app.shows("change-card"));
+    assert_eq!(
+        app.looked_at(),
+        Some((
+            "Resume name".to_owned(),
+            vec!["Example: Product designer → Product designer, fintech".to_owned()]
+        ))
+    );
+    app.act(|window, cx| window.click("change-accept", cx));
+    assert_eq!(
+        app.read(|editor, _| editor.location().0.to_owned()),
+        "Product designer, fintech"
+    );
+}
+
+#[gpui_kit::test]
+fn a_new_language_is_proposed_in_a_card_that_names_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([{
+            "kind": "add_language", "title": "A German copy",
+            "reason": "The job is in Berlin.", "tag": "de",
+        }]),
+    );
+
+    assert!(app.shows("change-card"));
+    assert_eq!(
+        app.looked_at(),
+        Some(("New language".to_owned(), vec!["German".to_owned()]))
+    );
+    app.act(|window, cx| window.click("change-accept", cx));
+    let languages = app.read(|editor, _| editor.session().resume().languages.clone());
+    assert!(languages.contains(&"de".parse().unwrap()));
+}
+
+#[gpui_kit::test]
+fn a_row_of_the_agent_tab_goes_to_its_change(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let mut agent = app.connect_agent("Claude Code");
+    let bullets = app.bullets();
+    let other = app.version_named("Design systems · Atlas Bank");
+    app.propose(
+        &mut agent,
+        &serde_json::json!([
+            {
+                "kind": "set_field", "title": "Lead with the result", "reason": "Numbers first.",
+                "node": bullets[0].0.as_str(), "field": "bullet", "text": "Cut churn by 12%",
+            },
+            {
+                "kind": "set_design", "title": "Teal", "reason": "Matches the bank.",
+                "version": other, "accent": "teal",
+            },
+        ]),
+    );
+    assert!(
+        app.shows("change-popover"),
+        "the first change has its card beside it"
+    );
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenAgentTab), cx));
+
+    app.act(|window, cx| window.click(("agent-change", 1usize), cx));
+
+    assert_eq!(
+        app.read(|editor, _| editor.location().1.to_owned()),
+        "Design systems · Atlas Bank"
+    );
+    assert_eq!(
+        app.read(|editor, _| editor.proposal().map(ProposalView::current)),
+        Some(1)
+    );
+    assert!(app.shows("change-card"));
+
+    app.act(|window, cx| window.click(("agent-change", 0usize), cx));
+
+    assert_eq!(
+        app.read(|editor, _| editor.proposal().map(ProposalView::current)),
+        Some(0)
+    );
+    assert!(
+        app.shows("change-popover"),
+        "the text change shows in this version too"
     );
 }
 

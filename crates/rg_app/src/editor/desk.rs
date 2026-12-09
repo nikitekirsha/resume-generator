@@ -485,6 +485,7 @@ impl Editor {
             .gap(px(GAP))
             .on_scroll(cx.listener(Self::wheel))
             .on_pinch(cx.listener(Self::pinch))
+            .children(self.change_card_on_top(widest, cx))
             .children(pages.collect::<Vec<_>>())
             .into_any_element()
     }
