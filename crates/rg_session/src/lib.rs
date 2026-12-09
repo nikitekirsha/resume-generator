@@ -22,6 +22,8 @@ mod autosave;
 mod blocks;
 mod bullets;
 mod change;
+mod contacts;
+mod dates;
 mod design;
 mod diff;
 mod edit;
@@ -40,6 +42,7 @@ mod library_state;
 mod library_view;
 mod names;
 mod navigation;
+mod own_text;
 mod pending;
 mod pickers;
 mod pipeline;
@@ -62,9 +65,11 @@ mod workspace;
 
 pub use agent_access::SharedSession;
 pub use autosave::{DiskCopy, IDLE_DELAY_MS, MAX_DELAY_MS, SAVING_SHOWN_AFTER_MS, SaveStatus};
-pub use blocks::{BlockKind, PageBlock, PageBlocks};
+pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
 pub use bullets::pastes_as_bullets;
 pub use change::Change;
+pub use contacts::{ContactInput, ContactKind};
+pub use dates::{DateProblem, date_text, read_date, short_month_name};
 pub use design::{Customization, ThemeChoice, built_in_themes, font_families};
 pub use diff::DiffSummary;
 pub use edit::Draft;
@@ -82,10 +87,11 @@ pub use library_exports::EXPORTS_FOLDER;
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
 pub use navigation::drop_before;
+pub use own_text::OwnTextMark;
 pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
-pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine};
+pub use pickers::{EntryDates, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{

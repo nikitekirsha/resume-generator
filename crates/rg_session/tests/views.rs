@@ -396,6 +396,29 @@ fn the_banner_lists_the_texts_the_open_language_lacks() {
 }
 
 #[test]
+fn the_banner_says_how_many_texts_are_not_translated_and_quotes_the_first_ones() {
+    let env = env();
+    let mut session = env.open_sample();
+    assert_eq!(session.untranslated_message(), None);
+    session.select_language(&lang("de")).unwrap();
+    let message = session.untranslated_message().unwrap();
+    let texts = session.untranslated_texts();
+    assert!(
+        message.starts_with(&format!("{} texts are not translated to ", texts.len())),
+        "{message}"
+    );
+    assert!(message.contains(": \""), "{message}");
+    assert!(
+        message
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .all(|quoted| quoted.chars().count() <= 28),
+        "{message}"
+    );
+}
+
+#[test]
 fn the_status_bar_has_save_status_pages_words_and_score() {
     let env = env();
     let mut session = env.open_sample();

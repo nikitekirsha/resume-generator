@@ -6,14 +6,15 @@ use rg_check::{fit_to_job, match_job};
 use rg_i18n::{tr, trf};
 use rg_model::{BodyKind, CoalesceKey, NodeKind};
 use rg_model::{
-    Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
-    LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, PartialDate, Resume,
-    Section, SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope,
-    VersionPatch, ops::insert_in_version, parse_date,
+    Bullet, Contact, DateEnd, DateError, DateInput, DateRange, Entry, FieldRef, IdSource, Item,
+    Keyword, LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, PartialDate,
+    Resume, Section, SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope,
+    VersionPatch, ops::insert_in_version,
 };
 use rg_store::SnapshotReason;
 
 use crate::bullets;
+use crate::dates::{DateProblem, read_date};
 use crate::error::{Result, SessionError};
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
@@ -31,7 +32,7 @@ pub struct Draft {
     pub field: DateField,
     /// What the user typed.
     pub text: String,
-    /// Why it cannot be stored: "\"mar 2x\" is not a date".
+    /// Why it cannot be stored, in the interface language.
     pub reason: String,
 }
 
@@ -324,27 +325,27 @@ fn set_date(cx: &Context<'_>, entry: &NodeId, field: DateField, text: &str) -> R
             reason,
         }),
     };
-    let parsed = if text.trim().is_empty() {
-        None
-    } else {
-        match parse_date(text, cx.today) {
-            Ok(input) => Some(input),
-            Err(error) => return Ok(rejected(error.to_string())),
-        }
+    let parsed = match read_date(field, text, cx.today) {
+        Ok(parsed) => parsed,
+        Err(problem) => return Ok(rejected(problem.to_string())),
     };
     let mut range = current;
     match (field, parsed) {
         (DateField::Start, None) => range.start = None,
         (DateField::Start, Some(DateInput::Date(date))) => range.start = Some(date),
         (DateField::Start, Some(DateInput::Present)) => {
-            return Ok(rejected(tr("A start date cannot be \"now\"").into_owned()));
+            return Ok(rejected(DateProblem::StartsNow.to_string()));
         }
         (DateField::End, None) => range.end = DateEnd::None,
         (DateField::End, Some(DateInput::Date(date))) => range.end = DateEnd::Date(date),
         (DateField::End, Some(DateInput::Present)) => range.end = DateEnd::Present,
     }
     if let Err(error) = range.validate() {
-        return Ok(rejected(error.to_string()));
+        let problem = match error {
+            DateError::EndBeforeStart => DateProblem::EndBeforeStart,
+            DateError::InvalidMonth => DateProblem::NotADate,
+        };
+        return Ok(rejected(problem.to_string()));
     }
     let clear = DraftChange::Clear(entry.clone(), field);
     if range == current {

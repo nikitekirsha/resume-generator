@@ -67,6 +67,10 @@ actions!(
         Preview,
         /// Brings the panels back after the preview.
         ClosePreview,
+        /// Copies the entry being edited, or the one under the pointer, below it.
+        DuplicateEntry,
+        /// Asks, then deletes the entry or the section being edited or under the pointer.
+        DeleteBlock,
     ]
 );
 
@@ -160,6 +164,7 @@ pub fn commands() -> Vec<Command> {
     commands.extend(view_commands());
     commands.extend(navigation_commands());
     commands.extend(section_commands());
+    commands.extend(block_commands());
     commands.extend(page_commands());
     commands
 }
@@ -328,6 +333,30 @@ fn page_commands() -> Vec<Command> {
             MoveBlockDown,
         )
         .on_page(),
+    ]
+}
+
+/// What the toolbar over a block does with a key: duplicating and deleting the block being
+/// edited or under the pointer. While a field is edited, ⌘⌫ deletes text instead.
+fn block_commands() -> Vec<Command> {
+    vec![
+        Command::new(
+            "duplicate-entry",
+            tr("Duplicate this entry"),
+            IconName::Copy,
+            &["secondary-d"],
+            DuplicateEntry,
+        )
+        .unlisted(),
+        Command::new(
+            "delete-block",
+            tr("Delete this entry"),
+            IconName::Trash,
+            &["secondary-backspace"],
+            DeleteBlock,
+        )
+        .fixed()
+        .unlisted(),
     ]
 }
 

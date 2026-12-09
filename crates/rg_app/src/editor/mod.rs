@@ -2,15 +2,22 @@
 //! status bar. Every change goes to the session as an intent and the views are read back from
 //! it.
 
+mod block_toolbar;
 mod bullet_hints;
 mod desk;
+mod empty_version;
 mod flows;
 mod inspector;
 mod outline;
+mod own_text;
+mod page_controls;
 mod page_editing;
 mod palette;
+mod pickers;
 mod status_bar;
 mod title_bar;
+mod untranslated_banner;
+mod value_hints;
 mod zoom;
 
 use std::sync::Arc;
@@ -38,10 +45,13 @@ use crate::commands::{self, CONTEXT};
 use crate::notices::show_failure;
 use desk::Desk;
 use inspector::DesignControls;
+use page_controls::PageControls;
+use pickers::OpenPicker;
 
 use page_editing::CaretState;
 
 pub use page_editing::Editing;
+pub use pickers::PickerKind;
 pub use zoom::Zoom;
 
 /// How often the autosave looks whether a save is due.
@@ -98,6 +108,14 @@ pub struct Editor {
     previewing: bool,
     inspector_view: InspectorView,
     controls: DesignControls,
+    page_controls: PageControls,
+    picker: Option<OpenPicker>,
+    /// Counts the pickers opened, to tell one from the next.
+    picker_serial: usize,
+    /// What the banner says about the texts the open language lacks.
+    untranslated: Option<String>,
+    /// The language whose banner of untranslated texts was closed.
+    untranslated_closed: Option<LangTag>,
     _autosave: Task<()>,
     /// Reads the views again once typing pauses.
     views_later: Task<()>,
@@ -147,10 +165,16 @@ impl Editor {
         let now = session.now();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
+        let page_controls = PageControls::new(session.page_blocks(), session.own_text_marks());
         let editor = Self {
             id,
             outline: session.outline(),
             pages: pages_of(&mut session),
+            page_controls,
+            picker: None,
+            picker_serial: 0,
+            untranslated: session.untranslated_message(),
+            untranslated_closed: None,
             editing: None,
             caret: CaretState::default(),
             text_focus,
@@ -251,6 +275,7 @@ impl Editor {
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.follow_session(window, cx);
         self.pages = pages_of(&mut self.session);
+        self.read_blocks();
         self.desk.pages_stale = false;
         self.refresh_views(window, cx);
     }
@@ -258,6 +283,7 @@ impl Editor {
     /// Reads the outline, the status bar and the inspector back from the session.
     fn refresh_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.outline = self.session.outline();
+        self.untranslated = self.session.untranslated_message();
         let now = self.session.now();
         self.status = self.session.status_bar(now);
         self.save_status = self.session.save_status(now);
@@ -269,6 +295,7 @@ impl Editor {
     fn lay_out(&mut self) {
         if self.desk.pages_stale {
             self.pages = pages_of(&mut self.session);
+            self.read_blocks();
             self.desk.pages_stale = false;
         }
     }
@@ -514,6 +541,8 @@ impl Render for Editor {
             .on_action(cx.listener(Self::actual_size))
             .on_action(cx.listener(Self::fit_width))
             .on_action(cx.listener(Self::go_to_numbered_section))
+            .on_action(cx.listener(Self::duplicate_entry))
+            .on_action(cx.listener(Self::delete_block))
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
             .capture_any_mouse_down(cx.listener(|editor, event: &MouseDownEvent, window, cx| {
@@ -552,6 +581,7 @@ impl Render for Editor {
                         .as_ref()
                         .map(|problems| export_banner(problems, cx)),
                 )
+                .children(self.untranslated_banner(cx))
                 .child(div().flex_1().min_h_0().child(panels))
                 .child(status_bar::render(self, cx)),
         )

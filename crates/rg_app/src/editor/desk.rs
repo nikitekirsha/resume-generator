@@ -263,6 +263,7 @@ impl Editor {
             self.desk.width = laid_out;
             window.request_animation_frame();
         }
+        self.page_controls.surfaces.borrow_mut().clear();
         let marks = if previewing { None } else { self.text_marks() };
         self.reveal_caret(marks.as_ref());
         self.desk.pages.borrow_mut().truncate(self.pages.len());
@@ -304,6 +305,7 @@ impl Editor {
                 .relative()
                 .child(desk)
                 .child(self.text_input(cx))
+                .child(Self::pointer_off_pages(cx))
                 .into_any_element();
         }
         div()
@@ -357,6 +359,15 @@ impl Editor {
                     .shadow_lg()
                     .child(self.page_canvas(index, page, pixels, marks.cloned(), previewing, cx))
                     .children(hints)
+                    .when(!previewing, |shown| {
+                        shown
+                            .children(self.value_hints_on(index, pixels))
+                            .children(self.empty_version_on(index, pixels, cx))
+                            .children(self.own_text_marks_on(index, pixels, cx))
+                            .children(self.own_text_chip_on(index, marks, pixels, cx))
+                            .children(self.block_controls_on(index, pixels, cx))
+                            .children(self.picker_on(index, pixels, cx))
+                    })
                     .test_support()
             });
         v_flex()
@@ -447,13 +458,18 @@ impl Editor {
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
                     if phase == DispatchPhase::Bubble && bounds.contains(&event.position) {
                         moved.update(cx, |editor, cx| {
-                            editor.pointer_moved(index, on_page(event.position), cx);
+                            let at = on_page(event.position);
+                            editor.pointer_moved(index, at, cx);
+                            editor.hover(index, at, event.position, cx);
                         });
                     }
                 });
-                window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+                window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
-                        editor.update(cx, |editor, _| editor.released());
+                        editor.update(cx, |editor, cx| {
+                            editor.released();
+                            editor.release_block(window, cx);
+                        });
                     }
                 });
             },
@@ -497,6 +513,31 @@ impl Editor {
                 if editing {
                     window.handle_input(&focus, ElementInputHandler::new(bounds, editor), cx);
                 }
+            },
+        )
+        .absolute()
+        .size_full()
+    }
+}
+
+impl Editor {
+    /// Tells the block controls when the pointer moves anywhere off the pages, so they close
+    /// once it is gone, wherever it went.
+    fn pointer_off_pages(cx: &Context<Self>) -> impl IntoElement {
+        let editor = cx.entity();
+        canvas(
+            |_, _, _| {},
+            move |_, (), window, _| {
+                window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                    if phase != DispatchPhase::Bubble {
+                        return;
+                    }
+                    editor.update(cx, |editor, cx| {
+                        if editor.desk.on_page(event.position).is_none() {
+                            editor.hover_off_pages(event.position, cx);
+                        }
+                    });
+                });
             },
         )
         .absolute()

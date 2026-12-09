@@ -83,14 +83,14 @@ fn without_a_running_server_the_bridge_says_so() {
 }
 
 #[test]
-fn a_stale_connection_file_whose_port_refuses_gets_the_same_message() {
+fn a_stale_connection_file_whose_port_cannot_be_reached_gets_the_same_message() {
     let mut env = env();
     env.start();
     let folder = env.folder();
-    // Keep the file, close the server: the port now refuses connections.
-    let file = std::fs::read(rg_mcp::connection::path_in(&folder)).unwrap();
     env.server.take().unwrap().stop();
-    std::fs::write(rg_mcp::connection::path_in(&folder), file).unwrap();
+    // A file left behind by a server that is gone. Its old port could be taken by another test's
+    // server by now, so the file names a port nothing can listen on.
+    rg_mcp::connection::write(&folder, &rg_mcp::connection::ConnectionInfo::new(0)).unwrap();
     let mut output = Vec::new();
     let error = relay::run(&folder, std::io::empty(), &mut output).unwrap_err();
     assert!(

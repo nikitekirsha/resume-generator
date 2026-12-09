@@ -51,9 +51,19 @@ impl Editing {
         &self.text
     }
 
+    /// Whether the text is the open version's own rather than the one every version shares.
+    pub fn is_own(&self) -> bool {
+        self.field.own
+    }
+
     /// Whether the field is a bullet's text.
     pub fn is_bullet(&self) -> bool {
         self.field.bullet().is_some()
+    }
+
+    /// The bullet or the entry the field belongs to, if it belongs to one.
+    pub fn block(&self) -> Option<&NodeId> {
+        self.field.block.as_ref()
     }
 
     fn target(&self) -> SourceTarget {
@@ -128,6 +138,28 @@ impl Editor {
         Some((page, point(px(rect.x * pixels), px(middle * pixels))))
     }
 
+    /// Where the value `value` of `node` (an entry's dates, a contact) shows: its page and the
+    /// middle of its first line, in pixels from the page's corner at the zoom it shows at.
+    pub fn value_point(
+        &mut self,
+        node: &NodeId,
+        value: rg_scene::ValueKind,
+    ) -> Option<(usize, Point<Pixels>)> {
+        let target = SourceTarget::Value {
+            node: node.clone(),
+            value,
+        };
+        let pixels = self.scale() * PIXELS_PER_POINT;
+        let (page, rect) = rg_scene::hit::lines(&self.session.page().document, &target)
+            .into_iter()
+            .next()?;
+        let middle = point(
+            px((rect.x + rect.width / 2.) * pixels),
+            px((rect.y + rect.height / 2.) * pixels),
+        );
+        Some((page, middle))
+    }
+
     /// The marks of the field being edited, as the page lays its text out now.
     pub(super) fn text_marks(&mut self) -> Option<TextMarks> {
         let editing = self.editing.as_ref()?;
@@ -143,6 +175,16 @@ impl Editor {
             field,
             wide.then_some(layout.report.text_column),
         ))
+    }
+
+    /// Starts editing `field` with the caret at the end of its text.
+    pub(super) fn edit_field(
+        &mut self,
+        field: &FieldRef,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_editing(field, Caret::End, window, cx);
     }
 
     /// Starts editing `field` with the caret where `caret` says; nothing happens when the open
@@ -308,15 +350,29 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.close_picker(window, cx);
         let hit = hit_test_on_line(&self.session.page().document, page, at);
-        let Some(TextPosition {
-            target: SourceTarget::Field { field },
-            offset,
-        }) = hit
-        else {
-            self.stop_editing(window, cx);
-            return;
+        let (field, offset) = match hit {
+            Some(TextPosition {
+                target: SourceTarget::Field { field },
+                offset,
+            }) => (field, offset),
+            Some(TextPosition {
+                target: SourceTarget::Value { node, value },
+                ..
+            }) => {
+                self.open_value_picker(page, node, value, window, cx);
+                return;
+            }
+            None => {
+                self.stop_editing(window, cx);
+                return;
+            }
         };
+        if let Some(owner) = self.opens_tags(&field) {
+            self.open_tags(owner, &field, page, window, cx);
+            return;
+        }
         let offset = usize::try_from(offset).unwrap_or(0);
         match &mut self.editing {
             Some(editing) if editing.field.field == field => {
@@ -565,7 +621,11 @@ impl Editor {
             return;
         };
         let Some(bullet) = editing.field.bullet().cloned() else {
+            let field = editing.field.field.clone();
             self.stop_editing(window, cx);
+            if field.field == FieldKind::GroupLabel {
+                self.open_group_tags(&field, window, cx);
+            }
             return;
         };
         let text = editing.text.text().to_owned();
@@ -673,16 +733,17 @@ impl Editor {
         let Some(editing) = &self.editing else {
             return;
         };
-        let value = if editing.field.own {
-            String::new()
-        } else if editing.text.text().is_empty() {
+        let field = editing.field.field.clone();
+        if editing.field.own {
+            self.back_to_shared(&field, window, cx);
             return;
-        } else {
-            editing.text.text().to_owned()
-        };
+        }
+        if editing.text.text().is_empty() {
+            return;
+        }
         let intent = Intent::SetText {
-            field: editing.field.field.clone(),
-            value,
+            field,
+            value: editing.text.text().to_owned(),
             target: TextTarget::OwnToVersion,
         };
         let done = self.session.apply(intent);

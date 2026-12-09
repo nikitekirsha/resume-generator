@@ -1,6 +1,6 @@
 //! Pictures of the screens for review: `cargo test -p rg_app --test screens -- --ignored` writes
-//! PNG files of the onboarding, the library, a card's menu, the dialogs, the editor, its palette,
-//! menus and Customize panel to `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
+//! PNG files of the onboarding, the library, a card's menu, the dialogs, the editor, the controls
+//! and pickers of the page, its palette, menus and Customize panel to `target/screens/`. It needs GPUI's real offscreen renderer (Metal on macOS, WGPU on Linux).
 
 fn main() {
     let wanted = std::env::args().any(|arg| arg == "--ignored" || arg == "--include-ignored");
@@ -20,16 +20,17 @@ mod screens {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use gpui_kit::test::{ClickOptions, TestInput, TestWindowExt as _};
+    use gpui_kit::test::{ClickOptions, TestEventExt as _, TestInput, TestWindowExt as _};
     use gpui_kit::{
         AnyWindowHandle, AppContext as _, Bounds, ElementInputHandler, Entity, HeadlessAppContext,
-        Task, WindowBounds, WindowOptions, point, px, size,
+        ScrollDelta, Task, WindowBounds, WindowOptions, point, px, size,
     };
     use rg_app::data::AppData;
     use rg_app::editor::Editor;
     use rg_app::onboarding::Start;
     use rg_app::shell::{Screen, Shell};
-    use rg_model::{FieldKind, FieldRef, NodeId, SectionBody};
+    use rg_model::{Contact, FieldKind, FieldRef, NodeId, SectionBody, SectionKind};
+    use rg_scene::ValueKind;
     use rg_store::{AppFolders, Build, Environment};
 
     fn folders(home: &Path) -> AppFolders {
@@ -228,6 +229,7 @@ mod screens {
             .unwrap();
         pictures.take("editor");
         editing_screens(&mut pictures);
+        page_control_screens(&mut pictures);
         editor_screens(&mut pictures);
     }
 
@@ -256,6 +258,175 @@ mod screens {
                 window.click_with_options(("page", page), options, cx);
             })
             .unwrap();
+    }
+
+    /// Clicks the value `value` of `node` where it shows on the page.
+    fn click_value(pictures: &mut Pictures, node: &NodeId, value: ValueKind) {
+        let editor = editor(pictures);
+        let (page, at) = pictures
+            .cx
+            .update(|cx| editor.update(cx, |editor, _| editor.value_point(node, value)))
+            .expect("the page shows the value");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click_with_options(("page", page), ClickOptions::new().with_offset(at), cx);
+            })
+            .unwrap();
+    }
+
+    /// Moves the pointer onto the top line of the block of `node`.
+    fn hover_block(pictures: &mut Pictures, node: &NodeId) {
+        let editor = editor(pictures);
+        let (page, bounds) = pictures
+            .cx
+            .update(|cx| editor.read(cx).block_bounds(node))
+            .expect("the page shows the block");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                let origin = window.find(("page", page)).bounds().origin;
+                let at = origin + bounds.origin + point(bounds.size.width / 2., px(3.));
+                window.pointer_move(at, None, cx);
+            })
+            .unwrap();
+    }
+
+    /// The controls of the page: the toolbar over an entry, the section's settings, a bullet
+    /// rewritten for the open version, the dates with a date that cannot be stored, the tags of
+    /// a skill group, a contact, a version that shows no section and the sections to add.
+    fn page_control_screens(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let (entry, bullet, skill, phone, sections) = pictures.cx.update(|cx| {
+            let resume = editor.read(cx).session().resume();
+            let entry = resume
+                .sections
+                .iter()
+                .find_map(|section| match &section.body {
+                    SectionBody::Entries(entries) => entries.first(),
+                    _ => None,
+                })
+                .expect("an entry");
+            let bullet = entry.bullets.first().expect("a bullet").id.clone();
+            let entry = entry.id.clone();
+            let skill = resume
+                .sections
+                .iter()
+                .find(|section| section.kind == SectionKind::Skills)
+                .and_then(|section| match &section.body {
+                    SectionBody::SkillGroups(groups) => groups.first()?.skills.first(),
+                    _ => None,
+                })
+                .map(|skill| skill.id.clone())
+                .expect("a skill");
+            let phone = resume
+                .contacts
+                .iter()
+                .find(|contact| matches!(contact, Contact::Phone { .. }))
+                .map(|contact| contact.id().clone())
+                .expect("a phone number");
+            (
+                entry,
+                bullet,
+                skill,
+                phone,
+                editor.read(cx).outline().sections.len(),
+            )
+        });
+
+        hover_block(pictures, &entry);
+        pictures.take("page-block-toolbar");
+        pictures.click("block-settings");
+        pictures.take("page-section-settings");
+        pictures.press("escape");
+
+        own_text_screen(pictures, bullet);
+
+        click_value(pictures, &entry, ValueKind::Dates);
+        pictures.press("secondary-a");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| window.input("now", cx))
+            .unwrap();
+        pictures.press("enter");
+        pictures.take("page-dates-error");
+        pictures.press("escape");
+
+        click_value(pictures, &phone, ValueKind::Phone);
+        pictures.take("page-contact");
+        pictures.press("escape");
+
+        let skills = pictures.cx.update(|cx| {
+            let outline = editor.read(cx).outline();
+            let resume = editor.read(cx).session().resume();
+            let id = resume
+                .sections
+                .iter()
+                .find(|section| section.kind == SectionKind::Skills)
+                .map(|section| section.id.clone());
+            outline
+                .sections
+                .iter()
+                .position(|section| Some(&section.id) == id.as_ref())
+        });
+        if let Some(place) = skills {
+            pictures.press(&format!("secondary-shift-{}", place + 1));
+        }
+        click_text(pictures, &FieldRef::new(skill, FieldKind::Skill), 0, 1);
+        pictures.take("page-tags");
+        pictures.press("escape");
+
+        empty_version_screens(pictures, sections);
+    }
+
+    /// A bullet rewritten for the open version while it is edited: its chip and its dot.
+    fn own_text_screen(pictures: &mut Pictures, bullet: NodeId) {
+        let bullet = FieldRef::new(bullet, FieldKind::Bullet);
+        click_text(pictures, &bullet, 1, 1);
+        pictures.press("secondary-shift-o");
+        pictures.press("secondary-a");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.input("Rewritten for this version only.", cx);
+            })
+            .unwrap();
+        pictures.take("page-own-text");
+        pictures.press("escape");
+        pictures.press("secondary-z");
+    }
+
+    /// The open version with each of its `sections` hidden, and the sections it offers to add.
+    fn empty_version_screens(pictures: &mut Pictures, sections: usize) {
+        let editor = editor(pictures);
+        let mut hidden = 0;
+        for index in 0..sections {
+            let shown = pictures
+                .cx
+                .update(|cx| !editor.read(cx).outline().sections[index].hidden);
+            if shown {
+                pictures
+                    .cx
+                    .update_window(pictures.window, |_, window, cx| {
+                        window.click(format!("section-eye-{index}"), cx);
+                    })
+                    .unwrap();
+                hidden += 1;
+            }
+        }
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.scroll("desk", ScrollDelta::Pixels(point(px(0.), px(5000.))), cx);
+            })
+            .unwrap();
+        pictures.take("page-empty-version");
+        pictures.click("empty-version-add");
+        pictures.take("page-add-section");
+        pictures.press("escape");
+        for _ in 0..hidden {
+            pictures.press("secondary-z");
+        }
     }
 
     /// Text edited on the page: a caret in the name, a word selected in a bullet, the hint of an

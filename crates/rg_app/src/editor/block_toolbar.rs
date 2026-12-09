@@ -1,0 +1,324 @@
+//! What the page draws for the block under the pointer: a dashed outline around the entry or
+//! section the toolbar acts on, the handle beside the block, the toolbar above the outline,
+//! and the line where a dragged block lands.
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::separator::Separator;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, ThemeStyled as _, h_flex,
+};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::{
+    AnyElement, Bounds, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled,
+    TestSupportExt as _, canvas, div, px,
+};
+use rg_i18n::{tr, trf};
+use rg_model::BodyKind;
+use rg_scene::Rect;
+use rg_session::{BlockKind, PageBlock};
+
+use super::Editor;
+use super::pickers::PickerKind;
+use crate::commands::{
+    CONTEXT, DeleteBlock, DuplicateEntry, MoveBlockDown, MoveBlockUp, PAGE_CONTEXT,
+};
+
+/// The handle's width with its plus and its grip.
+const HANDLE_WIDTH: f32 = 36.;
+/// The handle's width with its plus only, beside the contact line.
+const HANDLE_ADD_WIDTH: f32 = 22.;
+/// The handle's height.
+const HANDLE_HEIGHT: f32 = 22.;
+/// The room between the handle and its block.
+const HANDLE_GAP: f32 = 4.;
+/// The room between the toolbar and the outline under it.
+const TOOLBAR_GAP: f32 = 4.;
+/// How far the dashed outline sits outside its block.
+const OUTLINE_INSET: f32 = 3.;
+/// How strong the dashed outline is.
+const OUTLINE_OPACITY: f32 = 0.6;
+/// The thickness of the line where a dragged block lands.
+const DROP_LINE: f32 = 2.;
+
+/// `rect` in pixels from its page's corner at `pixels` per point.
+fn scaled(rect: Rect, pixels: f32) -> (f32, f32, f32, f32) {
+    (
+        rect.x * pixels,
+        rect.y * pixels,
+        rect.width * pixels,
+        rect.height * pixels,
+    )
+}
+
+impl Editor {
+    /// The outline, the handle, the toolbar and the drop line that fall on page `page`.
+    pub(super) fn block_controls_on(
+        &self,
+        page: usize,
+        pixels: f32,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        if self.picker.is_some() {
+            return Vec::new();
+        }
+        let controls = &self.page_controls;
+        let mut elements = Vec::new();
+        if let Some(drag) = &controls.drag {
+            if drag.block.page == page {
+                elements.push(outline(drag.block.rect, pixels, cx));
+            }
+            if let Some(place) = drag.place.as_ref().filter(|place| place.page == page) {
+                elements.push(drop_line(place.line, pixels, cx));
+            }
+        }
+        let target = controls.target().filter(|target| target.page == page);
+        if controls.drag.is_none()
+            && let Some(target) = target
+        {
+            elements.push(outline(target.rect, pixels, cx));
+            elements.push(self.toolbar(target, pixels, cx));
+        }
+        if let Some(hovered) = controls.hovered.as_ref().filter(|block| block.page == page) {
+            elements.push(self.handle(hovered, pixels, cx));
+        }
+        elements
+    }
+
+    /// Records where a surface was painted, with `below` pixels under it, so the pointer can
+    /// travel over it without the block under it taking over.
+    fn surface_marker(&self, below: f32) -> impl IntoElement {
+        let surfaces = self.page_controls.surfaces.clone();
+        canvas(
+            move |bounds: Bounds<Pixels>, _, _| {
+                let mut reach = bounds;
+                reach.size.height += px(below);
+                surfaces.borrow_mut().push(reach);
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// The handle beside `block`: its plus adds below, its grip drags the block; the contact
+    /// line's handle only adds a contact.
+    fn handle(&self, block: &PageBlock, pixels: f32, cx: &Context<Self>) -> AnyElement {
+        let (x, y, _, _) = scaled(block.rect, pixels);
+        let adds_only = block.kind == BlockKind::Contacts;
+        let width = if adds_only {
+            HANDLE_ADD_WIDTH
+        } else {
+            HANDLE_WIDTH
+        };
+        let tip = SharedString::from(if adds_only {
+            tr("Add a contact").into_owned()
+        } else {
+            tr("Click to add below. Drag to move").into_owned()
+        });
+        let muted = cx.theme().muted_foreground;
+        let hover = cx.theme().accent;
+        let pressed = block.clone();
+        div()
+            .id("block-handle")
+            .test_support()
+            .absolute()
+            .left(px(x - width - HANDLE_GAP))
+            .top(px(y))
+            .w(px(width))
+            .h(px(HANDLE_HEIGHT))
+            .occlude()
+            .popover_style(cx)
+            .hover(move |style| style.bg(hover))
+            .when(adds_only, Styled::cursor_pointer)
+            .when(!adds_only, Styled::cursor_grab)
+            .child(
+                h_flex()
+                    .size_full()
+                    .justify_center()
+                    .items_center()
+                    .text_color(muted)
+                    .child(Icon::new(IconName::Plus).xsmall())
+                    .when(!adds_only, |row| {
+                        row.child(Icon::new(IconName::GripVertical).xsmall())
+                    }),
+            )
+            .child(self.surface_marker(0.))
+            .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |editor, event: &MouseDownEvent, _, cx| {
+                    editor.grab_block(pressed.clone(), event.position, cx);
+                    cx.stop_propagation();
+                }),
+            )
+            .into_any_element()
+    }
+
+    /// The toolbar above the entry or section `target`, at its right edge.
+    fn toolbar(&self, target: &PageBlock, pixels: f32, cx: &Context<Self>) -> AnyElement {
+        let (x, y, width, _) = scaled(target.rect, pixels);
+        let entry = target.kind == BlockKind::Entry;
+        let version = self.location().1.to_owned();
+        let button = |id: &'static str, icon: IconName| Button::new(id).ghost().icon(icon);
+        let act =
+            |act: fn(&mut Editor, &PageBlock, &mut gpui_kit::Window, &mut Context<Editor>)| {
+                let block = target.clone();
+                cx.listener(move |editor, _, window, cx| act(editor, &block, window, cx))
+            };
+        let add = Self::add_label(target).map(|label| (label, target.clone()));
+        let bar = h_flex()
+            .id("block-toolbar")
+            .test_support()
+            .absolute()
+            .bottom_0()
+            .right_0()
+            .occlude()
+            .popover_style(cx)
+            .p_1()
+            .gap_1()
+            .child(
+                button("block-move-up", IconName::ChevronUp)
+                    .tooltip_with_action(tr("Move up"), &MoveBlockUp, Some(PAGE_CONTEXT))
+                    .on_click(act(|editor, block, window, cx| {
+                        editor.move_block_by(block, false, window, cx);
+                    })),
+            )
+            .child(
+                button("block-move-down", IconName::ChevronDown)
+                    .tooltip_with_action(tr("Move down"), &MoveBlockDown, Some(PAGE_CONTEXT))
+                    .on_click(act(|editor, block, window, cx| {
+                        editor.move_block_by(block, true, window, cx);
+                    })),
+            )
+            .child(
+                button("block-hide", IconName::EyeOff)
+                    .tooltip(trf("Hide in \"{version}\" only", &[("version", &version)]))
+                    .on_click(act(Editor::hide_block)),
+            )
+            .child(
+                button("block-settings", IconName::SlidersHorizontal)
+                    .tooltip(tr(
+                        "Section settings: how the items show, the label before keywords",
+                    ))
+                    .on_click(act(Editor::open_section_settings)),
+            )
+            .child(
+                button("block-duplicate", IconName::Copy)
+                    .tooltip_with_action(
+                        if entry {
+                            tr("Duplicate this entry")
+                        } else {
+                            tr("Duplicate this section")
+                        },
+                        &DuplicateEntry,
+                        Some(CONTEXT),
+                    )
+                    .disabled(!entry)
+                    .on_click(act(Editor::duplicate_block)),
+            )
+            .child(
+                button("block-delete", IconName::Trash)
+                    .tooltip_with_action(
+                        if entry {
+                            tr("Delete this entry")
+                        } else {
+                            tr("Delete this section")
+                        },
+                        &DeleteBlock,
+                        Some(CONTEXT),
+                    )
+                    .on_click(act(Editor::delete_block_asking)),
+            )
+            .when_some(add, |bar, (label, block)| {
+                bar.child(Separator::vertical().h_5()).child(
+                    Button::new("block-add")
+                        .ghost()
+                        .icon(IconName::Plus)
+                        .label(label)
+                        .on_click(cx.listener(move |editor, _, window, cx| {
+                            let after = (block.kind == BlockKind::Entry).then_some(&block.node);
+                            editor.add_to(&block.section, after, window, cx);
+                        })),
+                )
+            })
+            .child(self.surface_marker(TOOLBAR_GAP + OUTLINE_INSET));
+        div()
+            .absolute()
+            .left(px(x))
+            .top(px(y - OUTLINE_INSET - TOOLBAR_GAP))
+            .w(px(width))
+            .h_0()
+            .child(bar)
+            .into_any_element()
+    }
+
+    /// Opens the settings of the section of `block`, hanging from the section's top.
+    fn open_section_settings(
+        &mut self,
+        block: &PageBlock,
+        window: &mut gpui_kit::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let section = self
+            .page_controls
+            .blocks
+            .on_page(&block.section, block.page)
+            .cloned()
+            .unwrap_or_else(|| block.clone());
+        let top = Rect::new(section.rect.x, section.rect.y, section.rect.width, 0.);
+        let kind = PickerKind::SectionSettings {
+            section: block.section.clone(),
+        };
+        self.open_picker(kind, section.page, top, window, cx);
+    }
+
+    /// The label of the toolbar's button that adds what the section of `target` holds; `None`
+    /// for a text section.
+    fn add_label(target: &PageBlock) -> Option<String> {
+        let body = match target.kind {
+            BlockKind::Entry => BodyKind::Entries,
+            _ => target.body?,
+        };
+        let label = match body {
+            BodyKind::Entries => tr("Add an entry"),
+            BodyKind::SkillGroups => tr("Add a group"),
+            BodyKind::Languages => tr("Add a language"),
+            BodyKind::Items => tr("Add an item"),
+            BodyKind::Prose => return None,
+        };
+        Some(label.into_owned())
+    }
+}
+
+/// The dashed outline around a block.
+fn outline(rect: Rect, pixels: f32, cx: &Context<Editor>) -> AnyElement {
+    let (x, y, width, height) = scaled(rect, pixels);
+    div()
+        .absolute()
+        .left(px(x - OUTLINE_INSET))
+        .top(px(y - OUTLINE_INSET))
+        .w(px(width + 2. * OUTLINE_INSET))
+        .h(px(height + 2. * OUTLINE_INSET))
+        .rounded(cx.theme().radius)
+        .border_1()
+        .border_dashed()
+        .border_color(cx.theme().primary.opacity(OUTLINE_OPACITY))
+        .into_any_element()
+}
+
+/// The line where a dragged block lands.
+fn drop_line(line: Rect, pixels: f32, cx: &Context<Editor>) -> AnyElement {
+    let (x, y, width, _) = scaled(line, pixels);
+    div()
+        .absolute()
+        .left(px(x))
+        .top(px(y - DROP_LINE / 2.))
+        .w(px(width))
+        .h(px(DROP_LINE))
+        .rounded(px(DROP_LINE))
+        .bg(cx.theme().drag_border)
+        .into_any_element()
+}

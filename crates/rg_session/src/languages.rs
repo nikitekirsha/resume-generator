@@ -1,5 +1,7 @@
 //! The languages of a resume as the title bar and the languages dialog show them.
 
+use rg_check::language_name;
+use rg_i18n::trn;
 use rg_model::{FieldRef, LangTag, resolve, untranslated_fields};
 
 use crate::session::Session;
@@ -16,6 +18,11 @@ pub struct LanguageStatus {
     /// How many texts of the open version it lacks; always 0 for the main language.
     pub untranslated: usize,
 }
+
+/// How many texts the banner of the untranslated texts quotes.
+const QUOTED_TEXTS: usize = 3;
+/// The longest a quoted text is, in characters, with the ellipsis.
+const QUOTED_LENGTH: usize = 28;
 
 /// A text that prints in the main language because the open language has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,4 +71,46 @@ impl Session {
             })
             .collect()
     }
+
+    /// What the banner over the page says while the open language lacks texts: how many, and
+    /// the first ones quoted: `2 texts are not translated to German: "Led the team", "Python"`.
+    /// `None` when nothing is missing.
+    pub fn untranslated_message(&self) -> Option<String> {
+        let texts = self.untranslated_texts();
+        if texts.is_empty() {
+            return None;
+        }
+        let quoted: Vec<String> = texts
+            .iter()
+            .map(|text| text.text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|text| !text.is_empty())
+            .take(QUOTED_TEXTS)
+            .map(|text| format!("\"{}\"", shortened(&text)))
+            .collect();
+        let more = if texts.len() > quoted.len() && !quoted.is_empty() {
+            ", ..."
+        } else {
+            ""
+        };
+        let list = if quoted.is_empty() {
+            String::new()
+        } else {
+            format!(": {}{more}", quoted.join(", "))
+        };
+        Some(trn(
+            texts.len() as u64,
+            "{count} text is not translated to {language}{list}",
+            "{count} texts are not translated to {language}{list}",
+            &[("language", &language_name(&self.lang)), ("list", &list)],
+        ))
+    }
+}
+
+/// `text` cut to [`QUOTED_LENGTH`] characters with an ellipsis.
+fn shortened(text: &str) -> String {
+    if text.chars().count() <= QUOTED_LENGTH {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().take(QUOTED_LENGTH - 3).collect();
+    format!("{}...", kept.trim_end())
 }

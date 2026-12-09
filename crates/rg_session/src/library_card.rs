@@ -6,6 +6,7 @@ use jiff::tz::TimeZone;
 use rg_i18n::{tr, trf, trn};
 use rg_model::{NodeId, SourceKind};
 
+use crate::dates::short_month_name;
 use crate::pending::PendingItem;
 use crate::workspace::LibraryItem;
 
@@ -190,7 +191,7 @@ pub fn edited_when(modified: Timestamp, now: Timestamp, zone: &TimeZone) -> Stri
     if Some(day) == yesterday {
         return tr("Edited yesterday").into_owned();
     }
-    let month = short_month(day.month());
+    let month = short_month_name(u8::try_from(day.month()).unwrap_or(12));
     if day.year() == today.year() {
         trf("{day} {month}", &[("day", &day.day()), ("month", &month)])
     } else {
@@ -203,26 +204,6 @@ pub fn edited_when(modified: Timestamp, now: Timestamp, zone: &TimeZone) -> Stri
             ],
         )
     }
-}
-
-fn short_month(month: i8) -> String {
-    match month {
-        1 => tr("Jan"),
-        2 => tr("Feb"),
-        3 => tr("Mar"),
-        4 => tr("Apr"),
-        // The key has a space: "May" is also the full name of the month.
-        5 => tr("May "),
-        6 => tr("Jun"),
-        7 => tr("Jul"),
-        8 => tr("Aug"),
-        9 => tr("Sep"),
-        10 => tr("Oct"),
-        11 => tr("Nov"),
-        _ => tr("Dec"),
-    }
-    .trim()
-    .to_owned()
 }
 
 #[cfg(test)]

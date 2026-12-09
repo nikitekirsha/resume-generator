@@ -3,14 +3,34 @@
 
 use rg_model::resolve::{ResolvedBody, resolve};
 use rg_model::{
-    BodyKind, Contact, DateRange, FieldKind, FieldRef, ItemsDisplay, NodeId, SectionBody,
-    SectionKind,
+    BodyKind, Contact, DateRange, FieldKind, FieldRef, ItemsDisplay, NodeId, NodeKind, ParentRef,
+    SectionBody, SectionKind,
 };
 
+use crate::change::Change;
 use crate::edit::Draft;
 use crate::error::{Result, SessionError};
+use crate::intent::{Intent, NewContent};
 use crate::session::Session;
 use crate::tree::place_of;
+
+/// A suggestion while a tag is typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TagSuggestion {
+    /// A term of the vocabulary, spelled as the vocabulary spells it.
+    Term(String),
+    /// The text as typed, which the vocabulary does not have: "Add "py" as new".
+    New(String),
+}
+
+impl TagSuggestion {
+    /// The text the tag gets.
+    pub fn text(&self) -> &str {
+        match self {
+            Self::Term(text) | Self::New(text) => text,
+        }
+    }
+}
 
 /// The dates of an entry and the typed text that is not a date yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +87,175 @@ pub struct SectionInfo {
     pub keywords_label: String,
 }
 
+impl TagLine {
+    /// The content a new tag `text` of this line is.
+    pub fn content(&self, text: &str) -> NewContent {
+        let text = text.to_owned();
+        match self.kind {
+            TagKind::Skills => NewContent::Skill {
+                group: self.owner.clone(),
+                name: text,
+            },
+            TagKind::Keywords => NewContent::Keyword {
+                entry: self.owner.clone(),
+                text,
+            },
+            TagKind::Items => NewContent::Item {
+                section: self.owner.clone(),
+                text,
+            },
+        }
+    }
+
+    /// Whether the line has a tag that reads `text`, whatever the letter case.
+    pub fn has(&self, text: &str) -> bool {
+        let wanted = text.trim().to_lowercase();
+        self.tags
+            .iter()
+            .any(|tag| tag.text.to_lowercase() == wanted)
+    }
+
+    /// What typing `typed` suggests: at most `limit` terms of the vocabulary that are not tags
+    /// of the line yet (none when `vocabulary` is off), then the typed text itself when neither
+    /// the terms nor the line have it.
+    pub fn suggestions(&self, typed: &str, limit: usize, vocabulary: bool) -> Vec<TagSuggestion> {
+        let typed = typed.trim();
+        if typed.is_empty() {
+            return Vec::new();
+        }
+        let mut found: Vec<TagSuggestion> = if vocabulary {
+            rg_check::search_vocabulary(typed, limit)
+                .into_iter()
+                .filter(|term| !self.has(term.name))
+                .map(|term| TagSuggestion::Term(term.name.to_owned()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let lower = typed.to_lowercase();
+        let known = found
+            .iter()
+            .any(|suggestion| suggestion.text().to_lowercase() == lower);
+        if !known && !self.has(typed) {
+            found.push(TagSuggestion::New(typed.to_owned()));
+        }
+        found
+    }
+}
+
 impl Session {
+    /// Adds the tag `text` at the end of `line`; nothing happens when the line has it already
+    /// or the text is blank. The change names the new tag.
+    pub fn add_tag(&mut self, line: &TagLine, text: &str) -> Result<Option<Change>> {
+        let text = text.trim();
+        if text.is_empty() || line.has(text) {
+            return Ok(None);
+        }
+        self.apply(Intent::Insert {
+            content: line.content(text),
+            index: None,
+        })
+        .map(Some)
+    }
+
+    /// Adds an empty entry, skill group, language or item to `section` right below its node
+    /// `after` (at the end without one), whatever the section holds. The change names it.
+    pub fn add_to_section(&mut self, section: &NodeId, after: Option<&NodeId>) -> Result<Change> {
+        let body = self
+            .section_info(section)
+            .map(|info| info.body)
+            .ok_or_else(|| SessionError::NotApplicable(format!("{section} is not a section")))?;
+        let section = section.clone();
+        let content = match body {
+            BodyKind::Entries => NewContent::Entry { section },
+            BodyKind::SkillGroups => NewContent::SkillGroup {
+                section,
+                label: String::new(),
+            },
+            BodyKind::Languages => NewContent::LanguageItem {
+                section,
+                language: String::new(),
+                level: String::new(),
+            },
+            BodyKind::Items => NewContent::Item {
+                section,
+                text: String::new(),
+            },
+            BodyKind::Prose => {
+                return Err(SessionError::NotApplicable(
+                    "a text section holds no entries".to_owned(),
+                ));
+            }
+        };
+        let index = after.and_then(|after| self.index_after(after));
+        self.apply(Intent::Insert { content, index })
+    }
+
+    /// Adds an empty bullet right below the bullet `bullet` in its entry.
+    pub fn add_bullet_below(&mut self, bullet: &NodeId) -> Result<Change> {
+        let place = place_of(&self.resume, bullet)
+            .ok_or_else(|| SessionError::NotApplicable(format!("{bullet} is not a bullet")))?;
+        let ParentRef::EntryBullets { entry } = place.parent else {
+            return Err(SessionError::NotApplicable(format!(
+                "{bullet} is not a bullet"
+            )));
+        };
+        self.apply(Intent::Insert {
+            content: NewContent::Bullets {
+                entry,
+                texts: vec![String::new()],
+            },
+            index: Some(place.index + 1),
+        })
+    }
+
+    /// The field a new node is edited in first: a bullet's text, an entry's title, a skill
+    /// group's label, a language's name, an item's text, a text section's prose. `None` for
+    /// anything else.
+    pub fn first_field(&self, node: &NodeId) -> Option<FieldRef> {
+        let kind = match place_of(&self.resume, node)?.kind {
+            NodeKind::Bullet => FieldKind::Bullet,
+            NodeKind::Entry => FieldKind::Title,
+            NodeKind::SkillGroup => FieldKind::GroupLabel,
+            NodeKind::LanguageItem => FieldKind::Language,
+            NodeKind::Item => FieldKind::Item,
+            NodeKind::Section
+                if self.section_info(node).map(|info| info.body) == Some(BodyKind::Prose) =>
+            {
+                FieldKind::Prose
+            }
+            _ => return None,
+        };
+        Some(FieldRef::new(node.clone(), kind))
+    }
+
+    /// What a section or an entry is called where the person confirms deleting it: the
+    /// section's title, the entry's title and organization joined by " · ". Empty when the
+    /// entry has neither.
+    pub fn block_name(&mut self, node: &NodeId) -> String {
+        let kinds: &[FieldKind] = if self.section_info(node).is_some() {
+            &[FieldKind::SectionTitle]
+        } else {
+            &[FieldKind::Title, FieldKind::Organization]
+        };
+        kinds
+            .iter()
+            .filter_map(|kind| self.editable_field(&FieldRef::new(node.clone(), *kind)))
+            .map(|field| field.text.trim().to_owned())
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
+    /// Adds a section of `kind` right below the section `after`, or at the end without one.
+    pub fn insert_section(&mut self, kind: SectionKind, after: Option<&NodeId>) -> Result<Change> {
+        let index = after.and_then(|after| self.index_after(after));
+        self.apply(Intent::Insert {
+            content: NewContent::Section { kind },
+            index,
+        })
+    }
+
     /// The dates of `entry` and the drafts that wait for a valid date.
     pub fn entry_dates(&self, entry: &NodeId) -> Result<EntryDates> {
         let found = self

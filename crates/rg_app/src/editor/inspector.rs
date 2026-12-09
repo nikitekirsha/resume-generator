@@ -47,6 +47,16 @@ pub struct Choice<V> {
     label: SharedString,
 }
 
+impl<V> Choice<V> {
+    /// The value `value` shown as `label`.
+    pub fn new(value: V, label: impl Into<SharedString>) -> Self {
+        Self {
+            value,
+            label: label.into(),
+        }
+    }
+}
+
 impl<V: Clone + PartialEq + 'static> SearchableListItem for Choice<V> {
     type Value = V;
 

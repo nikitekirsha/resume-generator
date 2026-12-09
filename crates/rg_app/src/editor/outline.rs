@@ -184,7 +184,12 @@ pub(super) fn render(editor: &Editor, compact: bool, cx: &mut Context<Editor>) -
                     Some(outline.contacts.count),
                     outline.contacts.hidden,
                 ))
-                .on_click(go_to(&this, Some(NodeId::contacts()))),
+                .on_click({
+                    let this = this.clone();
+                    move |_, window, cx| {
+                        this.update(cx, |editor, cx| editor.go_to_contacts(window, cx));
+                    }
+                }),
         ),
     ];
     let order: Rc<Vec<NodeId>> = Rc::new(outline.sections.iter().map(|s| s.id.clone()).collect());

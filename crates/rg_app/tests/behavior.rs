@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui_kit::test::{ClickOptions, TestInput, TestWindowExt as _};
+use gpui_kit::test::{ClickOptions, TestEventExt as _, TestInput, TestWindowExt as _};
 use gpui_kit::{
     AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext, WindowHandle,
     base::Root, point, px, size,
@@ -12,8 +12,9 @@ use rg_app::data::AppData;
 use rg_app::editor::{Editor, Zoom};
 use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
-use rg_model::{FieldKind, FieldRef, NodeId, SectionBody};
-use rg_session::{CardAction, LibraryItem};
+use rg_model::{Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, SectionBody, SectionKind};
+use rg_scene::ValueKind;
+use rg_session::{CardAction, DateField, DateProblem, LibraryItem};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -156,6 +157,11 @@ impl App {
         self.editor().expect("the editor is open")
     }
 
+    /// Opens the English example, whose page the tests know.
+    fn open_product_designer(&mut self) -> Entity<Editor> {
+        self.open_example(|resume| resume.name == "Example: Product designer")
+    }
+
     fn editor(&mut self) -> Option<Entity<Editor>> {
         self.cx.update(|cx| match self.shell.read(cx).screen() {
             Screen::Editor(editor) => Some(editor.clone()),
@@ -212,7 +218,185 @@ impl App {
         })
     }
 
+    /// The first entry with two bullets or more, as the resume holds it.
+    fn entry(&mut self) -> Entry {
+        self.read(|editor, _| {
+            editor
+                .session()
+                .resume()
+                .sections
+                .iter()
+                .filter_map(|section| match &section.body {
+                    SectionBody::Entries(entries) => Some(entries),
+                    _ => None,
+                })
+                .flatten()
+                .find(|entry| entry.bullets.len() >= 2)
+                .cloned()
+                .expect("an entry with bullets")
+        })
+    }
+
+    /// How many entries the section of entries `entry` is in holds.
+    fn entries_beside(&mut self, entry: &NodeId) -> usize {
+        self.read(|editor, _| {
+            editor
+                .session()
+                .resume()
+                .sections
+                .iter()
+                .find_map(|section| match &section.body {
+                    SectionBody::Entries(entries) if entries.iter().any(|e| &e.id == entry) => {
+                        Some(entries.len())
+                    }
+                    _ => None,
+                })
+                .unwrap_or(0)
+        })
+    }
+
+    /// The section of `kind`.
+    fn section(&mut self, kind: SectionKind) -> NodeId {
+        self.read(|editor, _| {
+            editor
+                .session()
+                .resume()
+                .sections
+                .iter()
+                .find(|section| section.kind == kind)
+                .map(|section| section.id.clone())
+                .expect("a section of that kind")
+        })
+    }
+
+    /// Where, in the window, a point `inside` the block of `node` is: (0, 0) is its corner.
+    fn block_point(
+        &mut self,
+        node: &NodeId,
+        inside: impl FnOnce(gpui_kit::Bounds<gpui_kit::Pixels>) -> gpui_kit::Point<gpui_kit::Pixels>,
+    ) -> gpui_kit::Point<gpui_kit::Pixels> {
+        let (page, bounds) = self
+            .read(|editor, _| editor.block_bounds(node))
+            .expect("the page shows the block");
+        let origin = self.page_origin(page);
+        let local = inside(bounds);
+        origin + local
+    }
+
+    fn page_origin(&mut self, page: usize) -> gpui_kit::Point<gpui_kit::Pixels> {
+        let mut origin = None;
+        self.act(|window, _| origin = Some(window.find(("page", page)).bounds().origin));
+        origin.unwrap()
+    }
+
+    /// Moves the pointer to `at` in the window.
+    fn point_at(&mut self, at: gpui_kit::Point<gpui_kit::Pixels>) {
+        self.act(|window, cx| window.pointer_move(at, None, cx));
+    }
+
+    /// Moves the pointer onto the top line of the block of `node`.
+    fn hover_block(&mut self, node: &NodeId) {
+        let at = self.block_point(node, |bounds| {
+            bounds.origin + point(bounds.size.width / 2., px(3.))
+        });
+        self.point_at(at);
+    }
+
+    /// Lets `millis` milliseconds pass.
+    fn wait(&mut self, millis: u64) {
+        self.cx
+            .executor()
+            .advance_clock(Duration::from_millis(millis));
+        self.settle();
+    }
+
+    fn shows(&mut self, id: &'static str) -> bool {
+        let mut shown = false;
+        self.act(|window, _| shown = window.try_find(id).is_some());
+        shown
+    }
+
+    /// Clicks the value `value` of `node` on the page.
+    fn click_value(&mut self, node: &NodeId, value: ValueKind) {
+        let editor = self.editor().expect("the editor is open");
+        let (page, at) = self
+            .cx
+            .update(|cx| editor.update(cx, |editor, _| editor.value_point(node, value)))
+            .expect("the page shows the value");
+        let options = ClickOptions::new().with_offset(at);
+        self.act(|window, cx| window.click_with_options(("page", page), options, cx));
+    }
+
+    /// The dates of `entry` as stored, and why the start typed was not stored.
+    fn dates(&mut self, entry: &NodeId) -> (DateRange, Option<String>) {
+        self.read(|editor, _| {
+            let dates = editor.session().entry_dates(entry).unwrap();
+            let start = dates
+                .drafts
+                .into_iter()
+                .find(|draft| draft.field == DateField::Start)
+                .map(|draft| draft.reason);
+            (dates.dates, start)
+        })
+    }
+
+    /// Replaces the text of the field that has the focus with `text` and presses Return.
+    fn type_and_return(&mut self, text: &str) {
+        self.act(|window, cx| window.press("secondary-a", cx));
+        self.act(|window, cx| window.input(text, cx));
+        self.act(|window, cx| window.press("enter", cx));
+    }
+
     /// The bullets of the first entry that has two or more, as the open version shows them.
+    /// The skills of the first group of the Skills section, with their names.
+    fn first_skills(&mut self) -> Vec<(NodeId, String)> {
+        let skills = self.section(SectionKind::Skills);
+        self.read(|editor, _| {
+            let session = editor.session();
+            let lang = session.language().clone();
+            session
+                .resume()
+                .sections
+                .iter()
+                .find(|section| section.id == skills)
+                .and_then(|section| match &section.body {
+                    SectionBody::SkillGroups(groups) => groups.first().cloned(),
+                    _ => None,
+                })
+                .map_or_else(Vec::new, |group| {
+                    group
+                        .skills
+                        .iter()
+                        .map(|skill| {
+                            (
+                                skill.id.clone(),
+                                skill.name.get(&lang).unwrap_or_default().to_owned(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+        })
+    }
+
+    /// Goes to the Skills section and opens the tags of its first group; returns its skills.
+    fn open_first_skills(&mut self) -> Vec<(NodeId, String)> {
+        let skills = self.section(SectionKind::Skills);
+        let tags = self.first_skills();
+        assert!(tags.len() >= 3);
+        let place = self
+            .section_order()
+            .iter()
+            .position(|id| *id == skills)
+            .expect("the outline lists Skills");
+        self.act(|window, cx| window.press(&command(&format!("shift-{}", place + 1)), cx));
+        self.click_text(&FieldRef::new(tags[0].0.clone(), FieldKind::Skill), 0, 1);
+        assert!(
+            self.read(|editor, _| editor.picker().is_some()),
+            "the tags open"
+        );
+        tags
+    }
+
     fn bullets(&mut self) -> Vec<(NodeId, String)> {
         self.read(|editor, _| {
             let session = editor.session();
@@ -623,7 +807,7 @@ fn clicking_text_places_the_caret_there(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_double_click_selects_a_word(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
-    app.open_example(|_| true);
+    app.open_product_designer();
     let (first, text) = app.bullets()[0].clone();
     let word_end = text.find(' ').expect("a bullet of several words");
 
@@ -805,4 +989,235 @@ fn composed_text_is_inserted_once_when_committed(cx: &mut TestAppContext) {
     assert!(!text.contains('に'));
     assert_eq!(text.matches("日本").count(), 1);
     assert_eq!(selection, 6..6);
+}
+
+#[gpui_kit::test]
+fn the_toolbar_stays_while_the_pointer_travels_from_its_block_onto_it(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    let count = app.entries_beside(&entry.id);
+    app.hover_block(&entry.id);
+    assert!(
+        app.shows("block-toolbar"),
+        "the toolbar shows over the entry"
+    );
+
+    let mut toolbar = None;
+    app.act(|window, _| toolbar = Some(window.find("block-toolbar").bounds()));
+    let toolbar = toolbar.unwrap();
+    let gap = point(toolbar.center().x, toolbar.bottom() + px(2.));
+    app.point_at(gap);
+    app.wait(400);
+    assert!(app.shows("block-toolbar"), "the gap keeps it");
+    app.point_at(toolbar.center());
+    app.wait(400);
+    assert!(app.shows("block-toolbar"), "and so does the toolbar itself");
+
+    app.act(|window, cx| window.click("block-duplicate", cx));
+    assert_eq!(app.entries_beside(&entry.id), count + 1);
+
+    app.point_at(point(px(1.), px(1.)));
+    app.wait(400);
+    assert!(!app.shows("block-toolbar"), "leaving the page closes it");
+}
+
+#[gpui_kit::test]
+fn dragging_a_bullet_by_its_handle_moves_it_below_the_next(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let bullets = app.bullets();
+    app.hover_block(&bullets[0].0);
+    let mut handle = None;
+    app.act(|window, _| handle = Some(window.find("block-handle").bounds().center()));
+    let below = app.block_point(&bullets[1].0, |bounds| {
+        point(bounds.origin.x + px(20.), bounds.bottom() - px(1.))
+    });
+
+    app.act(|window, cx| window.drag(handle.unwrap(), below, cx));
+
+    let after = app.bullets();
+    assert_eq!(after[0], bullets[1]);
+    assert_eq!(after[1], bullets[0]);
+}
+
+#[gpui_kit::test]
+fn command_d_duplicates_the_entry_being_edited_and_undo_removes_the_copy(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    let count = app.entries_beside(&entry.id);
+    app.click_text(&FieldRef::new(entry.id.clone(), FieldKind::Title), 1, 1);
+
+    app.act(|window, cx| window.press(&command("d"), cx));
+
+    assert_eq!(app.entries_beside(&entry.id), count + 1);
+    let (field, _, _) = app.editing().expect("the copy's title is edited");
+    assert_eq!(field.field, FieldKind::Title);
+    assert_ne!(field.node, entry.id);
+    app.act(|window, cx| window.press("escape", cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert_eq!(app.entries_beside(&entry.id), count);
+}
+
+#[gpui_kit::test]
+fn command_backspace_deletes_the_entry_under_the_pointer_once_confirmed(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    let count = app.entries_beside(&entry.id);
+    app.hover_block(&entry.id);
+
+    app.act(|window, cx| window.press(&command("backspace"), cx));
+    assert_eq!(app.entries_beside(&entry.id), count, "it asks first");
+    app.act(|window, cx| window.press("enter", cx));
+
+    let left = app.entry().id;
+    assert_ne!(left, entry.id);
+    assert_eq!(app.entries_beside(&left), count - 1);
+}
+
+#[gpui_kit::test]
+fn typed_dates_are_stored_and_now_cannot_start_a_job(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    app.click_value(&entry.id, ValueKind::Dates);
+    assert!(
+        app.read(|editor, _| editor.picker().is_some()),
+        "the dates open"
+    );
+
+    app.type_and_return("mar 21");
+    let (dates, problem) = app.dates(&entry.id);
+    let start = dates.start.unwrap();
+    assert_eq!((start.year, start.month), (2021, Some(3)));
+    assert_eq!(problem, None);
+
+    app.type_and_return("now");
+    let (dates, problem) = app.dates(&entry.id);
+    assert_eq!(dates.start.unwrap().year, 2021, "the start stays");
+    assert_eq!(problem, Some(DateProblem::StartsNow.to_string()));
+}
+
+#[gpui_kit::test]
+fn a_year_that_is_not_four_digits_is_refused(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let entry = app.entry();
+    let before = app.dates(&entry.id).0;
+    app.click_value(&entry.id, ValueKind::Dates);
+
+    app.type_and_return("21");
+
+    let (dates, problem) = app.dates(&entry.id);
+    assert_eq!(dates, before);
+    assert_eq!(problem, Some(DateProblem::Year.to_string()));
+}
+
+#[gpui_kit::test]
+fn a_phone_number_added_to_the_contacts_is_formatted_and_kept(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let contacts = app.read(|editor, _| editor.session().resume().contacts.len());
+    app.hover_block(&NodeId::contacts());
+    app.act(|window, cx| window.click("block-handle", cx));
+    assert!(
+        app.read(|editor, _| editor.picker().is_some()),
+        "the contact opens"
+    );
+    app.act(|window, cx| window.within("contact-kind").click(1usize, cx));
+    app.act(|window, cx| window.input("4155550142", cx));
+    app.act(|window, cx| window.press("enter", cx));
+
+    let stored = app.read(|editor, _| editor.session().resume().contacts.clone());
+    assert_eq!(stored.len(), contacts + 1);
+    assert!(matches!(
+        stored.last(),
+        Some(Contact::Phone { number, .. }) if number == "+14155550142"
+    ));
+    assert_eq!(app.read(|editor, _| editor.picker().cloned()), None);
+}
+
+#[gpui_kit::test]
+fn hiding_a_section_from_its_settings_hides_it_in_this_version_only(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let experience = app.section(SectionKind::Experience);
+    app.hover_block(&experience);
+    app.act(|window, cx| window.click("block-settings", cx));
+    app.act(|window, cx| window.click("section-hide", cx));
+
+    let hidden = app.read(|editor, _| {
+        editor
+            .outline()
+            .sections
+            .iter()
+            .find(|section| section.id == experience)
+            .map(|section| section.hidden)
+    });
+    assert_eq!(hidden, Some(true));
+}
+
+#[gpui_kit::test]
+fn dragging_a_tag_onto_another_moves_it_there(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.open_first_skills();
+
+    app.act(|window, cx| window.drag_to(("tag", 0usize), ("tag", 2usize), cx));
+
+    let after = app.first_skills();
+    assert_eq!(after[2], before[0]);
+    assert_eq!(after[0], before[1]);
+}
+
+#[gpui_kit::test]
+fn left_selects_the_last_tag_and_the_word_key_moves_it_one_place(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let before = app.open_first_skills();
+    let last = before.len() - 1;
+
+    app.act(|window, cx| window.press("left", cx));
+    // Option-Left on macOS, Control-Left elsewhere: the key that moves by a word.
+    let word_left = if cfg!(target_os = "macos") {
+        "alt-left"
+    } else {
+        "ctrl-left"
+    };
+    app.act(|window, cx| window.press(word_left, cx));
+
+    let after = app.first_skills();
+    assert_eq!(after[last - 1], before[last]);
+    assert_eq!(after[last], before[last - 1]);
+    app.act(|window, cx| window.press("backspace", cx));
+    let left = app.first_skills();
+    assert_eq!(left.len(), before.len() - 1);
+    assert!(
+        !left.contains(&before[last]),
+        "Backspace removes the selected tag"
+    );
+}
+
+#[gpui_kit::test]
+fn the_dot_beside_own_text_gives_the_shared_text_back_as_one_undo_step(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let own = |app: &mut App| app.read(|editor, _| editor.session().own_fields());
+    assert_eq!(own(&mut app), [], "the example has no own text");
+    let (bullet, shared) = app.bullets()[0].clone();
+    app.click_text(&bullet_field(&bullet), 1, 1);
+    app.act(|window, cx| window.press(&command("shift-o"), cx));
+    app.act(|window, cx| window.press(&command("a"), cx));
+    app.act(|window, cx| window.input("Own words", cx));
+    app.act(|window, cx| window.press("escape", cx));
+    assert_eq!(own(&mut app), [bullet_field(&bullet)]);
+
+    app.act(|window, cx| window.click(("own-text-mark", 0usize), cx));
+
+    assert_eq!(own(&mut app), []);
+    assert_eq!(app.bullets()[0].1, shared);
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert_eq!(own(&mut app), [bullet_field(&bullet)]);
 }
