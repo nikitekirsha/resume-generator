@@ -63,6 +63,19 @@ fn the_connection_file_names_the_port_a_256_bit_token_and_the_process_and_goes_o
 }
 
 #[test]
+fn a_server_that_stops_leaves_the_connection_file_of_a_server_started_after_it() {
+    let mut env = env();
+    env.start();
+    let first = env.server.take().unwrap();
+    env.start();
+    let second = connection::read(&env.folder()).unwrap();
+    first.stop();
+    assert_eq!(connection::read(&env.folder()).unwrap(), second);
+    env.server.take().unwrap().stop();
+    assert!(!connection::path_in(&env.folder()).exists());
+}
+
+#[test]
 fn every_start_makes_a_new_token() {
     let mut env = env();
     env.start();

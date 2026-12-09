@@ -23,6 +23,10 @@ const TOKEN_TIMEOUT: Duration = Duration::from_secs(5);
 /// The longest token line accepted; the real one is 64 characters.
 const MAX_TOKEN_LINE: usize = 128;
 
+/// How long the server waits after a failed accept before the next one, at first and at most.
+const ACCEPT_PAUSE_FIRST: Duration = Duration::from_millis(10);
+const ACCEPT_PAUSE_LAST: Duration = Duration::from_secs(1);
+
 /// Why the server could not start.
 #[derive(Debug, thiserror::Error)]
 pub enum ServerError {
@@ -47,6 +51,8 @@ pub struct ServerStatus {
 pub struct AgentServer {
     workspace: Arc<Workspace>,
     folder: PathBuf,
+    /// The token of the connection file this server wrote.
+    token: String,
     port: u16,
     activity: Arc<Activity>,
     events: EventSink,
@@ -76,7 +82,7 @@ impl AgentServer {
         {
             Ok(runtime) => runtime,
             Err(error) => {
-                connection::remove(folder);
+                connection::remove(folder, &info.token);
                 return Err(error.into());
             }
         };
@@ -93,7 +99,7 @@ impl AgentServer {
         ));
         runtime.spawn(accept_loop(
             listener,
-            info.token,
+            info.token.clone(),
             tools,
             Arc::clone(&activity),
             Arc::clone(&events),
@@ -102,6 +108,7 @@ impl AgentServer {
         Ok(Self {
             workspace,
             folder: folder.to_path_buf(),
+            token: info.token,
             port,
             activity,
             events,
@@ -138,7 +145,7 @@ impl AgentServer {
 impl Drop for AgentServer {
     fn drop(&mut self) {
         self.workspace.unsubscribe_proposals(self.subscription);
-        connection::remove(&self.folder);
+        connection::remove(&self.folder, &self.token);
         if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_background();
         }
@@ -223,10 +230,16 @@ async fn accept_loop(
     let Ok(listener) = TcpListener::from_std(listener) else {
         return;
     };
+    let mut pause = ACCEPT_PAUSE_FIRST;
     loop {
         let Ok((stream, _)) = listener.accept().await else {
+            // An error that persists (no file descriptors left) would fail every accept at
+            // once: wait, longer each time, rather than spin.
+            tokio::time::sleep(pause).await;
+            pause = (pause * 2).min(ACCEPT_PAUSE_LAST);
             continue;
         };
+        pause = ACCEPT_PAUSE_FIRST;
         tokio::spawn(serve_connection(
             stream,
             token.clone(),

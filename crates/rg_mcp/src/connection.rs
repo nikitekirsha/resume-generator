@@ -78,9 +78,12 @@ pub fn write(folder: &Path, info: &ConnectionInfo) -> io::Result<()> {
     fs::rename(&temporary, &target)
 }
 
-/// Removes the file; a missing file is not an error.
-pub fn remove(folder: &Path) {
-    let _ = fs::remove_file(path_in(folder));
+/// Removes the file when it still holds `token`: another copy of the app that started its own
+/// server since keeps its file. A missing file is not an error.
+pub fn remove(folder: &Path, token: &str) {
+    if read(folder).is_ok_and(|info| info.token == token) {
+        let _ = fs::remove_file(path_in(folder));
+    }
 }
 
 /// Why the file could not be used.
