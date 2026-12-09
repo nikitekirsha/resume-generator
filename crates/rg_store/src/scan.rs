@@ -45,12 +45,6 @@ pub enum LibraryEntry {
     },
 }
 
-/// A resume file read and checked.
-pub(crate) struct Parsed {
-    pub(crate) resume: Resume,
-    pub(crate) issues: Vec<Issue>,
-}
-
 /// Whether an issue makes the file unusable. The match is exhaustive on purpose: a new issue
 /// kind in the model must be classified here.
 ///
@@ -80,7 +74,7 @@ fn is_fatal(issue: &Issue) -> bool {
 }
 
 /// Parses, migrates and validates the bytes of a resume file. `file` only labels errors.
-pub(crate) fn parse_resume(file: &str, bytes: &[u8]) -> Result<Parsed> {
+pub(crate) fn parse_resume(file: &str, bytes: &[u8]) -> Result<Resume> {
     let damaged = |reason: String| StoreError::Damaged {
         file: file.to_owned(),
         reason,
@@ -94,11 +88,10 @@ pub(crate) fn parse_resume(file: &str, bytes: &[u8]) -> Result<Parsed> {
         },
         MigrateError::Invalid(reason) => damaged(reason),
     })?;
-    let (fatal, issues): (Vec<_>, Vec<_>) = validate(&resume).into_iter().partition(is_fatal);
-    if let Some(issue) = fatal.first() {
+    if let Some(issue) = validate(&resume).into_iter().find(is_fatal) {
         return Err(damaged(issue.to_string()));
     }
-    Ok(Parsed { resume, issues })
+    Ok(resume)
 }
 
 /// The `id` a JSON document claims, when it is JSON at all.
@@ -115,8 +108,8 @@ fn read_scanned(path: &Path, file: &str, old: &Index) -> (u64, ScanState) {
         return (0, ScanState::Damaged { id });
     };
     let size = bytes.len() as u64;
-    if let Ok(parsed) = parse_resume(file, &bytes) {
-        return (size, ScanState::Readable(Box::new(parsed.resume)));
+    if let Ok(resume) = parse_resume(file, &bytes) {
+        return (size, ScanState::Readable(Box::new(resume)));
     }
     let id = claimed_id(&bytes).or_else(|| old.id_of_file(file).cloned());
     (size, ScanState::Damaged { id })

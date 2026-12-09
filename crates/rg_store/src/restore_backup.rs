@@ -153,20 +153,20 @@ impl Store {
         for (index, entry) in &entries {
             let Entry::Resume(file) = entry else { continue };
             let bytes = read(*index)?;
-            let Ok(parsed) = parse_resume(file, &bytes) else {
+            let Ok(resume) = parse_resume(file, &bytes) else {
                 report.unreadable.push(file.clone());
                 continue;
             };
             let restored = RestoredResume {
-                id: parsed.resume.id.clone(),
-                name: parsed.resume.name.clone(),
+                id: resume.id.clone(),
+                name: resume.name.clone(),
             };
             if !current.contains_key(&restored.id) && self.is_trashed(&restored.id) {
                 // The library would hold the resume twice, once in the trash: the trashed copy
                 // comes back first and is then replaced like any other resume.
                 let file = self.restore_from_trash(&restored.id)?;
                 let readable = self.load_file(&file).is_ok().then_some(file);
-                if self.replace_with(readable.as_deref(), &parsed.resume, &bytes)? {
+                if self.replace_with(readable.as_deref(), &resume, &bytes)? {
                     report.replaced.push(restored.clone());
                 } else {
                     report.added.push(restored.clone());
@@ -176,12 +176,12 @@ impl Store {
             }
             match current.get(&restored.id) {
                 None => {
-                    self.create(&parsed.resume)?;
+                    self.create(&resume)?;
                     touched.insert(restored.id.clone(), true);
                     report.added.push(restored);
                 }
                 Some(existing) => {
-                    if self.replace_with(existing.as_deref(), &parsed.resume, &bytes)? {
+                    if self.replace_with(existing.as_deref(), &resume, &bytes)? {
                         touched.insert(restored.id.clone(), false);
                         report.replaced.push(restored);
                     }

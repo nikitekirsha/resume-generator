@@ -5,7 +5,7 @@ mod common;
 use common::{Env, content, env, job};
 use pretty_assertions::assert_eq;
 use rg_model::{FieldKind, FieldRef, NodeId};
-use rg_session::{DiskCheck, Flush, Intent, SaveStatus, Session, SessionError, TextTarget};
+use rg_session::{Flush, Intent, SaveStatus, Session, SessionError, TextTarget};
 
 fn edit(session: &mut Session, text: &str) {
     let bullet = job(session.resume(), "Clinic Labs").bullets[0].id.clone();
@@ -184,7 +184,6 @@ fn saving_over_a_file_changed_elsewhere_reports_changed_in_another_window() {
         panic!("{:?}", a.save_status());
     };
     assert_eq!((disk.disk_changes, disk.my_changes), (1, 1));
-    assert!(disk.modified > disk.mine_modified);
     assert_eq!(
         a.flush_if_due(env.advance_ms(60_000)),
         Flush::NotDue,
@@ -241,31 +240,6 @@ fn resolving_without_a_conflict_is_an_error() {
     assert!(matches!(
         session.resolve_take_disk(),
         Err(SessionError::NotApplicable(_))
-    ));
-}
-
-#[test]
-fn the_file_watcher_reloads_a_clean_session_and_raises_a_conflict_for_a_dirty_one() {
-    let env = env();
-    let mut a = env.open_sample();
-    let id = a.resume().id.clone();
-    assert_eq!(a.check_disk().unwrap(), DiskCheck::Unchanged);
-
-    let mut b = env.workspace.open_session(&id).unwrap();
-    edit(&mut b, "from the other window");
-    b.save_now(env.advance_ms(1000));
-    assert_eq!(a.check_disk().unwrap(), DiskCheck::Reloaded);
-    assert_eq!(bullet_text(a.resume()), "from the other window");
-    assert!(!a.can_undo());
-    assert_eq!(a.check_disk().unwrap(), DiskCheck::Unchanged);
-
-    edit(&mut b, "second edit elsewhere");
-    b.save_now(env.advance_ms(1000));
-    edit(&mut a, "unsaved here");
-    assert_eq!(a.check_disk().unwrap(), DiskCheck::Conflict);
-    assert!(matches!(
-        a.save_status(),
-        SaveStatus::ChangedElsewhere { .. }
     ));
 }
 

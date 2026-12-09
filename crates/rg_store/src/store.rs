@@ -5,7 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rg_model::{Issue, NodeId, Resume};
+use rg_model::{NodeId, Resume};
 
 use crate::clock::Clock;
 use crate::error::{Result, StoreError};
@@ -13,7 +13,7 @@ use crate::fsutil::{remove_file_if_exists, sync_dir, write_atomic};
 use crate::history::SnapshotReason;
 use crate::index::Index;
 use crate::revision::Revision;
-use crate::scan::{Parsed, parse_resume};
+use crate::scan::parse_resume;
 use crate::slug::{first_free, is_reserved, slugify, stem_belongs_to};
 
 pub(crate) const ASSETS_DIR: &str = "assets";
@@ -35,9 +35,6 @@ pub struct Loaded {
     pub revision: Revision,
     /// File name inside the root.
     pub file: String,
-    /// Minor structural issues the file was read with; it is usable all the same. Issues that make a file unusable are reported as [`StoreError::Damaged`]:
-    /// duplicate or reserved ids and section bodies that do not match their kind.
-    pub issues: Vec<Issue>,
 }
 
 /// A folder of resumes. See the crate documentation for the layout.
@@ -110,7 +107,7 @@ impl Store {
         let bytes = self.read_file(&file)?;
         let disk_revision = Revision::of(&bytes);
         if disk_revision != expected {
-            let disk = parse_resume(&file, &bytes)?.resume;
+            let disk = parse_resume(&file, &bytes)?;
             return Err(StoreError::Conflict {
                 disk: Box::new(disk),
                 disk_revision,
@@ -175,12 +172,11 @@ impl Store {
 
     pub(crate) fn load_file(&self, file: &str) -> Result<Loaded> {
         let bytes = self.read_file(file)?;
-        let Parsed { resume, issues } = parse_resume(file, &bytes)?;
+        let resume = parse_resume(file, &bytes)?;
         Ok(Loaded {
             resume,
             revision: Revision::of(&bytes),
             file: file.to_owned(),
-            issues,
         })
     }
 

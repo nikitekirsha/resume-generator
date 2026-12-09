@@ -67,11 +67,6 @@ impl Workspace {
             .and_then(Weak::upgrade)
     }
 
-    /// Whether the editor has this resume open.
-    pub fn is_open(&self, id: &NodeId) -> bool {
-        self.live_session(id).is_some()
-    }
-
     /// Runs `work` on the resume's open session; a resume that is not open is opened for the call
     /// and saved afterwards. Saving a resume that was open is left to the editor's autosave.
     pub(crate) fn with_session<R>(

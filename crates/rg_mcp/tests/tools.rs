@@ -283,7 +283,6 @@ fn propose_changes_waits_for_review_and_changes_nothing() {
         e,
         AgentEvent::ProposalArrived { agent, changes: 1, .. } if agent == "Test Agent"
     )));
-    assert!(!env.workspace.is_open(&env.resume));
     let after = env.workspace.resume_copy(&env.resume).unwrap();
     assert!(!format!("{after:?}").contains("Cut warehouse cost"));
 }

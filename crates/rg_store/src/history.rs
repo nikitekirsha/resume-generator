@@ -214,7 +214,7 @@ impl Store {
                 file: label.clone(),
                 reason: e.to_string(),
             })?;
-        Ok(parse_resume(&label, &bytes)?.resume)
+        parse_resume(&label, &bytes)
     }
 
     /// Makes a snapshot the current state. When the current file is readable its state is
@@ -246,7 +246,6 @@ impl Store {
             resume: restored,
             revision,
             file,
-            issues: Vec::new(),
         })
     }
 

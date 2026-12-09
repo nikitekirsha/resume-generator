@@ -22,8 +22,6 @@ pub const MAX_DELAY_MS: i64 = 1000;
 pub struct DiskCopy {
     /// When the other copy was saved.
     pub modified: Timestamp,
-    /// When this window's copy was last saved.
-    pub mine_modified: Timestamp,
     /// How many things differ between the copy both started from and the other copy.
     pub disk_changes: usize,
     /// How many things differ between that copy and this window's.
@@ -235,7 +233,6 @@ mod tests {
     fn the_conflict_question_says_when_the_other_copy_was_saved_and_what_each_changed() {
         let copy = DiskCopy {
             modified: "2026-11-21T09:05:00Z".parse().unwrap(),
-            mine_modified: start(),
             disk_changes: 3,
             my_changes: 1,
         };
@@ -258,7 +255,6 @@ mod tests {
     fn the_conflict_question_says_so_when_a_copy_changed_nothing() {
         let copy = DiskCopy {
             modified: "2026-11-21T09:05:00Z".parse().unwrap(),
-            mine_modified: start(),
             disk_changes: 0,
             my_changes: 0,
         };
@@ -338,7 +334,6 @@ mod tests {
         machine.changed(start());
         let disk = DiskCopy {
             modified: start(),
-            mine_modified: start(),
             disk_changes: 2,
             my_changes: 1,
         };

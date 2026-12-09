@@ -535,11 +535,9 @@ fn a_closed_resume_is_edited_and_saved_and_an_open_one_through_its_session() {
     env.workspace
         .submit_proposal(request(&sample, vec![set_bullet(&sample, "On disk")]))
         .unwrap();
-    assert!(!env.workspace.is_open(&sample.resume));
     assert_eq!(text_of(&env, &sample), "On disk");
     // Open: the change is in the editor's session, saved by its autosave.
     let editor = env.workspace.open_shared_session(&sample.resume).unwrap();
-    assert!(env.workspace.is_open(&sample.resume));
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&events);
     env.workspace.subscribe_proposals(Arc::new(move |event| {
@@ -564,7 +562,6 @@ fn a_closed_resume_is_edited_and_saved_and_an_open_one_through_its_session() {
             })
     );
     drop(editor);
-    assert!(!env.workspace.is_open(&sample.resume));
 }
 
 #[test]

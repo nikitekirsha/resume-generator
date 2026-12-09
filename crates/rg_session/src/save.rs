@@ -24,18 +24,6 @@ pub enum Flush {
     ChangedElsewhere,
 }
 
-/// What looking at the file on disk found.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DiskCheck {
-    /// The file is the one this session last read or wrote.
-    Unchanged,
-    /// The file changed and this session had nothing unsaved, so the new copy was loaded. Undo
-    /// history was cleared and every view is stale.
-    Reloaded,
-    /// The file changed and this session has unsaved changes; the user has to choose.
-    Conflict,
-}
-
 impl Session {
     /// Saves when the policy says so (the last change is 300 ms old, or the first unsaved one
     /// is a second old) and returns what happened. `now` comes from the clock the workspace
@@ -81,27 +69,11 @@ impl Session {
     fn enter_conflict(&mut self, disk: &Resume, revision: Revision) {
         let copy = DiskCopy {
             modified: disk.modified,
-            mine_modified: self.resume.modified,
             disk_changes: count_differences(&self.base, disk),
             my_changes: count_differences(&self.base, &self.resume),
         };
         self.conflict = Some(Conflict { revision });
         self.autosave.conflicted(copy);
-    }
-
-    /// Looks at the file, for the file watcher. A changed file is loaded when the session has
-    /// nothing unsaved and is a conflict when it has.
-    pub fn check_disk(&mut self) -> Result<DiskCheck> {
-        let loaded = self.shared.store.load(&self.resume.id)?;
-        if loaded.revision == self.store_revision {
-            return Ok(DiskCheck::Unchanged);
-        }
-        if self.autosave.is_dirty() || self.conflict.is_some() {
-            self.enter_conflict(&loaded.resume, loaded.revision);
-            return Ok(DiskCheck::Conflict);
-        }
-        self.replace_with(loaded.resume, loaded.revision);
-        Ok(DiskCheck::Reloaded)
     }
 
     /// "Keep this one": this window's copy overwrites the file; the other copy goes to the

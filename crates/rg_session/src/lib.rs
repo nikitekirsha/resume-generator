@@ -139,7 +139,7 @@ pub use rg_theme::{
     Accent as AccentSwatch, BulletGlyph, HeadingChoice, LINE_HEIGHT_RANGE, SECTION_GAP_RANGE,
     ThemeCustomization,
 };
-pub use save::{DiskCheck, Flush};
+pub use save::Flush;
 pub use section_form::SectionForm;
 pub use session::Session;
 pub use settings::{

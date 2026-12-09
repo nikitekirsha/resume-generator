@@ -24,7 +24,6 @@ fn a_created_resume_is_the_fixture_file_and_loads_back_equal() {
     let loaded = env.with_fixture();
     assert_eq!(loaded.resume, alex_morgan());
     assert_eq!(loaded.file, "data-engineer.json");
-    assert_eq!(loaded.issues, vec![]);
     let on_disk = fs::read_to_string(path_of(&env, "data-engineer.json")).unwrap();
     assert_eq!(on_disk, FIXTURE_JSON);
     assert_eq!(loaded.revision, Revision::of(FIXTURE_JSON.as_bytes()));
@@ -405,7 +404,6 @@ fn a_resume_with_duplicate_ids_is_damaged_but_one_with_minor_issues_loads_with_t
     .unwrap();
     let opened = env.store.load(&id).unwrap();
     assert_eq!(opened.resume, minor);
-    assert_eq!(opened.issues.len(), 1, "{:?}", opened.issues);
 
     let mut duplicate = loaded.resume.clone();
     duplicate.sections[1] = duplicate.sections[0].clone();
