@@ -122,6 +122,29 @@ fn pruning_backups_keeps_the_newest_ones_and_leaves_other_files_alone() {
 }
 
 #[test]
+fn pruning_keeps_the_backups_written_last_when_the_clock_went_back() {
+    let env = env();
+    env.with_fixture();
+    let target = env.dir.path().join("Backups");
+    let written = std::time::SystemTime::now();
+    let mut made = Vec::new();
+    // Every backup is written an hour after the one before, while the clock in its name goes
+    // back an hour: a trip west.
+    for hour in 0..3 {
+        let backup = env.store.backup_to(&target, &TimeZone::UTC).unwrap();
+        let file = fs::File::options().write(true).open(&backup).unwrap();
+        file.set_modified(written + std::time::Duration::from_secs(3600 * hour))
+            .unwrap();
+        made.push(backup);
+        env.clock.advance_seconds(-3600);
+    }
+
+    assert_eq!(prune_backups(&target, 2).unwrap(), 1);
+    let left: Vec<_> = made.iter().map(|p| p.exists()).collect();
+    assert_eq!(left, [false, true, true]);
+}
+
+#[test]
 fn stats_count_resumes_versions_bytes_and_snapshots() {
     let env = env();
     let first = env.with_fixture().resume;

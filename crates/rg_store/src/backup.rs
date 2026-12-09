@@ -3,6 +3,7 @@
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use jiff::tz::TimeZone;
 use zip::CompressionMethod;
@@ -107,15 +108,16 @@ fn collect_files(root: &Path, relative: &Path, skip: &Path, out: &mut Vec<PathBu
 }
 
 /// Deletes all but the `keep` newest backups in `dir` and returns how many it deleted. Only
-/// files named like [`Store::backup_to`] names them are considered; the newest is the one with
-/// the latest date in its name.
+/// files named like [`Store::backup_to`] names them are considered; the newest is the one
+/// written last. The time in a name is local time, which a clock change or a trip turns around,
+/// so it only orders backups written at the same moment.
 pub fn prune_backups(dir: &Path, keep: usize) -> Result<usize> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
         Err(e) => return Err(StoreError::io(dir)(e)),
     };
-    let mut backups: Vec<PathBuf> = entries
+    let mut backups: Vec<(SystemTime, PathBuf)> = entries
         .flatten()
         .filter(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
@@ -123,11 +125,17 @@ pub fn prune_backups(dir: &Path, keep: usize) -> Result<usize> {
                 && name.ends_with(NAME_SUFFIX)
                 && e.file_type().is_ok_and(|t| t.is_file())
         })
-        .map(|e| e.path())
+        .map(|e| {
+            let written = e
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+            (written, e.path())
+        })
         .collect();
     backups.sort();
     let surplus = backups.len().saturating_sub(keep);
-    for path in &backups[..surplus] {
+    for (_, path) in &backups[..surplus] {
         remove_file_if_exists(path).map_err(StoreError::io(path))?;
     }
     Ok(surplus)
