@@ -749,6 +749,60 @@ fn quitting_with_a_resume_changed_elsewhere_asks_which_copy_stays_first(cx: &mut
     assert!(app.editor().is_some());
 }
 
+#[cfg(unix)]
+#[gpui_kit::test]
+fn leaving_a_resume_that_could_not_be_saved_asks_before_it_closes(cx: &mut TestAppContext) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let mut app = App::with_examples(cx.clone());
+    let editor = app.open_product_designer();
+    let root = app
+        .cx
+        .update(|cx| cx.global::<AppData>().workspace().root().to_path_buf());
+    let permissions = |mode| std::fs::Permissions::from_mode(mode);
+    std::fs::set_permissions(&root, permissions(0o555)).unwrap();
+    app.cx.update(|cx| {
+        editor.update(cx, |editor, _| {
+            let rename = rg_session::Intent::RenameResume {
+                name: "Unsaved".to_owned(),
+            };
+            editor.session().apply(rename).unwrap();
+        });
+    });
+
+    app.act(|window, cx| window.click("back", cx));
+    let asked = dialog_open(&mut app);
+    app.act(|window, cx| window.press("escape", cx));
+    let stayed = app.editor().is_some();
+    std::fs::set_permissions(&root, permissions(0o755)).unwrap();
+
+    assert!(asked, "leaving asks first");
+    assert!(stayed, "Cancel keeps the resume open");
+    app.act(|window, cx| window.click("back", cx));
+    assert!(app.shows_library(), "a save that works closes it");
+    assert!(app.names().contains(&"Unsaved".to_owned()));
+}
+
+#[gpui_kit::test]
+fn while_the_library_moves_it_takes_no_new_resume_and_quitting_asks_first(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.cx.update(|cx| {
+        rg_app::backups::hold_on(rg_app::backups::StorageWork::Moving, cx);
+    });
+    app.settle();
+
+    app.act(|window, cx| window.click("new-resume", cx));
+    assert_eq!(app.keys().len(), 3, "New resume waits for the move");
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::Quit), cx));
+    assert!(dialog_open(&mut app), "quitting asks first");
+    app.act(|window, cx| window.press("escape", cx));
+
+    app.cx.update(rg_app::backups::release);
+    app.settle();
+    app.act(|window, cx| window.click("new-resume", cx));
+    assert!(app.editor().is_some(), "New resume works after the move");
+}
+
 #[gpui_kit::test]
 fn a_download_of_an_earlier_run_is_removed_at_the_start(
     cx: &mut TestAppContext,

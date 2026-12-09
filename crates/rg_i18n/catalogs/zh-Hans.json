@@ -174,6 +174,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "点击选择日期。输入「3/21」或「Mar 2021」也可以",
   "Click to edit. Phone numbers are formatted as you type": "点击编辑。输入电话号码时会自动格式化",
   "Close": "关闭",
+  "Close anyway": "仍然关闭",
   "Close window": "关闭窗口",
   "Command palette": "命令面板",
   "Commands": "命令",
@@ -590,6 +591,8 @@
   "Put back": "放回",
   "Quit Resume Generator": "退出 Resume Generator",
   "Quit anyway": "仍然退出",
+  "Quit when done": "完成后退出",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "现在退出可能会让操作只完成一半。Resume Generator 可以在完成后立即退出。",
   "Read text": "读取文本",
   "Readers and parsers expect the latest entry on top.": "读者和解析器都希望最新的记录在最上方。",
   "Reading the text": "正在读取文本",
@@ -637,7 +640,6 @@
   "Resume languages": "简历语言",
   "Resume name": "简历名称",
   "Resumes": "简历",
-  "Resumes open again once the library is restored or moved.": "资料库恢复或移动完成后，即可再次打开简历。",
   "Resumes you opened in the last 14 days are listed here.": "此处列出你在最近 14 天内打开过的简历。",
   "Reveal": "显示",
   "Review": "审阅",
@@ -755,9 +757,13 @@
   "The header has no name.": "页眉没有姓名。",
   "The import is thrown away. The original file is not touched.": "导入内容将被丢弃。原始文件不会改动。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "安装程序已打开。此副本为便携版，保持不变；安装程序会另外设置一个已安装的副本。",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "最新的更改只在此窗口中，关闭后就会丢失。{reason}",
   "The library already holds this resume, so nothing changed.": "资料库中已有此简历，因此没有任何更改。",
+  "The library is being moved": "正在移动资料库",
   "The library is being moved to another folder. Try again when it is done.": "正在把资料库移到另一个文件夹。完成后再试一次。",
+  "The library is being restored": "正在恢复资料库",
   "The library is being restored from a backup. Try again when it is done.": "正在从备份恢复资料库。完成后再试一次。",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "移动正在等待你在主窗口中对已打开简历的回答。在那里点“取消”将不再移动。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新的 AppImage 已在 {folder} 中准备好。运行它，然后删除旧版本。",
   "The new version could not be put in place: {reason}": "无法放置新版本：{reason}",
   "The other copy was saved {when} with nothing changed in it.": "另一份副本于{when}保存，没有任何更改。",
@@ -766,12 +772,14 @@
   },
   "The phone number has no country code": "电话号码没有国家代码",
   "The release information could not be read.": "无法读取发布信息。",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "恢复正在等待你在主窗口中对已打开简历的回答。在那里点“取消”将不再恢复。",
   "The resume already has this section. Only text and list sections can be added more than once.": "简历中已有此部分。只有文本和列表部分可以添加多次。",
   "The resume and its version history are deleted. This cannot be undone.": "简历及其版本历史将被删除，且无法撤销。",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
     "other": "简历及其 {count} 个版本将移到废纸篓，30 天内可从废纸篓还原。"
   },
   "The resume changed since this was proposed, so it no longer applies": "提出此更改后简历已有变动，因此它不再适用",
+  "The resume could not be saved": "无法保存简历",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "简历将移到废纸篓，30 天内可从废纸篓还原。",
   "The resume runs to {count} pages": {
     "other": "简历长达 {count} 页"
@@ -1024,6 +1032,9 @@
   },
   "{count} proposals from agents are waiting": {
     "other": "有 {count} 条来自代理的建议在等待"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "other": "已丢弃 {count} 个来自代理的提议：它们针对的是你离开的资料库"
   },
   "{count} publications": {
     "other": "{count} 项出版物"

@@ -178,6 +178,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "Tarih seçmek için tıklayın. «3/21» ya da «Mar 2021» yazmak da çalışır",
   "Click to edit. Phone numbers are formatted as you type": "Düzenlemek için tıklayın. Telefon numaraları yazarken biçimlendirilir",
   "Close": "Kapat",
+  "Close anyway": "Yine de kapat",
   "Close window": "Pencereyi kapat",
   "Command palette": "Komut paleti",
   "Commands": "Komutlar",
@@ -598,6 +599,8 @@
   "Put back": "Geri koy",
   "Quit Resume Generator": "Resume Generator’dan çık",
   "Quit anyway": "Yine de çık",
+  "Quit when done": "Bitince çık",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "Şimdi çıkmak işi yarım bırakabilir. Resume Generator iş biter bitmez çıkabilir.",
   "Read text": "Metni oku",
   "Readers and parsers expect the latest entry on top.": "Okuyucular ve ayrıştırıcılar en güncel kaydın en üstte olmasını bekler.",
   "Reading the text": "Metin okunuyor",
@@ -646,7 +649,6 @@
   "Resume languages": "Özgeçmiş dilleri",
   "Resume name": "Özgeçmiş adı",
   "Resumes": "Özgeçmişler",
-  "Resumes open again once the library is restored or moved.": "Kitaplık geri yüklendiğinde veya taşındığında özgeçmişler yeniden açılabilir.",
   "Resumes you opened in the last 14 days are listed here.": "Son 14 günde açtığınız özgeçmişler burada listelenir.",
   "Reveal": "Göster",
   "Review": "İncele",
@@ -765,9 +767,13 @@
   "The header has no name.": "Üst bilgide ad yok.",
   "The import is thrown away. The original file is not touched.": "İçe aktarma atılır. Orijinal dosyaya dokunulmaz.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Yükleyici açıldı. Bu kopya taşınabilirdir ve olduğu gibi kalır; yükleyici ayrı, kurulu bir kopya oluşturur.",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "Son değişiklikler yalnızca bu penceredeki ve pencere kapanınca kaybolur. {reason}",
   "The library already holds this resume, so nothing changed.": "Kitaplıkta bu özgeçmiş zaten var, bu yüzden hiçbir şey değişmedi.",
+  "The library is being moved": "Kitaplık taşınıyor",
   "The library is being moved to another folder. Try again when it is done.": "Kitaplık başka bir klasöre taşınıyor. Bittiğinde tekrar deneyin.",
+  "The library is being restored": "Kitaplık geri yükleniyor",
   "The library is being restored from a backup. Try again when it is done.": "Kitaplık bir yedekten geri yükleniyor. Bittiğinde tekrar deneyin.",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "Taşıma, ana penceredeki açık özgeçmişle ilgili yanıtınızı bekliyor. Orada İptal'e basarsanız yapılmaz.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Yeni AppImage {folder} klasöründe hazır. Çalıştırın, sonra eskisini silin.",
   "The new version could not be put in place: {reason}": "Yeni sürüm yerine konamadı: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "Diğer kopya {when} hiçbir değişiklik olmadan kaydedildi.",
@@ -777,6 +783,7 @@
   },
   "The phone number has no country code": "Telefon numarasında ülke kodu yok",
   "The release information could not be read.": "Sürüm bilgileri okunamadı.",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "Geri yükleme, ana penceredeki açık özgeçmişle ilgili yanıtınızı bekliyor. Orada İptal'e basarsanız yapılmaz.",
   "The resume already has this section. Only text and list sections can be added more than once.": "Özgeçmişte bu bölüm zaten var. Yalnızca metin ve liste bölümleri birden fazla eklenebilir.",
   "The resume and its version history are deleted. This cannot be undone.": "Özgeçmiş ve sürüm geçmişi silinir. Bu geri alınamaz.",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
@@ -784,6 +791,7 @@
     "other": "Özgeçmiş ve {count} sürümü Çöp Kutusu’na taşınır; 30 gün boyunca oradan geri yüklenebilir."
   },
   "The resume changed since this was proposed, so it no longer applies": "Bu öneriden sonra özgeçmiş değişti, bu yüzden artık uygulanamaz",
+  "The resume could not be saved": "Özgeçmiş kaydedilemedi",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Özgeçmiş Çöp Kutusu’na taşınır ve 30 gün boyunca oradan geri yüklenebilir.",
   "The resume runs to {count} pages": {
     "one": "Özgeçmiş {count} sayfa tutuyor",
@@ -1066,6 +1074,10 @@
   "{count} proposals from agents are waiting": {
     "one": "Bir ajandan {count} öneri bekliyor",
     "other": "Ajanlardan {count} öneri bekliyor"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "one": "Bir ajandan gelen {count} öneri atıldı: ayrıldığınız kitaplık içindi",
+    "other": "Ajanlardan gelen {count} öneri atıldı: ayrıldığınız kitaplık içindi"
   },
   "{count} publications": {
     "one": "{count} yayın",

@@ -178,6 +178,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "Klicken, um Daten zu wählen. Eingabe von „3/21“ oder „Mar 2021“ funktioniert ebenfalls",
   "Click to edit. Phone numbers are formatted as you type": "Klicken, um zu bearbeiten. Telefonnummern werden beim Tippen formatiert",
   "Close": "Schließen",
+  "Close anyway": "Trotzdem schließen",
   "Close window": "Fenster schließen",
   "Command palette": "Befehlspalette",
   "Commands": "Befehle",
@@ -598,6 +599,8 @@
   "Put back": "Zurücklegen",
   "Quit Resume Generator": "Resume Generator beenden",
   "Quit anyway": "Trotzdem beenden",
+  "Quit when done": "Beenden, wenn fertig",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "Wenn du jetzt beendest, bleibt das womöglich halb fertig. Resume Generator kann sich beenden, sobald es fertig ist.",
   "Read text": "Text lesen",
   "Readers and parsers expect the latest entry on top.": "Leser und Parser erwarten den neuesten Eintrag oben.",
   "Reading the text": "Text wird gelesen",
@@ -646,7 +649,6 @@
   "Resume languages": "Sprachen des Lebenslaufs",
   "Resume name": "Name des Lebenslaufs",
   "Resumes": "Lebensläufe",
-  "Resumes open again once the library is restored or moved.": "Lebensläufe lassen sich wieder öffnen, sobald die Bibliothek wiederhergestellt oder verschoben ist.",
   "Resumes you opened in the last 14 days are listed here.": "Hier erscheinen Lebensläufe, die Sie in den letzten 14 Tagen geöffnet haben.",
   "Reveal": "Anzeigen",
   "Review": "Prüfen",
@@ -765,9 +767,13 @@
   "The header has no name.": "Der Kopfbereich hat keinen Namen.",
   "The import is thrown away. The original file is not touched.": "Der Import wird verworfen. Die Originaldatei bleibt unverändert.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Das Installationsprogramm wurde geöffnet. Diese Kopie ist portabel und bleibt unverändert; das Installationsprogramm richtet eine separate, installierte Kopie ein.",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "Die letzten Änderungen gibt es nur in diesem Fenster; sie gehen verloren, wenn es geschlossen wird. {reason}",
   "The library already holds this resume, so nothing changed.": "Die Bibliothek enthält diesen Lebenslauf bereits, daher hat sich nichts geändert.",
+  "The library is being moved": "Die Bibliothek wird verschoben",
   "The library is being moved to another folder. Try again when it is done.": "Die Bibliothek wird in einen anderen Ordner verschoben. Versuchen Sie es erneut, wenn das abgeschlossen ist.",
+  "The library is being restored": "Die Bibliothek wird wiederhergestellt",
   "The library is being restored from a backup. Try again when it is done.": "Die Bibliothek wird aus einer Sicherung wiederhergestellt. Versuchen Sie es erneut, wenn das abgeschlossen ist.",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "Das Verschieben wartet auf deine Antwort zum geöffneten Lebenslauf im Hauptfenster. Mit „Abbrechen“ dort entfällt es.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Das neue AppImage liegt bereit in {folder}. Starten Sie es und löschen Sie danach das alte.",
   "The new version could not be put in place: {reason}": "Die neue Version konnte nicht eingesetzt werden: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "Die andere Kopie wurde {when} ohne Änderungen gespeichert.",
@@ -777,6 +783,7 @@
   },
   "The phone number has no country code": "Die Telefonnummer hat keine Ländervorwahl",
   "The release information could not be read.": "Die Angaben zur Version konnten nicht gelesen werden.",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "Die Wiederherstellung wartet auf deine Antwort zum geöffneten Lebenslauf im Hauptfenster. Mit „Abbrechen“ dort entfällt sie.",
   "The resume already has this section. Only text and list sections can be added more than once.": "Der Lebenslauf hat diesen Abschnitt bereits. Nur Text- und Listenabschnitte lassen sich mehrfach hinzufügen.",
   "The resume and its version history are deleted. This cannot be undone.": "Der Lebenslauf und sein Versionsverlauf werden gelöscht. Das lässt sich nicht rückgängig machen.",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
@@ -784,6 +791,7 @@
     "other": "Der Lebenslauf und seine {count} Versionen werden in den Papierkorb verschoben und können 30 Tage lang wiederhergestellt werden."
   },
   "The resume changed since this was proposed, so it no longer applies": "Der Lebenslauf hat sich seit diesem Vorschlag geändert, daher passt die Änderung nicht mehr",
+  "The resume could not be saved": "Der Lebenslauf konnte nicht gespeichert werden",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Der Lebenslauf wird in den Papierkorb verschoben und kann 30 Tage lang von dort wiederhergestellt werden.",
   "The resume runs to {count} pages": {
     "one": "Der Lebenslauf umfasst {count} Seite",
@@ -1066,6 +1074,10 @@
   "{count} proposals from agents are waiting": {
     "one": "{count} Vorschlag eines Agenten wartet",
     "other": "{count} Vorschläge von Agenten warten"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "one": "{count} Vorschlag eines Agenten wurde verworfen: Er galt der Bibliothek, die du verlassen hast",
+    "other": "{count} Vorschläge von Agenten wurden verworfen: Sie galten der Bibliothek, die du verlassen hast"
   },
   "{count} publications": {
     "one": "{count} Veröffentlichung",

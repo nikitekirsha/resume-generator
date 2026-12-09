@@ -62,9 +62,14 @@ impl AppData {
     }
 
     /// Opens the library in `folder` and keeps it as the data folder from now on: after the
-    /// data folder moved there, or to use the library found there.
-    pub fn use_data_folder(&mut self, folder: &Path) -> Result<(), SessionError> {
-        let workspace = self.workspace.open_another(folder)?;
+    /// data folder moved there (`moved`, which keeps agents' proposals waiting for review), or
+    /// to use the library found there.
+    pub fn use_data_folder(&mut self, folder: &Path, moved: bool) -> Result<(), SessionError> {
+        let workspace = if moved {
+            self.workspace.open_moved(folder)?
+        } else {
+            self.workspace.open_another(folder)?
+        };
         self.workspace = Arc::new(workspace);
         let folder = folder.display().to_string();
         self.change_settings(|settings| settings.storage.data_folder = Some(folder))
@@ -171,7 +176,7 @@ mod tests {
         let folders = folders(dir.path());
         let mut data = AppData::open(&folders, "en-US".to_owned()).unwrap();
         let other = dir.path().join("Elsewhere");
-        data.use_data_folder(&other).unwrap();
+        data.use_data_folder(&other, false).unwrap();
         assert_eq!(data.workspace().root(), other.as_path());
 
         let reopened = AppData::open(&folders, "en-US".to_owned()).unwrap();

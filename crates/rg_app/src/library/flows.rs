@@ -29,6 +29,9 @@ pub fn run(
         show_file(item, cx);
         return;
     }
+    if refused_while_held(window, cx) {
+        return;
+    }
     let Some(id) = item.id().cloned() else {
         return;
     };
@@ -79,6 +82,15 @@ pub fn run(
     }
 }
 
+/// Says why the library takes no change now, and returns `true`, while it is restored or moved.
+pub fn refused_while_held(window: &mut Window, cx: &mut App) -> bool {
+    let Some(message) = crate::backups::library_held_message(cx) else {
+        return false;
+    };
+    show_failure(&message, window, cx);
+    true
+}
+
 /// Says why a card cannot be opened: its file is damaged.
 pub fn explain_unopenable(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
     let message = match item {
@@ -113,6 +125,9 @@ pub fn explain_unopenable(item: &LibraryItem, window: &mut Window, cx: &mut Cont
 
 /// A new blank resume in the system's language, opened in the editor.
 pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
+    if refused_while_held(window, cx) {
+        return;
+    }
     let data = cx.global::<AppData>();
     let created = data
         .resume_language()
@@ -129,6 +144,9 @@ pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<L
 
 /// Opens the import dialog: a file to choose or drop, or text to paste.
 pub fn import(_: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
+    if refused_while_held(window, cx) {
+        return;
+    }
     crate::import::open(cx.entity(), ImportTab::File, window, cx);
 }
 
@@ -291,6 +309,9 @@ pub fn delete_now(
     window: &mut Window,
     cx: &mut Context<Library>,
 ) {
+    if refused_while_held(window, cx) {
+        return;
+    }
     let id = listing.id.clone();
     dialogs::confirm(
         &library.focus.clone(),

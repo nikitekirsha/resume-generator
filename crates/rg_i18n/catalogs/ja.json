@@ -174,6 +174,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "クリックして日付を選択します。「3/21」や「Mar 2021」と入力することもできます",
   "Click to edit. Phone numbers are formatted as you type": "クリックして編集します。電話番号は入力しながら整形されます",
   "Close": "閉じる",
+  "Close anyway": "閉じる",
   "Close window": "ウインドウを閉じる",
   "Command palette": "コマンドパレット",
   "Commands": "コマンド",
@@ -590,6 +591,8 @@
   "Put back": "元に戻す",
   "Quit Resume Generator": "Resume Generator を終了",
   "Quit anyway": "終了する",
+  "Quit when done": "完了したら終了",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "今終了すると、途中のままになるおそれがあります。Resume Generator は完了しだい終了できます。",
   "Read text": "テキストを読み取る",
   "Readers and parsers expect the latest entry on top.": "読み手とパーサーは、最新の項目が一番上にあることを想定しています。",
   "Reading the text": "テキストを読み取っています",
@@ -637,7 +640,6 @@
   "Resume languages": "履歴書の言語",
   "Resume name": "履歴書の名前",
   "Resumes": "履歴書",
-  "Resumes open again once the library is restored or moved.": "ライブラリの復元または移動が終わると、履歴書をもう一度開けます。",
   "Resumes you opened in the last 14 days are listed here.": "過去14日間に開いた履歴書がここに表示されます。",
   "Reveal": "表示",
   "Review": "確認",
@@ -755,9 +757,13 @@
   "The header has no name.": "ヘッダーに名前がありません。",
   "The import is thrown away. The original file is not touched.": "インポートは破棄されます。元のファイルは変更されません。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "インストーラーを開きました。この複製はポータブル版でそのまま残ります。インストーラーは別にインストール済みのコピーを作成します。",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "最新の変更はこのウィンドウにしかなく、閉じると失われます。{reason}",
   "The library already holds this resume, so nothing changed.": "ライブラリにはすでにこの履歴書があるため、何も変更されませんでした。",
+  "The library is being moved": "ライブラリを移動しています",
   "The library is being moved to another folder. Try again when it is done.": "ライブラリを別のフォルダに移動しています。終わってからもう一度お試しください。",
+  "The library is being restored": "ライブラリを復元しています",
   "The library is being restored from a backup. Try again when it is done.": "ライブラリをバックアップから復元しています。終わってからもう一度お試しください。",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "移動は、メインウィンドウで開いている履歴書についての回答を待っています。そこでキャンセルすると、移動は行われません。",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "新しい AppImage が {folder} にあります。実行してから、古いものを削除してください。",
   "The new version could not be put in place: {reason}": "新しいバージョンを配置できませんでした: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "もう一方のコピーは{when}に変更なしで保存されました。",
@@ -766,12 +772,14 @@
   },
   "The phone number has no country code": "電話番号に国番号がありません",
   "The release information could not be read.": "リリース情報を読み取れませんでした。",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "復元は、メインウィンドウで開いている履歴書についての回答を待っています。そこでキャンセルすると、復元は行われません。",
   "The resume already has this section. Only text and list sections can be added more than once.": "履歴書にはすでにこのセクションがあります。複数追加できるのはテキストとリストのセクションだけです。",
   "The resume and its version history are deleted. This cannot be undone.": "履歴書とそのバージョン履歴が削除されます。元に戻せません。",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
     "other": "履歴書とそのバージョン{count}件はゴミ箱に移動され、30日間はゴミ箱から元に戻せます。"
   },
   "The resume changed since this was proposed, so it no longer applies": "提案の後に履歴書が変わったため、この変更は適用できません",
+  "The resume could not be saved": "履歴書を保存できませんでした",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "履歴書はゴミ箱に移動され、30日間はゴミ箱から元に戻せます。",
   "The resume runs to {count} pages": {
     "other": "履歴書は{count}ページにわたります"
@@ -1024,6 +1032,9 @@
   },
   "{count} proposals from agents are waiting": {
     "other": "エージェントの提案が{count}件待っています"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "other": "エージェントからの提案 {count} 件を破棄しました。移動前のライブラリ向けのものでした"
   },
   "{count} publications": {
     "other": "{count}件の出版物"

@@ -8,11 +8,11 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trf, trn};
 use rg_model::NodeId;
-use rg_session::{agent_name, untitled_import};
+use rg_session::{SaveStatus, StorageHold, agent_name, untitled_import};
 
 use crate::agents::{AgentNews, Agents};
 use crate::app_actions::MainWindow;
-use crate::backups::StorageWork;
+use crate::backups;
 use crate::data::AppData;
 use crate::editor::{AfterChoice, Editor, EditorEvent, ask_which_copy};
 use crate::library::{self, Library, LibraryEvent};
@@ -121,30 +121,82 @@ impl Shell {
         );
     }
 
-    /// Runs `then` once the open resume may close: at once, or after the person chose which
-    /// copy stays when its file changed in another window.
+    /// Runs `then` once the open resume may close: it is saved first, and `then` runs at once
+    /// when that worked, after the person chose which copy stays when its file changed
+    /// elsewhere, or after they chose to close it unsaved when the save failed. Returns whether
+    /// `then` ran at once rather than after a question.
     pub fn once_settled(
         &mut self,
         then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        if let Screen::Editor(editor) = &self.screen
-            && editor.read(cx).in_conflict()
-        {
-            let shell = cx.entity();
-            let then: AfterChoice = Box::new(move |window, cx| {
-                shell.update(cx, |shell, cx| then(shell, window, cx));
-            });
-            ask_which_copy(&editor.clone(), Some(then), window, cx);
-            return;
+    ) -> bool {
+        let Screen::Editor(editor) = &self.screen else {
+            then(self, window, cx);
+            return true;
+        };
+        let editor = editor.clone();
+        let status = editor.update(cx, |editor, cx| {
+            editor.save_before_closing();
+            cx.notify();
+            editor.save_status().clone()
+        });
+        match status {
+            SaveStatus::Saved => {
+                then(self, window, cx);
+                true
+            }
+            SaveStatus::ChangedElsewhere { .. } => {
+                let shell = cx.entity();
+                let then: AfterChoice = Box::new(move |window, cx| {
+                    shell.update(cx, |shell, cx| then(shell, window, cx));
+                });
+                ask_which_copy(&editor, Some(then), window, cx);
+                false
+            }
+            SaveStatus::CouldNotSave { reason } => {
+                let then = std::cell::RefCell::new(Some(then));
+                crate::dialogs::confirm(
+                    &editor.focus_handle(cx),
+                    tr("The resume could not be saved").into_owned(),
+                    trf(
+                        "The latest changes are only in this window and are lost when it closes. {reason}",
+                        &[("reason", &reason)],
+                    ),
+                    tr("Close anyway").into_owned(),
+                    move |shell: &mut Self, window, cx| {
+                        if let Some(then) = then.borrow_mut().take() {
+                            then(shell, window, cx);
+                        }
+                    },
+                    window,
+                    cx,
+                );
+                false
+            }
         }
-        then(self, window, cx);
     }
 
-    /// Quits once nothing open asks to wait.
+    /// Quits once nothing open asks to wait. While the library is restored or moved it quits
+    /// when that is done, if the person wants it to.
     pub fn quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         window.activate_window();
+        if let Some(hold) = backups::holding_library(cx) {
+            let title = match hold {
+                StorageHold::Restoring => tr("The library is being restored"),
+                StorageHold::Moving => tr("The library is being moved"),
+            };
+            crate::dialogs::ask_first(
+                &self.library.focus_handle(cx),
+                title.into_owned(),
+                tr("Quitting now could leave it half done. Resume Generator can quit as soon as it is done.").into_owned(),
+                tr("Quit when done").into_owned(),
+                |_: &mut Self, _, cx| backups::quit_when_done(cx),
+                window,
+                cx,
+            );
+            return;
+        }
         self.once_settled(Self::quit_unless_proposals_wait, window, cx);
     }
 
@@ -173,15 +225,8 @@ impl Shell {
     }
 
     fn open_now(&mut self, id: &NodeId, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(
-            crate::backups::busy(cx),
-            Some(StorageWork::Restoring | StorageWork::Moving)
-        ) {
-            show_failure(
-                &tr("Resumes open again once the library is restored or moved."),
-                window,
-                cx,
-            );
+        if let Some(message) = backups::library_held_message(cx) {
+            show_failure(&message, window, cx);
             return;
         }
         if let Screen::Editor(editor) = &self.screen {
@@ -197,7 +242,9 @@ impl Shell {
         let editor = cx.new(|cx| Editor::new(id.clone(), &session, window, cx));
         let subscription =
             cx.subscribe_in(&editor, window, |shell, _, event, window, cx| match event {
-                EditorEvent::Back => shell.once_settled(Shell::show_library, window, cx),
+                EditorEvent::Back => {
+                    shell.once_settled(Shell::show_library, window, cx);
+                }
                 EditorEvent::Open(id) => shell.open(id, window, cx),
             });
         self.leave_screen(window, cx);
@@ -215,14 +262,15 @@ impl Shell {
 
     /// Closes the open resume once it may close, shows the library, and runs `then` with the
     /// id of the resume that was open: work on the files of the library that no editor may
-    /// have open.
+    /// have open. When the resume asks something first, the window comes to the front with
+    /// the question, and `false` comes back: `then` waits for the answer, and Cancel drops it.
     pub fn with_resume_closed(
         &mut self,
         then: impl FnOnce(Option<NodeId>, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        self.once_settled(
+    ) -> bool {
+        let at_once = self.once_settled(
             move |shell, window, cx| {
                 let open = match &shell.screen {
                     Screen::Editor(editor) => {
@@ -238,6 +286,10 @@ impl Shell {
             window,
             cx,
         );
+        if !at_once {
+            window.activate_window();
+        }
+        at_once
     }
 
     /// Writes again the texts the window keeps, after the interface language changed.

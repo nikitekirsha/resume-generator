@@ -1,6 +1,8 @@
 //! Settings → Storage: where the resumes are, backups, and the version history.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -8,8 +10,8 @@ use gpui_kit::component::notification::Notification;
 use gpui_kit::component::setting::{SettingField, SettingItem, SettingPage};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, IntoElement as _, ParentElement as _, PathPromptOptions,
-    SharedString, Styled as _, Window, div,
+    App, Context, Entity, FocusHandle, Focusable as _, IntoElement as _, ParentElement as _,
+    PathPromptOptions, SharedString, Styled as _, Window, div,
 };
 use rg_i18n::{tr, trf, trn};
 use rg_model::NodeId;
@@ -297,7 +299,7 @@ fn restore_backup(zip: PathBuf, cx: &mut App) {
         return;
     }
     MainWindow::with_shell(cx, move |shell, window, cx| {
-        shell.with_resume_closed(
+        let at_once = shell.with_resume_closed(
             move |reopen, _, cx| {
                 backups::run(
                     StorageWork::Restoring,
@@ -309,28 +311,40 @@ fn restore_backup(zip: PathBuf, cx: &mut App) {
             window,
             cx,
         );
+        if !at_once {
+            report_done(
+                Notification::info(tr(
+                    "The restore waits for your answer about the open resume in the main window. Cancel there drops it.",
+                )),
+                cx,
+            );
+        }
     });
 }
 
 /// Tells what the restore did and shows the library as it is now, with the resume that was
-/// open opened again.
+/// open opened again; also after a restore that failed half way.
 fn restored_backup(
     restored: Result<BackupRestore, SessionError>,
     reopen: Option<NodeId>,
     cx: &mut App,
 ) {
-    match restored {
-        Ok(restore) => {
-            report_done(Notification::success(restore_summary(&restore)), cx);
-            MainWindow::with_shell(cx, move |shell, window, cx| {
-                shell.reload(window, cx);
-                if let Some(id) = reopen {
-                    shell.open(&id, window, cx);
-                }
-            });
+    let notification = match restored {
+        Ok(restore) => Notification::success(restore_summary(&restore)),
+        Err(error) => Notification::error(error.message()),
+    };
+    report_done(notification, cx);
+    reload_and_reopen(reopen, cx);
+}
+
+/// Reads the library again and opens the resume that was open before the storage work.
+fn reload_and_reopen(reopen: Option<NodeId>, cx: &mut App) {
+    MainWindow::with_shell(cx, move |shell, window, cx| {
+        shell.reload(window, cx);
+        if let Some(id) = reopen {
+            shell.open(&id, window, cx);
         }
-        Err(error) => report_done(Notification::error(error.message()), cx),
-    }
+    });
 }
 
 /// Shows `notification` in the Settings window, or in the main window once Settings closed,
@@ -421,34 +435,49 @@ fn ask_to_move(
     );
 }
 
-/// Moves the library to `target` in the background, with the open resume closed first.
+/// Moves the library to `target` in the background, with the open resume closed first and
+/// opened again after.
 fn move_to(target: PathBuf, cx: &mut App) {
     if backups::busy(cx).is_some() {
         return;
     }
     MainWindow::with_shell(cx, move |shell, window, cx| {
-        shell.with_resume_closed(
-            move |_, _, cx| {
+        let at_once = shell.with_resume_closed(
+            move |reopen, _, cx| {
                 let to = target.clone();
                 backups::run(
                     StorageWork::Moving,
                     move |workspace| workspace.move_data_folder(&to),
-                    move |moved, cx| moved_to(moved, target, cx),
+                    move |moved, cx| moved_to(moved, target, reopen, cx),
                     cx,
                 );
             },
             window,
             cx,
         );
+        if !at_once {
+            report_done(
+                Notification::info(tr(
+                    "The move waits for your answer about the open resume in the main window. Cancel there drops it.",
+                )),
+                cx,
+            );
+        }
     });
 }
 
-/// Tells how the move went; a folder that holds a library already is offered instead.
-fn moved_to(moved: Result<MoveOutcome, SessionError>, target: PathBuf, cx: &mut App) {
+/// Tells how the move went and opens the resume that was open again; a folder that holds a
+/// library already is offered instead.
+fn moved_to(
+    moved: Result<MoveOutcome, SessionError>,
+    target: PathBuf,
+    reopen: Option<NodeId>,
+    cx: &mut App,
+) {
     let path = target.display().to_string();
     match moved {
         Ok(MoveOutcome::Moved { files }) => {
-            use_data_folder(&target, cx);
+            use_data_folder(&target, true, cx);
             let text = trn(
                 files as u64,
                 "Moved {count} file to {path}",
@@ -456,42 +485,100 @@ fn moved_to(moved: Result<MoveOutcome, SessionError>, target: PathBuf, cx: &mut 
                 &[("path", &path)],
             );
             report_done(Notification::success(text), cx);
+            reload_and_reopen(reopen, cx);
         }
         Ok(MoveOutcome::TargetHoldsLibrary { resumes }) => {
-            let Some((handle, settings)) = super::window(cx) else {
-                return;
-            };
-            let _ = handle.update(cx, |_, window, cx| {
-                settings.update(cx, |settings, cx| {
-                    dialogs::ask_first(
-                        &settings.focus.clone(),
-                        tr("Open the library in that folder?").into_owned(),
-                        trn(
-                            resumes as u64,
-                            "\"{path}\" already holds a library with {count} resume. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
-                            "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
-                            &[("path", &path)],
-                        ),
-                        tr("Open it").into_owned(),
-                        move |settings, _, cx| {
-                            use_data_folder(&target, cx);
-                            settings.count(cx);
-                        },
-                        window,
-                        cx,
-                    );
-                });
+            // Nothing may open a resume of this library until the person chose which one to use.
+            backups::hold_on(StorageWork::Moving, cx);
+            let asked = Rc::new(Cell::new(false));
+            let asking = asked.clone();
+            MainWindow::with_shell(cx, move |shell, window, cx| {
+                window.activate_window();
+                ask_to_open_library(shell, target, resumes, reopen, window, cx);
+                asking.set(true);
             });
+            if !asked.get() {
+                backups::release(cx);
+            }
         }
-        Err(error) => report_done(Notification::error(error.message()), cx),
+        Err(error) => {
+            report_done(Notification::error(error.message()), cx);
+            reload_and_reopen(reopen, cx);
+        }
     }
 }
 
+/// Asks in the main window whether to open the library found in `target`; the storage work
+/// counts as running until the answer. Cancel opens the resume that was open again.
+fn ask_to_open_library(
+    shell: &Shell,
+    target: PathBuf,
+    resumes: usize,
+    reopen: Option<NodeId>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let path = target.display().to_string();
+    let message = trn(
+        resumes as u64,
+        "\"{path}\" already holds a library with {count} resume. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
+        "\"{path}\" already holds a library with {count} resumes. Nothing was copied. Open that library instead? Your current resumes stay where they are.",
+        &[("path", &path)],
+    );
+    let opened = Rc::new(Cell::new(false));
+    let reopen = Rc::new(Cell::new(reopen));
+    dialogs::open_alert(
+        &shell.library().focus_handle(cx),
+        window,
+        cx,
+        move |alert, _, _| {
+            let (target, opened, reopen) = (target.clone(), opened.clone(), reopen.clone());
+            let chosen = opened.clone();
+            alert
+                .confirm()
+                .title(tr("Open the library in that folder?"))
+                .description(message.clone())
+                .ok_text(tr("Open it"))
+                .cancel_text(tr("Cancel"))
+                .on_ok(move |_, _, cx| {
+                    chosen.set(true);
+                    use_data_folder(&target, false, cx);
+                    true
+                })
+                .on_close(move |_, _, cx| {
+                    backups::release(cx);
+                    if !opened.get() {
+                        reload_and_reopen(reopen.take(), cx);
+                    }
+                })
+        },
+    );
+}
+
 /// Works from the library in `folder` from now on: the window, the agent server and the
-/// settings follow it.
-fn use_data_folder(folder: &Path, cx: &mut App) {
-    let used = cx.global_mut::<AppData>().use_data_folder(folder);
+/// settings follow it. `moved` says the library itself moved there, with the proposals waiting
+/// for review; when another library opens they are dropped, and the person is told.
+fn use_data_folder(folder: &Path, moved: bool, cx: &mut App) {
+    let left_behind = if moved {
+        0
+    } else {
+        cx.global::<AppData>().workspace().pending_proposals().len()
+    };
+    let used = cx.global_mut::<AppData>().use_data_folder(folder, moved);
+    let switched = used.is_ok();
     report(used, cx);
     crate::agents::Agents::of(cx).update(cx, crate::agents::Agents::reopen);
     MainWindow::with_shell(cx, Shell::reload);
+    if switched && left_behind > 0 {
+        let text = trn(
+            left_behind as u64,
+            "{count} proposal from an agent was dropped: it was for the library you left",
+            "{count} proposals from agents were dropped: they were for the library you left",
+            &[],
+        );
+        report_done(Notification::warning(text), cx);
+    }
+    if let Some((handle, settings)) = super::window(cx) {
+        let _ = handle.update(cx, |_, _, cx| settings.update(cx, SettingsWindow::count));
+    }
 }

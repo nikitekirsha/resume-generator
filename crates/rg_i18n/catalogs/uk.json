@@ -182,6 +182,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "Натисніть, щоб вибрати дати. Можна ввести «3/21» або «Mar 2021»",
   "Click to edit. Phone numbers are formatted as you type": "Натисніть, щоб змінити. Номери телефонів форматуються під час введення",
   "Close": "Закрити",
+  "Close anyway": "Усе одно закрити",
   "Close window": "Закрити вікно",
   "Command palette": "Палітра команд",
   "Commands": "Команди",
@@ -606,6 +607,8 @@
   "Put back": "Повернути",
   "Quit Resume Generator": "Вийти з Resume Generator",
   "Quit anyway": "Все одно вийти",
+  "Quit when done": "Вийти після завершення",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "Якщо вийти зараз, робота може залишитися зробленою наполовину. Resume Generator може вийти, щойно вона завершиться.",
   "Read text": "Прочитати текст",
   "Readers and parsers expect the latest entry on top.": "Читачі й парсери очікують найсвіжіший запис угорі.",
   "Reading the text": "Читаємо текст",
@@ -655,7 +658,6 @@
   "Resume languages": "Мови резюме",
   "Resume name": "Назва резюме",
   "Resumes": "Резюме",
-  "Resumes open again once the library is restored or moved.": "Резюме знову можна буде відкрити, коли бібліотеку буде відновлено або переміщено.",
   "Resumes you opened in the last 14 days are listed here.": "Тут перелічено резюме, які відкривали за останні 14 днів.",
   "Reveal": "Показати",
   "Review": "Переглянути",
@@ -775,9 +777,13 @@
   "The header has no name.": "У шапці немає імені.",
   "The import is thrown away. The original file is not touched.": "Імпорт буде відкинуто. Вихідний файл не змінюється.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "Відкрито інсталятор. Ця копія портативна і лишається як є; інсталятор створить окрему встановлену копію.",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "Останні зміни є лише в цьому вікні й зникнуть, коли воно закриється. {reason}",
   "The library already holds this resume, so nothing changed.": "Це резюме вже є в бібліотеці, тож нічого не змінилося.",
+  "The library is being moved": "Бібліотека переміщується",
   "The library is being moved to another folder. Try again when it is done.": "Бібліотека переноситься в іншу папку. Спробуйте знову, коли це завершиться.",
+  "The library is being restored": "Бібліотека відновлюється",
   "The library is being restored from a backup. Try again when it is done.": "Бібліотека відновлюється з резервної копії. Спробуйте знову, коли це завершиться.",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "Переміщення чекає на вашу відповідь щодо відкритого резюме в головному вікні. Якщо натиснути там «Скасувати», воно не почнеться.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Новий AppImage готовий у папці {folder}. Запустіть його, а старий видаліть.",
   "The new version could not be put in place: {reason}": "Не вдалося встановити нову версію замість старої: {reason}",
   "The other copy was saved {when} with nothing changed in it.": "Іншу копію збережено {when} без змін.",
@@ -788,6 +794,7 @@
   },
   "The phone number has no country code": "У номері телефону немає коду країни",
   "The release information could not be read.": "Не вдалося прочитати відомості про випуск.",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "Відновлення чекає на вашу відповідь щодо відкритого резюме в головному вікні. Якщо натиснути там «Скасувати», воно не почнеться.",
   "The resume already has this section. Only text and list sections can be added more than once.": "У резюме вже є цей розділ. Кілька разів можна додати лише текстові розділи та списки.",
   "The resume and its version history are deleted. This cannot be undone.": "Резюме та його історію версій буде видалено. Це не можна скасувати.",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
@@ -796,6 +803,7 @@
     "one": "Резюме та його {count} версія переміщуються до Кошика. Їх можна повернути протягом 30 днів."
   },
   "The resume changed since this was proposed, so it no longer applies": "Резюме змінилося після цієї пропозиції, і вона більше не застосовна",
+  "The resume could not be saved": "Не вдалося зберегти резюме",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Резюме переміститься до Кошика; його можна повернути з Кошика протягом 30 днів.",
   "The resume runs to {count} pages": {
     "few": "Резюме займає {count} сторінки",
@@ -1108,6 +1116,11 @@
     "few": "Чекають {count} пропозиції агентів",
     "many": "Чекають {count} пропозицій агентів",
     "one": "Чекає {count} пропозиція агента"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "few": "{count} пропозиції агентів відкинуто: вони були для бібліотеки, яку ви залишили",
+    "many": "{count} пропозицій агентів відкинуто: вони були для бібліотеки, яку ви залишили",
+    "one": "{count} пропозицію агента відкинуто: вона була для бібліотеки, яку ви залишили"
   },
   "{count} publications": {
     "few": "{count} публікації",

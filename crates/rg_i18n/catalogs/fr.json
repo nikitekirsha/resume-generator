@@ -178,6 +178,7 @@
   "Click to choose dates. Typing \"3/21\" or \"Mar 2021\" works too": "Cliquez pour choisir des dates. Saisir « 3/21 » ou « Mar 2021 » fonctionne aussi",
   "Click to edit. Phone numbers are formatted as you type": "Cliquez pour modifier. Les numéros de téléphone sont formatés pendant la saisie",
   "Close": "Fermer",
+  "Close anyway": "Fermer quand même",
   "Close window": "Fermer la fenêtre",
   "Command palette": "Palette de commandes",
   "Commands": "Commandes",
@@ -598,6 +599,8 @@
   "Put back": "Remettre",
   "Quit Resume Generator": "Quitter Resume Generator",
   "Quit anyway": "Quitter quand même",
+  "Quit when done": "Quitter une fois terminé",
+  "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "Quitter maintenant pourrait laisser l’opération à moitié faite. Resume Generator peut quitter dès qu’elle est terminée.",
   "Read text": "Lire le texte",
   "Readers and parsers expect the latest entry on top.": "Les lecteurs et les analyseurs attendent l’entrée la plus récente en haut.",
   "Reading the text": "Lecture du texte",
@@ -646,7 +649,6 @@
   "Resume languages": "Langues du CV",
   "Resume name": "Nom du CV",
   "Resumes": "CV",
-  "Resumes open again once the library is restored or moved.": "Les CV pourront de nouveau être ouverts une fois la bibliothèque restaurée ou déplacée.",
   "Resumes you opened in the last 14 days are listed here.": "Les CV ouverts ces 14 derniers jours sont listés ici.",
   "Reveal": "Afficher",
   "Review": "Examiner",
@@ -765,9 +767,13 @@
   "The header has no name.": "L’en-tête n’a pas de nom.",
   "The import is thrown away. The original file is not touched.": "L’import est abandonné. Le fichier original n’est pas modifié.",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "L’installeur a été ouvert. Cette copie est portable et reste telle quelle ; l’installeur crée une copie installée séparée.",
+  "The latest changes are only in this window and are lost when it closes. {reason}": "Les dernières modifications ne sont que dans cette fenêtre et seront perdues à sa fermeture. {reason}",
   "The library already holds this resume, so nothing changed.": "La bibliothèque contient déjà ce CV, donc rien n’a changé.",
+  "The library is being moved": "La bibliothèque est en cours de déplacement",
   "The library is being moved to another folder. Try again when it is done.": "La bibliothèque est en cours de déplacement vers un autre dossier. Réessayez quand ce sera terminé.",
+  "The library is being restored": "La bibliothèque est en cours de restauration",
   "The library is being restored from a backup. Try again when it is done.": "La bibliothèque est en cours de restauration depuis une sauvegarde. Réessayez quand ce sera terminé.",
+  "The move waits for your answer about the open resume in the main window. Cancel there drops it.": "Le déplacement attend votre réponse au sujet du CV ouvert dans la fenêtre principale. Annuler là-bas l’abandonne.",
   "The new AppImage is ready in {folder}. Run it, then delete the old one.": "Le nouvel AppImage est prêt dans {folder}. Lancez-le, puis supprimez l’ancien.",
   "The new version could not be put in place: {reason}": "Impossible de mettre la nouvelle version en place : {reason}",
   "The other copy was saved {when} with nothing changed in it.": "L’autre copie a été enregistrée {when} sans aucune modification.",
@@ -777,6 +783,7 @@
   },
   "The phone number has no country code": "Le numéro de téléphone n’a pas d’indicatif pays",
   "The release information could not be read.": "Impossible de lire les informations de la version.",
+  "The restore waits for your answer about the open resume in the main window. Cancel there drops it.": "La restauration attend votre réponse au sujet du CV ouvert dans la fenêtre principale. Annuler là-bas l’abandonne.",
   "The resume already has this section. Only text and list sections can be added more than once.": "Le CV a déjà cette section. Seules les sections de texte et de liste peuvent être ajoutées plusieurs fois.",
   "The resume and its version history are deleted. This cannot be undone.": "Le CV et son historique des versions sont supprimés. Impossible d'annuler.",
   "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.": {
@@ -784,6 +791,7 @@
     "other": "Le CV et ses {count} versions sont déplacés dans la Corbeille et peuvent être restaurés pendant 30 jours."
   },
   "The resume changed since this was proposed, so it no longer applies": "Le CV a changé depuis cette proposition, elle ne s’applique donc plus",
+  "The resume could not be saved": "Le CV n’a pas pu être enregistré",
   "The resume is moved to the Trash and can be put back from the Trash for 30 days.": "Le CV est déplacé dans la Corbeille et peut en être restauré pendant 30 jours.",
   "The resume runs to {count} pages": {
     "one": "Le CV fait {count} page",
@@ -1066,6 +1074,10 @@
   "{count} proposals from agents are waiting": {
     "one": "{count} proposition d’un agent attend",
     "other": "{count} propositions d’agents attendent"
+  },
+  "{count} proposals from agents were dropped: they were for the library you left": {
+    "one": "{count} proposition d’un agent a été abandonnée : elle concernait la bibliothèque que vous avez quittée",
+    "other": "{count} propositions d’agents ont été abandonnées : elles concernaient la bibliothèque que vous avez quittée"
   },
   "{count} publications": {
     "one": "{count} publication",

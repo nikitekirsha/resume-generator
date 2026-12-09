@@ -8,7 +8,9 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarGroup, SidebarItem as _, SidebarMenu, SidebarMenuItem,
 };
 use gpui_kit::component::tag::Tag;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -348,6 +350,7 @@ impl Library {
             .primary()
             .icon(IconName::Plus)
             .label(tr("New resume"))
+            .disabled(crate::backups::holding_library(cx).is_some())
             .on_click(move |_, window, cx| {
                 entity.update(cx, |library, cx| flows::new_resume(library, window, cx));
             })
@@ -359,6 +362,7 @@ impl Library {
             .outline()
             .icon(IconName::FileDown)
             .label(tr("Import..."))
+            .disabled(crate::backups::holding_library(cx).is_some())
             .on_click(move |_, window, cx| {
                 entity.update(cx, |library, cx| flows::import(library, window, cx));
             })
@@ -385,6 +389,7 @@ fn trash_row(
     cx: &mut Context<Library>,
 ) -> impl IntoElement + use<> {
     let (back, delete) = (listing.clone(), listing.clone());
+    let held = crate::backups::holding_library(cx).is_some();
     rg_ui::card(cx)
         .id(("trash-row", row))
         .w_full()
@@ -411,6 +416,7 @@ fn trash_row(
                                 .small()
                                 .icon(IconName::ArchiveRestore)
                                 .label(tr("Put back"))
+                                .disabled(held)
                                 .on_click(cx.listener(move |library, _, window, cx| {
                                     flows::put_back(library, &back, window, cx);
                                 })),
@@ -421,6 +427,7 @@ fn trash_row(
                                 .danger()
                                 .small()
                                 .label(tr("Delete now..."))
+                                .disabled(held)
                                 .on_click(cx.listener(move |library, _, window, cx| {
                                     flows::delete_now(library, &delete, window, cx);
                                 })),

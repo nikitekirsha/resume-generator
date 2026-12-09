@@ -134,11 +134,18 @@ pub fn tile(
             });
         })
         .test_support()
-        .context_menu(move |menu, _, _| card_menu(menu, &menu_item, &menu_library))
+        .context_menu(move |menu, _, cx| card_menu(menu, &menu_item, &menu_library, cx))
 }
 
-/// The menu of a card: its actions in order, housekeeping after a separator.
-fn card_menu(mut menu: PopupMenu, item: &LibraryItem, library: &Entity<Library>) -> PopupMenu {
+/// The menu of a card: its actions in order, housekeeping after a separator. While the library
+/// is restored or moved, only Show file works.
+fn card_menu(
+    mut menu: PopupMenu,
+    item: &LibraryItem,
+    library: &Entity<Library>,
+    cx: &App,
+) -> PopupMenu {
+    let held = crate::backups::holding_library(cx).is_some();
     let mut separated = false;
     for action in item.actions() {
         if action.is_housekeeping() && !separated {
@@ -153,6 +160,7 @@ fn card_menu(mut menu: PopupMenu, item: &LibraryItem, library: &Entity<Library>)
                 matches!(action, CardAction::MoveToTrash | CardAction::DiscardImport),
                 PopupMenuItem::danger,
             )
+            .disabled(held && action != CardAction::ShowFile)
             .on_click(move |_, window, cx| {
                 library.update(cx, |library, cx| {
                     library.select(&item.key(), cx);

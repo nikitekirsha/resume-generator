@@ -187,8 +187,15 @@ languages. The review screen settles the doubts through the core.
   copied.
 - Backing up, restoring a backup and moving the data folder run on a background thread, one at a
   time (`backups::run`); the Storage buttons show the work as it runs. Restoring and moving close
-  the open resume first, once it may close, and resumes do not open until the work is done; a
-  restore opens the closed resume again after.
+  the open resume first, once it may close, and open it again after, whatever the outcome.
+- The workspace has a write gate (`rg_session::storage::Writes`) shared by every session and the
+  agent server. Each change of the library (saving, creating, renaming, trashing, history
+  snapshots, agent writes) enters it; a restore or move holds it, waits for the writes under way
+  and refuses new ones with `SessionError::LibraryBusy` until it is done. A write that starts
+  another on the same thread goes through, so nested steps finish. After a move the old
+  workspace stays held, and `Workspace::open_moved` opens the new one with the proposals carried
+  over; `open_another` opens a different library without them. The interface reads the same
+  state from `backups::holding_library` to disable the library's actions and to make Quit wait.
 
 ## Agents (MCP)
 

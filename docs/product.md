@@ -209,8 +209,20 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
 
 - Settings â†’ Storage backs up by hand or on a schedule, restores a backup and moves the data
   folder. Each runs in the background with its button showing the work; the window stays usable.
-- Restoring a backup or moving the folder closes the open resume first (asking which copy stays
-  when its file changed elsewhere). A restore opens it again after.
+- Restoring a backup or moving the folder closes the open resume first, in the main window,
+  which comes to the front when the resume asks something (which copy stays when its file
+  changed elsewhere, or whether to close it when it could not be saved); Cancel there drops the
+  restore or move, and Settings says so. The resume opens again after, also when the work
+  failed.
+- While a restore or a move runs the library takes no change: New resume, Import, the card
+  actions other than Show file, Put back and Delete now are unavailable, a resume does not open,
+  and an agent's change is refused with the reason. Quitting meanwhile asks first (Quit when done
+  / Cancel).
+- A move keeps the proposals waiting for review. When the chosen folder already holds a library,
+  nothing is copied and the app asks whether to open that library instead; opening it drops the
+  proposals for the library left, and a notice says how many.
+- Closing a resume that could not be saved asks first ("Close anyway" / Cancel), giving the
+  reason; Cancel keeps it open.
 - A downloaded update is removed once it is installed, and at the start when none is waiting.
 
 ### Saving in two places

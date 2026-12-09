@@ -279,6 +279,7 @@ mod screens {
         pictures.press("escape");
 
         library_screens(&mut pictures);
+        moving_screens(&mut pictures);
 
         settings_screens(&mut pictures);
         update_screen(&mut pictures);
@@ -1284,6 +1285,25 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.click("clear-search");
     }
 
+    /// The library while it moves, and the question when quitting meanwhile.
+    fn moving_screens(pictures: &mut Pictures) {
+        pictures.cx.update(|cx| {
+            rg_app::backups::hold_on(rg_app::backups::StorageWork::Moving, cx);
+        });
+        pictures.settle();
+        pictures.take("library-while-moving");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.dispatch_action(Box::new(rg_app::commands::Quit), cx);
+            })
+            .unwrap();
+        pictures.take("quit-while-moving");
+        pictures.press("escape");
+        pictures.cx.update(rg_app::backups::release);
+        pictures.settle();
+    }
+
     /// The status bar and the question after the resume's file changed in another window.
     fn conflict_screens(pictures: &mut Pictures) {
         let editor = editor(pictures);
@@ -1318,7 +1338,41 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
             });
         });
         pictures.settle();
+        could_not_save_screen(pictures, &editor);
     }
+
+    /// The question when the resume could not be saved as it closes.
+    #[cfg(unix)]
+    fn could_not_save_screen(pictures: &mut Pictures, editor: &Entity<Editor>) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let root = pictures
+            .cx
+            .update(|cx| cx.global::<AppData>().workspace().root().to_path_buf());
+        let permissions = |mode| std::fs::Permissions::from_mode(mode);
+        let rename = |name: String| rg_session::Intent::RenameResume { name };
+        std::fs::set_permissions(&root, permissions(0o555)).unwrap();
+        let name = pictures.cx.update(|cx| {
+            editor.update(cx, |editor, _| {
+                let name = editor.session().resume().name.clone();
+                editor.session().apply(rename("Here".to_owned())).unwrap();
+                name
+            })
+        });
+        pictures.click("back");
+        pictures.take("editor-could-not-save");
+        pictures.press("escape");
+        std::fs::set_permissions(&root, permissions(0o755)).unwrap();
+        pictures.cx.update(|cx| {
+            editor.update(cx, |editor, _| {
+                editor.session().apply(rename(name)).unwrap()
+            });
+        });
+        pictures.settle();
+    }
+
+    #[cfg(not(unix))]
+    fn could_not_save_screen(_: &mut Pictures, _: &Entity<Editor>) {}
 
     /// The resume's rename, deleting a version, About and the quick preview.
     fn dialog_screens(pictures: &mut Pictures) {
