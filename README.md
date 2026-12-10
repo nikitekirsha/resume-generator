@@ -149,7 +149,7 @@ The screenshots below are the app itself with the example resumes it ships with.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: import a file, ask an agent, or a blank resume" width="100%">
+      <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: import a file, ask an agent, or a blank resume; the sidebar lists all, recent, archived and trashed resumes" width="100%">
       <br>
       <sub>The library. A new one starts with three example resumes to look around in.</sub>
       <h3>Everything in one library</h3>
