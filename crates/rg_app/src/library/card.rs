@@ -177,15 +177,15 @@ fn describe(action: CardAction) -> (String, IconName) {
     let (label, icon) = match action {
         CardAction::Open => (tr("Open"), IconName::FolderOpen),
         CardAction::Review => (tr("Review"), IconName::ListChecks),
-        CardAction::Rename => (tr("Rename..."), IconName::Pencil),
+        CardAction::Rename => (tr("Rename"), IconName::Pencil),
         CardAction::Duplicate => (tr("Duplicate"), IconName::Copy),
-        CardAction::ExportPdf => (tr("Export PDF..."), IconName::FileDown),
+        CardAction::ExportPdf => (tr("Export PDF"), IconName::FileDown),
         CardAction::DownloadJson => (tr("Download JSON copy"), IconName::Braces),
         CardAction::ShowFile => (show_file_label(), IconName::Folder),
-        CardAction::RestoreSavedState => (tr("Restore a saved state..."), IconName::RotateCcw),
+        CardAction::RestoreSavedState => (tr("Restore a saved state"), IconName::RotateCcw),
         CardAction::Archive => (tr("Archive"), IconName::Archive),
         CardAction::Unarchive => (tr("Unarchive"), IconName::ArchiveRestore),
-        CardAction::DiscardImport => (tr("Discard import..."), IconName::X),
+        CardAction::DiscardImport => (tr("Discard import"), IconName::X),
         CardAction::MoveToTrash => (tr("Move to Trash"), IconName::Trash),
     };
     (label.into_owned(), icon)

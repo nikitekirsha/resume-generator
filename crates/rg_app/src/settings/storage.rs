@@ -92,7 +92,7 @@ pub(super) fn page(
                             Button::new("clear-history")
                                 .danger()
                                 .small()
-                                .label(tr("Clear history..."))
+                                .label(tr("Clear history"))
                                 .on_click(move |_, window, cx| {
                                     this.update(cx, |settings, cx| {
                                         let owner = settings.focus.clone();
@@ -111,7 +111,7 @@ pub(super) fn page(
     )
 }
 
-/// The data folder's path with Reveal and Change..., and what it holds.
+/// The data folder's path with Reveal and Change, and what it holds.
 fn data_folder(
     this: &Entity<SettingsWindow>,
     root: &Path,
@@ -158,7 +158,7 @@ fn data_folder(
                         .label(if moving {
                             tr("Moving...")
                         } else {
-                            tr("Change...")
+                            tr("Change")
                         })
                         .on_click(move |_, window, cx| {
                             this.update(cx, |_, cx| choose_data_folder(window, cx));
@@ -209,7 +209,7 @@ fn keep_field() -> SettingField<SharedString> {
     )
 }
 
-/// Back up now and Restore from backup..., over the folder backups go to and when the last one
+/// Back up now and Restore from backup, over the folder backups go to and when the last one
 /// was made.
 fn backup_buttons(
     this: &Entity<SettingsWindow>,
@@ -251,7 +251,7 @@ fn backup_buttons(
                         .label(if restoring {
                             tr("Restoring...")
                         } else {
-                            tr("Restore from backup...")
+                            tr("Restore from backup")
                         })
                         .on_click(move |_, window, cx| {
                             restore.update(cx, |_, cx| choose_backup(window, cx));

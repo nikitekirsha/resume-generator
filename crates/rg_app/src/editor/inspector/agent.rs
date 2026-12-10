@@ -161,7 +161,7 @@ fn modes(cx: &mut Context<Editor>) -> impl IntoElement {
                 .outline()
                 .w_full()
                 .icon(IconName::Plug)
-                .label(tr("Connect an agent..."))
+                .label(tr("Connect an agent"))
                 .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx)),
         )
 }

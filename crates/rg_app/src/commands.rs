@@ -316,7 +316,7 @@ fn app_commands() -> Vec<Command> {
     vec![
         Command::new(
             "settings",
-            tr("Settings..."),
+            tr("Settings"),
             IconName::Settings,
             &["secondary-,"],
             OpenSettings,
@@ -330,7 +330,7 @@ fn app_commands() -> Vec<Command> {
             NewResume,
         )
         .everywhere(),
-        Command::new("import", tr("Import..."), IconName::FileDown, &[], Import).everywhere(),
+        Command::new("import", tr("Import"), IconName::FileDown, &[], Import).everywhere(),
         Command::new(
             "interface-tour",
             tr("Take the interface tour"),
@@ -340,7 +340,7 @@ fn app_commands() -> Vec<Command> {
         ),
         Command::new(
             "keyboard-shortcuts",
-            tr("Keyboard shortcuts..."),
+            tr("Keyboard shortcuts"),
             IconName::Keyboard,
             &[],
             OpenKeyboardSettings,
@@ -356,7 +356,7 @@ fn app_commands() -> Vec<Command> {
         .everywhere(),
         Command::new(
             "report-problem",
-            tr("Report a problem..."),
+            tr("Report a problem"),
             IconName::MessageSquareWarning,
             &[],
             ReportProblem,
@@ -459,21 +459,21 @@ fn document_commands() -> Vec<Command> {
         .also_in(HISTORY_CONTEXT),
         Command::new(
             "version-history",
-            tr("Version history..."),
+            tr("Version history"),
             IconName::RotateCcwClock,
             &[],
             VersionHistory,
         ),
         Command::new(
             "new-version",
-            tr("New version..."),
+            tr("New version"),
             IconName::CirclePlus,
             &["secondary-shift-n"],
             NewVersion,
         ),
         Command::new(
             "edit-languages",
-            tr("Edit languages..."),
+            tr("Edit languages"),
             IconName::Globe,
             &[],
             EditLanguages,
@@ -604,7 +604,7 @@ fn inspector_commands() -> Vec<Command> {
         ),
         Command::new(
             "fill-form",
-            tr("Fill a form..."),
+            tr("Fill a form"),
             IconName::ClipboardList,
             &["alt-secondary-f"],
             FillForm,

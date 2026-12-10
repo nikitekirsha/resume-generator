@@ -3463,7 +3463,7 @@ fn command_k_works_after_a_rename_from_the_resume_menu(cx: &mut TestAppContext) 
     app.open_product_designer();
     app.act(|window, cx| window.click("more", cx));
     let mut item = None;
-    app.act(|window, _| item = Some(window.find_by_label("Rename resume...").bounds().center()));
+    app.act(|window, _| item = Some(window.find_by_label("Rename resume").bounds().center()));
     let at = item.unwrap();
     app.act(|window, cx| {
         window.pointer_down(at, gpui_kit::MouseButton::Left, cx);

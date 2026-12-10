@@ -228,7 +228,7 @@ fn language_chip(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement 
                 })
                 .separator()
                 .item(
-                    PopupMenuItem::new(tr("Edit languages..."))
+                    PopupMenuItem::new(tr("Edit languages"))
                         .icon(IconName::Globe)
                         .on_click(edit),
                 )
@@ -263,12 +263,12 @@ fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
                 }
             };
             menu.item(
-                PopupMenuItem::new(tr("Version history..."))
+                PopupMenuItem::new(tr("Version history"))
                     .icon(IconName::RotateCcwClock)
                     .on_click(run(Editor::version_history_now)),
             )
             .item(
-                PopupMenuItem::new(tr("Fill a form..."))
+                PopupMenuItem::new(tr("Fill a form"))
                     .icon(IconName::ClipboardList)
                     // Shows the command's keys; the click runs the flow below.
                     .action(Box::new(FillForm))
@@ -281,7 +281,7 @@ fn resume_menu(cx: &mut Context<Editor>) -> impl IntoElement {
                     .on_click(run(flows::new_resume)),
             )
             .item(
-                PopupMenuItem::new(tr("Rename resume..."))
+                PopupMenuItem::new(tr("Rename resume"))
                     .icon(IconName::Pencil)
                     .on_click(run(flows::rename_resume)),
             )

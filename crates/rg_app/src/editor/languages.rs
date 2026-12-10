@@ -197,7 +197,7 @@ fn language_actions(
             )
             .separator()
             .item(
-                PopupMenuItem::new(tr("Remove..."))
+                PopupMenuItem::new(tr("Remove"))
                     .icon(IconName::Trash)
                     .danger()
                     .on_click(remove),

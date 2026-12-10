@@ -283,7 +283,7 @@ impl ImportDialog {
                 .child(
                     Button::new("import-choose-file")
                         .outline()
-                        .label(tr("Choose file..."))
+                        .label(tr("Choose file"))
                         .on_click(cx.listener(|_, _, window, cx| Self::choose_file(window, cx))),
                 )
                 .into_any_element(),
@@ -432,7 +432,7 @@ fn footer(dialog: &Entity<ImportDialog>, shown: &ImportDialog, cx: &App) -> Dial
             .child(
                 Button::new("import-another")
                     .outline()
-                    .label(tr("Choose another file..."))
+                    .label(tr("Choose another file"))
                     .on_click({
                         let dialog = dialog.clone();
                         move |_, window, cx| {

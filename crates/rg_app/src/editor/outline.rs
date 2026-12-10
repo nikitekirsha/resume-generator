@@ -517,7 +517,7 @@ fn section_menu(
         )
         .separator()
         .item(
-            PopupMenuItem::new(tr("Delete this section..."))
+            PopupMenuItem::new(tr("Delete this section"))
                 .icon(IconName::Trash)
                 .danger()
                 .on_click(delete),
@@ -677,12 +677,12 @@ fn version_row(
                 }
             };
             menu.item(
-                PopupMenuItem::new(tr("Version settings..."))
+                PopupMenuItem::new(tr("Version settings"))
                     .icon(IconName::SlidersHorizontal)
                     .on_click(settings),
             )
             .item(
-                PopupMenuItem::new(tr("Fit to the job..."))
+                PopupMenuItem::new(tr("Fit to the job"))
                     .icon(IconName::Target)
                     .on_click(fit),
             )
@@ -693,7 +693,7 @@ fn version_row(
             )
             .separator()
             .item(
-                PopupMenuItem::new(tr("Delete version..."))
+                PopupMenuItem::new(tr("Delete version"))
                     .icon(IconName::Trash)
                     .danger()
                     .on_click(delete),

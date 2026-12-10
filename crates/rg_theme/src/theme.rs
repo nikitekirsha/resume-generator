@@ -29,7 +29,7 @@ pub struct Theme {
 }
 
 impl Theme {
-    /// The same theme under another identity, for "Save as...".
+    /// The same theme under another identity, for "Save as".
     pub fn renamed(&self, id: &str, name: &str) -> Self {
         Self {
             id: id.to_owned(),

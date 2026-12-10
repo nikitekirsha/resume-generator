@@ -545,7 +545,7 @@ fn swatches(
         ColorPicker::new(&controls.accent)
             .small()
             .icon(IconName::Palette)
-            .accessibility_label(tr("Custom...")),
+            .accessibility_label(tr("Custom")),
     )
 }
 

@@ -44,7 +44,7 @@ pub(crate) fn theme_for(design: &VersionDesign) -> Theme {
 }
 
 /// The theme a version's design names, before its font, accent and density: the Customize
-/// panel edits and "Save as..." writes this one. Falls back to Standard like [`theme_for`].
+/// panel edits and "Save as" writes this one. Falls back to Standard like [`theme_for`].
 pub fn base_theme(design: &VersionDesign) -> Theme {
     match &design.theme {
         ThemeRef::Builtin(id) => builtin_by_id(id).cloned(),

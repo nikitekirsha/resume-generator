@@ -361,7 +361,7 @@ impl Library {
         Button::new(id)
             .outline()
             .icon(IconName::FileDown)
-            .label(tr("Import..."))
+            .label(tr("Import"))
             .disabled(crate::backups::holding_library(cx).is_some())
             .on_click(move |_, window, cx| {
                 entity.update(cx, |library, cx| flows::import(library, window, cx));
@@ -426,7 +426,7 @@ fn trash_row(
                                 .ghost()
                                 .danger()
                                 .small()
-                                .label(tr("Delete now..."))
+                                .label(tr("Delete now"))
                                 .disabled(held)
                                 .on_click(cx.listener(move |library, _, window, cx| {
                                     flows::delete_now(library, &delete, window, cx);

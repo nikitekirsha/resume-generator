@@ -129,7 +129,7 @@ fn tools(cx: &mut Context<Editor>) -> impl IntoElement {
                 .outline()
                 .w_full()
                 .icon(IconName::ClipboardList)
-                .label(tr("Fill a form..."))
+                .label(tr("Fill a form"))
                 .on_click(cx.listener(|editor, _, window, cx| editor.fill_form_now(window, cx))),
         )
 }

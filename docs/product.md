@@ -202,7 +202,7 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or â
   settings. A notice says so, where the damaged file went, and that a data folder chosen before
   has to be chosen again in Settings â†’ Storage.
 - A resume whose file is damaged keeps its card. Opening it says why it can't, and its menu offers
-  "Restore a saved state...": a list of its saved states, one of which takes the file's place
+  "Restore a saved state": a list of its saved states, one of which takes the file's place
   (the damaged file is kept beside the history).
 
 ### Storage

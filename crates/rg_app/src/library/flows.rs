@@ -103,7 +103,7 @@ pub fn explain_unopenable(item: &LibraryItem, window: &mut Window, cx: &mut Cont
                 "This resume can't be opened. Its file is damaged, so the editor can't show it. A saved state can take its place.",
             );
             let (library, id, file) = (cx.entity(), id.clone(), file.clone());
-            let restore = ToastAction::new(tr("Restore a saved state..."), move |window, cx| {
+            let restore = ToastAction::new(tr("Restore a saved state"), move |window, cx| {
                 library.update(cx, |library, cx| {
                     super::restore::open(&library.focus.clone(), &id, &file, window, cx);
                 });

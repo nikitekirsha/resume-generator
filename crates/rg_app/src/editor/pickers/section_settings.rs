@@ -288,7 +288,7 @@ impl Render for SectionSettings {
                                     .text_sm()
                                     .text_color(danger)
                                     .child(Icon::new(IconName::Trash).small())
-                                    .child(tr("Delete this section...")),
+                                    .child(tr("Delete this section")),
                             )
                             .on_click(cx.listener(|settings, _, window, cx| {
                                 settings.delete(window, cx);

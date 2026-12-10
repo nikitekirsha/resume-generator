@@ -74,7 +74,7 @@ pub(super) fn page(cx: &App) -> SettingPage {
     )
 }
 
-/// "Use default" while another folder is chosen, and "Change..." to choose one.
+/// "Use default" while another folder is chosen, and "Change" to choose one.
 fn pdf_folder_field() -> SettingField<SharedString> {
     SettingField::render(|_, _, cx| {
         let chosen = current(cx).export.pdf_folder.is_some();
@@ -94,7 +94,7 @@ fn pdf_folder_field() -> SettingField<SharedString> {
                 Button::new("pdf-folder-change")
                     .outline()
                     .small()
-                    .label(tr("Change..."))
+                    .label(tr("Change"))
                     .on_click(|_, _, cx| choose_pdf_folder(cx)),
             )
     })
