@@ -1,6 +1,6 @@
 [package]
 name = "rg_app"
-version = "0.5.2"
+version = "0.5.3"
 description = "Resume Generator: the desktop application and the `mcp` bridge it starts for agents."
 edition.workspace = true
 license.workspace = true
