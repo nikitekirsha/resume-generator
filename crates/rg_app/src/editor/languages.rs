@@ -88,7 +88,7 @@ impl Editor {
                     ),
                 )
                 .footer(DialogFooter::new().child(
-                    DialogClose::new().trigger(|button| button.primary().label(tr("Done"))),
+                    crate::dialogs::compact(DialogClose::new().trigger(|button| button.primary().label(tr("Done")))),
                 ))
         });
     }

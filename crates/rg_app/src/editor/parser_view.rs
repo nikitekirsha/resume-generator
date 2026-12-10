@@ -54,8 +54,8 @@ impl Editor {
                 .footer(
                     DialogFooter::new()
                         .child(
-                            DialogClose::new()
-                                .trigger(|button| button.outline().label(tr("Close"))),
+                            crate::dialogs::compact(DialogClose::new()
+                                .trigger(|button| button.outline().label(tr("Close")))),
                         )
                         .child(
                             Button::new("copy-text")

@@ -151,16 +151,16 @@ impl Editor {
                 .footer(
                     DialogFooter::new()
                         .child(
-                            DialogClose::new()
-                                .trigger(|button| button.outline().label(tr("Cancel"))),
+                            crate::dialogs::compact(DialogClose::new()
+                                .trigger(|button| button.outline().label(tr("Cancel")))),
                         )
                         .child(
-                            DialogAction::new().child(
+                            crate::dialogs::compact(DialogAction::new().child(
                                 Button::new("create-version")
                                     .primary()
                                     .label(tr("Create and choose content"))
                                     .disabled(!can_create),
-                            ),
+                            )),
                         ),
                 )
         });
@@ -259,13 +259,12 @@ pub(super) fn version_settings(
                                 }),
                         ),
                     )
-                    .child(
+                    .child(crate::dialogs::compact(
                         DialogClose::new().trigger(|button| button.outline().label(tr("Cancel"))),
-                    )
-                    .child(
-                        DialogAction::new()
-                            .child(Button::new("save-version").primary().label(tr("Save"))),
-                    ),
+                    ))
+                    .child(crate::dialogs::compact(DialogAction::new().child(
+                        Button::new("save-version").primary().label(tr("Save")),
+                    ))),
             )
     });
     // Focused once the dialog is open, so that closing it gives the keyboard back to the

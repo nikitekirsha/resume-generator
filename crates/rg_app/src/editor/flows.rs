@@ -127,7 +127,7 @@ fn the_only_version(owner: &FocusHandle, window: &mut Window, cx: &mut Context<E
             ))
             .footer(
                 DialogFooter::new().child(
-                    DialogClose::new().trigger(|button| button.primary().label(tr("OK"))),
+                    crate::dialogs::compact(DialogClose::new().trigger(|button| button.primary().label(tr("OK")))),
                 ),
             )
     });

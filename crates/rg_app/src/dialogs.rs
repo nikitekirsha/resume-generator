@@ -11,7 +11,7 @@ use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::form::{field, v_form};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Window, px,
+    App, AppContext as _, Context, Entity, FocusHandle, ParentElement as _, Styled as _, Window, px,
 };
 use rg_i18n::{tr, trf, trn};
 
@@ -73,7 +73,9 @@ pub fn tell_settings_reset(owner: &FocusHandle, copy: PathBuf, window: &mut Wind
                             .label(show_file_label())
                             .on_click(move |_, _, cx| cx.reveal_path(&copy)),
                     )
-                    .child(DialogClose::new().trigger(|button| button.primary().label(tr("OK")))),
+                    .child(crate::dialogs::compact(
+                        DialogClose::new().trigger(|button| button.primary().label(tr("OK"))),
+                    )),
             )
     });
 }
@@ -200,13 +202,13 @@ pub fn ask_name<T: 'static>(
             .on_ok(move |_, window, cx| on_ok(window, cx))
             .footer(
                 DialogFooter::new()
-                    .child(
+                    .child(crate::dialogs::compact(
                         DialogClose::new().trigger(|button| button.outline().label(tr("Cancel"))),
-                    )
-                    .child(
+                    ))
+                    .child(crate::dialogs::compact(
                         DialogAction::new()
                             .child(Button::new("rename-save").primary().label(tr("Save"))),
-                    ),
+                    )),
             )
     });
     // Focused once the dialog is open, so that closing it gives the keyboard back to what had
@@ -228,4 +230,10 @@ pub fn trash_message(versions: usize) -> String {
         "The resume and its {count} versions are moved to the Trash and can be put back from the Trash for 30 days.",
         &[],
     )
+}
+
+/// A footer button of a dialog at its own width: the kit's close and action buttons fill the
+/// footer otherwise.
+pub fn compact(button: impl gpui_kit::IntoElement) -> gpui_kit::Div {
+    gpui_kit::div().flex_none().child(button)
 }
