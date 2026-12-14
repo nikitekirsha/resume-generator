@@ -12,9 +12,24 @@ use std::process::Command;
 use rg_export::{PdfOptions, pdf};
 use rg_layout::{LayoutOptions, Layouter};
 use rg_model::fixtures::alex_morgan;
-use rg_model::{LangTag, PageSize, resolve};
-use rg_scene::{Document, Item, ItemRef, Role, SourceTarget, StructNode, ValueKind};
+use rg_model::{LangTag, PageSize, Photo, PhotoType, resolve};
+use rg_scene::{Document, Images, Item, ItemRef, Role, SourceTarget, StructNode, ValueKind};
 use rg_theme::builtin;
+
+const PHOTO: &str = "photo-0123abcd.jpg";
+
+/// A portrait-sized JPEG with some texture, as a stored photo is.
+fn photo_jpeg() -> Vec<u8> {
+    let shade = |v: u32| u8::try_from(v % 256).unwrap_or(u8::MAX);
+    let picture = image::RgbImage::from_fn(600, 600, |x, y| {
+        image::Rgb([shade(x), shade(y), shade(x + y)])
+    });
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
+        .encode_image(&picture)
+        .expect("JPEG");
+    out
+}
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -112,8 +127,19 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
     let mut layouter = Layouter::new();
     let mut broken = Vec::new();
     // The same resume in English and in German: the expectations come from the structure, so the
-    // German headings and "heute" need no special handling.
-    for language in ["en", "de"] {
+    // German headings and "heute" need no special handling. The English one also with a photo,
+    // which the extractors must read past.
+    let mut images = Images::new();
+    images.insert_jpeg(PHOTO, photo_jpeg());
+    for (language, photo) in [("en", false), ("de", false), ("en", true)] {
+        let mut resume = resume.clone();
+        if photo {
+            resume.header.photo = Some(Photo {
+                file: PHOTO.to_owned(),
+                media_type: PhotoType::Jpeg,
+            });
+            resume.versions[0].design.photo_visible = true;
+        }
         let resolved = resolve(
             &resume,
             &resume.versions[0].id,
@@ -122,8 +148,10 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
         let options = LayoutOptions::for_resume(&resolved);
         for theme in builtin() {
             let layout = layouter.layout(&resolved, theme, PageSize::A4, &options);
-            let bytes = pdf(&layout.document, &PdfOptions::default()).expect("the layout exports");
-            let name = format!("{}-{language}", theme.id);
+            let bytes =
+                pdf(&layout.document, &images, &PdfOptions::default()).expect("the layout exports");
+            let suffix = if photo { "-photo" } else { "" };
+            let name = format!("{}-{language}{suffix}", theme.id);
             let path = out.join(format!("{name}.pdf"));
             std::fs::write(&path, bytes).expect("write PDF");
             let expected = expectations(&layout.document);

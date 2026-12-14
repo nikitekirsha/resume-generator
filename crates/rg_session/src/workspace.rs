@@ -17,7 +17,9 @@ use crate::history_list::{HistoryDay, history_days};
 use crate::ids::SharedIds;
 use crate::library_state::ResumeState;
 use crate::pending::PendingItem;
-use crate::pipeline::{EditorAids, SharedLayouter, check_version, layout_version, new_layouter};
+use crate::pipeline::{
+    EditorAids, SharedLayouter, check_version, layout_version, load_images, new_layouter,
+};
 use crate::session::{Session, Shared};
 use crate::settings::Settings;
 use crate::storage::Writes;
@@ -196,6 +198,7 @@ impl Workspace {
     ) -> ResumeListing {
         let resume = &loaded.resume;
         let lang = &resume.languages.primary;
+        let images = load_images(&self.store, resume);
         ResumeListing {
             id: resume.id.clone(),
             name: resume.name.clone(),
@@ -212,6 +215,7 @@ impl Workspace {
                         &version.id,
                         lang,
                         &EditorAids::default(),
+                        &images,
                     );
                     let report = check_version(resume, &version.id, lang, now, &layout.report);
                     VersionListing {
@@ -298,13 +302,14 @@ impl Workspace {
         copy.name = rg_i18n::trf("{name} copy", &[("name", &source.name)]);
         copy.created = self.clock.now();
         copy.modified = copy.created;
-        let files = copy
-            .header
-            .photo
-            .iter()
-            .map(|p| p.file.clone())
-            .chain(copy.source.iter().map(|s| s.file.clone()));
-        for file in files {
+        // A photo whose file is gone is left out of the copy, as every page leaves it out.
+        if let Some(photo) = copy.header.photo.clone() {
+            match self.store.read_asset(id, &photo.file) {
+                Ok(bytes) => self.store.put_asset(&copy.id, &photo.file, &bytes)?,
+                Err(_) => copy.header.photo = None,
+            }
+        }
+        for file in copy.source.iter().map(|s| s.file.clone()) {
             let path = self.store.asset_path(id, &file)?;
             let bytes = std::fs::read(&path).map_err(|source| SessionError::Io {
                 path: path.clone(),

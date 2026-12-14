@@ -63,7 +63,8 @@ fn external_extractors_read_the_pdfs_as_the_scene_reads() {
     let mut broken = Vec::new();
     for (name, features) in variants() {
         let (document, expected) = common::resume(features);
-        let bytes = pdf(&document, &PdfOptions::default()).expect("the fixture exports");
+        let bytes = pdf(&document, &rg_scene::Images::new(), &PdfOptions::default())
+            .expect("the fixture exports");
         let path = out.join(format!("{name}.pdf"));
         std::fs::write(&path, bytes).expect("write PDF");
         std::fs::write(path.with_extension("json"), expected.to_json()).expect("write JSON");

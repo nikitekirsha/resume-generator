@@ -1,16 +1,19 @@
 //! A software rasterizer for scene pages.
 //!
 //! It paints the same display list the screen painter and the PDF writer consume, with glyph
-//! outlines from `rg_fonts` and `tiny-skia`. It serves library thumbnails and the page pictures
-//! agents ask for; the application paints pages with its own painter.
+//! outlines from `rg_fonts` and `tiny-skia`, and pictures decoded from the [`Images`] that come
+//! with the page, each once per picture painted. It serves library thumbnails and the page
+//! pictures agents ask for; the application paints pages with its own painter.
 
 use std::collections::HashMap;
 
 use rg_fonts::{FontId, GlyphId, PathCommand, outline, units_per_em};
-use rg_scene::{Color, EllipseItem, Item, LineItem, Page, Rect, RectItem, Stroke, TextRun};
+use rg_scene::{
+    Color, EllipseItem, ImageItem, Images, Item, LineItem, Page, Rect, RectItem, Stroke, TextRun,
+};
 use tiny_skia::{
-    FillRule, LineCap, Paint, Path, PathBuilder, Pixmap, PixmapMut, Stroke as SkiaStroke,
-    StrokeDash, Transform,
+    FillRule, FilterQuality, IntSize, LineCap, Paint, Path, PathBuilder, Pattern, Pixmap,
+    PixmapMut, SpreadMode, Stroke as SkiaStroke, StrokeDash, Transform,
 };
 
 /// Why a page could not be painted.
@@ -30,8 +33,9 @@ pub enum RasterError {
 }
 
 /// Paints `page` at `scale` pixels per point (4/3 gives 96 dpi pixels) on a white
-/// sheet. A page too small to hold one pixel is painted as one pixel.
-pub fn render_page(page: &Page, scale: f32) -> Result<Pixmap, RasterError> {
+/// sheet, with the pictures its image items name from `images`. A page too small to hold one
+/// pixel is painted as one pixel. A picture that is missing or cannot be decoded is left out.
+pub fn render_page(page: &Page, images: &Images, scale: f32) -> Result<Pixmap, RasterError> {
     let width = pixels(page.size.width * scale);
     let height = pixels(page.size.height * scale);
     let mut pixmap = Pixmap::new(width, height).ok_or(RasterError::TooLarge { width, height })?;
@@ -40,6 +44,8 @@ pub fn render_page(page: &Page, scale: f32) -> Result<Pixmap, RasterError> {
         pixmap: pixmap.as_mut(),
         scale,
         outlines: HashMap::new(),
+        images,
+        decoded: HashMap::new(),
     };
     for item in &page.items {
         painter.paint(item);
@@ -48,8 +54,8 @@ pub fn render_page(page: &Page, scale: f32) -> Result<Pixmap, RasterError> {
 }
 
 /// The page as a PNG file.
-pub fn render_png(page: &Page, scale: f32) -> Result<Vec<u8>, RasterError> {
-    render_page(page, scale)?
+pub fn render_png(page: &Page, images: &Images, scale: f32) -> Result<Vec<u8>, RasterError> {
+    render_page(page, images, scale)?
         .encode_png()
         .map_err(|error| RasterError::Png(error.to_string()))
 }
@@ -67,6 +73,9 @@ struct Painter<'a> {
     pixmap: PixmapMut<'a>,
     scale: f32,
     outlines: HashMap<(FontId, GlyphId), Vec<PathCommand>>,
+    images: &'a Images,
+    /// Pictures decoded for this page by key; `None` for one that cannot be.
+    decoded: HashMap<String, Option<Pixmap>>,
 }
 
 impl Painter<'_> {
@@ -77,7 +86,51 @@ impl Painter<'_> {
             Item::Line(line) => self.line(line),
             Item::Ellipse(ellipse) => self.ellipse(ellipse),
             Item::Link(_) => {}
+            Item::Image(image) => self.image(image),
         }
+    }
+
+    /// The picture scaled to fill the item's rectangle, inside its rounded corners.
+    fn image(&mut self, item: &ImageItem) {
+        let images = self.images;
+        let picture = self
+            .decoded
+            .entry(item.image.clone())
+            .or_insert_with(|| images.jpeg(&item.image).and_then(decode));
+        let Some(picture) = picture.as_ref() else {
+            return;
+        };
+        let Some(path) = rounded_rect(item.rect, item.radius, self.scale) else {
+            return;
+        };
+        #[allow(clippy::cast_precision_loss)] // pictures are at most a few thousand pixels wide
+        let (width, height) = (picture.width() as f32, picture.height() as f32);
+        let transform = Transform::from_row(
+            item.rect.width * self.scale / width,
+            0.0,
+            0.0,
+            item.rect.height * self.scale / height,
+            item.rect.x * self.scale,
+            item.rect.y * self.scale,
+        );
+        let paint = Paint {
+            anti_alias: true,
+            shader: Pattern::new(
+                picture.as_ref(),
+                SpreadMode::Pad,
+                FilterQuality::Bicubic,
+                1.0,
+                transform,
+            ),
+            ..Paint::default()
+        };
+        self.pixmap.fill_path(
+            &path,
+            &paint,
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
     }
 
     fn text(&mut self, run: &TextRun) {
@@ -216,6 +269,15 @@ impl Painter<'_> {
     }
 }
 
+/// A JPEG as a picture to paint, opaque.
+fn decode(jpeg: &[u8]) -> Option<Pixmap> {
+    let rgba = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+        .ok()?
+        .to_rgba8();
+    let size = IntSize::from_wh(rgba.width(), rgba.height())?;
+    Pixmap::from_vec(rgba.into_raw(), size)
+}
+
 fn paint(color: Color) -> Paint<'static> {
     let mut paint = Paint::default();
     paint.set_color_rgba8(color.r, color.g, color.b, color.a);
@@ -296,7 +358,7 @@ mod tests {
 
     #[test]
     fn the_image_covers_the_page_at_the_requested_scale() {
-        let pixmap = render_page(&page(Vec::new()), 2.0).unwrap();
+        let pixmap = render_page(&page(Vec::new()), &Images::new(), 2.0).unwrap();
         assert_eq!((pixmap.width(), pixmap.height()), (200, 100));
         assert_eq!(pixel(&pixmap, 10, 10), [255, 255, 255, 255]);
     }
@@ -310,7 +372,7 @@ mod tests {
             fill: Some(red),
             stroke: None,
         })];
-        let pixmap = render_page(&page(items), 1.0).unwrap();
+        let pixmap = render_page(&page(items), &Images::new(), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 20, 20), [255, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 40, 20), [255, 255, 255, 255]);
     }
@@ -323,7 +385,7 @@ mod tests {
             fill: Some(Color::BLACK),
             stroke: None,
         })];
-        let pixmap = render_page(&page(items), 1.0).unwrap();
+        let pixmap = render_page(&page(items), &Images::new(), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 10, 10), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 25, 25), [0, 0, 0, 255]);
     }
@@ -348,7 +410,7 @@ mod tests {
                 url: "https://example.com".into(),
             }),
         ];
-        let pixmap = render_page(&page(items), 1.0).unwrap();
+        let pixmap = render_page(&page(items), &Images::new(), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 25, 5), [0, 0, 255, 255]);
         assert_eq!(pixel(&pixmap, 70, 30), [0, 0, 255, 255]);
         assert_eq!(pixel(&pixmap, 20, 30), [255, 255, 255, 255]);
@@ -365,7 +427,7 @@ mod tests {
             to: Point::new(60.0, 5.0),
             stroke,
         })];
-        let pixmap = render_page(&page(items), 1.0).unwrap();
+        let pixmap = render_page(&page(items), &Images::new(), 1.0).unwrap();
         assert_eq!(pixel(&pixmap, 5, 5), [0, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 15, 5), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 25, 5), [0, 0, 0, 255]);
@@ -383,7 +445,7 @@ mod tests {
             to: Point::new(60.0, 5.0),
             stroke,
         })];
-        let pixmap = render_page(&page(items), 2.0).unwrap();
+        let pixmap = render_page(&page(items), &Images::new(), 2.0).unwrap();
         assert_eq!(pixel(&pixmap, 10, 10), [0, 0, 0, 255]);
         assert_eq!(pixel(&pixmap, 30, 10), [255, 255, 255, 255]);
         assert_eq!(pixel(&pixmap, 50, 10), [0, 0, 0, 255]);
@@ -410,16 +472,70 @@ mod tests {
             }],
             source: None,
         };
-        let pixmap = render_page(&page(vec![Item::Text(run)]), 1.0).unwrap();
+        let pixmap = render_page(&page(vec![Item::Text(run)]), &Images::new(), 1.0).unwrap();
         // The stem of a capital I stands on the baseline and rises above it.
         let dark = |y| (0..100).any(|x| pixel(&pixmap, x, y)[0] < 128);
         assert!(dark(44) && dark(20));
         assert!(!dark(47) && !dark(5));
     }
 
+    /// A JPEG of `size` pixels, red on the left half and blue on the right.
+    fn halves_jpeg(size: u32) -> Vec<u8> {
+        let picture = image::RgbImage::from_fn(size, size, |x, _| {
+            if x < size / 2 {
+                image::Rgb([255, 0, 0])
+            } else {
+                image::Rgb([0, 0, 255])
+            }
+        });
+        let mut out = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95)
+            .encode_image(&picture)
+            .unwrap();
+        out
+    }
+
+    fn photo(radius: f32) -> Item {
+        Item::Image(ImageItem {
+            rect: Rect::new(20.0, 5.0, 40.0, 40.0),
+            radius,
+            image: "photo-0123abcd.jpg".into(),
+            alt: "Alex Morgan".into(),
+        })
+    }
+
+    #[test]
+    fn a_picture_fills_its_rectangle_scaled_and_a_round_one_leaves_its_corners_white() {
+        let mut images = Images::new();
+        images.insert_jpeg("photo-0123abcd.jpg", halves_jpeg(16));
+        let square = render_page(&page(vec![photo(0.0)]), &images, 2.0).unwrap();
+        let [r, _, b, _] = pixel(&square, 50, 50);
+        assert!(r > 200 && b < 60, "left half is red");
+        let [r, _, b, _] = pixel(&square, 110, 50);
+        assert!(r < 60 && b > 200, "right half is blue");
+        let [r, _, b, _] = pixel(&square, 41, 11);
+        assert!(r > 200 && b < 60, "the corner is painted");
+        assert_eq!(pixel(&square, 30, 50), [255, 255, 255, 255]);
+
+        let round = render_page(&page(vec![photo(20.0)]), &images, 2.0).unwrap();
+        assert_eq!(pixel(&round, 41, 11), [255, 255, 255, 255]);
+        let [r, _, b, _] = pixel(&round, 50, 50);
+        assert!(r > 200 && b < 60);
+    }
+
+    #[test]
+    fn a_missing_or_broken_picture_paints_nothing() {
+        let blank = render_page(&page(vec![photo(0.0)]), &Images::new(), 1.0).unwrap();
+        assert_eq!(pixel(&blank, 40, 25), [255, 255, 255, 255]);
+        let mut images = Images::new();
+        images.insert_jpeg("photo-0123abcd.jpg", b"not a jpeg".to_vec());
+        let broken = render_page(&page(vec![photo(0.0)]), &images, 1.0).unwrap();
+        assert_eq!(pixel(&broken, 40, 25), [255, 255, 255, 255]);
+    }
+
     #[test]
     fn png_output_starts_with_the_png_signature() {
-        let png = render_png(&page(Vec::new()), 1.0).unwrap();
+        let png = render_png(&page(Vec::new()), &Images::new(), 1.0).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
     }
 }

@@ -5,9 +5,12 @@ use gpui_kit::{
     PathStyle, Pixels, Point, Rgba, Window, fill, point, px, quad, size, transparent_black,
 };
 use rg_fonts::PathCommand;
-use rg_scene::{Color, EllipseItem, Item, LineItem, Page, RectItem, Stroke, TextRun};
+use rg_scene::{
+    Color, EllipseItem, ImageItem, Images, Item, LineItem, Page, RectItem, Stroke, TextRun,
+};
 
 use crate::fonts::{PageFont, PageFonts};
+use crate::images::render_image;
 
 /// The color of a hint standing in an empty field: readable on the white sheet, clearly not
 /// the field's text.
@@ -22,8 +25,16 @@ const HINT: Rgba = Rgba {
 const KAPPA: f32 = 0.552_284_8;
 
 /// Paints `page` with its top-left corner at `origin`, `zoom` pixels per point: a white sheet,
-/// then its items in order.
-pub fn paint_page(page: &Page, origin: Point<Pixels>, zoom: f32, window: &mut Window, cx: &App) {
+/// then its items in order, with the pictures its image items name from `images` (decoded the
+/// first time they show; a missing one paints nothing).
+pub fn paint_page(
+    page: &Page,
+    images: &Images,
+    origin: Point<Pixels>,
+    zoom: f32,
+    window: &mut Window,
+    cx: &App,
+) {
     let painter = Painter { origin, zoom };
     window.paint_quad(fill(
         Bounds::new(
@@ -39,6 +50,7 @@ pub fn paint_page(page: &Page, origin: Point<Pixels>, zoom: f32, window: &mut Wi
             Item::Line(line) => painter.line(line, window),
             Item::Ellipse(ellipse) => painter.ellipse(ellipse, window),
             Item::Link(_) => {}
+            Item::Image(image) => painter.image(image, images, window),
         }
     }
 }
@@ -136,6 +148,17 @@ impl Painter {
                 BorderStyle::Solid,
             )),
         }
+    }
+
+    fn image(&self, item: &ImageItem, images: &Images, window: &mut Window) {
+        let Some(picture) = render_image(images, &item.image) else {
+            return;
+        };
+        let bounds = self.bounds(&item.rect);
+        let r = &item.rect;
+        let radius = px(item.radius.max(0.0).min(r.width.min(r.height) / 2.0) * self.zoom);
+        // A picture the atlas cannot hold is left out rather than stopping the page.
+        let _ = window.paint_image(bounds, bounds, Corners::all(radius), picture, 0, false);
     }
 
     fn line(&self, line: &LineItem, window: &mut Window) {

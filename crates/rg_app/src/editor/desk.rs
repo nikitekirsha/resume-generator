@@ -516,7 +516,14 @@ impl Editor {
                 window.insert_hitbox(bounds, HitboxBehavior::Normal)
             },
             move |bounds, hitbox, window, cx| {
-                rg_page::paint_page(&page, bounds.origin, pixels, window, cx);
+                rg_page::paint_page(
+                    &page,
+                    &rg_scene::Images::new(),
+                    bounds.origin,
+                    pixels,
+                    window,
+                    cx,
+                );
                 if let Some(marks) = &marks {
                     rg_page::paint_marks(
                         marks,

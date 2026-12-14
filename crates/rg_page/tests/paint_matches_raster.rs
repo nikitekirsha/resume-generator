@@ -42,7 +42,14 @@ mod comparison {
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, cx| {
-                        paint_page(&page, bounds.origin, ZOOM, window, cx);
+                        paint_page(
+                            &page,
+                            &rg_scene::Images::new(),
+                            bounds.origin,
+                            ZOOM,
+                            window,
+                            cx,
+                        );
                     },
                 )
                 .size_full(),
@@ -187,7 +194,8 @@ mod comparison {
             let image = painted(&mut cx, &page);
             #[allow(clippy::cast_precision_loss)] // image widths are small
             let scale = image.width() as f32 / page.size.width.ceil();
-            let rasterized = rg_raster::render_page(&page, ZOOM * scale).unwrap();
+            let rasterized =
+                rg_raster::render_page(&page, &rg_scene::Images::new(), ZOOM * scale).unwrap();
             let found = difference(&image, &rasterized);
             println!(
                 "{:<12} {}x{} mean {:.3} visible {:.3}% max {}",

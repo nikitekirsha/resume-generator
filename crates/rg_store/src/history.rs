@@ -262,7 +262,8 @@ impl Store {
 
     /// Deletes snapshots older than `older_than_days` days (see
     /// [`HISTORY_RETENTION_DAYS`](crate::HISTORY_RETENTION_DAYS)) of every resume, trashed ones
-    /// included. Returns how many were deleted.
+    /// included, then the photo files no resume and no remaining snapshot names
+    /// ([`Store::remove_unreferenced_photos`]). Returns how many snapshots were deleted.
     pub fn prune_history(&self, older_than_days: u32) -> Result<usize> {
         let cutoff = self
             .clock
@@ -295,6 +296,7 @@ impl Store {
             remove_orphan_sidecars(&dir)?;
             let _ = fs::remove_dir(&dir);
         }
+        self.remove_unreferenced_photos()?;
         Ok(removed)
     }
 

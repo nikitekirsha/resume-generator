@@ -6,7 +6,7 @@ use rg_store::SnapshotId;
 
 use crate::diff::{DiffSummary, summarize};
 use crate::error::{Result, SessionError};
-use crate::pipeline::{EditorAids, layout_version};
+use crate::pipeline::{EditorAids, layout_version, load_images};
 use crate::session::Session;
 
 /// A saved state as the history dialog previews it.
@@ -45,6 +45,7 @@ impl Session {
                 &version,
                 &lang,
                 &EditorAids::default(),
+                &load_images(&self.shared.store, &state),
             ),
             differs: summarize(&self.resume, &state),
         })

@@ -231,6 +231,29 @@ pub struct HeaderTokens {
     pub rule_width: f32,
     /// Dash and gap lengths of the header rule; `None` for a solid rule.
     pub rule_dash: Option<[f32; 2]>,
+    /// Side of the square photo box, when the version shows a photo.
+    #[serde(default = "default_photo_size")]
+    pub photo_size: f32,
+    /// Corner radius of the photo; half its side makes a circle.
+    #[serde(default = "default_photo_radius")]
+    pub photo_radius: f32,
+    /// Space between the photo and the text of the header.
+    #[serde(default = "default_photo_gap")]
+    pub photo_gap: f32,
+}
+
+// Theme files written before photos were drawn have no photo tokens: they get about an inch,
+// round, with a gap like the header's own.
+fn default_photo_size() -> f32 {
+    72.0
+}
+
+fn default_photo_radius() -> f32 {
+    36.0
+}
+
+fn default_photo_gap() -> f32 {
+    18.0
 }
 
 /// Numbers of section titles. Chip and bar numbers are set in every theme so that a theme can be

@@ -902,6 +902,8 @@ impl Planner {
                     density: density.as_deref().map(read_density).transpose()?,
                     font: font.as_deref().map(read_font).transpose()?,
                     fit_to_one_page,
+                    // Agents cannot show or hide the photo.
+                    photo_visible: None,
                 };
                 let customization = ThemeCustomization {
                     heading: heading.as_deref().map(read_heading).transpose()?,

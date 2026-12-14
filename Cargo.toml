@@ -15,7 +15,7 @@ deunicode = "1.6"
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 fontique = { version = "0.13", default-features = false, features = ["system"] }
 gpui-kit = "0.13"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 jiff = { version = "1.0", features = ["serde"] }
 krilla = { version = "0.8", default-features = false }
 lopdf = "0.47"

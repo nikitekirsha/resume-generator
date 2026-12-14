@@ -1,8 +1,8 @@
-//! The header: name, headline and contacts, on a block or with a rule.
+//! The header: name, headline and contacts, on a block or with a rule, and the photo.
 
 use rg_model::resolve::{ResolvedContact, ResolvedContactValue};
 use rg_model::{NodeId, ResolvedResume, format_phone_international};
-use rg_scene::{Item, LineItem, Point, Rect, Role, SourceTarget, Stroke, ValueKind};
+use rg_scene::{ImageItem, Item, LineItem, Point, Rect, Role, SourceTarget, Stroke, ValueKind};
 use rg_theme::{HeaderLayout, HeaderRule, TextCase};
 
 use super::{Align, Builder, Face, Rich, hint, scene_color};
@@ -15,16 +15,29 @@ impl Builder<'_> {
         let theme = self.theme;
         let t = &theme.tokens;
         let node = self.flow.node(Role::Section, Some(root));
-        let inner_x = self.left() + t.header.padding_left;
-        let inner_width = self.width - t.header.padding_left - t.header.padding_right;
-        let align = if theme.layout.header_layout == HeaderLayout::Centered {
-            Align::Center
-        } else {
-            Align::Left
-        };
+        let mut inner_x = self.left() + t.header.padding_left;
+        let mut inner_width = self.width - t.header.padding_left - t.header.padding_right;
+        let centered = theme.layout.header_layout == HeaderLayout::Centered;
+        let align = if centered { Align::Center } else { Align::Left };
         let mut piece = Piece::default();
         let mut y = t.header.padding_top;
         let mut first = true;
+
+        // The photo is a square at the top of the header: above the centered name, or at the
+        // end of the line of a left-aligned header (its start in a right-to-left language),
+        // which takes its side and the gap from the text's width.
+        let photo = self.photo_box(resume, inner_x, inner_width, centered);
+        if let Some(rect) = photo {
+            let side = rect.width + t.header.photo_gap;
+            if centered {
+                y += side;
+            } else {
+                inner_width = (inner_width - side).max(0.0);
+                if self.shaper.is_rtl() {
+                    inner_x += side;
+                }
+            }
+        }
 
         let gap_before = |first: &mut bool| {
             let gap = if *first { 0.0 } else { t.spacing.header_gap };
@@ -72,12 +85,53 @@ impl Builder<'_> {
             y += gap_before(&mut first);
             y = self.put_lines(&mut piece, &lines, y);
         }
-        // Hook for photos: when they are drawn, the photo box of `resume.header.photo` is
-        // reserved here (beside the text block, inside the padding) and the text width reduced.
+        if let (Some(rect), Some(file)) = (photo, &resume.header.photo) {
+            // Read after the text: a parser meets the name first.
+            let figure = self.flow.node(Role::Figure, Some(node));
+            let item = Item::Image(ImageItem {
+                rect,
+                radius: t.header.photo_radius,
+                image: file.file.clone(),
+                alt: resume.header.name.text.clone(),
+            });
+            piece
+                .drafts
+                .push(self.flow.draft(item, Layer::Front, figure));
+            // The header is never shorter than the photo beside its text.
+            y = y.max(rect.bottom());
+        }
         y += t.header.padding_bottom;
         piece.content_height = y;
         self.header_decoration(&mut piece, node, y);
         self.flow.pieces.push(piece);
+    }
+
+    /// Where the photo goes in the header, relative to its top, when the version shows one: a
+    /// square of the theme's photo size (no wider than the header's text box), centered over
+    /// the text, or at its end (its start right to left).
+    fn photo_box(
+        &self,
+        resume: &ResolvedResume,
+        inner_x: f32,
+        inner_width: f32,
+        centered: bool,
+    ) -> Option<Rect> {
+        if !self.photo || resume.header.photo.is_none() {
+            return None;
+        }
+        let header = &self.theme.tokens.header;
+        let side = header.photo_size.min(inner_width);
+        if side <= 0.0 {
+            return None;
+        }
+        let x = if centered {
+            inner_x + (inner_width - side) / 2.0
+        } else if self.shaper.is_rtl() {
+            inner_x
+        } else {
+            inner_x + inner_width - side
+        };
+        Some(Rect::new(x, header.padding_top, side, side))
     }
 
     /// The block behind the header and the rule that closes it.

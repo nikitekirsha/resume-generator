@@ -7,7 +7,7 @@ use rg_model::NodeId;
 use rg_store::Revision;
 
 use crate::error::{Result, SessionError};
-use crate::pipeline::{EditorAids, layout_version};
+use crate::pipeline::{EditorAids, layout_version, load_images};
 use crate::workspace::Workspace;
 
 /// The narrowest and the widest thumbnail made, in pixels.
@@ -42,12 +42,14 @@ impl Workspace {
             .versions
             .first()
             .map_or_else(NodeId::header, |v| v.id.clone());
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             &version,
             &resume.languages.primary,
             &EditorAids::default(),
+            &images,
         );
         let page = layout
             .document
@@ -56,7 +58,7 @@ impl Workspace {
             .ok_or_else(|| SessionError::NotApplicable("The resume has no page".to_owned()))?;
         #[allow(clippy::cast_precision_loss)] // a width of at most 2048 is exact in f32
         let scale = width as f32 / page.size.width;
-        let png = rg_raster::render_png(page, scale)
+        let png = rg_raster::render_png(page, &images, scale)
             .map_err(|error| SessionError::NotApplicable(error.to_string()))?;
         let png = Arc::new(png);
         let mut cache = self

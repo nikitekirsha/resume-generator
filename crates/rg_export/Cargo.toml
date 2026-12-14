@@ -7,12 +7,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-krilla.workspace = true
+krilla = { workspace = true, features = ["raster-images"] }
 rg_fonts = { path = "../rg_fonts" }
 rg_scene = { path = "../rg_scene" }
 thiserror.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 lopdf.workspace = true
 rg_layout = { path = "../rg_layout" }
 rg_model = { path = "../rg_model", features = ["fixtures"] }

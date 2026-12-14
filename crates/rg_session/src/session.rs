@@ -58,6 +58,8 @@ pub struct Session {
     pub(crate) editing: Option<FieldRef>,
     /// The editor's page shows hints for empty fields; set by the interface that edits.
     pub(crate) placeholders: bool,
+    /// The photo's picture, read from the asset folder.
+    pub(crate) photo_images: crate::photo::PhotoImages,
 }
 
 impl Session {
@@ -86,6 +88,7 @@ impl Session {
             counts: ComputeCounts::default(),
             editing: None,
             placeholders: false,
+            photo_images: crate::photo::PhotoImages::default(),
         }
     }
 
@@ -160,7 +163,7 @@ impl Session {
         }
     }
 
-    fn commit(&mut self, edit: Edit, now: Timestamp) -> Result<Change> {
+    pub(crate) fn commit(&mut self, edit: Edit, now: Timestamp) -> Result<Change> {
         if let Some(before) = &edit.snapshot_before {
             // Prove the group applies before anything is written to the history.
             apply_all(&mut self.resume.clone(), edit.ops.clone())?;

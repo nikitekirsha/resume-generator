@@ -4,7 +4,7 @@
 //! from the bundled font files registered with the text system ([`register_fonts`]), so the glyph
 //! ids of the scene name the same glyphs as in the PDF, and from the fonts found on the system
 //! that the text system resolves to the same file (others are filled from their outlines); rectangles as quads; rules and ellipses as
-//! paths. It is sharp at every zoom.
+//! paths; pictures as images, decoded once. It is sharp at every zoom.
 //!
 //! Text is edited in place: [`FieldText`] holds the text of the field being edited with its
 //! selection and the text an input method composes, and moves the caret over the lines the
@@ -13,6 +13,7 @@
 
 mod field_text;
 mod fonts;
+mod images;
 pub mod keys;
 mod marks;
 mod paint;

@@ -6,17 +6,21 @@
 //!
 //! Text runs remember where their text came from ([`TextSource`]), which is enough to map a
 //! click to a field and an offset ([`hit`]) and back to caret and selection rectangles.
+//!
+//! Pictures are named by key; their bytes come beside the document in [`Images`].
 
 pub mod geometry;
 pub mod hit;
+mod images;
 pub mod item;
 pub mod structure;
 mod validate;
 
 pub use geometry::{Color, Point, Rect, Size};
+pub use images::Images;
 pub use item::{
-    EllipseItem, FontId, Glyph, Item, LineItem, LinkItem, RectItem, SourceTarget, Stroke, TextRun,
-    TextSource, ValueKind,
+    EllipseItem, FontId, Glyph, ImageItem, Item, LineItem, LinkItem, RectItem, SourceTarget,
+    Stroke, TextRun, TextSource, ValueKind,
 };
 pub use structure::{ItemRef, Role, StructChild, StructNode};
 pub use validate::{SceneError, validate};

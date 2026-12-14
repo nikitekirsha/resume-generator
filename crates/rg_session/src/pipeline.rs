@@ -10,7 +10,8 @@ use rg_model::{
     Accent, AccentName, Density, FieldRef, FontChoice, LangTag, NodeId, Resume, ThemeRef,
     VersionDesign, resolve,
 };
-use rg_scene::SourceTarget;
+use rg_scene::{Images, SourceTarget};
+use rg_store::Store;
 use rg_theme::{Color, Theme, builtin, builtin_by_id};
 
 use crate::time::today;
@@ -90,15 +91,38 @@ pub(crate) struct EditorAids {
     pub placeholders: bool,
 }
 
-/// Lays out `version` of `resume` in `lang` with its own design.
+/// The pictures the pages of a resume show: its photo, when its file is in the resume's asset
+/// folder and is a readable JPEG. Otherwise none, and the pages are laid out as without a photo.
+pub(crate) fn load_images(store: &Store, resume: &Resume) -> Images {
+    let mut images = Images::new();
+    if let Some(photo) = &resume.header.photo
+        && let Ok(bytes) = store.read_asset(&resume.id, &photo.file)
+        && rg_photo::is_usable_jpeg(&bytes)
+    {
+        images.insert_jpeg(photo.file.clone(), bytes);
+    }
+    images
+}
+
+/// Lays out `version` of `resume` in `lang` with its own design. A photo the version shows is
+/// laid out only when `images` holds its picture.
 pub(crate) fn layout_version(
     layouter: &SharedLayouter,
     resume: &Resume,
     version: &NodeId,
     lang: &LangTag,
     aids: &EditorAids,
+    images: &Images,
 ) -> Layout {
-    let resolved = resolve(resume, version, lang);
+    let mut resolved = resolve(resume, version, lang);
+    if resolved
+        .header
+        .photo
+        .as_ref()
+        .is_some_and(|photo| !images.contains(&photo.file))
+    {
+        resolved.header.photo = None;
+    }
     let theme = theme_for(&resolved.design);
     let options = LayoutOptions {
         editing: aids.editing.clone(),

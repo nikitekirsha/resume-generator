@@ -32,6 +32,9 @@ pub enum Role {
     ListBody,
     /// Inline text inside another node, for example one contact on the contacts line.
     Span,
+    /// A picture with a meaning of its own, the portrait; its alternative text is the image
+    /// item's.
+    Figure,
     /// Decoration that carries no content: rules, timeline dots, card fills, separators. Not
     /// read by assistive technology or text extraction.
     Artifact,

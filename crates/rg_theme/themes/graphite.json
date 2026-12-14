@@ -130,7 +130,10 @@
       "padding_left": 18.0,
       "radius": 6.0,
       "rule_width": 1.125,
-      "rule_dash": null
+      "rule_dash": null,
+      "photo_size": 76.0,
+      "photo_radius": 6.0,
+      "photo_gap": 18.0
     },
     "heading": {
       "rule_width": 0.75,

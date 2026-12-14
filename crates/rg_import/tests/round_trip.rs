@@ -133,7 +133,7 @@ fn diff(expected: &[String], actual: &[String]) -> String {
 #[test]
 fn the_sample_resume_exported_as_pdf_in_every_theme_imports_back_equal() {
     check_every_theme("en", |document| {
-        ImportSource::Pdf(pdf(document, &PdfOptions::default()).unwrap())
+        ImportSource::Pdf(pdf(document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap())
     });
 }
 
@@ -165,7 +165,7 @@ fn the_fixture_has_every_section_kind_the_round_trip_covers() {
 #[test]
 fn the_german_sample_exported_as_pdf_and_text_in_every_theme_imports_back_equal() {
     check_every_theme("de", |document| {
-        ImportSource::Pdf(pdf(document, &PdfOptions::default()).unwrap())
+        ImportSource::Pdf(pdf(document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap())
     });
     check_every_theme("de", |document| ImportSource::Text(plain_text(document)));
 }

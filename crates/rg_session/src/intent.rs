@@ -172,6 +172,8 @@ pub struct DesignPatch {
     pub font: Option<FontChoice>,
     /// Fit to one page.
     pub fit_to_one_page: Option<bool>,
+    /// Whether the version shows the resume's photo.
+    pub photo_visible: Option<bool>,
 }
 
 /// An action of the editor, the outline or the inspector.

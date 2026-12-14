@@ -623,7 +623,14 @@ impl Render for ImportReview {
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, cx| {
-                        rg_page::paint_page(&page, bounds.origin, zoom, window, cx);
+                        rg_page::paint_page(
+                            &page,
+                            &rg_scene::Images::new(),
+                            bounds.origin,
+                            zoom,
+                            window,
+                            cx,
+                        );
                     },
                 )
                 .size_full()

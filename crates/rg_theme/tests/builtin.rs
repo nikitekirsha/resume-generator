@@ -200,3 +200,33 @@ fn every_built_in_theme_has_the_default_fit_bounds() {
         assert_eq!(theme.fit.min_font_scale, 0.9);
     }
 }
+
+#[test]
+fn a_theme_file_written_before_photos_loads_with_a_round_inch_photo() {
+    let mut value = serde_json::to_value(builtin_by_id("ruled").unwrap()).unwrap();
+    let header = value["tokens"]["header"].as_object_mut().unwrap();
+    for key in ["photo_size", "photo_radius", "photo_gap"] {
+        assert!(header.remove(key).is_some(), "{key}");
+    }
+    let file = serde_json::json!({ "format_version": 1, "theme": value }).to_string();
+    let theme = Theme::from_file_json(&file).unwrap();
+    let header = &theme.tokens.header;
+    assert_eq!(
+        (header.photo_size, header.photo_radius, header.photo_gap),
+        (72.0, 36.0, 18.0)
+    );
+}
+
+#[test]
+fn a_photo_needs_a_positive_size_and_a_radius_and_gap_that_are_not_negative() {
+    let base = builtin_by_id("standard").unwrap().clone();
+    let mut theme = base.clone();
+    theme.tokens.header.photo_size = 0.0;
+    assert!(theme.validate().is_err());
+    let mut theme = base.clone();
+    theme.tokens.header.photo_radius = -1.0;
+    assert!(theme.validate().is_err());
+    let mut theme = base;
+    theme.tokens.header.photo_gap = f32::NAN;
+    assert!(theme.validate().is_err());
+}

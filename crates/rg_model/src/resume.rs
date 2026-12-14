@@ -25,6 +25,60 @@ pub fn is_plain_file_name(name: &str) -> bool {
             .any(|c| matches!(c, '/' | '\\') || c.is_control())
 }
 
+/// Whether `name` is the name of a stored photo: `photo-` followed by eight lowercase hex digits
+/// (the start of a hash of the file) and `.jpg`. Names of other assets, such as a kept
+/// original, are not.
+pub fn is_photo_file_name(name: &str) -> bool {
+    name.strip_prefix(PHOTO_FILE_PREFIX)
+        .and_then(|rest| rest.strip_suffix(PHOTO_FILE_SUFFIX))
+        .is_some_and(|hash| {
+            hash.len() == 8
+                && hash
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+}
+
+/// The name of a stored photo whose hash starts with `hash` (eight lowercase hex digits):
+/// `photo-<hash>.jpg`.
+pub fn photo_file_name(hash: &str) -> String {
+    format!("{PHOTO_FILE_PREFIX}{hash}{PHOTO_FILE_SUFFIX}")
+}
+
+const PHOTO_FILE_PREFIX: &str = "photo-";
+const PHOTO_FILE_SUFFIX: &str = ".jpg";
+
+/// The member of `header.photo` that carries the picture itself, base64 encoded, in a JSON copy
+/// of a resume. Stored resume files never have it: the picture is a file of its own.
+pub const PHOTO_DATA_FIELD: &str = "data";
+
+/// Takes the picture a JSON copy embeds (`header.photo.data`) out of the JSON value of a resume,
+/// leaving the reference to the file. `None` when there is none.
+pub fn take_photo_data(value: &mut serde_json::Value) -> Option<serde_json::Value> {
+    value
+        .get_mut("header")?
+        .get_mut("photo")?
+        .as_object_mut()?
+        .remove(PHOTO_DATA_FIELD)
+}
+
+/// Puts a picture (base64) into the JSON value of a resume as `header.photo.data`, next to the
+/// reference to its file. Returns `false`, changing nothing, when the resume has no photo.
+pub fn embed_photo_data(value: &mut serde_json::Value, base64: String) -> bool {
+    let Some(photo) = value
+        .get_mut("header")
+        .and_then(|header| header.get_mut("photo"))
+        .and_then(serde_json::Value::as_object_mut)
+    else {
+        return false;
+    };
+    photo.insert(
+        PHOTO_DATA_FIELD.to_owned(),
+        serde_json::Value::String(base64),
+    );
+    true
+}
+
 /// Image formats a photo can be stored in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -37,7 +91,9 @@ pub enum PhotoType {
     Webp,
 }
 
-/// The portrait. The image is a file in the resume's asset folder, not part of the JSON.
+/// The portrait. The image is a file in the resume's asset folder, not part of the JSON: a
+/// square JPEG named after its content (see [`photo_file_name`]). A JSON copy embeds the file
+/// (see [`PHOTO_DATA_FIELD`]).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Photo {
@@ -221,6 +277,38 @@ impl Resume {
     /// Pretty JSON with keys in declaration order, so files diff cleanly.
     pub fn to_json_pretty(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(self)
+    }
+
+    /// The text of a JSON copy: [`Resume::to_json_pretty`], with the photo's picture (base64)
+    /// in `header.photo.data` when the resume has a photo and `photo_data` is given. Keys keep
+    /// the order of the stored file.
+    pub fn to_json_copy_pretty(
+        &self,
+        photo_data: Option<&str>,
+    ) -> Result<String, serde_json::Error> {
+        // `media_type` is the photo's last member and no other record has one: the picture
+        // goes on the line after it, at its indentation.
+        const LAST: &str = "\"media_type\": ";
+        let json = self.to_json_pretty()?;
+        let Some(data) = photo_data.filter(|_| self.header.photo.is_some()) else {
+            return Ok(json);
+        };
+        let member = serde_json::to_string(&serde_json::Value::String(data.to_owned()))?;
+        if let Some(at) = json.find(LAST)
+            && !json[at + LAST.len()..].contains(LAST)
+            && let Some(line_end) = json[at..].find('\n').map(|end| at + end)
+        {
+            let line_start = json[..at].rfind('\n').map_or(0, |start| start + 1);
+            let indent = &json[line_start..at];
+            return Ok(format!(
+                "{},\n{indent}\"{PHOTO_DATA_FIELD}\": {member}{}",
+                &json[..line_end],
+                &json[line_end..]
+            ));
+        }
+        let mut value = serde_json::to_value(self)?;
+        embed_photo_data(&mut value, data.to_owned());
+        serde_json::to_string_pretty(&value)
     }
 
     /// The version with this id.
@@ -449,6 +537,64 @@ mod tests {
             value["source"],
             serde_json::json!({"file": "original.docx", "kind": "docx"})
         );
+        assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
+    }
+
+    #[test]
+    fn a_photo_file_is_named_photo_dash_eight_hex_digits_dot_jpg() {
+        assert_eq!(photo_file_name("0123abcd"), "photo-0123abcd.jpg");
+        assert!(is_photo_file_name("photo-0123abcd.jpg"));
+        for other in [
+            "photo.jpg",
+            "photo-0123ABCD.jpg",
+            "photo-0123abc.jpg",
+            "photo-0123abcde.jpg",
+            "photo-0123abcd.png",
+            "original.pdf",
+        ] {
+            assert!(!is_photo_file_name(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn the_picture_of_a_json_copy_goes_in_and_out_of_the_photo_reference() {
+        let mut resume = fixture();
+        let mut bare = serde_json::to_value(&resume).unwrap();
+        assert!(!embed_photo_data(&mut bare, "AAAA".to_owned()));
+        assert_eq!(take_photo_data(&mut bare), None);
+        resume.header.photo = Some(Photo {
+            file: "photo-0123abcd.jpg".into(),
+            media_type: PhotoType::Jpeg,
+        });
+        let mut value = serde_json::to_value(&resume).unwrap();
+        assert!(embed_photo_data(&mut value, "AAAA".to_owned()));
+        assert_eq!(value["header"]["photo"]["data"], "AAAA");
+        assert_eq!(take_photo_data(&mut value), Some(serde_json::json!("AAAA")));
+        assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
+    }
+
+    #[test]
+    fn a_json_copy_carries_the_picture_in_the_photo_after_its_media_type() {
+        let mut resume = fixture();
+        assert_eq!(
+            resume.to_json_copy_pretty(Some("AAAA")).unwrap(),
+            resume.to_json_pretty().unwrap()
+        );
+        resume.header.photo = Some(Photo {
+            file: "photo-0123abcd.jpg".into(),
+            media_type: PhotoType::Jpeg,
+        });
+        assert_eq!(
+            resume.to_json_copy_pretty(None).unwrap(),
+            resume.to_json_pretty().unwrap()
+        );
+        let copy = resume.to_json_copy_pretty(Some("AAAA")).unwrap();
+        assert!(
+            copy.contains("\"media_type\": \"jpeg\",\n      \"data\": \"AAAA\"\n    }"),
+            "{copy}"
+        );
+        let mut value: serde_json::Value = serde_json::from_str(&copy).unwrap();
+        assert_eq!(take_photo_data(&mut value), Some(serde_json::json!("AAAA")));
         assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
     }
 

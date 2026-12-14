@@ -93,8 +93,12 @@ fn a_resume_in_a_script_the_bundled_fonts_lack_exports_with_an_installed_font() 
             Vec::<char>::new(),
             "{lang}"
         );
-        let bytes = pdf(&layout.document, &PdfOptions::default())
-            .unwrap_or_else(|error| panic!("{lang} does not export: {error}"));
+        let bytes = pdf(
+            &layout.document,
+            &rg_scene::Images::new(),
+            &PdfOptions::default(),
+        )
+        .unwrap_or_else(|error| panic!("{lang} does not export: {error}"));
         assert!(bytes.starts_with(b"%PDF"));
         // The page uses a font found on the system.
         let fonts: Vec<_> = layout
@@ -124,7 +128,12 @@ fn an_emoji_is_named_by_the_layout_and_refused_by_the_pdf_writer_in_words() {
         ['\u{1F600}', '\u{1F680}']
     );
     assert_eq!(layout.report.unprintable_targets.len(), 2);
-    let error = pdf(&layout.document, &PdfOptions::default()).unwrap_err();
+    let error = pdf(
+        &layout.document,
+        &rg_scene::Images::new(),
+        &PdfOptions::default(),
+    )
+    .unwrap_err();
     assert_eq!(
         error,
         ExportError::Unprintable(vec!['\u{1F600}', '\u{1F680}'])

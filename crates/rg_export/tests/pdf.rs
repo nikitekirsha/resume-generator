@@ -11,7 +11,7 @@ use rg_scene::{Color, Item, Role};
 
 fn written(options: PdfOptions) -> (rg_scene::Document, Vec<u8>) {
     let (document, _) = common::risky_resume();
-    let bytes = pdf(&document, &options).expect("the fixture exports");
+    let bytes = pdf(&document, &rg_scene::Images::new(), &options).expect("the fixture exports");
     (document, bytes)
 }
 
@@ -222,7 +222,7 @@ fn the_pdf_declares_pdf_ua_1_together_with_the_xmp_metadata() {
 fn a_document_without_a_title_is_titled_by_its_author() {
     let (mut document, _) = common::risky_resume();
     document.title.clear();
-    let bytes = pdf(&document, &PdfOptions::default()).unwrap();
+    let bytes = pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap();
     let doc = load(&bytes);
     let info = dict(&doc, doc.trailer.get(b"Info").unwrap());
     assert_eq!(
@@ -239,7 +239,8 @@ fn a_link_the_structure_does_not_mention_is_still_tagged_and_exported() {
         rg_scene::Rect::new(40.0, 700.0, 100.0, 12.0),
         url,
     ));
-    let bytes = pdf(&document, &PdfOptions::default()).expect("PDF/UA accepts the link");
+    let bytes = pdf(&document, &rg_scene::Images::new(), &PdfOptions::default())
+        .expect("PDF/UA accepts the link");
     assert!(link_uris(&load(&bytes)).contains(&url.as_bytes().to_vec()));
 }
 
@@ -313,7 +314,7 @@ fn cyrillic_text_is_extracted_as_written() {
         title: "Резюме".to_owned(),
         author: "Иван Петров".to_owned(),
     };
-    let bytes = pdf(&document, &PdfOptions::default()).unwrap();
+    let bytes = pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap();
     assert_eq!(
         extracted_lines(&load(&bytes)),
         vec!["Опыт работы", "Инженер данных, Север"]
@@ -325,7 +326,7 @@ fn a_document_that_breaks_a_scene_invariant_is_refused() {
     let (mut document, _) = common::risky_resume();
     document.structure.role = Role::P;
     assert!(matches!(
-        pdf(&document, &PdfOptions::default()),
+        pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()),
         Err(ExportError::Scene(_))
     ));
 }
@@ -347,7 +348,7 @@ fn rounded_rectangles_and_ellipses_are_curved_paths_marked_as_artifacts() {
         title: "Shapes".to_owned(),
         author: "Test".to_owned(),
     };
-    let doc = load(&pdf(&document, &PdfOptions::default()).unwrap());
+    let doc = load(&pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap());
     let page_id = doc.get_pages()[&1];
     let content = doc.get_and_decode_page_content(page_id).unwrap();
     let operators: Vec<&str> = content
@@ -437,7 +438,7 @@ fn a_dash_pattern_is_written_as_a_pdf_dash() {
         title: "Dashes".to_owned(),
         author: "Test".to_owned(),
     };
-    let doc = load(&pdf(&document, &PdfOptions::default()).unwrap());
+    let doc = load(&pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap());
     let content = doc
         .get_and_decode_page_content(doc.get_pages()[&1])
         .unwrap();
@@ -472,7 +473,7 @@ fn a_strongly_kerned_pair_is_two_text_objects_so_no_reader_takes_the_kern_for_a_
             title: "Kerning".to_owned(),
             author: "Test".to_owned(),
         };
-        let doc = load(&pdf(&document, &PdfOptions::default()).unwrap());
+        let doc = load(&pdf(&document, &rg_scene::Images::new(), &PdfOptions::default()).unwrap());
         (second_x, shown_runs(&doc, 1))
     };
     // Below a tenth of an em the pair stays in one TJ array; a larger pull starts a new text

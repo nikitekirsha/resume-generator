@@ -192,6 +192,18 @@ pub struct OriginalFile {
     pub bytes: Vec<u8>,
 }
 
+/// The photo a JSON backup brought, normalized, for the store to keep next to the resume under
+/// the name the resume's header gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhotoFile {
+    /// The name in the resume's asset folder (`photo-<hash>.jpg`).
+    pub file_name: String,
+    /// The JPEG file. Not part of the serialized form: a stored draft keeps it in a file of its
+    /// own.
+    #[serde(skip)]
+    pub bytes: Vec<u8>,
+}
+
 /// Why a resolution could not be applied.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ResolveError {
@@ -223,6 +235,9 @@ pub struct ImportDraft {
     pub stats: ImportStats,
     /// The source file, when there is one to keep.
     pub original: Option<OriginalFile>,
+    /// The photo of a restored backup, which the resume's header names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<PhotoFile>,
     doubts: Vec<Doubt>,
 }
 
@@ -240,6 +255,7 @@ impl ImportDraft {
             notes,
             stats,
             original,
+            photo: None,
             doubts,
         };
         draft.rebuild_review();
@@ -334,7 +350,7 @@ impl ImportDraft {
 
 impl ImportDraft {
     /// A draft of a restored backup: nothing to review, nothing to doubt.
-    pub(crate) fn from_backup(resume: Resume) -> Self {
+    pub(crate) fn from_backup(resume: Resume, photo: Option<PhotoFile>) -> Self {
         let mut stats = ImportStats {
             sections: resume.sections.len(),
             contacts: resume.contacts.len(),
@@ -352,6 +368,8 @@ impl ImportDraft {
                 _ => {}
             }
         }
-        Self::new(resume, Vec::new(), Vec::new(), stats, None)
+        let mut draft = Self::new(resume, Vec::new(), Vec::new(), stats, None);
+        draft.photo = photo;
+        draft
     }
 }

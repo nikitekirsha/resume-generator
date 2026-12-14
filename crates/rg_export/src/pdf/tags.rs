@@ -179,7 +179,19 @@ fn kind(document: &Document, node: &StructNode) -> Option<TagKind> {
         Role::Label => Tag::Lbl.into(),
         Role::ListBody => Tag::LBody.into(),
         Role::Span => Tag::Span.into(),
+        Role::Figure => Tag::Figure(Some(figure_text(document, node))).into(),
     })
+}
+
+/// The alternative text of a figure: that of the pictures it shows.
+fn figure_text(document: &Document, node: &StructNode) -> String {
+    node.own_items()
+        .filter_map(|item_ref| match item(document, item_ref)? {
+            Item::Image(image) => Some(image.alt.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// A heading tag; its title is the heading text, which accessibility checkers ask for.

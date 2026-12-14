@@ -25,7 +25,8 @@ const PART_SEPARATOR: &str = ", ";
 /// of contacts is two lines: everything that is not a link (location, email, phone) and then the
 /// links (`LinkedIn`, GitHub, websites), told apart by the kind of value the runs show. A list item
 /// is `- ` and its body; the bullet label is dropped. A section heading is preceded by a blank line. Artifact nodes (rules, separators,
-/// dots) are skipped, so a separator such as "  ·  " never reaches the text.
+/// dots) are skipped, so a separator such as "  ·  " never reaches the text, and so are figures
+/// (the photo).
 pub fn plain_text(document: &Document) -> String {
     let mut lines = Vec::new();
     emit(document, &document.structure, &mut lines);
@@ -43,7 +44,8 @@ pub(crate) fn node_text(document: &Document, node: &StructNode) -> String {
 
 fn emit(document: &Document, node: &StructNode, lines: &mut Vec<String>) {
     match node.role {
-        Role::Artifact => {}
+        // A parser reads no pictures.
+        Role::Artifact | Role::Figure => {}
         Role::Document | Role::Section | Role::List | Role::ListBody | Role::Label => {
             let mut own = String::new();
             for child in &node.children {

@@ -5,15 +5,16 @@ use std::collections::HashMap;
 use krilla::action::LinkAction;
 use krilla::annotation::{Annotation, LinkAnnotation, Target};
 use krilla::color::rgb;
-use krilla::geom::{PathBuilder, Point, Rect};
+use krilla::geom::{PathBuilder, Point, Rect, Size, Transform};
+use krilla::image::Image;
 use krilla::num::NormalizedF32;
 use krilla::page::Page;
 use krilla::paint::{Fill, Stroke, StrokeDash};
 use krilla::surface::Surface;
 use krilla::tagging::{Artifact, ArtifactType, ContentTag, Identifier, SpanTag};
 use krilla::text::{Font, GlyphId, KrillaGlyph};
-use rg_scene::item::{EllipseItem, LineItem, LinkItem, RectItem, TextRun};
-use rg_scene::{Color, FontId, Item, ItemRef};
+use rg_scene::item::{EllipseItem, ImageItem, LineItem, LinkItem, RectItem, TextRun};
+use rg_scene::{Color, FontId, Images, Item, ItemRef};
 
 use super::is_shape;
 use crate::error::ExportError;
@@ -22,18 +23,24 @@ use crate::error::ExportError;
 const KAPPA: f32 = 0.552_284_8;
 
 /// Draws pages and remembers the marked-content identifier of every tagged item.
-pub(super) struct Painter {
+pub(super) struct Painter<'a> {
     clickable_links: bool,
     fonts: HashMap<FontId, Font>,
     identifiers: HashMap<ItemRef, Identifier>,
+    images: &'a Images,
+    /// Pictures read so far by key, embedded once however often they are drawn; `None` for one
+    /// that is missing or not a readable JPEG.
+    pictures: HashMap<String, Option<Image>>,
 }
 
-impl Painter {
-    pub(super) fn new(clickable_links: bool) -> Self {
+impl<'a> Painter<'a> {
+    pub(super) fn new(clickable_links: bool, images: &'a Images) -> Self {
         Self {
             clickable_links,
             fonts: HashMap::new(),
             identifiers: HashMap::new(),
+            images,
+            pictures: HashMap::new(),
         }
     }
 
@@ -62,11 +69,23 @@ impl Painter {
         let mut surface = page.surface();
         for (index, item) in items.iter().enumerate().filter(|(_, item)| is_shape(item)) {
             let reference = item_ref(index);
+            let picture = match item {
+                Item::Image(image) => match self.picture(&image.image) {
+                    Some(picture) => Some(picture),
+                    None => continue,
+                },
+                _ => None,
+            };
             let identifier = begin(&mut surface, is_content(reference));
             match item {
                 Item::Rect(rect) => draw_rect(&mut surface, rect, reference)?,
                 Item::Line(line) => draw_line(&mut surface, line, reference)?,
                 Item::Ellipse(ellipse) => draw_ellipse(&mut surface, ellipse, reference)?,
+                Item::Image(image) => {
+                    if let Some(picture) = picture {
+                        draw_image(&mut surface, image, picture, reference)?;
+                    }
+                }
                 Item::Text(_) | Item::Link(_) => {}
             }
             surface.end_tagged();
@@ -106,6 +125,18 @@ impl Painter {
         if content {
             self.identifiers.insert(reference, identifier);
         }
+    }
+
+    /// The picture named `key`, read once.
+    fn picture(&mut self, key: &str) -> Option<Image> {
+        let images = self.images;
+        self.pictures
+            .entry(key.to_owned())
+            .or_insert_with(|| {
+                let bytes = images.shared_jpeg(key)?;
+                Image::from_jpeg(bytes.into(), true).ok()
+            })
+            .clone()
     }
 
     fn font(&mut self, id: FontId) -> Result<Font, ExportError> {
@@ -271,6 +302,35 @@ fn draw_rect(
     surface.set_fill(item.fill.map(fill_of));
     surface.set_stroke(item.stroke.map(stroke_of));
     surface.draw_path(&path);
+    Ok(())
+}
+
+/// The picture stretched over the item's rectangle, clipped to its rounded corners.
+fn draw_image(
+    surface: &mut Surface,
+    item: &ImageItem,
+    picture: Image,
+    reference: ItemRef,
+) -> Result<(), ExportError> {
+    let rect = item.rect;
+    let size = Size::from_wh(rect.width, rect.height).ok_or(ExportError::Geometry(reference))?;
+    let radius = item
+        .radius
+        .max(0.0)
+        .min(rect.width / 2.0)
+        .min(rect.height / 2.0);
+    let mut builder = PathBuilder::new();
+    if radius > 0.0 {
+        rounded_rect(&mut builder, rect, radius);
+    } else {
+        builder.push_rect(rect_of(rect, reference)?);
+    }
+    let clip = builder.finish().ok_or(ExportError::Geometry(reference))?;
+    surface.push_clip_path(&clip, &krilla::paint::FillRule::NonZero);
+    surface.push_transform(&Transform::from_translate(rect.x, rect.y));
+    surface.draw_image(picture, size);
+    surface.pop();
+    surface.pop();
     Ok(())
 }
 

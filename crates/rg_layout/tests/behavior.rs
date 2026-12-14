@@ -698,24 +698,6 @@ fn the_report_counts_pages_and_the_words_of_the_content_but_not_of_decoration() 
     assert_eq!(laid.report.fit, None);
 }
 
-#[test]
-fn the_photo_flag_does_not_change_the_page_yet() {
-    let resume = sample_resume();
-    let resolved = resolved(&resume, "en");
-    let mut layouter = Layouter::new();
-    let without = layouter.layout(&resolved, standard(), PageSize::A4, &options("en"));
-    let with = layouter.layout(
-        &resolved,
-        standard(),
-        PageSize::A4,
-        &LayoutOptions {
-            show_photo: true,
-            ..options("en")
-        },
-    );
-    assert_eq!(without.document, with.document);
-}
-
 /// Layout of the fixture in release mode; run with
 /// `cargo test -p rg_layout --release --test behavior -- --ignored --nocapture`.
 #[test]

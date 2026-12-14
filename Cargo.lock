@@ -6712,6 +6712,7 @@ dependencies = [
 name = "rg_export"
 version = "0.1.0"
 dependencies = [
+ "image",
  "krilla",
  "lopdf",
  "pretty_assertions",
@@ -6750,6 +6751,8 @@ dependencies = [
 name = "rg_import"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "image",
  "jiff 1.0.1",
  "krilla",
  "lopdf",
@@ -6760,6 +6763,7 @@ dependencies = [
  "rg_i18n",
  "rg_layout",
  "rg_model",
+ "rg_photo",
  "rg_scene",
  "rg_store",
  "rg_theme",
@@ -6836,9 +6840,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rg_photo"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "image",
+ "rg_model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "rg_raster"
 version = "0.1.0"
 dependencies = [
+ "image",
  "rg_fonts",
  "rg_scene",
  "thiserror 2.0.21",
@@ -6860,7 +6875,9 @@ dependencies = [
 name = "rg_session"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "deunicode",
+ "image",
  "jiff 1.0.1",
  "lopdf",
  "pretty_assertions",
@@ -6871,6 +6888,7 @@ dependencies = [
  "rg_import",
  "rg_layout",
  "rg_model",
+ "rg_photo",
  "rg_raster",
  "rg_scene",
  "rg_store",

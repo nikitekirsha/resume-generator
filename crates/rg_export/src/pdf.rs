@@ -12,7 +12,7 @@ use krilla::configure::{Accessibility, ConfigurationBuilder, ValidationError, Va
 use krilla::error::KrillaError;
 use krilla::metadata::Metadata;
 use krilla::page::PageSettings;
-use rg_scene::{Document, FontId, Item, ItemRef, Role, StructChild, StructNode, validate};
+use rg_scene::{Document, FontId, Images, Item, ItemRef, Role, StructChild, StructNode, validate};
 
 use crate::error::ExportError;
 use paint::Painter;
@@ -39,13 +39,19 @@ impl Default for PdfOptions {
     }
 }
 
-/// Writes the document as a tagged PDF.
+/// Writes the document as a tagged PDF, with the pictures its image items name from `images`.
 ///
 /// Pages are drawn in order. On each page the painted shapes (fills, rules, dots) come first, in
 /// scene order, and the text runs follow in structure order, so the content stream reads in the
 /// same order as the structure tree and plain extractors return the reading order. Shapes under the structure's artifact nodes, and shapes
-/// the structure does not mention, are marked as artifacts.
-pub fn pdf(document: &Document, options: &PdfOptions) -> Result<Vec<u8>, ExportError> {
+/// the structure does not mention, are marked as artifacts. A picture is embedded as the JPEG
+/// file it is, clipped to its rounded corners, and tagged as a figure with its alternative
+/// text; one that `images` lacks or that is not a readable JPEG is left out.
+pub fn pdf(
+    document: &Document,
+    images: &Images,
+    options: &PdfOptions,
+) -> Result<Vec<u8>, ExportError> {
     validate(document)?;
 
     let mut output = PdfDocument::new_with(serialize_settings(*options)?);
@@ -66,7 +72,7 @@ pub fn pdf(document: &Document, options: &PdfOptions) -> Result<Vec<u8>, ExportE
 
     let owners = owners(&document.structure);
     let text_order = document.structure.items();
-    let mut painter = Painter::new(options.clickable_links);
+    let mut painter = Painter::new(options.clickable_links, images);
 
     for (page_index, page) in document.pages.iter().enumerate() {
         let page_number = u32::try_from(page_index).unwrap_or(u32::MAX);
@@ -150,9 +156,12 @@ fn owners(root: &StructNode) -> HashMap<ItemRef, bool> {
     out
 }
 
-/// Whether the item draws a shape rather than text or a link.
+/// Whether the item draws a shape or a picture rather than text or a link.
 fn is_shape(item: &Item) -> bool {
-    matches!(item, Item::Rect(_) | Item::Line(_) | Item::Ellipse(_))
+    matches!(
+        item,
+        Item::Rect(_) | Item::Line(_) | Item::Ellipse(_) | Item::Image(_)
+    )
 }
 
 pub(crate) fn font_error(font: FontId) -> ExportError {

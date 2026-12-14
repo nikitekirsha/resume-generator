@@ -133,7 +133,10 @@
       "rule_dash": [
         3.75,
         2.25
-      ]
+      ],
+      "photo_size": 64.0,
+      "photo_radius": 0.0,
+      "photo_gap": 16.0
     },
     "heading": {
       "rule_width": 0.75,

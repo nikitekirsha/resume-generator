@@ -97,6 +97,7 @@ impl Theme {
                 "tokens.entry.timeline_dot_diameter",
                 t.entry.timeline_dot_diameter,
             ),
+            ("tokens.header.photo_size", t.header.photo_size),
         ];
         for (field, value) in positive {
             if !(value.is_finite() && value > 0.0) {
@@ -127,6 +128,8 @@ impl Theme {
             ("tokens.header.padding_bottom", t.header.padding_bottom),
             ("tokens.header.padding_left", t.header.padding_left),
             ("tokens.header.radius", t.header.radius),
+            ("tokens.header.photo_radius", t.header.photo_radius),
+            ("tokens.header.photo_gap", t.header.photo_gap),
             ("tokens.heading.bar_gap", t.heading.bar_gap),
             ("tokens.heading.chip_padding_x", t.heading.chip_padding_x),
             ("tokens.heading.chip_padding_y", t.heading.chip_padding_y),

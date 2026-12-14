@@ -5,7 +5,7 @@
 
 use crate::Document;
 use crate::geometry::{Point, Rect};
-use crate::item::{Item, SourceTarget, TextRun};
+use crate::item::{ImageItem, Item, SourceTarget, TextRun};
 
 /// A position in the text of a source: a byte offset into the source text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +75,21 @@ pub fn hit_test_on_line(document: &Document, page: usize, point: Point) -> Optio
                 target: source.target.clone(),
                 offset,
             })
+        })
+}
+
+/// The picture under `point` on page `page`, the topmost when pictures overlap. A click on the
+/// portrait selects it rather than placing a caret.
+pub fn image_at(document: &Document, page: usize, point: Point) -> Option<&ImageItem> {
+    document
+        .pages
+        .get(page)?
+        .items
+        .iter()
+        .rev()
+        .find_map(|item| match item {
+            Item::Image(image) if image.rect.contains(point) => Some(image),
+            _ => None,
         })
 }
 
@@ -398,6 +413,21 @@ mod tests {
             title: "Alex Morgan".to_owned(),
             author: "Alex Morgan".to_owned(),
         }
+    }
+
+    #[test]
+    fn a_point_on_a_picture_finds_the_picture_and_a_point_beside_it_does_not() {
+        let mut doc = document();
+        doc.pages[0].items.push(Item::Image(crate::ImageItem {
+            rect: Rect::new(400.0, 40.0, 60.0, 60.0),
+            radius: 30.0,
+            image: "photo-0123abcd.jpg".to_owned(),
+            alt: "Alex Morgan".to_owned(),
+        }));
+        let found = image_at(&doc, 0, Point::new(430.0, 70.0)).map(|image| image.image.as_str());
+        assert_eq!(found, Some("photo-0123abcd.jpg"));
+        assert!(image_at(&doc, 0, Point::new(300.0, 70.0)).is_none());
+        assert!(image_at(&doc, 1, Point::new(430.0, 70.0)).is_none());
     }
 
     #[test]

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use rg_i18n::{tr, trf};
 use rg_import::ImportError;
 use rg_model::{LangTag, NodeId, OpError, ParseError, SectionKind};
+use rg_photo::PhotoError;
 use rg_store::{FolderProblem, MigrateError, StoreError};
 
 use crate::storage::StorageHold;
@@ -132,6 +133,9 @@ pub enum SessionError {
     /// Dates typed for an entry cannot be read.
     #[error(transparent)]
     Dates(#[from] crate::dates::DateProblem),
+    /// A picture cannot be the photo: not a JPEG, PNG or WebP file, HEIC, too large, damaged.
+    #[error(transparent)]
+    Photo(#[from] rg_photo::PhotoError),
     /// A restore or a move of the library runs, and the library takes no other change meanwhile.
     #[error("{}", match .0 {
         StorageHold::Restoring => "the library is being restored from a backup; try again when it is done",
@@ -201,6 +205,7 @@ impl SessionError {
             }
             Self::Zip(reason) => trf("Couldn't write the ZIP: {reason}", &[("reason", reason)]),
             Self::Dates(problem) => problem.message(),
+            Self::Photo(problem) => photo_message(problem),
             Self::LibraryBusy(StorageHold::Restoring) => {
                 tr("The library is being restored from a backup. Try again when it is done.")
                     .into_owned()
@@ -265,6 +270,26 @@ fn store_message(error: &StoreError) -> String {
             tr("The library already holds this resume, so nothing changed.").into_owned()
         }
         _ => error.to_string(),
+    }
+}
+
+fn photo_message(problem: &PhotoError) -> String {
+    match problem {
+        PhotoError::FileTooLarge { .. } => {
+            tr("This picture is too large. Choose one under 40 MB.").into_owned()
+        }
+        PhotoError::TooManyPixels => {
+            tr("This picture has too many pixels. Choose a smaller one.").into_owned()
+        }
+        PhotoError::Heic => {
+            tr("HEIC pictures can't be used. Save the picture as JPEG or PNG and choose it again.")
+                .into_owned()
+        }
+        PhotoError::UnsupportedFormat => tr("Choose a JPEG, PNG or WebP picture.").into_owned(),
+        PhotoError::Unreadable(_) => {
+            tr("This picture can't be read. It may be damaged.").into_owned()
+        }
+        PhotoError::Encode(_) => problem.to_string(),
     }
 }
 

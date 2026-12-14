@@ -15,7 +15,8 @@
 //! items and child nodes in reading order; every decoration is an `Artifact`, including the
 //! separators, which sit between the items they separate. Contacts are one `P` with a `Span` and
 //! a separator artifact alternating; an entry's `H3` reads title, separator, organization, dates
-//! (a `Span`). Link areas are items of the structure node that holds the text they cover.
+//! (a `Span`). Link areas are items of the structure node that holds the text they cover. The
+//! photo is a `Figure` at the end of the header's `Section`, after its text.
 
 mod build;
 mod fit;
@@ -46,8 +47,10 @@ pub struct LayoutOptions {
     pub date_style: DateStyle,
     /// Shrink spacing, then type, within the theme's bounds until the content fits one page.
     pub fit_to_one_page: bool,
-    /// Whether the version shows its photo. Photos are not drawn yet: layout ignores the flag
-    /// (the place where a photo box will be reserved is marked in the header builder).
+    /// Whether the version shows its photo. The header then reserves a square for the photo
+    /// the resolved header names and draws it as an image item keyed by the photo's file name.
+    /// A caller that cannot read the file leaves the photo out of the resolved header, so the
+    /// page is laid out as without one.
     pub show_photo: bool,
     /// The field the user is editing. While it has no text it still gets a line and an empty
     /// text run, so the caret has a place; the exports leave it `None`.
@@ -256,6 +259,7 @@ impl Layouter {
             options.editing.clone(),
         );
         builder.placeholders = options.placeholders;
+        builder.photo = options.show_photo;
         let (flow, facts) = builder.build(resume);
         let t = &scaled.tokens;
         let frame = Frame {

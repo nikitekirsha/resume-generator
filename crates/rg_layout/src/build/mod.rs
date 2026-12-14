@@ -133,6 +133,8 @@ pub(crate) struct Builder<'a> {
     pub editing: Option<FieldRef>,
     /// Empty fields show a hint (see `LayoutOptions::placeholders`).
     pub placeholders: bool,
+    /// The header shows the resume's photo (see `LayoutOptions::show_photo`).
+    pub photo: bool,
     /// The kind of the section being built, which names the hints of its entries.
     pub section_kind: Option<SectionKind>,
 }
@@ -159,6 +161,7 @@ impl<'a> Builder<'a> {
             unprintable: Vec::new(),
             editing,
             placeholders: false,
+            photo: false,
             section_kind: None,
         }
     }

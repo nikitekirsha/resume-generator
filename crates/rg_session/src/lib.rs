@@ -16,6 +16,9 @@
 //!   computed lazily and cached per document revision, version and language.
 //! - Exports ([`Session::export_pdf`], [`Session::export_all_zip`], [`Session::plain_text`],
 //!   [`Session::export_json`]) keep a "Before an export" snapshot in the history first.
+//! - The photo ([`Session::set_photo`], [`Session::remove_photo`],
+//!   [`Session::set_photo_visible`], [`Session::photo`]) is a file in the resume's asset folder;
+//!   pages, thumbnails and PDFs get its picture with the scene ([`Session::page_images`]).
 
 mod agent_access;
 mod agent_design;
@@ -52,6 +55,7 @@ mod names;
 mod navigation;
 mod own_text;
 mod pending;
+mod photo;
 mod pickers;
 mod pipeline;
 mod proposal;
@@ -115,6 +119,7 @@ pub use own_text::OwnTextMark;
 pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
+pub use photo::PhotoView;
 pub use pickers::{FieldPicker, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};

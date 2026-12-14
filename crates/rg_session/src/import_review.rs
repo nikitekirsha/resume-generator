@@ -4,7 +4,7 @@
 
 use rg_import::{DoubtId, DoubtTarget, ImportSource, Resolution};
 use rg_model::{NodeId, SourceKind};
-use rg_scene::Page;
+use rg_scene::{Images, Page};
 
 use rg_i18n::{tr, trf, trn};
 
@@ -128,12 +128,17 @@ impl Workspace {
             return Vec::new();
         };
         let lang = resume.languages.primary.clone();
+        let mut images = Images::new();
+        if let Some(photo) = &pending.draft.photo {
+            images.insert_jpeg(photo.file_name.clone(), photo.bytes.clone());
+        }
         layout_version(
             &self.layouter,
             &resume,
             &version,
             &lang,
             &EditorAids::default(),
+            &images,
         )
         .document
         .pages

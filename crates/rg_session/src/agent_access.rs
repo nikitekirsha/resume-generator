@@ -12,7 +12,7 @@ use rg_model::{LangTag, NodeId, Resume};
 
 use crate::error::{Result, SessionError};
 use crate::export::file_name;
-use crate::pipeline::{EditorAids, check_version, layout_version};
+use crate::pipeline::{EditorAids, check_version, layout_version, load_images};
 use crate::proposals::Proposals;
 use crate::save::Flush;
 use crate::session::Session;
@@ -118,12 +118,14 @@ impl Workspace {
         lang: &LangTag,
     ) -> Result<CheckReport> {
         Self::checked_target(resume, version, lang)?;
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             version,
             lang,
             &EditorAids::default(),
+            &images,
         );
         Ok(check_version(
             resume,
@@ -137,12 +139,14 @@ impl Workspace {
     /// How many pages `version` in `lang` of a copy of a resume prints on, with its design.
     pub fn pages_copy(&self, resume: &Resume, version: &NodeId, lang: &LangTag) -> Result<usize> {
         Self::checked_target(resume, version, lang)?;
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             version,
             lang,
             &EditorAids::default(),
+            &images,
         );
         Ok(layout.report.pages)
     }
@@ -159,12 +163,14 @@ impl Workspace {
         width: u32,
     ) -> Result<PagePicture> {
         Self::checked_target(resume, version, lang)?;
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             version,
             lang,
             &EditorAids::default(),
+            &images,
         );
         let pages = layout.document.pages.len();
         let sheet = layout.document.pages.get(page).ok_or_else(|| {
@@ -177,7 +183,7 @@ impl Workspace {
         #[allow(clippy::cast_precision_loss)] // a width of at most 1600 is exact in f32
         let scale = width as f32 / sheet.size.width;
         Ok(PagePicture {
-            png: rg_raster::render_png(sheet, scale)
+            png: rg_raster::render_png(sheet, &images, scale)
                 .map_err(|error| SessionError::NotApplicable(error.to_string()))?,
             pages,
         })
@@ -191,12 +197,14 @@ impl Workspace {
         lang: &LangTag,
     ) -> Result<String> {
         Self::checked_target(resume, version, lang)?;
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             version,
             lang,
             &EditorAids::default(),
+            &images,
         );
         Ok(plain_text(&layout.document))
     }
@@ -215,12 +223,14 @@ impl Workspace {
     ) -> Result<PathBuf> {
         Self::checked_target(resume, version, lang)?;
         let now = self.clock.now();
+        let images = load_images(&self.store, resume);
         let layout = layout_version(
             &self.layouter,
             resume,
             version,
             lang,
             &EditorAids::default(),
+            &images,
         );
         let report = check_version(resume, version, lang, now, &layout.report);
         if !report.errors.is_empty() {
@@ -231,7 +241,7 @@ impl Workspace {
         let version_name = resume.version(version).map_or_default(|v| v.name.clone());
         let options = self.settings().export_options();
         let name = file_name(resume, &options, &version_name, lang, &iso_date(now));
-        let bytes = pdf(&layout.document, &options.pdf_options())?;
+        let bytes = pdf(&layout.document, &images, &options.pdf_options())?;
         write_new_file(folder, &name, &bytes)
     }
 }

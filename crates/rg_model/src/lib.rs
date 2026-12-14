@@ -48,8 +48,9 @@ pub use phone_regions::{
 };
 pub use resolve::{ResolvedResume, resolve, untranslated_fields};
 pub use resume::{
-    Contact, Header, LinkKind, Photo, PhotoType, Resume, SCHEMA_VERSION, SourceFile, SourceKind,
-    is_plain_file_name,
+    Contact, Header, LinkKind, PHOTO_DATA_FIELD, Photo, PhotoType, Resume, SCHEMA_VERSION,
+    SourceFile, SourceKind, embed_photo_data, is_photo_file_name, is_plain_file_name,
+    photo_file_name, take_photo_data,
 };
 pub use section::{
     BodyKind, Bullet, Entry, Item, ItemsDisplay, Keyword, LanguageItem, Section, SectionBody,

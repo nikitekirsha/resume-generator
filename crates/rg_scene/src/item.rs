@@ -26,6 +26,9 @@ pub enum Item {
     Ellipse(EllipseItem),
     /// A clickable area that opens a URL. Paints nothing.
     Link(LinkItem),
+    /// A picture, named by its key in the [`Images`](crate::Images) that come with the
+    /// document; the scene holds no image bytes.
+    Image(ImageItem),
 }
 
 /// Shaped text on one baseline in one font, size and color.
@@ -195,6 +198,21 @@ pub struct LinkItem {
     pub rect: Rect,
     /// The target (`https://...`, `mailto:...`, `tel:...`).
     pub url: String,
+}
+
+/// A picture filling a rectangle, clipped to its rounded corners.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImageItem {
+    /// The area the picture fills. The picture is square and so is the area the layout gives
+    /// it; another shape stretches it.
+    pub rect: Rect,
+    /// Corner radius; half the side makes a circle, 0 square corners.
+    pub radius: f32,
+    /// The key of the picture in the document's [`Images`](crate::Images).
+    pub image: String,
+    /// What the picture shows, for assistive technology (the person's name for a portrait).
+    pub alt: String,
 }
 
 /// Line width, color and optional dash pattern.

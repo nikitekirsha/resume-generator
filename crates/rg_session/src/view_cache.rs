@@ -7,6 +7,7 @@
 use rg_check::{CheckReport, KeywordMatch, match_job};
 use rg_layout::Layout;
 use rg_model::{LangTag, NodeId, Resume, untranslated_fields};
+use rg_scene::Images;
 
 use crate::pipeline::{EditorAids, check_version, layout_version};
 use crate::session::{Session, Shared};
@@ -39,16 +40,28 @@ pub(crate) struct Views {
     scores: Option<Cached<Vec<(NodeId, u8)>>>,
 }
 
+/// What a page is laid out from besides the editor's aids.
+struct PageInput<'a> {
+    shared: &'a Shared,
+    resume: &'a Resume,
+    images: &'a Images,
+    key: &'a Key,
+}
+
 /// The cached page, computed when missing or stale.
 fn page_slot<'a>(
     slot: &'a mut Option<Cached<Layout>>,
     laid_out_for: &mut EditorAids,
     aids: &EditorAids,
     counts: &mut ComputeCounts,
-    shared: &Shared,
-    resume: &Resume,
-    key: &Key,
+    input: &PageInput<'_>,
 ) -> &'a Layout {
+    let PageInput {
+        shared,
+        resume,
+        images,
+        key,
+    } = *input;
     fresh(slot, key);
     if laid_out_for != aids {
         *slot = None;
@@ -58,7 +71,14 @@ fn page_slot<'a>(
         laid_out_for.clone_from(aids);
         Cached {
             key: key.clone(),
-            value: layout_version(&shared.layouter, resume, &key.version, &key.lang, aids),
+            value: layout_version(
+                &shared.layouter,
+                resume,
+                &key.version,
+                &key.lang,
+                aids,
+                images,
+            ),
         }
     });
     &cached.value
@@ -95,14 +115,18 @@ impl Session {
     pub fn page(&mut self) -> &Layout {
         let key = self.view_key();
         let aids = self.aids();
+        let images = self.page_images();
         page_slot(
             &mut self.views.page,
             &mut self.views.page_aids,
             &aids,
             &mut self.counts,
-            &self.shared,
-            &self.resume,
-            &key,
+            &PageInput {
+                shared: &self.shared,
+                resume: &self.resume,
+                images: &images,
+                key: &key,
+            },
         )
     }
 
@@ -118,15 +142,20 @@ impl Session {
     pub fn exported_page(&mut self) -> &Layout {
         let key = self.view_key();
         let aids = self.aids();
+        let images = self.page_images();
+        let input = PageInput {
+            shared: &self.shared,
+            resume: &self.resume,
+            images: &images,
+            key: &key,
+        };
         if aids == EditorAids::default() {
             return page_slot(
                 &mut self.views.page,
                 &mut self.views.page_aids,
                 &aids,
                 &mut self.counts,
-                &self.shared,
-                &self.resume,
-                &key,
+                &input,
             );
         }
         page_slot(
@@ -134,9 +163,7 @@ impl Session {
             &mut EditorAids::default(),
             &EditorAids::default(),
             &mut self.counts,
-            &self.shared,
-            &self.resume,
-            &key,
+            &input,
         )
     }
 
@@ -192,6 +219,7 @@ impl Session {
         fresh(&mut self.views.scores, &score_key);
         if self.views.scores.is_none() {
             let open_score = self.check().score;
+            let images = self.page_images();
             let now = self.shared.clock.now();
             let scores = self
                 .resume
@@ -209,6 +237,7 @@ impl Session {
                         &v.id,
                         &key.lang,
                         &EditorAids::default(),
+                        &images,
                     );
                     let report = check_version(&self.resume, &v.id, &key.lang, now, &layout.report);
                     (v.id.clone(), report.score)

@@ -7,6 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
 deunicode.workspace = true
 unicode-segmentation.workspace = true
 jiff.workspace = true
@@ -17,6 +18,7 @@ rg_i18n = { path = "../rg_i18n" }
 rg_import = { path = "../rg_import" }
 rg_layout = { path = "../rg_layout" }
 rg_model = { path = "../rg_model" }
+rg_photo = { path = "../rg_photo" }
 rg_raster = { path = "../rg_raster" }
 rg_scene = { path = "../rg_scene" }
 rg_store = { path = "../rg_store" }
@@ -28,6 +30,7 @@ thiserror.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+image.workspace = true
 lopdf.workspace = true
 pretty_assertions.workspace = true
 rg_model = { path = "../rg_model", features = ["fixtures"] }

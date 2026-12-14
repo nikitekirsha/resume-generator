@@ -23,6 +23,9 @@ pub enum SceneError {
     /// A text run is not in the structure, so it would be lost from PDF tags and text export.
     #[error("the text run at page {} item {} is not in the structure", .0.page, .0.item)]
     UntaggedText(ItemRef),
+    /// A picture is not in the structure, so the tagged PDF would not describe it.
+    #[error("the image at page {} item {} is not in the structure", .0.page, .0.item)]
+    UntaggedImage(ItemRef),
     /// A geometric value is not finite or a size is negative.
     #[error("page {} item {} has an invalid geometry", .0.page, .0.item)]
     InvalidGeometry(ItemRef),
@@ -32,8 +35,8 @@ pub enum SceneError {
 }
 
 /// Checks the invariants: the structure root is a document, every structure reference points at
-/// an existing item exactly once, every text run is in the structure, geometry is finite and glyph
-/// clusters lie on character boundaries of the run text.
+/// an existing item exactly once, every text run and picture is in the structure, geometry is
+/// finite, a picture has a key, and glyph clusters lie on character boundaries of the run text.
 pub fn validate(document: &Document) -> Result<(), SceneError> {
     if document.structure.role != Role::Document {
         return Err(SceneError::RootNotDocument(document.structure.role));
@@ -54,8 +57,12 @@ pub fn validate(document: &Document) -> Result<(), SceneError> {
                 item: index(item_index),
             };
             check_item(item, item_ref)?;
-            if matches!(item, Item::Text(_)) && !referenced.contains(&item_ref) {
-                return Err(SceneError::UntaggedText(item_ref));
+            if !referenced.contains(&item_ref) {
+                match item {
+                    Item::Text(_) => return Err(SceneError::UntaggedText(item_ref)),
+                    Item::Image(_) => return Err(SceneError::UntaggedImage(item_ref)),
+                    _ => {}
+                }
             }
         }
     }
@@ -103,6 +110,12 @@ fn check_item(item: &Item, item_ref: ItemRef) -> Result<(), SceneError> {
         }
         Item::Ellipse(ellipse) => ellipse.rect.is_valid() && stroke_ok(ellipse.stroke),
         Item::Link(link) => link.rect.is_valid(),
+        Item::Image(image) => {
+            image.rect.is_valid()
+                && finite(&[image.radius])
+                && image.radius >= 0.0
+                && !image.image.is_empty()
+        }
     };
     if geometry_ok {
         Ok(())
@@ -168,6 +181,51 @@ mod tests {
                 Err(SceneError::InvalidGeometry(ItemRef { page: 0, item: 0 }))
             );
         }
+    }
+
+    fn document_with_image(radius: f32, tagged: bool) -> Document {
+        let image = Item::Image(crate::ImageItem {
+            rect: crate::Rect::new(10.0, 10.0, 60.0, 60.0),
+            radius,
+            image: "photo-0123abcd.jpg".to_owned(),
+            alt: "Alex Morgan".to_owned(),
+        });
+        let mut structure = StructNode::new(Role::Document);
+        if tagged {
+            structure.push_node(StructNode::with_items(
+                Role::Figure,
+                [ItemRef { page: 0, item: 0 }],
+            ));
+        }
+        Document {
+            pages: vec![Page {
+                size: Size::A4,
+                items: vec![image],
+            }],
+            structure,
+            lang: "en".to_owned(),
+            title: String::new(),
+            author: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_picture_is_in_the_structure_and_has_a_radius_that_is_not_negative() {
+        let at = ItemRef { page: 0, item: 0 };
+        assert_eq!(validate(&document_with_image(30.0, true)), Ok(()));
+        assert_eq!(
+            validate(&document_with_image(30.0, false)),
+            Err(SceneError::UntaggedImage(at))
+        );
+        assert_eq!(
+            validate(&document_with_image(-1.0, true)),
+            Err(SceneError::InvalidGeometry(at))
+        );
+        let mut nameless = document_with_image(0.0, true);
+        if let Item::Image(image) = &mut nameless.pages[0].items[0] {
+            image.image.clear();
+        }
+        assert_eq!(validate(&nameless), Err(SceneError::InvalidGeometry(at)));
     }
 
     #[test]

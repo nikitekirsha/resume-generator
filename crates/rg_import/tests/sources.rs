@@ -254,3 +254,61 @@ fn a_json_backup_of_a_newer_schema_or_of_another_shape_is_refused() {
     );
     assert!(matches!(result, Err(ImportError::InvalidJson(_))));
 }
+
+/// A JSON copy of the sample resume whose header names `file` and carries `data`, if any.
+fn backup_with_photo(file: &str, data: Option<serde_json::Value>) -> Vec<u8> {
+    let mut value: serde_json::Value =
+        serde_json::from_str(&alex_morgan().to_json_pretty().unwrap()).unwrap();
+    let mut photo = serde_json::json!({"file": file, "media_type": "png"});
+    if let Some(data) = data {
+        photo["data"] = data;
+    }
+    value["header"]["photo"] = photo;
+    value.to_string().into_bytes()
+}
+
+fn png_base64(width: u32, height: u32) -> serde_json::Value {
+    use base64::Engine;
+    let picture = image::RgbImage::from_pixel(width, height, image::Rgb([20, 120, 200]));
+    let mut png = Vec::new();
+    picture
+        .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    serde_json::Value::String(base64::engine::general_purpose::STANDARD.encode(png))
+}
+
+#[test]
+fn the_photo_of_a_json_backup_is_normalized_and_named_after_its_new_bytes() {
+    let bytes = backup_with_photo("portrait.png", Some(png_base64(40, 30)));
+    let draft = import_source(ImportSource::Json(bytes));
+    let photo = draft.photo.as_ref().expect("the photo comes along");
+    assert!(rg_model::is_photo_file_name(&photo.file_name));
+    assert_eq!(photo.file_name, rg_photo::file_name_of(&photo.bytes));
+    assert_eq!(
+        image::load_from_memory(&photo.bytes)
+            .unwrap()
+            .to_rgb8()
+            .dimensions(),
+        (30, 30)
+    );
+    let reference = draft.resume.header.photo.as_ref().unwrap();
+    assert_eq!(reference.file, photo.file_name);
+    assert_eq!(reference.media_type, rg_model::PhotoType::Jpeg);
+    assert_eq!(validate(&draft.resume), Vec::new());
+}
+
+#[test]
+fn a_json_backup_whose_photo_has_no_usable_data_is_imported_without_the_photo() {
+    for data in [
+        None,
+        Some(serde_json::json!("not base64 !!")),
+        Some(serde_json::json!("bm90IGEgcGljdHVyZQ==")),
+        Some(serde_json::json!(42)),
+    ] {
+        let bytes = backup_with_photo("photo-0123abcd.jpg", data.clone());
+        let draft = import_source(ImportSource::Json(bytes));
+        assert_eq!(draft.resume.header.photo, None, "{data:?}");
+        assert!(draft.photo.is_none());
+        assert_eq!(draft.resume.sections, alex_morgan().sections);
+    }
+}

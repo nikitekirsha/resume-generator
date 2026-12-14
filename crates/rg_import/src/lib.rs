@@ -37,8 +37,8 @@ use jiff::Timestamp;
 use rg_model::{IdSource, LangTag, PartialDate, SourceKind};
 
 pub use draft::{
-    Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportStats, OriginalFile, Resolution,
-    ResolveError, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,
+    Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportStats, OriginalFile, PhotoFile,
+    Resolution, ResolveError, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,
 };
 pub use error::ImportError;
 pub use recognize::{Recognition, recognize};
@@ -151,12 +151,12 @@ pub fn import_with_progress(
             )
         }
         ImportSource::Json(bytes) => {
-            let resume = json::read(&bytes)?;
+            let (resume, photo) = json::read(&bytes)?;
             progress(ImportProgress::Finished {
                 step: ImportStep::ReadText,
                 pages: None,
             });
-            return Ok(ImportDraft::from_backup(resume));
+            return Ok(ImportDraft::from_backup(resume, photo));
         }
     };
     progress(ImportProgress::Finished {

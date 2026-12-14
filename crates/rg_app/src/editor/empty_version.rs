@@ -48,7 +48,7 @@ fn on_paper(cx: &gpui_kit::App) -> ButtonCustomVariant {
         .active(rgb(BUTTON_PRESSED).into())
 }
 
-/// The lowest point of what `page` draws, in points: the header and its rule.
+/// The lowest point of what `page` draws, in points: the header, its photo and its rule.
 fn content_bottom(page: &Page) -> f32 {
     page.items
         .iter()
@@ -57,6 +57,7 @@ fn content_bottom(page: &Page) -> f32 {
             Item::Rect(rect) => rect.rect.bottom(),
             Item::Line(line) => line.from.y.max(line.to.y),
             Item::Ellipse(ellipse) => ellipse.rect.bottom(),
+            Item::Image(image) => image.rect.bottom(),
             Item::Link(_) => 0.,
         })
         .fold(0., f32::max)

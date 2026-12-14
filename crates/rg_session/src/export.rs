@@ -4,6 +4,7 @@
 //! A PDF is refused while the screening check has errors; the check is the same one the
 //! inspector shows.
 
+use base64::Engine;
 use rg_i18n::{trf, trn};
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
@@ -128,7 +129,12 @@ impl Session {
             &[("version", &self.open_version_name())],
         ))?;
         let file_name = self.pdf_file_name(options);
-        let bytes = pdf(&self.exported_page().document, &options.pdf_options())?;
+        let images = self.page_images();
+        let bytes = pdf(
+            &self.exported_page().document,
+            &images,
+            &options.pdf_options(),
+        )?;
         Ok(ExportedFile { file_name, bytes })
     }
 
@@ -156,6 +162,7 @@ impl Session {
             .collect();
         let now = self.shared.clock.now();
         let date = iso_date(now);
+        let images = self.page_images();
         let mut pdfs = Vec::new();
         let mut errors = Vec::new();
         for target in &targets {
@@ -165,6 +172,7 @@ impl Session {
                 &target.version,
                 &target.lang,
                 &EditorAids::default(),
+                &images,
             );
             self.counts.layouts += 1;
             let report = check_version(
@@ -182,7 +190,7 @@ impl Session {
                     .map(|f| format!("{} ({}): {}", target.version_name, target.lang, f.title)),
             );
             if errors.is_empty() {
-                let bytes = pdf(&layout.document, &options.pdf_options())?;
+                let bytes = pdf(&layout.document, &images, &options.pdf_options())?;
                 pdfs.push((
                     file_name(
                         &self.resume,
@@ -219,10 +227,20 @@ impl Session {
         plain_text(&self.exported_page().document)
     }
 
-    /// A JSON copy of the whole resume, with every version and language, as it is now.
+    /// A JSON copy of the whole resume, with every version and language, as it is now. A photo
+    /// whose file can be read goes inside it, base64 encoded in `header.photo.data`, so the
+    /// copy is complete on its own.
     pub fn export_json(&mut self) -> Result<ExportedFile> {
         self.snapshot_before_export("JSON".to_owned())?;
-        let mut json = self.resume.to_json_pretty()?;
+        let images = self.page_images();
+        let picture = self
+            .resume
+            .header
+            .photo
+            .as_ref()
+            .and_then(|photo| images.jpeg(&photo.file))
+            .map(|bytes| base64::engine::general_purpose::STANDARD.encode(bytes));
+        let mut json = self.resume.to_json_copy_pretty(picture.as_deref())?;
         json.push('\n');
         Ok(ExportedFile {
             file_name: self.json_file_name(),

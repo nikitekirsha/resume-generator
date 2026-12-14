@@ -398,3 +398,71 @@ fn a_sidecar_of_a_later_format_gives_way_to_the_file_name() {
     assert_eq!(history[0].reason, SnapshotReason::Autosaved);
     assert_eq!(history[0].detail, None);
 }
+
+fn photo(file: &str) -> rg_model::Photo {
+    rg_model::Photo {
+        file: file.to_owned(),
+        media_type: rg_model::PhotoType::Jpeg,
+    }
+}
+
+#[test]
+fn pruning_deletes_photo_files_that_neither_the_resume_nor_a_snapshot_names() {
+    let env = env();
+    let mut loaded = env.with_fixture();
+    let id = loaded.resume.id.clone();
+    for name in [
+        "photo-0000000a.jpg",
+        "photo-0000000b.jpg",
+        "photo-0000000c.jpg",
+        "original.pdf",
+    ] {
+        env.store.put_asset(&id, name, b"jpeg").unwrap();
+    }
+    // A snapshot names photo a, the file names photo c; nothing names photo b any more.
+    loaded.resume.header.photo = Some(photo("photo-0000000a.jpg"));
+    env.store
+        .snapshot(&loaded.resume, SnapshotReason::Marked, None)
+        .unwrap();
+    loaded.resume.header.photo = Some(photo("photo-0000000c.jpg"));
+    env.store.save(&mut loaded.resume, loaded.revision).unwrap();
+
+    env.store.prune_history(HISTORY_RETENTION_DAYS).unwrap();
+    let kept = |name: &str| env.store.asset_path(&id, name).is_ok();
+    assert!(kept("photo-0000000a.jpg"), "a snapshot names it");
+    assert!(!kept("photo-0000000b.jpg"));
+    assert!(kept("photo-0000000c.jpg"), "the resume shows it");
+    assert!(kept("original.pdf"), "a kept original is not a photo");
+
+    // When the snapshot that named photo a is pruned, photo a goes too.
+    env.clock.advance_seconds(91 * 86_400);
+    env.store.prune_history(HISTORY_RETENTION_DAYS).unwrap();
+    assert!(!kept("photo-0000000a.jpg"));
+    assert!(kept("photo-0000000c.jpg"));
+}
+
+#[test]
+fn photos_of_a_resume_that_cannot_be_read_are_kept() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let id = loaded.resume.id.clone();
+    env.store
+        .put_asset(&id, "photo-0000000b.jpg", b"jpeg")
+        .unwrap();
+    fs::write(path_of(&env, "data-engineer.json"), "{ damaged").unwrap();
+    assert_eq!(env.store.remove_unreferenced_photos().unwrap(), 0);
+    assert!(env.store.asset_path(&id, "photo-0000000b.jpg").is_ok());
+}
+
+#[test]
+fn a_stored_file_with_an_embedded_picture_loads_without_the_bytes() {
+    let env = env();
+    let loaded = env.with_fixture();
+    let path = path_of(&env, "data-engineer.json");
+    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    value["header"]["photo"] =
+        serde_json::json!({"file": "photo-0000000b.jpg", "media_type": "jpeg", "data": "AAAA"});
+    fs::write(&path, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
+    let again = env.store.load(&loaded.resume.id).unwrap();
+    assert_eq!(again.resume.header.photo, Some(photo("photo-0000000b.jpg")));
+}

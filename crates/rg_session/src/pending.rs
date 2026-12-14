@@ -304,19 +304,35 @@ impl Workspace {
         } else {
             None
         };
-        let mut resume = pending.draft.resume;
+        let mut resume = pending.draft.resume.clone();
         if pending.source != SourceKind::Json {
             settings.apply_new_resume_defaults(&mut resume);
         }
         let resume_id = resume.id.clone();
-        if let Some(original) = &original {
-            self.store
-                .put_asset(&resume_id, &original.file_name, &original.bytes)?;
+        let assets: Vec<(&str, &[u8])> = original
+            .iter()
+            .map(|original| (original.file_name.as_str(), original.bytes.as_slice()))
+            .chain(
+                pending
+                    .draft
+                    .photo
+                    .iter()
+                    .map(|photo| (photo.file_name.as_str(), photo.bytes.as_slice())),
+            )
+            .collect();
+        let remove_assets = || {
+            for (name, _) in &assets {
+                let _ = self.store.remove_asset(&resume_id, name);
+            }
+        };
+        for (name, bytes) in &assets {
+            if let Err(error) = self.store.put_asset(&resume_id, name, bytes) {
+                remove_assets();
+                return Err(error.into());
+            }
         }
         if let Err(error) = self.create_from_draft(resume) {
-            if let Some(original) = &original {
-                let _ = self.store.remove_asset(&resume_id, &original.file_name);
-            }
+            remove_assets();
             return Err(error);
         }
         self.update_state(&resume_id, |state| {
@@ -344,6 +360,10 @@ impl Workspace {
         if let Some(original) = &pending.draft.original {
             rg_store::write_atomic(&dir, &original.file_name, &original.bytes)
                 .map_err(io(dir.join(&original.file_name)))?;
+        }
+        if let Some(photo) = &pending.draft.photo {
+            rg_store::write_atomic(&dir, &photo.file_name, &photo.bytes)
+                .map_err(io(dir.join(&photo.file_name)))?;
         }
         // The bytes are in their own file; `draft.json` keeps only what describes them.
         let file = PendingFile {
@@ -384,6 +404,19 @@ impl Workspace {
             original.bytes = fs::read(dir.join(&original.file_name))
                 .map_err(|e| damaged(format!("the original file: {e}")))?;
         }
+        // A photo that cannot be read is left out: the draft makes a resume without it.
+        let photo = draft.photo.take().and_then(|mut photo| {
+            let named = is_plain_file_name(&photo.file_name)
+                && draft.resume.header.photo.as_ref().map(|p| &p.file) == Some(&photo.file_name);
+            photo.bytes = fs::read(dir.join(&photo.file_name))
+                .ok()
+                .filter(|_| named)?;
+            rg_photo::is_usable_jpeg(&photo.bytes).then_some(photo)
+        });
+        if photo.is_none() {
+            draft.resume.header.photo = None;
+        }
+        draft.photo = photo;
         Ok(PendingImport {
             id: id.clone(),
             file_name: file.file_name,

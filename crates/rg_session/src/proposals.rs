@@ -20,7 +20,7 @@ use crate::change_words;
 use crate::design::{DesignRow, design_rows};
 use crate::error::{Result, SessionError};
 use crate::intent::Intent;
-use crate::pipeline::{EditorAids, layout_version};
+use crate::pipeline::{EditorAids, layout_version, load_images};
 use crate::proposal::{ChangeKind, PlannedChange, ProposedChange, plan};
 use crate::settings::AgentMode;
 use crate::time::today;
@@ -1396,6 +1396,7 @@ impl Workspace {
             &page_version,
             &stored.lang,
             &EditorAids::default(),
+            &load_images(&self.store, &preview),
         );
         let resolved = resolve(&preview, &page_version, &stored.lang);
         let map = BlockMap::of(&layout, &resolved);

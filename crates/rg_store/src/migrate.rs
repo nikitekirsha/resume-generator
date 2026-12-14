@@ -29,7 +29,9 @@ pub(crate) type Migration = fn(Value) -> Result<Value, MigrateError>;
 /// `MIGRATIONS[n - 1]` migrates version `n` to `n + 1`. Empty while version 1 is current.
 pub(crate) const MIGRATIONS: &[Migration] = &[];
 
-/// Brings a stored document of any supported version to the current [`Resume`].
+/// Brings a stored document of any supported version to the current [`Resume`]. A picture
+/// embedded in `header.photo.data` (a JSON copy) is dropped; an importer takes it out first with
+/// [`rg_model::take_photo_data`].
 pub fn migrate(value: Value) -> Result<Resume, MigrateError> {
     migrate_with(value, SCHEMA_VERSION, MIGRATIONS)
 }
@@ -56,6 +58,9 @@ pub(crate) fn migrate_with(
         value = step(value)?;
         value["schema_version"] = Value::from(version + 1);
     }
+    // A JSON copy carries its photo inside; a file read as a resume never keeps those bytes.
+    // The reference stays and finds the photo when its file is in the asset folder.
+    rg_model::take_photo_data(&mut value);
     serde_json::from_value(value).map_err(|e| MigrateError::Invalid(e.to_string()))
 }
 
