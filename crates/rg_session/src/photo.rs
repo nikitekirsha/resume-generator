@@ -6,9 +6,13 @@
 //! replaced or removed photo stays in the folder, so undo, redo and restoring a saved state
 //! find it again; `rg_store` deletes photo files nothing names when it prunes the history.
 
+use std::path::Path;
+
 use rg_i18n::tr;
 use rg_model::{NodeId, NodeValue, Op, VersionPatch};
+use rg_photo::{NormalizedPhoto, PhotoError};
 use rg_scene::Images;
+use rg_store::StoreError;
 
 use crate::change::Change;
 use crate::edit::Edit;
@@ -16,6 +20,10 @@ use crate::error::Result;
 use crate::intent::{DesignPatch, Intent};
 use crate::pipeline::load_images;
 use crate::session::Session;
+
+/// The extensions of the files offered as the photo: the formats it is made from, and HEIC,
+/// which is refused with a message that says what to do.
+pub const PHOTO_EXTENSIONS: [&str; 6] = ["jpg", "jpeg", "png", "webp", "heic", "heif"];
 
 /// What the Design tab shows about the photo.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +46,33 @@ pub(crate) struct PhotoImages {
     file: Option<String>,
     read: bool,
     images: Images,
+}
+
+/// A picture made ready to be the photo: read and normalized, which takes a moment, so the
+/// interface does it off its own thread and hands the result to [`Session::set_chosen_photo`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChosenPhoto(NormalizedPhoto);
+
+impl ChosenPhoto {
+    /// The picture in `bytes` (a JPEG, PNG or WebP file), turned upright, cropped to its
+    /// centered square, scaled down and stored as a JPEG; see [`Session::set_photo`].
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
+        Ok(Self(rg_photo::normalize(bytes)?))
+    }
+
+    /// The picture in the file at `path`. A file too large is refused before it is read.
+    pub fn read(path: &Path) -> Result<Self> {
+        let io = |source| StoreError::Io {
+            path: path.to_path_buf(),
+            source,
+        };
+        let size = std::fs::metadata(path).map_err(io)?.len();
+        if size > rg_photo::MAX_FILE_BYTES as u64 {
+            let bytes = usize::try_from(size).unwrap_or(usize::MAX);
+            return Err(PhotoError::FileTooLarge { bytes }.into());
+        }
+        Self::from_bytes(&std::fs::read(path).map_err(io)?)
+    }
 }
 
 impl Session {
@@ -74,7 +109,13 @@ impl Session {
     /// picture that cannot be used fails with [`SessionError::Photo`](crate::SessionError) and
     /// changes nothing.
     pub fn set_photo(&mut self, bytes: &[u8]) -> Result<Change> {
-        let photo = rg_photo::normalize(bytes)?;
+        self.set_chosen_photo(ChosenPhoto::from_bytes(bytes)?)
+    }
+
+    /// Makes a picture made ready with [`ChosenPhoto`] the resume's photo, as
+    /// [`Session::set_photo`] does.
+    pub fn set_chosen_photo(&mut self, photo: ChosenPhoto) -> Result<Change> {
+        let ChosenPhoto(photo) = photo;
         {
             let _writing = self.shared.writes.enter()?;
             self.shared

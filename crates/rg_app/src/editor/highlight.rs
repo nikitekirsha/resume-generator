@@ -63,6 +63,7 @@ impl Editor {
                 self.open_picker_on(kind, &NodeId::contacts(), None, window, cx);
             }
             FindingStep::ShowIncluded => self.show_tab(InspectorTab::Content, cx),
+            FindingStep::ShowPhoto => self.reveal_photo(window, cx),
         }
     }
 

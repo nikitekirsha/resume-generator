@@ -119,7 +119,7 @@ pub use own_text::OwnTextMark;
 pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
-pub use photo::PhotoView;
+pub use photo::{ChosenPhoto, PHOTO_EXTENSIONS, PhotoView};
 pub use pickers::{FieldPicker, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};

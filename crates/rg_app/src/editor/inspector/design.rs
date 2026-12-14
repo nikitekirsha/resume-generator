@@ -1,7 +1,11 @@
 //! The Design tab: the open version's theme, page, font and accent, and the theme's
-//! customization in place of them while customizing.
+//! customization in place of them while customizing; the photo under them.
+
+use std::borrow::Cow;
+use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::ElementExt as _;
 use gpui_kit::component::alert::Alert;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
@@ -16,15 +20,16 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, Window, div, px, rgb,
+    AppContext as _, Context, Entity, Hsla, Image, ImageFormat, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, TestSupportExt as _, Window, div, img, point, px, rgb,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
+use rg_scene::Images;
 use rg_session::{
     AccentSwatch, BulletGlyph, DesignPatch, DesignRow, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
-    SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
+    PhotoView, SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
 };
 use rg_ui::Choice;
 
@@ -40,6 +45,10 @@ const SWATCH_RING: f32 = 3.;
 const SECTION_GAP_STEP: f32 = 1.;
 /// One step of the line height slider.
 const LINE_HEIGHT_STEP: f32 = 0.05;
+/// The side of the photo's picture in the Photo group.
+const PHOTO_PREVIEW_SIZE: f32 = 64.;
+/// The room kept under the Photo group when it is brought into view.
+const PHOTO_REVEAL_MARGIN: f32 = 16.;
 
 /// A theme of the select: a built-in theme's id, or `None` for the version's customized or
 /// imported theme.
@@ -57,6 +66,12 @@ pub struct DesignControls {
     accent: Entity<ColorPickerState>,
     /// Whether the tab shows the theme's customization in place of the design.
     customizing: bool,
+    /// The photo as the Photo group shows it.
+    photo: PhotoView,
+    /// The photo's picture for the group, made again only when the photo's file changes.
+    photo_picture: Option<(String, Arc<Image>)>,
+    /// The Photo group is brought into view the next time it shows.
+    reveal_photo: bool,
 }
 
 impl DesignControls {
@@ -94,6 +109,14 @@ impl DesignControls {
             line_height,
             accent,
             customizing: false,
+            photo: PhotoView {
+                has_photo: false,
+                shown: false,
+                unreadable: false,
+                images: Images::new(),
+            },
+            photo_picture: None,
+            reveal_photo: false,
         };
         let mut subscriptions = controls.design_subscriptions(window, cx);
         subscriptions.extend(controls.customize_subscriptions(window, cx));
@@ -253,6 +276,31 @@ impl DesignControls {
     }
 }
 
+impl DesignControls {
+    /// Reads the photo of `session` for the Photo group.
+    pub fn read_photo(&mut self, session: &mut Session) {
+        let photo = session.photo();
+        let file = photo.images.keys().next().map(str::to_owned);
+        let kept = self
+            .photo_picture
+            .as_ref()
+            .is_some_and(|(kept, _)| Some(kept) == file.as_ref());
+        if !kept {
+            self.photo_picture = file.and_then(|file| {
+                let bytes = photo.images.jpeg(&file)?.to_vec();
+                Some((file, Arc::new(Image::from_bytes(ImageFormat::Jpeg, bytes))))
+            });
+        }
+        self.photo = photo;
+    }
+
+    /// The design shows, with the Photo group brought into view once it is drawn.
+    pub fn reveal_photo(&mut self) {
+        self.customizing = false;
+        self.reveal_photo = true;
+    }
+}
+
 /// The built-in themes, after the version's own theme when it has one.
 fn theme_choices(session: &Session) -> ThemeChoices {
     let custom = matches!(session.design().theme, ThemeRef::Custom(_)).then(|| {
@@ -395,6 +443,104 @@ fn design(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
             ),
         )
         .child(rg_ui::section(tr("Accent"), cx).child(swatches(&design.accent, controls, cx)))
+        .child(photo_group(editor, cx))
+}
+
+/// The photo: a button to choose one, or the photo with Replace, Remove and whether the open
+/// version shows it. A photo whose file cannot be read says so.
+fn photo_group(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
+    let controls = &editor.controls;
+    let photo = &controls.photo;
+    let button =
+        |id: &'static str, label: Cow<'static, str>| Button::new(id).outline().small().label(label);
+    let choose = |label| {
+        button("photo-choose", label).on_click(cx.listener(|_, _, window, cx| {
+            Editor::choose_photo_file(window, cx);
+        }))
+    };
+    let group = rg_ui::section(tr("Photo"), cx).id("design-photo");
+    let group = if photo.has_photo {
+        let remove = button("photo-remove", tr("Remove photo")).on_click(cx.listener(
+            |editor, _, window, cx| {
+                editor.remove_photo_now(window, cx);
+            },
+        ));
+        let actions = v_flex()
+            .gap_2()
+            .items_start()
+            .child(choose(tr("Replace photo")))
+            .child(remove);
+        let picture = controls
+            .photo_picture
+            .as_ref()
+            .filter(|_| !photo.unreadable)
+            .map(|(_, picture)| {
+                img(picture.clone())
+                    .id("photo-preview")
+                    .size(px(PHOTO_PREVIEW_SIZE))
+                    .flex_none()
+                    .rounded(cx.theme().radius)
+                    .test_support()
+            });
+        let editor_handle = cx.entity().downgrade();
+        group
+            .children(photo.unreadable.then(|| {
+                div().id("photo-unreadable").test_support().child(
+                    Alert::warning(
+                        "photo-unreadable-note",
+                        tr("The photo's file is missing or damaged. Choose the picture again.")
+                            .into_owned(),
+                    )
+                    .small(),
+                )
+            }))
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .children(picture)
+                    .child(actions),
+            )
+            .child(rg_ui::switch_row(
+                "photo-shown",
+                tr("Show in this version").into(),
+                None,
+                photo.shown,
+                move |on, window, cx| {
+                    editor_handle
+                        .update(cx, |editor, cx| editor.show_photo(on, window, cx))
+                        .ok();
+                },
+                cx,
+            ))
+    } else {
+        group
+            .child(h_flex().child(choose(tr("Add photo"))))
+            .child(rg_ui::caption(
+                tr("JPEG, PNG or WebP. The page shows its center as a square."),
+                cx,
+            ))
+    };
+    let group = group.test_support();
+    if !controls.reveal_photo {
+        return group.into_any_element();
+    }
+    let scroll = editor.inspector_scroll.clone();
+    let revealed = cx.entity().downgrade();
+    group
+        .on_prepaint(move |bounds, window, cx| {
+            let shown = scroll.bounds();
+            let below = bounds.bottom() - shown.bottom() + px(PHOTO_REVEAL_MARGIN);
+            if below > px(0.) {
+                let offset = scroll.offset();
+                scroll.set_offset(point(offset.x, offset.y - below));
+                window.refresh();
+            }
+            revealed
+                .update(cx, |editor, _| editor.controls.reveal_photo = false)
+                .ok();
+        })
+        .into_any_element()
 }
 
 /// The paper size, the density and fitting to one page.

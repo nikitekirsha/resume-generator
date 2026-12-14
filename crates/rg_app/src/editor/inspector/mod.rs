@@ -219,6 +219,7 @@ pub(super) fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .track_scroll(&editor.inspector_scroll)
                 .child(body),
         )
 }

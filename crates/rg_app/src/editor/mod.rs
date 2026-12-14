@@ -19,6 +19,7 @@ mod page_controls;
 mod page_editing;
 mod palette;
 mod parser_view;
+mod photo;
 mod pickers;
 mod proposal;
 mod status_bar;
@@ -41,8 +42,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement as _, IntoElement, MouseDownEvent, ParentElement as _, Render, Styled as _,
-    Subscription, Task, Window, div, px,
+    InteractiveElement as _, IntoElement, MouseDownEvent, ParentElement as _, Render, ScrollHandle,
+    Styled as _, Subscription, Task, Window, div, px,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{FieldRef, LangTag, NodeId};
@@ -119,6 +120,8 @@ pub struct Editor {
     inspector_shown: bool,
     previewing: bool,
     inspector_tab: InspectorTab,
+    /// Where the inspector's tab is scrolled.
+    inspector_scroll: ScrollHandle,
     controls: DesignControls,
     content: ContentControls,
     /// The place a finding of the check points at, outlined for a moment.
@@ -209,7 +212,7 @@ impl Editor {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let page_controls = PageControls::new(session.page_blocks(), session.own_text_marks());
-        let editor = Self {
+        let mut editor = Self {
             id,
             outline: session.outline(),
             pages: pages_of(&mut session),
@@ -234,6 +237,7 @@ impl Editor {
             inspector_shown: true,
             previewing: false,
             inspector_tab: InspectorTab::Design,
+            inspector_scroll: ScrollHandle::new(),
             controls,
             content,
             highlight: None,
@@ -247,6 +251,7 @@ impl Editor {
             _subscriptions: subscriptions,
         };
         editor.controls.sync(&session, window, cx);
+        editor.controls.read_photo(&mut session);
         drop(session);
         editor
     }
@@ -377,6 +382,7 @@ impl Editor {
         self.status = session.status_bar();
         self.save_status = session.save_status();
         self.controls.sync(&session, window, cx);
+        self.controls.read_photo(&mut session);
         self.content.sync(&session, window, cx);
         drop(session);
         cx.notify();
@@ -664,10 +670,10 @@ fn pages_of(session: &mut Session) -> Vec<Arc<Page>> {
         .collect()
 }
 
-impl Render for Editor {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.lay_out();
-        let actions = div()
+impl Editor {
+    /// The editor's root, which hears its commands, its keys and every press.
+    fn with_actions(&self, cx: &mut Context<Self>) -> gpui_kit::Stateful<gpui_kit::Div> {
+        div()
             .id("editor")
             .key_context(if self.tour.step().is_some() {
                 TOUR_KEY_CONTEXT
@@ -713,11 +719,22 @@ impl Render for Editor {
             .on_action(cx.listener(Self::fit_to_job))
             .on_action(cx.listener(Self::view_as_parser))
             .on_action(cx.listener(Self::copy_plain_text))
+            .on_action(cx.listener(|_, _: &commands::ChoosePhoto, window, cx| {
+                Self::choose_photo_file(window, cx);
+            }))
+            .on_action(cx.listener(Self::remove_photo))
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
             .capture_any_mouse_down(cx.listener(|editor, event: &MouseDownEvent, window, cx| {
                 editor.pressed_anywhere(event.position, window, cx);
-            }));
+            }))
+    }
+}
+
+impl Render for Editor {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.lay_out();
+        let actions = self.with_actions(cx);
         if self.previewing {
             return actions.child(self.render_desk(true, cx));
         }

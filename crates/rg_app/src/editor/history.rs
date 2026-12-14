@@ -15,7 +15,7 @@ use gpui_kit::{
 };
 use jiff::tz::TimeZone;
 use rg_i18n::{tr, trf};
-use rg_scene::Page;
+use rg_scene::{Images, Page};
 use rg_session::{HistoryDay, HistoryState, Session};
 use rg_store::SnapshotId;
 
@@ -39,8 +39,8 @@ pub struct HistoryBrowser {
     focus: FocusHandle,
     days: Vec<HistoryDay>,
     selected: Option<HistoryState>,
-    /// The first page of the selected state and what it differs in from now.
-    preview: Option<(Arc<Page>, String)>,
+    /// The first page of the selected state, its pictures and what it differs in from now.
+    preview: Option<(Arc<Page>, Images, String)>,
 }
 
 impl HistoryBrowser {
@@ -95,11 +95,12 @@ impl HistoryBrowser {
     }
 }
 
-/// The first page of the state `id` of `session`'s resume and what it differs in from now.
-fn preview_of(session: &Session, id: &SnapshotId) -> Option<(Arc<Page>, String)> {
+/// The first page of the state `id` of `session`'s resume, its pictures and what it differs in
+/// from now.
+fn preview_of(session: &Session, id: &SnapshotId) -> Option<(Arc<Page>, Images, String)> {
     let preview = session.preview_state(id).ok()?;
     let page = preview.layout.document.pages.first()?.clone();
-    Some((Arc::new(page), preview.differs.describe()))
+    Some((Arc::new(page), preview.images, preview.differs.describe()))
 }
 
 impl Render for HistoryBrowser {
@@ -154,7 +155,10 @@ impl HistoryBrowser {
                 index += 1;
             }
         }
-        let page = self.preview.as_ref().map(|(page, _)| page.clone());
+        let page = self
+            .preview
+            .as_ref()
+            .map(|(page, images, _)| (page.clone(), images.clone()));
         let preview = div()
             .flex_none()
             .w(px(PREVIEW_WIDTH))
@@ -164,19 +168,12 @@ impl HistoryBrowser {
             .border_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().muted)
-            .children(page.map(|page| {
+            .children(page.map(|(page, images)| {
                 let zoom = PREVIEW_WIDTH / page.size.width;
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, cx| {
-                        rg_page::paint_page(
-                            &page,
-                            &rg_scene::Images::new(),
-                            bounds.origin,
-                            zoom,
-                            window,
-                            cx,
-                        );
+                        rg_page::paint_page(&page, &images, bounds.origin, zoom, window, cx);
                     },
                 )
                 .size_full()
@@ -203,7 +200,7 @@ impl Editor {
             let difference = shown
                 .preview
                 .as_ref()
-                .map_or_else(String::new, |(_, difference)| difference.clone());
+                .map_or_else(String::new, |(_, _, difference)| difference.clone());
             let selected = shown.selected.clone();
             dialog
                 .title(tr("Version history"))

@@ -2,6 +2,7 @@
 
 use rg_layout::Layout;
 use rg_model::NodeId;
+use rg_scene::Images;
 use rg_store::SnapshotId;
 
 use crate::diff::{DiffSummary, summarize};
@@ -14,6 +15,8 @@ pub struct StatePreview {
     /// The state laid out like the open version in the open language (the first version and the
     /// main language when the state has no such version or language).
     pub layout: Layout,
+    /// The pictures its pages show: the photo the state names, which may be one replaced since.
+    pub images: Images,
     /// What differs from the document as it is now.
     pub differs: DiffSummary,
 }
@@ -38,6 +41,7 @@ impl Session {
         } else {
             state.languages.primary.clone()
         };
+        let images = load_images(&self.shared.store, &state);
         Ok(StatePreview {
             layout: layout_version(
                 &self.shared.layouter,
@@ -45,8 +49,9 @@ impl Session {
                 &version,
                 &lang,
                 &EditorAids::default(),
-                &load_images(&self.shared.store, &state),
+                &images,
             ),
+            images,
             differs: summarize(&self.resume, &state),
         })
     }

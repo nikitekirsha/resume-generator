@@ -22,7 +22,7 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trn};
 use rg_model::NodeId;
-use rg_scene::Page;
+use rg_scene::{Images, Page};
 use rg_session::{
     Doubt, DoubtId, DoubtKind, PendingImport, Resolution, Result, ReviewItem, ReviewSection,
     ReviewStatus, dates_text, review_summary,
@@ -74,6 +74,8 @@ pub struct ImportReview {
     library: Entity<Library>,
     pending: PendingImport,
     page: Option<Arc<Page>>,
+    /// The pictures the page shows: the photo the draft brought.
+    images: Images,
     closed: BTreeSet<Group>,
     fixes: HashMap<DoubtId, Fix>,
     /// Why the dates typed for a doubt cannot be read.
@@ -160,6 +162,7 @@ impl ImportReview {
             library,
             pending,
             page: None,
+            images: Images::new(),
             closed: BTreeSet::new(),
             fixes: HashMap::new(),
             problems: HashMap::new(),
@@ -201,6 +204,7 @@ impl ImportReview {
             .into_iter()
             .next()
             .map(Arc::new);
+        self.images = pending.images();
         let open: Vec<Doubt> = pending.draft.doubts().cloned().collect();
         self.fixes
             .retain(|id, _| open.iter().any(|doubt| doubt.id == *id));
@@ -609,6 +613,7 @@ impl Render for ImportReview {
                     .child(self.group(Group::Sections, &sections, cx)),
             );
         let page = self.page.clone();
+        let images = self.images.clone();
         let preview = div()
             .flex_none()
             .w(px(PREVIEW_WIDTH))
@@ -623,14 +628,7 @@ impl Render for ImportReview {
                 canvas(
                     |_, _, _| {},
                     move |bounds, (), window, cx| {
-                        rg_page::paint_page(
-                            &page,
-                            &rg_scene::Images::new(),
-                            bounds.origin,
-                            zoom,
-                            window,
-                            cx,
-                        );
+                        rg_page::paint_page(&page, &images, bounds.origin, zoom, window, cx);
                     },
                 )
                 .size_full()

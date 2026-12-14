@@ -99,6 +99,10 @@ actions!(
         VersionHistory,
         /// Opens the languages of the resume.
         EditLanguages,
+        /// Asks for a picture and makes it the resume's photo.
+        ChoosePhoto,
+        /// Takes the photo off the resume.
+        RemovePhoto,
         /// Shows the parts of the editor one after another, with what each does.
         TakeTour,
     ]
@@ -636,6 +640,20 @@ fn inspector_commands() -> Vec<Command> {
             IconName::ClipboardCopy,
             &[],
             CopyPlainText,
+        ),
+        Command::new(
+            "choose-photo",
+            tr("Choose a photo"),
+            IconName::CircleUser,
+            &[],
+            ChoosePhoto,
+        ),
+        Command::new(
+            "remove-photo",
+            tr("Remove photo"),
+            IconName::Trash,
+            &[],
+            RemovePhoto,
         ),
     ]
 }

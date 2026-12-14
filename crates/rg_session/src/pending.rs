@@ -16,6 +16,7 @@ use rg_import::{
     import_with_progress,
 };
 use rg_model::{NodeId, SourceKind, is_plain_file_name};
+use rg_scene::Images;
 use rg_store::IMPORTS_DIR;
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +58,17 @@ pub struct PendingImport {
     pub created: Timestamp,
     /// The draft with its review and open doubts.
     pub draft: ImportDraft,
+}
+
+impl PendingImport {
+    /// The pictures the review's page shows: the photo the draft brought, when it has one.
+    pub fn images(&self) -> Images {
+        let mut images = Images::new();
+        if let Some(photo) = &self.draft.photo {
+            images.insert_jpeg(photo.file_name.clone(), photo.bytes.clone());
+        }
+        images
+    }
 }
 
 /// A pending import as the library lists it ("Untitled import · needs review").

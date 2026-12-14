@@ -24,6 +24,8 @@ pub enum FindingStep {
     ShowIncluded,
     /// Show this node's place on the page; it has no text to edit.
     Show(NodeId),
+    /// Show the photo's controls, where it is hidden, replaced or removed.
+    ShowPhoto,
 }
 
 impl ContactInput {
@@ -45,6 +47,9 @@ impl Session {
     /// The step the button of `finding` takes; `None` when the finding has nowhere to go.
     pub fn finding_step(&self, finding: &Finding) -> Option<FindingStep> {
         let target = finding.targets.first()?;
+        if finding.rule == Rule::PhotoShown {
+            return Some(FindingStep::ShowPhoto);
+        }
         let node = match target {
             Target::NewContact(missing) => {
                 return Some(FindingStep::AddContact(ContactInput::draft(*missing)));

@@ -400,10 +400,20 @@ impl Shell {
         }
     }
 
-    /// Files dropped anywhere on the window are imported.
+    /// A picture dropped on the page of the open resume becomes its photo; other files dropped
+    /// anywhere on the window are imported.
     fn dropped(&mut self, paths: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.screen, Screen::Onboarding(_)) {
             return;
+        }
+        if let Screen::Editor(editor) = &self.screen {
+            let at = window.mouse_position();
+            let photo = editor.update(cx, |editor, cx| {
+                editor.drop_photo(paths.paths(), at, window, cx)
+            });
+            if photo {
+                return;
+            }
         }
         crate::import::read_dropped(self.library.clone(), paths.paths(), window, cx);
     }

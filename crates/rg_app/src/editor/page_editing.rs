@@ -16,7 +16,7 @@ use rg_model::{FieldKind, FieldRef, NodeId};
 use rg_page::keys::{Copy, Cut, Delete, MoveCaret, Paste, SelectAll};
 use rg_page::{Deletion, FieldOnPage, FieldText, TextMarks};
 use rg_scene::SourceTarget;
-use rg_scene::hit::{TextPosition, hit_test_on_line};
+use rg_scene::hit::{TextPosition, hit_test_on_line, image_at};
 use rg_session::{BulletEnd, EditableField, Intent, TextTarget, pastes_as_bullets};
 
 use super::zoom::PIXELS_PER_POINT;
@@ -362,6 +362,11 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.close_picker(window, cx);
+        let on_photo = image_at(&self.session().page().document, page, at).is_some();
+        if on_photo {
+            self.reveal_photo(window, cx);
+            return;
+        }
         let hit = hit_test_on_line(&self.session().page().document, page, at);
         let (field, offset) = match hit {
             Some(TextPosition {
@@ -427,14 +432,18 @@ impl Editor {
             .as_ref()
             .is_some_and(|editing| editing.dragging);
         if !dragging {
-            let hit = hit_test_on_line(&self.session().page().document, page, at);
-            let over = matches!(
-                hit,
-                Some(TextPosition {
-                    target: SourceTarget::Field { .. },
-                    ..
-                })
-            );
+            let over = {
+                let mut session = self.session();
+                let document = &session.page().document;
+                image_at(document, page, at).is_none()
+                    && matches!(
+                        hit_test_on_line(document, page, at),
+                        Some(TextPosition {
+                            target: SourceTarget::Field { .. },
+                            ..
+                        })
+                    )
+            };
             if over != self.desk.over_text {
                 self.desk.over_text = over;
                 cx.notify();

@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{Context, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div};
 use rg_i18n::{tr, trf, trn};
-use rg_session::{Finding, ScoreBand};
+use rg_session::{Finding, Rule, ScoreBand};
 
 use crate::editor::Editor;
 
@@ -180,6 +180,11 @@ fn problem(
     let action = (!finding.targets.is_empty()).then(|| {
         let (label, tip) = if finding.rule.adds_missing() {
             (tr("Add"), None)
+        } else if finding.rule == Rule::PhotoShown {
+            (
+                tr("Open"),
+                Some(tr("Hide or remove the photo in the Design tab")),
+            )
         } else {
             (tr("Open"), Some(tr("Go to the text and fix it")))
         };

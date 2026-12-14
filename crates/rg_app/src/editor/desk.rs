@@ -18,7 +18,7 @@ use gpui_kit::{
 use rg_i18n::tr;
 use rg_model::NodeId;
 use rg_page::TextMarks;
-use rg_scene::Page;
+use rg_scene::{Images, Page};
 
 use super::Editor;
 use super::bullet_hints::bullet_hints;
@@ -444,6 +444,7 @@ impl Editor {
             .iter()
             .map(|page| page.size.width * pixels)
             .fold(0., f32::max);
+        let images = self.session().page_images();
         let pages = self
             .shown_pages()
             .to_vec()
@@ -461,11 +462,20 @@ impl Editor {
                     .w(width)
                     .h(height)
                     .shadow_lg()
-                    .child(self.page_canvas(index, page, pixels, marks.cloned(), previewing, cx))
+                    .child(self.page_canvas(
+                        index,
+                        page,
+                        images.clone(),
+                        pixels,
+                        marks.cloned(),
+                        previewing,
+                        cx,
+                    ))
                     .children(hints)
                     .when(!previewing, |shown| {
                         shown
                             .children(self.value_hints_on(index, pixels))
+                            .children(self.photo_hint_on(index, pixels))
                             .children(self.empty_version_on(index, pixels, cx))
                             .children(self.highlight_on(index, pixels, cx))
                             .children(self.own_text_marks_on(index, pixels, cx))
@@ -490,12 +500,15 @@ impl Editor {
             .into_any_element()
     }
 
-    /// Page `index` painted at `pixels` per point with the marks of the field being edited; a
-    /// press on it places the caret, a drag selects, and the pointer is an I-beam over text.
+    /// Page `index` painted at `pixels` per point with its pictures and the marks of the field
+    /// being edited; a press on it places the caret, a drag selects, and the pointer is an
+    /// I-beam over text.
+    #[allow(clippy::too_many_arguments)]
     fn page_canvas(
         &self,
         index: usize,
         page: Arc<Page>,
+        images: Images,
         pixels: f32,
         marks: Option<TextMarks>,
         previewing: bool,
@@ -516,14 +529,7 @@ impl Editor {
                 window.insert_hitbox(bounds, HitboxBehavior::Normal)
             },
             move |bounds, hitbox, window, cx| {
-                rg_page::paint_page(
-                    &page,
-                    &rg_scene::Images::new(),
-                    bounds.origin,
-                    pixels,
-                    window,
-                    cx,
-                );
+                rg_page::paint_page(&page, &images, bounds.origin, pixels, window, cx);
                 if let Some(marks) = &marks {
                     rg_page::paint_marks(
                         marks,

@@ -1,10 +1,10 @@
-//! The values of the page that open a picker (the dates of an entry, a contact) show a hand and
-//! say, when the pointer rests on them, what a click does.
+//! The values of the page that open a picker (the dates of an entry, a contact), and the photo,
+//! show a hand and say, when the pointer rests on them, what a click does.
 
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
     AnyElement, InteractiveElement as _, IntoElement, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, px,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, px,
 };
 use rg_i18n::tr;
 use rg_scene::{Item, SourceTarget, ValueKind};
@@ -54,5 +54,29 @@ impl Editor {
                     .into_any_element()
             })
             .collect()
+    }
+
+    /// The hint over the photo on page `page` drawn at `pixels` per point: a click shows its
+    /// controls in the Design tab. Nothing while a picker is open.
+    pub(super) fn photo_hint_on(&self, page: usize, pixels: f32) -> Option<AnyElement> {
+        let shown = self.pages.get(page).filter(|_| self.picker.is_none())?;
+        let photo = shown.items.iter().find_map(|item| match item {
+            Item::Image(image) => Some(image.rect),
+            _ => None,
+        })?;
+        let hint = SharedString::from(tr("Click to change or hide the photo").into_owned());
+        Some(
+            div()
+                .id("photo-hint")
+                .absolute()
+                .left(px(photo.x * pixels))
+                .top(px(photo.y * pixels))
+                .w(px(photo.width * pixels))
+                .h(px(photo.height * pixels))
+                .cursor_pointer()
+                .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+                .test_support()
+                .into_any_element(),
+        )
     }
 }

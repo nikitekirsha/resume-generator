@@ -3587,3 +3587,237 @@ fn a_toast_with_a_button_shows_longer_and_not_while_the_pointer_is_on_it(cx: &mu
     app.wait(5000);
     assert_eq!(toasts(&mut app), 0);
 }
+
+/// A portrait picture in a file of its own: a PNG taller than wide.
+fn picture_file() -> (TempDir, std::path::PathBuf) {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("portrait.png");
+    image::RgbImage::from_pixel(120, 160, image::Rgb([180, 120, 90]))
+        .save(&path)
+        .unwrap();
+    (folder, path)
+}
+
+impl App {
+    /// Makes the picture at `path` the photo, as choosing it in the file dialog does.
+    fn choose_photo(&mut self, path: std::path::PathBuf) {
+        let editor = self.editor().expect("the editor is open");
+        self.act(|window, cx| editor.update(cx, |editor, cx| editor.read_photo(path, window, cx)));
+    }
+
+    /// Whether the open version's page shows a photo, as laid out and as the window draws it.
+    fn page_shows_photo(&mut self) -> bool {
+        let laid_out = self.read(|editor, _| {
+            editor.session().page().document.pages[0]
+                .items
+                .iter()
+                .any(|item| matches!(item, rg_scene::Item::Image(_)))
+        });
+        let drawn = self.shows("photo-hint");
+        assert_eq!(laid_out, drawn, "the window draws the page as laid out");
+        laid_out
+    }
+}
+
+#[gpui_kit::test]
+fn the_photo_group_offers_a_picture_and_then_the_photo_with_its_controls(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    assert!(app.shows("design-photo"));
+    assert!(app.shows("photo-choose"), "a button to choose a picture");
+    assert!(!app.shows("photo-preview") && !app.shows("photo-remove"));
+    assert!(!app.page_shows_photo());
+
+    let (_folder, path) = picture_file();
+    app.act(|window, cx| window.click("photo-choose", cx));
+    assert!(app.cx.did_prompt_for_paths(), "the file dialog opens");
+    app.cx.simulate_path_prompt_response(|_| Some(vec![path]));
+    app.settle();
+
+    assert!(app.page_shows_photo(), "the page shows the chosen photo");
+    assert!(app.shows("photo-preview"), "the group shows the photo");
+    assert!(app.shows("photo-choose") && app.shows("photo-remove"));
+    let mut switch = false;
+    app.act(|window, _| switch = window.try_find(("photo-shown", 1usize)).is_some());
+    assert!(switch, "the switch of the open version");
+    assert!(!app.shows("photo-unreadable"));
+
+    app.act(|window, cx| window.click("photo-remove", cx));
+    assert!(!app.page_shows_photo());
+    assert!(!app.shows("photo-preview"));
+}
+
+#[gpui_kit::test]
+fn undo_after_choosing_a_photo_takes_it_off_the_page(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    assert!(app.page_shows_photo());
+
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert!(!app.page_shows_photo());
+    assert!(!app.shows("photo-preview"));
+    app.act(|window, cx| window.press(&command("shift-z"), cx));
+    assert!(app.page_shows_photo());
+}
+
+#[gpui_kit::test]
+fn each_version_shows_the_photo_by_its_own_switch(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    assert!(app.page_shows_photo());
+
+    app.act(|window, cx| window.press(&command("]"), cx));
+    assert_ne!(
+        app.editor_location().unwrap().1,
+        "Product design",
+        "another version is open"
+    );
+    assert!(
+        !app.page_shows_photo(),
+        "choosing the photo showed it in its own version only"
+    );
+    app.act(|window, cx| window.click(("photo-shown", 1usize), cx));
+    assert!(app.page_shows_photo());
+
+    app.act(|window, cx| window.press(&command("["), cx));
+    assert!(app.page_shows_photo());
+    app.act(|window, cx| window.click(("photo-shown", 1usize), cx));
+    assert!(!app.page_shows_photo(), "hidden in this version");
+    app.act(|window, cx| window.press(&command("]"), cx));
+    assert!(app.page_shows_photo(), "still shown in the other one");
+}
+
+#[gpui_kit::test]
+fn a_file_that_is_not_a_picture_is_refused_with_a_message(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = text_file("portrait.png", "not a picture");
+    app.choose_photo(path);
+
+    assert_eq!(toasts(&mut app), 1, "a toast says why");
+    assert!(!app.page_shows_photo());
+    assert!(
+        app.read(|editor, _| editor.session().resume().header.photo.is_none()),
+        "the resume has no photo"
+    );
+}
+
+#[gpui_kit::test]
+fn a_picture_dropped_on_the_page_becomes_the_photo(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    let position = app.page_origin(0) + point(px(200.), px(300.));
+    let paths = gpui_kit::ExternalPaths(vec![path].into());
+
+    app.act(|window, cx| {
+        window.dispatch_event(
+            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Entered { position, paths }),
+            cx,
+        );
+    });
+    app.act(|window, cx| {
+        window.dispatch_event(
+            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Submit { position }),
+            cx,
+        );
+    });
+
+    assert!(app.page_shows_photo());
+    assert!(!app.shows("review-create"), "no import starts");
+}
+
+#[gpui_kit::test]
+fn clicking_the_photo_on_the_page_opens_its_group_in_the_design_tab(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenCheckTab), cx));
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Check
+    );
+
+    let (page, at) = app
+        .read(|editor, _| editor.photo_point())
+        .expect("the page shows the photo");
+    let options = ClickOptions::new().with_offset(at);
+    app.act(|window, cx| window.click_with_options(("page", page), options, cx));
+
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Design
+    );
+    assert!(app.shows("photo-preview"));
+    assert!(app.editing().is_none(), "no text is edited");
+}
+
+#[gpui_kit::test]
+fn the_check_hint_about_the_photo_opens_its_group_in_the_design_tab(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenCheckTab), cx));
+    let finding = app.read(|editor, _| {
+        editor
+            .session()
+            .check()
+            .hints
+            .iter()
+            .find(|finding| finding.rule == Rule::PhotoShown)
+            .cloned()
+            .expect("the check names the photo")
+    });
+    let editor = app.editor().unwrap();
+    app.act(|window, cx| {
+        editor.update(cx, |editor, cx| editor.act_on_finding(&finding, window, cx));
+    });
+
+    assert_eq!(
+        app.read(|editor, _| editor.inspector_tab()),
+        InspectorTab::Design
+    );
+    assert!(app.shows("design-photo"));
+}
+
+#[gpui_kit::test]
+fn the_photo_commands_reach_their_handlers(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::RemovePhoto), cx));
+    assert!(!app.page_shows_photo());
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::ChoosePhoto), cx));
+    assert!(app.cx.did_prompt_for_paths(), "the file dialog opens");
+}
+
+#[gpui_kit::test]
+fn a_photo_whose_file_is_gone_says_so_and_offers_to_choose_again(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    let (id, file) = app.read(|editor, _| {
+        let session = editor.session();
+        let photo = session.resume().header.photo.clone().unwrap();
+        (session.resume().id.clone(), photo.file)
+    });
+    app.act(|window, cx| window.press(&command("shift-l"), cx));
+    let assets = app
+        .cx
+        .update(|cx| cx.global::<AppData>().workspace().root().join("assets"));
+    std::fs::remove_file(assets.join(id.as_str()).join(file)).unwrap();
+    app.open_product_designer();
+
+    assert!(app.shows("photo-unreadable"));
+    assert!(!app.shows("photo-preview"));
+    assert!(app.shows("photo-choose") && app.shows("photo-remove"));
+    assert!(!app.page_shows_photo());
+}

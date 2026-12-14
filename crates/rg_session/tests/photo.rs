@@ -381,3 +381,62 @@ fn cleaning_up_deletes_a_replaced_photo_once_no_saved_state_names_it() {
     assert!(assets.join(&first).exists());
     assert!(!assets.join(&second).exists());
 }
+
+#[test]
+fn a_picture_read_from_its_file_becomes_the_photo_and_a_file_of_another_kind_is_refused() {
+    let env = env();
+    let mut session = env.open_sample();
+    let folder = tempfile::tempdir().unwrap();
+    let picture = folder.path().join("portrait.png");
+    fs::write(&picture, red()).unwrap();
+    let chosen = rg_session::ChosenPhoto::read(&picture).unwrap();
+    session.set_chosen_photo(chosen).unwrap();
+    assert!(has_image(&mut session));
+
+    let notes = folder.path().join("notes.txt");
+    fs::write(&notes, "not a picture").unwrap();
+    let error = rg_session::ChosenPhoto::read(&notes).unwrap_err();
+    assert_eq!(error.message(), "Choose a JPEG, PNG or WebP picture.");
+    let gone = rg_session::ChosenPhoto::read(&folder.path().join("gone.jpg")).unwrap_err();
+    assert!(matches!(gone, SessionError::Store(_)), "{gone:?}");
+}
+
+#[test]
+fn a_saved_state_previews_with_the_photo_it_had_even_after_it_was_replaced() {
+    let env = env();
+    let mut session = env.open_sample();
+    session.set_photo(&red()).unwrap();
+    let first = photo_file(&session).unwrap();
+    session.save_now(env.now());
+    let marked = session.mark_state().unwrap();
+    session.set_photo(&blue()).unwrap();
+
+    let preview = session.preview_state(&marked).unwrap();
+    assert!(preview.images.jpeg(&first).is_some());
+    let shown = preview.layout.document.pages[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Image(image) => Some(image.image.clone()),
+            _ => None,
+        });
+    assert_eq!(shown, Some(first));
+}
+
+#[test]
+fn the_hint_about_a_shown_photo_leads_to_the_photos_controls() {
+    let env = env();
+    let mut session = env.open_sample();
+    session.set_photo(&red()).unwrap();
+    let finding = session
+        .check()
+        .hints
+        .iter()
+        .find(|finding| finding.rule == rg_session::Rule::PhotoShown)
+        .cloned()
+        .expect("the check names the photo");
+    assert_eq!(
+        session.finding_step(&finding),
+        Some(rg_session::FindingStep::ShowPhoto)
+    );
+}

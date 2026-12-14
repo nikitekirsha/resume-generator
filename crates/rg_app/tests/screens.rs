@@ -303,6 +303,7 @@ mod screens {
         editing_screens(&mut pictures);
         page_control_screens(&mut pictures);
         editor_screens(&mut pictures);
+        photo_screens(&mut pictures);
         inspector_screens(&mut pictures);
         version_screens(&mut pictures);
         dialog_screens(&mut pictures);
@@ -1117,6 +1118,46 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
 
         pictures.click("export");
         pictures.take("editor-export-toast");
+    }
+
+    /// The Design tab's Photo group without a photo, and a photo on the page with its group in
+    /// view after a click on it. The photo is removed again for the screens after.
+    fn photo_screens(pictures: &mut Pictures) {
+        let window = pictures.window;
+        let editor = editor(pictures);
+        pictures.take("editor-design-photo-none");
+        let path = pictures.home.path().join("portrait.png");
+        image::RgbImage::from_fn(300, 400, |x, y| {
+            #[allow(clippy::cast_possible_truncation)]
+            image::Rgb([(x * 255 / 300) as u8, (y * 255 / 400) as u8, 160])
+        })
+        .save(&path)
+        .unwrap();
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                editor.update(cx, |editor, cx| editor.read_photo(path, window, cx));
+            })
+            .unwrap();
+        pictures.settle();
+        let (page, at) = pictures
+            .cx
+            .update(|cx| editor.read(cx).photo_point())
+            .expect("the page shows the photo");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.click_with_options(("page", page), ClickOptions::new().with_offset(at), cx);
+            })
+            .unwrap();
+        pictures.take("editor-design-photo");
+        pictures
+            .cx
+            .update_window(window, |_, window, cx| {
+                window.dispatch_action(Box::new(rg_app::commands::RemovePhoto), cx);
+            })
+            .unwrap();
+        pictures.settle();
     }
 
     /// The Content and Check tabs, the parser's view and a hint's place on the page.
