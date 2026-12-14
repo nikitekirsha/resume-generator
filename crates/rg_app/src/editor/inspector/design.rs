@@ -294,6 +294,11 @@ impl DesignControls {
         self.photo = photo;
     }
 
+    /// Whether the open version shows the photo.
+    pub fn photo_shown(&self) -> bool {
+        self.photo.shown
+    }
+
     /// The design shows, with the Photo group brought into view once it is drawn.
     pub fn reveal_photo(&mut self) {
         self.customizing = false;

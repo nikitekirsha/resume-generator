@@ -1,11 +1,12 @@
 //! The pickers of the page: a popover hanging under the text or the block it edits, for the
-//! dates of an entry, a line of tags, a contact, the settings of a section and the sections to
-//! add. One is open at a time; opening one ends editing text.
+//! dates of an entry, a line of tags, a contact, the settings of a section, the sections to add
+//! and the photo. One is open at a time; opening one ends editing text.
 
 mod add_section;
 mod contact;
 mod dates;
 mod language;
+mod photo;
 mod section_settings;
 mod tags;
 
@@ -26,6 +27,7 @@ pub use add_section::AddSectionMenu;
 pub use contact::ContactPicker;
 pub use dates::DatesPicker;
 pub use language::LanguagePicker;
+pub use photo::PhotoMenu;
 pub use section_settings::SectionSettings;
 pub use tags::TagsPicker;
 
@@ -41,6 +43,8 @@ const CONTACT_WIDTH: f32 = 280.;
 const SETTINGS_WIDTH: f32 = 300.;
 /// The width of the menu of sections to add.
 const ADD_SECTION_WIDTH: f32 = 220.;
+/// The width of the photo's popover.
+const PHOTO_WIDTH: f32 = 240.;
 /// How far the tint over the text a picker edits reaches past the text.
 const TINT_INSET: f32 = 2.;
 /// How strong the tint over the text a picker edits is.
@@ -85,6 +89,8 @@ pub enum PickerKind {
         /// The section they go below; `None` puts them at the end.
         after: Option<NodeId>,
     },
+    /// The photo: showing it in the open version, replacing and removing it.
+    Photo,
 }
 
 impl PickerKind {
@@ -97,6 +103,7 @@ impl PickerKind {
             Self::Contact { contact, .. } => contact.as_ref(),
             Self::SectionSettings { section } => Some(section),
             Self::AddSection { after } => after.as_ref(),
+            Self::Photo => None,
         }
     }
 }
@@ -110,6 +117,7 @@ enum PickerView {
     Contact(Entity<ContactPicker>),
     SectionSettings(Entity<SectionSettings>),
     AddSection(Entity<AddSectionMenu>),
+    Photo(Entity<PhotoMenu>),
 }
 
 impl PickerView {
@@ -121,6 +129,7 @@ impl PickerView {
             Self::Contact(view) => view.clone().into_any_element(),
             Self::SectionSettings(view) => view.clone().into_any_element(),
             Self::AddSection(view) => view.clone().into_any_element(),
+            Self::Photo(view) => view.clone().into_any_element(),
         }
     }
 
@@ -132,6 +141,7 @@ impl PickerView {
             Self::Contact(view) => view.focus_handle(cx),
             Self::SectionSettings(view) => view.focus_handle(cx),
             Self::AddSection(view) => view.focus_handle(cx),
+            Self::Photo(view) => view.focus_handle(cx),
         }
     }
 
@@ -143,12 +153,17 @@ impl PickerView {
             Self::Contact(_) => CONTACT_WIDTH,
             Self::SectionSettings(_) => SETTINGS_WIDTH,
             Self::AddSection(_) => ADD_SECTION_WIDTH,
+            Self::Photo(_) => PHOTO_WIDTH,
         }
     }
 
-    /// Whether the picker hangs from the right edge of what it edits, as the dates do.
+    /// Whether the picker hangs from the right edge of what it edits, as the dates and the
+    /// photo at the end of the header do.
     fn hangs_from_right(&self) -> bool {
-        matches!(self, Self::Dates(_) | Self::SectionSettings(_))
+        matches!(
+            self,
+            Self::Dates(_) | Self::SectionSettings(_) | Self::Photo(_)
+        )
     }
 
     /// Whether the text it edits is tinted while it is open.
@@ -237,6 +252,7 @@ impl Editor {
                     cx.new(|cx| AddSectionMenu::new(editor, after.clone(), kinds, window, cx)),
                 )
             }
+            PickerKind::Photo => PickerView::Photo(cx.new(|cx| PhotoMenu::new(editor, cx))),
         };
         self.picker_serial += 1;
         let focus = view.focus(cx);
@@ -263,8 +279,14 @@ impl Editor {
         }
     }
 
-    /// Closes the open picker when the node it edits is gone, as after an undo.
+    /// Closes the open picker when the node it edits is gone, as after an undo; the photo's
+    /// closes when the resume has no photo any more.
     pub(super) fn drop_stale_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let photo_open = matches!(self.picker(), Some(PickerKind::Photo));
+        if photo_open && self.session().resume().header.photo.is_none() {
+            self.take_picker(window, cx);
+            return;
+        }
         let Some(node) = self
             .picker
             .as_ref()

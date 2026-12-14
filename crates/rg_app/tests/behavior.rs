@@ -3590,9 +3590,14 @@ fn a_toast_with_a_button_shows_longer_and_not_while_the_pointer_is_on_it(cx: &mu
 
 /// A portrait picture in a file of its own: a PNG taller than wide.
 fn picture_file() -> (TempDir, std::path::PathBuf) {
+    picture_file_colored([180, 120, 90])
+}
+
+/// A portrait PNG in one `color`, in a file of its own.
+fn picture_file_colored(color: [u8; 3]) -> (TempDir, std::path::PathBuf) {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("portrait.png");
-    image::RgbImage::from_pixel(120, 160, image::Rgb([180, 120, 90]))
+    image::RgbImage::from_pixel(120, 160, image::Rgb(color))
         .save(&path)
         .unwrap();
     (folder, path)
@@ -3605,7 +3610,8 @@ impl App {
         self.act(|window, cx| editor.update(cx, |editor, cx| editor.read_photo(path, window, cx)));
     }
 
-    /// Whether the open version's page shows a photo, as laid out and as the window draws it.
+    /// Whether the open version's page shows a photo, as laid out and, while no picker hides
+    /// the hint over it, as the window draws it.
     fn page_shows_photo(&mut self) -> bool {
         let laid_out = self.read(|editor, _| {
             editor.session().page().document.pages[0]
@@ -3613,8 +3619,11 @@ impl App {
                 .iter()
                 .any(|item| matches!(item, rg_scene::Item::Image(_)))
         });
-        let drawn = self.shows("photo-hint");
-        assert_eq!(laid_out, drawn, "the window draws the page as laid out");
+        // The hint over the photo shows while no picker is open.
+        if self.read(|editor, _| editor.picker().is_none()) {
+            let drawn = self.shows("photo-hint");
+            assert_eq!(laid_out, drawn, "the window draws the page as laid out");
+        }
         laid_out
     }
 }
@@ -3731,30 +3740,75 @@ fn a_picture_dropped_on_the_page_becomes_the_photo(cx: &mut TestAppContext) {
     assert!(!app.shows("review-create"), "no import starts");
 }
 
+impl App {
+    /// Clicks the middle of the photo on the page.
+    fn click_photo(&mut self) {
+        let (page, at) = self
+            .read(|editor, _| editor.photo_point())
+            .expect("the page shows the photo");
+        let options = ClickOptions::new().with_offset(at);
+        self.act(|window, cx| window.click_with_options(("page", page), options, cx));
+    }
+
+    fn photo_menu_open(&mut self) -> bool {
+        self.read(|editor, _| editor.picker() == Some(&PickerKind::Photo))
+    }
+}
+
 #[gpui_kit::test]
-fn clicking_the_photo_on_the_page_opens_its_group_in_the_design_tab(cx: &mut TestAppContext) {
+fn clicking_the_photo_opens_its_popover_whose_switch_hides_it_and_esc_closes_it(
+    cx: &mut TestAppContext,
+) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();
     let (_folder, path) = picture_file();
     app.choose_photo(path);
-    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::OpenCheckTab), cx));
-    assert_eq!(
-        app.read(|editor, _| editor.inspector_tab()),
-        InspectorTab::Check
+    let name = FieldRef::new(NodeId::header(), FieldKind::Name);
+    app.click_text(&name, 1, 1);
+    assert!(app.editing().is_some());
+
+    app.click_photo();
+    assert!(app.photo_menu_open(), "the photo's popover opens");
+    assert!(app.editing().is_none(), "editing the name ends");
+    assert!(app.shows("photo-menu-replace") && app.shows("photo-menu-remove"));
+
+    app.act(|window, cx| window.click(("photo-menu-shown", 1usize), cx));
+    assert!(!app.page_shows_photo(), "hidden in this version");
+    assert!(app.photo_menu_open(), "the popover stays to show it again");
+    app.act(|window, cx| window.click(("photo-menu-shown", 1usize), cx));
+    assert!(app.photo_menu_open());
+    assert!(app.page_shows_photo());
+
+    app.act(|window, cx| window.press("escape", cx));
+    assert!(!app.photo_menu_open(), "Esc closes it");
+}
+
+#[gpui_kit::test]
+fn the_photo_popover_replaces_and_removes_the_photo_and_closes(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (_folder, path) = picture_file();
+    app.choose_photo(path);
+    let first = app.read(|editor, _| editor.session().resume().header.photo.clone());
+
+    app.click_photo();
+    app.act(|window, cx| window.click("photo-menu-replace", cx));
+    assert!(!app.photo_menu_open(), "Replace closes the popover");
+    assert!(app.cx.did_prompt_for_paths(), "the file dialog opens");
+    let (_other_folder, other) = picture_file_colored([40, 90, 200]);
+    app.cx.simulate_path_prompt_response(|_| Some(vec![other]));
+    app.settle();
+    let second = app.read(|editor, _| editor.session().resume().header.photo.clone());
+    assert!(
+        second.is_some() && second != first,
+        "another picture is the photo"
     );
 
-    let (page, at) = app
-        .read(|editor, _| editor.photo_point())
-        .expect("the page shows the photo");
-    let options = ClickOptions::new().with_offset(at);
-    app.act(|window, cx| window.click_with_options(("page", page), options, cx));
-
-    assert_eq!(
-        app.read(|editor, _| editor.inspector_tab()),
-        InspectorTab::Design
-    );
-    assert!(app.shows("photo-preview"));
-    assert!(app.editing().is_none(), "no text is edited");
+    app.click_photo();
+    app.act(|window, cx| window.click("photo-menu-remove", cx));
+    assert!(!app.photo_menu_open(), "Remove closes the popover");
+    assert!(!app.page_shows_photo());
+    assert!(app.read(|editor, _| editor.session().resume().header.photo.is_none()));
 }
 
 #[gpui_kit::test]

@@ -52,7 +52,9 @@ elsewhere ⌘ is Ctrl.
   photo" opens the system's file dialog; with a photo there the group shows it with "Replace
   photo", "Remove photo" and the switch "Show in this version"), with the commands "Choose a
   photo" and "Remove photo" of the palette, or by dropping a picture on the page. A click on
-  the photo on the page brings the Photo group into view.
+  the photo on the page opens a popover under it, like the pickers of the page, with "Show in
+  this version", "Replace photo" and "Remove photo"; the screening hint about the photo opens
+  the Photo group.
 - A JPEG, PNG or WebP picture is turned upright by its camera orientation, cropped to its
   centered square, scaled down to at most 600 pixels, laid on white where it is transparent and
   stored as a JPEG without metadata. HEIC pictures, files over 40 MB and pictures of more than 80

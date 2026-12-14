@@ -20,7 +20,7 @@ use rg_scene::hit::{TextPosition, hit_test_on_line, image_at};
 use rg_session::{BulletEnd, EditableField, Intent, TextTarget, pastes_as_bullets};
 
 use super::zoom::PIXELS_PER_POINT;
-use super::{Editor, lock};
+use super::{Editor, PickerKind, lock};
 use crate::commands::{
     LineBreak, MoveBlockDown, MoveBlockUp, NextField, PreviousField, Return, StopEditing,
     ToggleOwnText,
@@ -362,9 +362,9 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         self.close_picker(window, cx);
-        let on_photo = image_at(&self.session().page().document, page, at).is_some();
-        if on_photo {
-            self.reveal_photo(window, cx);
+        let photo = image_at(&self.session().page().document, page, at).map(|image| image.rect);
+        if let Some(photo) = photo {
+            self.open_picker(PickerKind::Photo, page, photo, window, cx);
             return;
         }
         let hit = hit_test_on_line(&self.session().page().document, page, at);

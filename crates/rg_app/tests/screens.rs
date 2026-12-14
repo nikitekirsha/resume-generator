@@ -1120,8 +1120,9 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.take("editor-export-toast");
     }
 
-    /// The Design tab's Photo group without a photo, and a photo on the page with its group in
-    /// view after a click on it. The photo is removed again for the screens after.
+    /// The Design tab's Photo group without a photo, the popover a click on the photo opens,
+    /// and the photo on the page with its group. The photo is removed again for the screens
+    /// after.
     fn photo_screens(pictures: &mut Pictures) {
         let window = pictures.window;
         let editor = editor(pictures);
@@ -1150,6 +1151,8 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
                 window.click_with_options(("page", page), ClickOptions::new().with_offset(at), cx);
             })
             .unwrap();
+        pictures.take("editor-photo-menu");
+        pictures.press("escape");
         pictures.take("editor-design-photo");
         pictures
             .cx

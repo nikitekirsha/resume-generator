@@ -56,8 +56,8 @@ impl Editor {
             .collect()
     }
 
-    /// The hint over the photo on page `page` drawn at `pixels` per point: a click shows its
-    /// controls in the Design tab. Nothing while a picker is open.
+    /// The hint over the photo on page `page` drawn at `pixels` per point: a click opens its
+    /// popover. Nothing while a picker is open.
     pub(super) fn photo_hint_on(&self, page: usize, pixels: f32) -> Option<AnyElement> {
         let shown = self.pages.get(page).filter(|_| self.picker.is_none())?;
         let photo = shown.items.iter().find_map(|item| match item {
