@@ -48,10 +48,15 @@ elsewhere ⌘ is Ctrl.
 ## Features
 
 ### Photo
-- A resume can have a portrait. A JPEG, PNG or WebP picture is turned upright by its camera
-  orientation, cropped to its centered square, scaled down to at most 600 pixels, laid on white
-  where it is transparent and stored as a JPEG without metadata. HEIC pictures, files over 40 MB
-  and pictures of more than 80 megapixels are refused with a message that says what to do.
+- A resume can have a portrait. It is set in the Photo group at the end of the Design tab ("Add
+  photo" opens the system's file dialog; with a photo there the group shows it with "Replace
+  photo", "Remove photo" and the switch "Show in this version"), with the commands "Choose a
+  photo" and "Remove photo" of the palette, or by dropping a picture on the page. A click on
+  the photo on the page brings the Photo group into view.
+- A JPEG, PNG or WebP picture is turned upright by its camera orientation, cropped to its
+  centered square, scaled down to at most 600 pixels, laid on white where it is transparent and
+  stored as a JPEG without metadata. HEIC pictures, files over 40 MB and pictures of more than 80
+  megapixels are refused with a message that says what to do.
 - Each version shows or hides the photo on its own; choosing a photo shows it in the open
   version. Adding, replacing, removing, showing and hiding are one undo step each.
 - The header keeps a square for it: at the end of a left-aligned header (its start in a language
@@ -59,7 +64,10 @@ elsewhere ⌘ is Ctrl.
   header. Size and corner radius come from the theme; the header is never shorter than the photo.
   The PDF tags it as a figure named after the person; text extractors read the same text as
   without it. The check counts a shown photo as a hint, since many screening systems ignore it.
-- A photo whose file is gone or damaged is left out everywhere, as if the resume had none.
+- A photo whose file is gone or damaged is left out everywhere, as if the resume had none; the
+  Photo group says so and offers to choose the picture again.
+- The page in the editor, the review of an import and the preview of a saved state in the version
+  history show the photo each of them has.
 
 ### Editing on the page
 - Content is edited in place on the sheet; there are no content forms. The outline on the left

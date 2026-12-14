@@ -50,8 +50,9 @@ or the person's own data folder: tests make their folders in a temporary directo
   glyphs the window draws are the ones the PDF has (macOS and Linux).
 - `rg_app/tests/behavior.rs`: the window as a person uses it, with GPUI's `TestAppContext` on a
   temporary data folder: the onboarding, the library's cards and keys, editing on the page,
-  pickers, block controls, hover surfaces that stay open on the way to them, every dialog and
-  overlay reachable and closed with Esc, commands reaching their handlers, changed shortcuts,
+  pickers, block controls, the photo chosen, dropped and clicked on the page, hover surfaces
+  that stay open on the way to them, every dialog and overlay reachable and closed with Esc,
+  commands reaching their handlers, changed shortcuts,
   an agent that connects to the real server and proposes changes (`tests/agent`), and an update
   from a recorded release (`tests/release`).
 - `rg_app/tests/interface_language.rs`: changing the interface language while the window is
