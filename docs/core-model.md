@@ -28,7 +28,8 @@ Resume
   schema_version (1), id, name                  name is the library title ("Data engineer")
   languages        primary, others, exported
   header           name, headline: Text; photo (optional): file name in the resume's asset
-                   folder + media type (JPEG, PNG or WebP)
+                   folder + media type (JPEG, PNG or WebP; a photo the app stores is a square
+                   JPEG named photo-<first 8 hex digits of its BLAKE3 hash>.jpg)
   contacts[]       location (Text) | email | phone (E.164 number, region) | link (kind, url)
   sections[]       order is shared by all versions
     id, kind, title: Text?                       no title: the localized name of the kind
@@ -49,7 +50,11 @@ Resume
 ```
 
 Photo and source files are plain names (no path separators); the bytes live in
-`assets/<resume id>/` next to the resume file, managed by `rg_store`.
+`assets/<resume id>/` next to the resume file, managed by `rg_store`. A photo file is named after
+its content, so replacing or removing the photo never deletes a file: undo, redo and restoring a
+saved state find it again. When the history is pruned, `rg_store` deletes the photo files that
+neither the resume nor any snapshot left names (a resume with no photo file, or only the one it
+shows, is not read further).
 
 Dates: `start` is a year or year-month or empty; `end` is empty, a date or "present"; start must
 not be after end.
@@ -139,6 +144,13 @@ the current one is in the 2000s, otherwise in the 1900s.
 One JSON file per resume, UTF-8, pretty-printed with a stable key order, ending with a newline.
 Images and kept originals are separate files in `assets/<resume id>/`. `schema_version` starts at
 1; each format change adds a migration from the previous version, tested on fixture files.
+
+A JSON copy (the export for moving or backup) is the same document with the photo's picture
+inside it: `header.photo.data`, the stored JPEG in base64, after `media_type`. Stored files never
+have it; a file read as a resume that has it loses the bytes and keeps the reference. Importing a
+JSON copy takes the picture out before the document is read, runs it through the same
+normalization as a chosen picture, stores it under its own content name and points the header at
+it; a copy whose photo has no usable picture is imported without the photo.
 
 The sample resume (`fixtures/alex-morgan.json`) is generated from `rg_model::fixtures`
 (`RG_UPDATE_FIXTURES=1 cargo test -p rg_model fixture_file` writes it again) and is shared by the

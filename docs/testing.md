@@ -26,6 +26,9 @@ or the person's own data folder: tests make their folders in a temporary directo
   and Hindi export with fonts installed on the machine (`rg_fonts/tests/system.rs` and
   `rg_export/tests/scripts.rs`; a script no installed font has is skipped with a note), and an
   emoji is named by the layout and refused by the PDF writer.
+- `rg_photo`: pictures made in the test: orientation, the centered square, the size cap,
+  transparency on white, and refusal of HEIC, other formats, damaged files and pictures beyond
+  the limits.
 - `rg_import`: fixture files with their expected drafts and doubts.
 - `rg_store`: atomic writes, migrations, history retention, conflicts, backups and the
   application's folders, in temporary folders.
@@ -79,4 +82,5 @@ poppler (`brew install poppler`) and creates its own Python environment on first
 `python3` on the PATH or the Python that `ATS_CHECK_PYTHON` names.
 
 - Any PDF: `tools/ats-check/run.sh file.pdf` with `file.json` (the expected content) beside it.
-- Every built-in theme: `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`.
+- Every built-in theme, in English and German and in English with a photo:
+  `cargo test -p rg_export --test themes_ats -- --ignored --nocapture`.

@@ -29,7 +29,8 @@ writes it to PDF, both with the same font files, glyph ids and positions.
 │ rg_theme   resume theme tokens and layout switches                     │
 │ rg_fonts   fonts: registry, matching, system fallback, outlines        │
 │ rg_layout  text shaping, line breaking, pagination → Scene + HitMap    │
-│ rg_scene   laid-out pages, structure tree, hit testing                 │
+│ rg_scene   laid-out pages, structure tree, hit testing, picture map    │
+│ rg_photo   picture → the stored square JPEG of the photo               │
 │ rg_raster  page to image for library thumbnails                        │
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
@@ -54,19 +55,28 @@ domain, never the reverse. `rg_ui` and `rg_page` know nothing about resumes beyo
    lines on each side of a break. "Fit to one page" searches the spacing and font scale within
    the theme's bounds. The result is an `rg_scene::Document`: per page a display list (text runs
    with glyph ids at absolute positions and the source range they show, rectangles, lines,
-   ellipses, links) and a structure tree (sections, headings, paragraphs, lists) in reading
-   order. Every change lays out the whole resume again, in well under a millisecond in release.
+   ellipses, links, images) and a structure tree (sections, headings, paragraphs, lists,
+   figures) in reading order. Every change lays out the whole resume again, in well under a
+   millisecond in release.
+   An image item names its picture by a key; the bytes travel beside the document in an
+   `rg_scene::Images` map (the photo's JPEG under its file name), which the session reads once
+   per photo file and hands to the painter, the PDF writer and the rasterizer. The session lays
+   out a photo only when its file is there and is a readable JPEG; otherwise the page is the one
+   without a photo.
 3. **Paint.** `rg_page` paints a scene page with GPUI's own primitives: glyphs with
    `paint_glyph` from the bundled font files, registered with the text system at start (a check
    that each face resolves to its own file guards that glyph ids match); rectangles as quads;
-   rules and ellipses as paths. GPUI caches the glyphs, so a page is sharp at every zoom. A font
+   rules and ellipses as paths; pictures with `paint_image` and rounded corners, decoded the
+   first time a page shows them and kept by key. GPUI caches the glyphs, so a page is sharp at every zoom. A font
    found on the system is looked up in the text system by its family, weight and slant when a
    page first shows it and passes the same check; if the text system resolves another face, its
    glyphs are filled from their outlines instead.
 4. **Export.** `rg_export` writes the same scene with `krilla`: identical glyphs and positions,
-   embedded font subsets, `ToUnicode` maps from the source ranges, link annotations, and tagged
-   PDF from the structure tree (PDF/UA-1 when structured data is on). Plain text walks the
-   structure tree.
+   embedded font subsets, `ToUnicode` maps from the source ranges, link annotations, pictures
+   embedded as the JPEG files they are and clipped to their rounded shape, and tagged PDF from the
+   structure tree (PDF/UA-1 when structured data is on; a figure carries the image item's
+   alternative text, the person's name). Plain text walks the structure tree and skips figures.
+   `rg_raster` paints the same items with `tiny-skia` for thumbnails and agents' page pictures.
 
 Every scene item kind is handled by both the painter and the PDF writer.
 
@@ -129,6 +139,22 @@ finding names the fields that "Open" jumps to. `match_job` compares a job post w
 using an embedded vocabulary of terms and aliases; "Fit to the job" returns ops that hide bullets
 without a matching keyword, applied as one undo step.
 
+## The photo
+
+`rg_photo` is the one place a picture becomes the photo: it accepts JPEG, PNG and WebP (decoded
+with the pure-Rust decoders of `image`), refuses HEIC by its file type, a file over 40 MB and a
+picture over 80 megapixels or 20000 pixels a side before decoding, applies the EXIF orientation,
+crops the centered square, scales it down to at most 600 pixels, lays transparency on white and
+encodes a JPEG at quality 85 without metadata. The file is named `photo-<hash>.jpg` after the
+first 8 hex digits of the BLAKE3 hash of those bytes. The session stores it in the asset folder
+and points the header at it in the same undo step that shows it in the open version.
+
+The header builder reserves a square of the theme's `photo_size` (with `photo_radius` and
+`photo_gap`; theme files without them get 72, 36 and 18 points) at the end of a left-aligned or
+block header, mirrored right to left, and above the text of a centered one; the text loses that
+width, and the header grows to hold the photo and its padding. The figure is the header's last
+structure node, after its text.
+
 ## Import
 
 `rg_import` turns a PDF with a text layer, a DOCX, pasted text or a JSON backup into a draft
@@ -178,7 +204,8 @@ languages. The review screen settles the doubts through the core.
   "Changed in another window"; its button asks which copy stays (the session's
   `resolve_keep_mine` or `resolve_take_disk`), and the other goes to history. The shell asks the
   same before the resume closes, another one opens or the app quits.
-- History snapshots are gzip-compressed and kept 90 days, the trash 30 days. Backups are ZIP
+- History snapshots are gzip-compressed and kept 90 days, the trash 30 days. Pruning the history
+  also deletes the photo files that neither a resume nor any snapshot left names. Backups are ZIP
   files of the data folder in a folder the user chooses, named with the local date and time;
   they leave out the trash and `exports/`, whose files can be made again. Restoring a backup
   takes a resume that is also in the trash out of it before replacing it, and trashing a resume

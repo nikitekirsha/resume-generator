@@ -9,7 +9,7 @@ elsewhere ⌘ is Ctrl.
 
 ## Product model
 
-- **Resume**: one person's facts. Header (name, headline), contacts, sections (summary,
+- **Resume**: one person's facts. Header (name, headline, an optional photo), contacts, sections (summary,
   experience, education, skills, languages, projects and others). Sections hold entries with
   dates, place, description, bullets and keywords. Any text can exist in several languages.
 - **Version**: a view of the resume for one job. It selects which sections and entries are
@@ -43,9 +43,23 @@ elsewhere ⌘ is Ctrl.
   on the page; tagged-PDF readers and `pdftotext -layout` read them in order.
 - ZIP with every version in every language of the resume (File menu, command palette).
 - Plain text in reading order ("What a parser receives").
-- JSON copy for moving or backup.
+- JSON copy for moving or backup. It is complete on its own: the photo travels inside it.
 
 ## Features
+
+### Photo
+- A resume can have a portrait. A JPEG, PNG or WebP picture is turned upright by its camera
+  orientation, cropped to its centered square, scaled down to at most 600 pixels, laid on white
+  where it is transparent and stored as a JPEG without metadata. HEIC pictures, files over 40 MB
+  and pictures of more than 80 megapixels are refused with a message that says what to do.
+- Each version shows or hides the photo on its own; choosing a photo shows it in the open
+  version. Adding, replacing, removing, showing and hiding are one undo step each.
+- The header keeps a square for it: at the end of a left-aligned header (its start in a language
+  written right to left), above the name of a centered one, inside the tinted block of a block
+  header. Size and corner radius come from the theme; the header is never shorter than the photo.
+  The PDF tags it as a figure named after the person; text extractors read the same text as
+  without it. The check counts a shown photo as a hint, since many screening systems ignore it.
+- A photo whose file is gone or damaged is left out everywhere, as if the resume had none.
 
 ### Editing on the page
 - Content is edited in place on the sheet; there are no content forms. The outline on the left
