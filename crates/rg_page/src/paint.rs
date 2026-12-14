@@ -10,7 +10,7 @@ use rg_scene::{
 };
 
 use crate::fonts::{PageFont, PageFonts};
-use crate::images::render_image;
+use crate::images::{free_let_go, render_image};
 
 /// The color of a hint standing in an empty field: readable on the white sheet, clearly not
 /// the field's text.
@@ -33,8 +33,9 @@ pub fn paint_page(
     origin: Point<Pixels>,
     zoom: f32,
     window: &mut Window,
-    cx: &App,
+    cx: &mut App,
 ) {
+    free_let_go(window, cx);
     let painter = Painter { origin, zoom };
     window.paint_quad(fill(
         Bounds::new(
