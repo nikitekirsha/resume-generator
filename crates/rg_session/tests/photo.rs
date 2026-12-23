@@ -296,7 +296,12 @@ fn a_json_copy_carries_the_photo_and_importing_it_makes_the_same_resume_with_its
         .flatten()
         .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
         .map(|entry| fs::read_to_string(entry.path()).unwrap())
-        .find(|text| text.contains(id.as_str()))
+        // The index of the library names the resume too: its own file is the one whose id
+        // this is.
+        .find(|text| {
+            serde_json::from_str::<serde_json::Value>(text)
+                .is_ok_and(|file| file["id"] == id.as_str())
+        })
         .unwrap();
     assert!(stored.contains(&file) && !stored.contains("\"data\""));
 
