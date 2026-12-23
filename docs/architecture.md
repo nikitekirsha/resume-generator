@@ -99,8 +99,13 @@ The PDF is checked with pdftotext, pdfminer.six, pdfplumber, PyMuPDF and pypdf
 ## Themes and fonts
 
 A theme is data (`rg_theme`): tokens in PDF points (colors, faces, sizes, spacing, rule widths,
-radii) and layout switches (heading style, header layout, entry style, bullet glyph,
-separators). Layout has no constants of its own. The built-in themes are JSON files in
+radii) and layout switches (heading style, header layout, the arrangement of the contacts and
+how their links print, entry style, bullet glyph, the color of the keywords line,
+separators), and what kinds of sections do differently from the rest (`sections`, by the
+kind's name), which layout lays over the theme for the sections of that kind. A switch or
+token added later is optional in a theme file and left out while it has its default, so a
+file that does not use it reads in an older version of the application. Layout has no
+constants of its own. The built-in themes are JSON files in
 `rg_theme/themes/`, embedded at build time. A version can adjust its theme (Customize panel,
 accent, density, font); the result is stored in the version as a versioned custom theme file,
 which can also be saved and imported.

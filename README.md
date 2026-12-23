@@ -80,13 +80,13 @@ Then ask for what you need: "tailor my resume to this job post", "translate it t
     <td width="50%" valign="top">
       <img src="docs/screenshots/design.png" alt="An agent's design change under review: the page is drawn in the proposed Classic theme with a teal accent, a card at the top lists Theme: Editorial to Classic and Accent: Blue to Teal with Current and Proposed buttons, and the Design tab marks the proposed values" width="100%">
       <h3>It can restyle the resume too</h3>
-      Theme, accent, font, density, paper size. The page is drawn in the proposed design while you review it, so you compare before and after and then decide.
+      Theme, accent, font, density, paper size and everything Customize theme has. The page is drawn in the proposed design while you review it, so you compare before and after and then decide.
     </td>
   </tr>
 </table>
 
 - Works with Claude Code, Claude Desktop, Codex, Cursor, OpenCode and any other MCP client.
-- An agent can read and search your resumes, run the screening check, look at a rendered page, export a PDF, import text and propose changes.
+- An agent can read and search your resumes, run the screening check, look at a rendered page, export a PDF, import text and propose changes: texts, versions, languages, what each version or language shows, and the design.
 - The server is off until you turn it on, listens on `127.0.0.1` only and can run read-only.
 
 ## Features
@@ -122,12 +122,12 @@ The screenshots show the app with the example resumes it ships with. The people 
     <td width="50%" valign="top">
       <img src="docs/screenshots/themes.png" alt="A Spanish data analyst's resume in the Timeline theme, with the Customize panel open: section headings, bullets, section gap and line height" width="100%">
       <h3>Thirteen themes</h3>
-      All of them keep a single column so parsers read them in order. Customize changes headings, spacing, fonts and colors, and you can add a photo if your country expects one.
+      All of them keep a single column so parsers read them in order. Customize changes the header and how the contacts are arranged, headings, entries, sizes and spacing, a kind of section can look its own way, and you can add a photo if your country expects one.
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/languages.png" alt="The interface in German, with a German backend engineer's resume open and the check tab showing a score of 92" width="100%">
       <h3>Twelve interface languages</h3>
-      A resume can hold several languages too. Switch the language in the title bar and the app lists what is still untranslated.
+      A resume can hold several languages too. Switch the language in the title bar and the app lists what is still untranslated. A language can leave out a contact or a section the others show.
     </td>
   </tr>
   <tr>

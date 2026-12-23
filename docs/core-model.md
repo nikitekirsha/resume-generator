@@ -26,7 +26,8 @@ untranslated.
 ```
 Resume
   schema_version (1), id, name                  name is the library title ("Data engineer")
-  languages        primary, others, exported
+  languages        primary, others, exported; hidden (optional): per language, the ids it
+                   leaves out in every version
   header           name, headline: Text; photo (optional): file name in the resume's asset
                    folder + media type (JPEG, PNG or WebP; a photo the app stores is a square
                    JPEG named photo-<first 8 hex digits of its BLAKE3 hash>.jpg)
@@ -81,6 +82,8 @@ Version
   copied) or blank (everything excluded).
 - Content added while a version is open is included in that version only (`ops::insert_in_version`
   adds the node and excludes it from the other versions).
+- A node shows on a page when neither its version excludes it nor its language leaves it out
+  (`languages.hidden`). The same kinds of nodes can be hidden either way.
 
 ## Resolving a version
 
@@ -102,6 +105,7 @@ an error and leaves the document unchanged.
 | `Remove { node }` | delete a node with its children and its references in versions |
 | `Move { node, parent, index }` | reorder |
 | `SetIncluded { version, node, included }` | hide or show in a version |
+| `SetShownInLanguage { lang, node, shown }` | leave out of a language in every version, or show there again |
 | `SetVersion { version, patch }` | name and design settings, job |
 | `CreateVersion`, `RemoveVersion` | version lifecycle |
 | `AddLanguage { index }`, `RemoveLanguage`, `SetPrimaryLanguage` | languages; removing a language drops its strings |
@@ -114,8 +118,10 @@ same coalesce key (typing in one field) form one step, a new group clears redo.
 
 Agents' `propose_changes` maps its typed changes (`set_field`, `set_dates`, `add_entry`,
 `add_bullet`, `add_item`, `add_section`, `set_section_display`, `add_contact`, `set_contact`,
-`remove`, `move`, `hide_in_version`, `show_in_version`, `create_version`, `set_design`,
-`add_language`, `set_primary_language`, `rename_resume`) to these ops through the editor's
+`remove`, `move`, `hide_in_version`, `show_in_version`, `hide_in_language`, `show_in_language`,
+`create_version`, `rename_version`, `move_version`, `remove_version`, `set_job_post`,
+`set_design`, `use_shared_text`, `add_language`, `remove_language`, `set_primary_language`,
+`rename_resume`) to these ops through the editor's
 intents, so they are validated the same way; a location contact is a `text` contact to agents,
 as the contact popover calls it, and `set_field` takes the field names `get_resume` gives (a
 name the node lacks is refused with the ones it has);
@@ -129,7 +135,8 @@ refs, so changes appended to it later can too.
 ## Validation
 
 `validate` checks structure: unique ids, plain asset file names, body matching the section kind, version references and
-overrides pointing at existing nodes and fields, date order, language lists, accent colors.
+overrides pointing at existing nodes and fields, what languages leave out pointing at nodes
+that can be hidden, date order, language lists, accent colors.
 Content rules that block export (no name, no sections in the version, invalid links) belong to the
 screening check.
 

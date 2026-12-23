@@ -18,7 +18,10 @@ elsewhere ⌘ is Ctrl.
   Content added while a version is open is included in that version only; other versions stay as
   they were.
 - **Language**: a translation of the same resume. The title bar chip switches the editing
-  language. Untranslated texts are listed in a banner and in the check.
+  language. Untranslated texts are listed in a banner and in the check. A language can leave a
+  contact, a section, an entry, a bullet or a skill group out, whatever the version: a phone
+  number for one country, a profile nobody reads in another. Two contacts of a kind, each
+  shown in its own language, give each language its own.
 - **History**: states kept on their own while a resume is edited (after every 10 minutes of
   editing and when the editor closes it, only when it changed since the state kept last), before
   exports from the editor and the library, agent edits and restores, and on request (⌘S, also
@@ -82,6 +85,17 @@ elsewhere ⌘ is Ctrl.
 - An entry or section under the pointer gets a dashed outline, a handle in the margin (click
   adds below, drag moves) and a toolbar: move up and down, hide in this version, section
   settings, duplicate, delete, and add an entry, group, item or language.
+- The outline lists the contacts under their row, each with an eye, as it lists the entries of
+  a section. A contact's popover and the settings of a section hide it in the open version,
+  or in the open language in every version when the resume has more than one language. What
+  the page does not show is dimmed in the outline, and its eye brings it back: shown in the
+  open version and in the open language.
+- The handle of the contact block opens how the contacts show: in a row, one on each line or
+  in two columns, what stands between them in a row, and links in full or without
+  `https://`. The settings of a section hold how sections of its kind look in the open
+  version (the style of their entries, the color of their keywords line, the space above
+  them) and the way back to the theme. Both change the version's theme, as the Customize
+  panel does.
 - Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
 - Small values use pickers: a skill group (its name and skills), tools and items in a row are
@@ -126,26 +140,35 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   resume with the person's name and a language, refused in read-only mode), `propose_changes`
   (typed changes: `set_field`, `set_dates`, `add_entry`, `add_bullet`, `add_item`, `add_section`,
   `set_section_display`, `add_contact`, `set_contact`, `remove`, `move`, `hide_in_version`,
-  `show_in_version`, `create_version`, `set_design`, `add_language`, `set_primary_language`,
+  `show_in_version`, `hide_in_language`, `show_in_language`, `create_version`,
+  `rename_version`, `move_version`, `remove_version`, `set_job_post`, `set_design`,
+  `use_shared_text`, `add_language`, `remove_language`, `set_primary_language`,
   `rename_resume`; each with a title and a reason, and optionally its own language), `get_proposal` (waiting, decided, replaced or
   withdrawn, with each change's status: pending, accepted, rejected or stale),
   `withdraw_proposal`, `check_screening` (the pages and the score; each finding names the nodes it
-  is about; with `proposal_id` it checks the resume as a waiting proposal would leave it),
+  is about; for a version with a job post, which of the post's keywords the version shows,
+  which only hidden content has and which the resume lacks; with `proposal_id` it checks the
+  resume as a waiting proposal would leave it),
   `export_pdf` (writes into the PDF folder, else the data folder's `exports`, under a new name
   when the name is taken, and returns the path; it keeps no history state and works in read-only
   mode, since it changes nothing), `import_text` (returns what it read and its doubts).
 - `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
-  `letter`), density (`regular`, `compact`), font and fit to one page, and the
-  adjustments of "Customize theme" (heading style `rule`, `caps`, `standard` or `chip` as the
-  panel offers them, bullet, section gap, line height), which make the same customized theme the
-  panel makes. A value it cannot read is refused with the values
-  allowed. The review lists each setting it changes, before and after.
+  `letter`), density (`regular`, `compact`), font, fit to one page and whether the photo shows,
+  and the adjustments of "Customize theme" (the header's place, the arrangement of the
+  contacts, their separator and their links, the heading style and size, the entry style and
+  gap, the bullet, the keywords line, the text and name sizes, the line height, the section
+  gap and the margins), which make the same customized theme the panel makes. With `section`
+  it sets what only sections of that kind do. A value it cannot read is refused with the
+  values allowed. The review lists each setting it changes, before and after.
 - Contacts are changed as the contact popover changes them: `add_contact` and `set_contact` take
   an email, a phone, a link or a text (the city, "open to relocation") in the change's language,
   `set_contact` can turn a contact into another type at its place, and `remove` deletes one.
   `set_section_display` shows the items of a skills or list section in a row or as bullets, as
-  "Show the items" does. Agents cannot set the photo, rename or delete a version, change a
-  version's job post or remove a language; the person does that in the app.
+  "Show the items" does, and a text block or a list also as a text. `use_shared_text` gives a
+  version's own texts back to the text every version shares: one field, a node with what is
+  inside it, or the whole version, and with `only_identical` just the own texts that repeat
+  the shared text (`get_resume` marks those `same_as_shared`). Agents cannot choose the
+  photo's picture; the person does that in the app.
 - A change that creates a node can name it with `ref`, and later changes of the same proposal
   address it as `ref:<name>`; the answer lists the ids of the nodes the proposal creates. Those
   ids exist once the person accepts; until then a tool given one says which proposal holds it.
@@ -185,11 +208,24 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   how it looks and what it suits, which agents read in `list_designs`.
 - A theme is a set of tokens (fonts, sizes, colors, spacing) and layout switches (heading style:
   rule, plain, bar, chip or centered, with the title's letter case; header left, centered or on
-  a tinted block; entries plain, on a timeline or on cards). Every theme has one column of content, the
+  a tinted block; contacts in a row, one on each line or in two columns; entries plain, on a
+  timeline or on cards). Every theme has one column of content, the
   dates on the entry title's line at the right, and letter spacing of at most 0.08 em, so that text
   extractors read the resume in the order it is written.
-- The Customize panel edits tokens with a live page. A customized theme can be saved to a file and
-  imported again. A free-form template designer is out of scope.
+- The Customize panel edits the version's theme with a live page, in groups: the header (its
+  place, the contacts' arrangement and separator, links in full or short, the name's size),
+  section headings (style and size), entries (style, gap, bullet, the color of the keywords
+  line and the gap above it), the text (size, line height) and the page (section gap,
+  margins). A header on a tinted block keeps its place.
+- Design belongs to the version; a language has none of its own. Within a version the theme
+  gives every section its look, and a kind of section can do a few things its own way (entry
+  style, bullet, the space above it, the gap between its entries, the color of its keywords
+  line), set from the section's settings on the page; "Follow the theme again" drops them.
+  Choosing another theme drops the customization and what kinds of sections did differently.
+- The keywords line of an entry (its tools) stands apart from the bullets above it and is set
+  in the secondary text color unless the theme says otherwise.
+- A customized theme can be saved to a file and imported again. A free-form template designer
+  is out of scope.
 - Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set
   by the theme.
 - Text breaks between words; a word wider than its column breaks at the column's edge. Contacts
