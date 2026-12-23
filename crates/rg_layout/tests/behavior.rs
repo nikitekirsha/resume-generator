@@ -632,6 +632,45 @@ fn cards_and_timelines_are_drawn_as_a_rounded_fill_and_a_line_with_dots() {
 }
 
 #[test]
+fn the_line_of_a_timeline_runs_from_the_first_dot_through_the_gaps_between_entries() {
+    let resume = sample_resume();
+    let resolved = resolved(&resume, "en");
+    let mut layouter = Layouter::new();
+    let theme = builtin_by_id("timeline").unwrap();
+    let laid = lay_out(&mut layouter, &resolved, theme, PageSize::A4, "en");
+    let items = &laid.document.pages[0].items;
+    let lines: Vec<(f32, f32)> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Line(line) => Some((line.from.y, line.to.y)),
+            _ => None,
+        })
+        .collect();
+    let dots: Vec<(f32, f32)> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Ellipse(dot) => Some((dot.rect.y, dot.rect.bottom())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!((lines.len(), dots.len()), (3, 3));
+    let middle = f32::midpoint(dots[0].0, dots[0].1);
+    assert!(
+        (lines[0].0 - middle).abs() < 0.01,
+        "the line starts in the middle of the first dot, with nothing above it"
+    );
+    for pair in lines.windows(2) {
+        assert!(
+            (pair[1].0 - pair[0].1).abs() < 0.01,
+            "each entry's line starts where the one above ends: {pair:?}"
+        );
+    }
+    for (dot, line) in dots.iter().zip(&lines).skip(1) {
+        assert!(line.0 < dot.0 && line.1 > dot.1, "the dot lies on its line");
+    }
+}
+
+#[test]
 fn a_word_wider_than_its_column_breaks_at_the_column_edge() {
     let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");

@@ -294,10 +294,28 @@ pub(crate) fn assemble(
     }
 }
 
+/// One part of a group on a page.
+#[derive(Debug, Clone, Copy)]
+struct Fragment {
+    page: usize,
+    top: f32,
+    bottom: f32,
+    /// Whether it is the group's first part, which carries the dot of a timeline.
+    first: bool,
+    /// Where the timeline's line starts: at the end of the entry above on the same page, so
+    /// the line runs on through the gap between entries; the fragment's top otherwise.
+    line_top: f32,
+}
+
 /// Cards and timeline lines: one fragment per page the group touches.
 fn decorate_groups(flow: &mut Flow, placements: &[Placement], per_page: &mut [Vec<DraftId>]) {
+    let on_timeline = |flow: &Flow, piece: &Piece| {
+        piece
+            .group
+            .is_some_and(|group| matches!(flow.groups[group].kind, GroupKind::Timeline { .. }))
+    };
     for group_index in 0..flow.groups.len() {
-        let mut fragments: Vec<(usize, f32, f32, bool)> = Vec::new();
+        let mut fragments: Vec<Fragment> = Vec::new();
         for (index, piece) in flow.pieces.iter().enumerate() {
             if piece.group != Some(group_index) {
                 continue;
@@ -306,13 +324,32 @@ fn decorate_groups(flow: &mut Flow, placements: &[Placement], per_page: &mut [Ve
             let bottom = top + piece.height();
             let page = placements[index].page;
             match fragments.last_mut() {
-                Some((p, _, end, _)) if *p == page => *end = bottom,
-                _ => fragments.push((page, top, bottom, fragments.is_empty())),
+                Some(fragment) if fragment.page == page => fragment.bottom = bottom,
+                _ => {
+                    let first = fragments.is_empty();
+                    // The piece above belongs to the entry before this one when it is on a
+                    // timeline too: a heading stands between the entries of two sections.
+                    let above = index
+                        .checked_sub(1)
+                        .filter(|above| first && placements[*above].page == page)
+                        .map(|above| (&flow.pieces[above], placements[above].top))
+                        .filter(|(piece, _)| on_timeline(flow, piece));
+                    let line_top =
+                        above.map_or(top, |(piece, above_top)| above_top + piece.height());
+                    fragments.push(Fragment {
+                        page,
+                        top,
+                        bottom,
+                        first,
+                        line_top,
+                    });
+                }
             }
         }
         let group = flow.groups[group_index].clone();
-        for (page, top, bottom, first) in fragments {
-            for (item, layer) in group_items(&group.kind, top, bottom, first) {
+        for fragment in fragments {
+            let page = fragment.page;
+            for (item, layer) in group_items(&group.kind, &fragment) {
                 let node = flow.node(Role::Artifact, Some(group.node));
                 let id = flow.draft(item, layer, node);
                 per_page[page].push(id);
@@ -321,7 +358,14 @@ fn decorate_groups(flow: &mut Flow, placements: &[Placement], per_page: &mut [Ve
     }
 }
 
-fn group_items(kind: &GroupKind, top: f32, bottom: f32, first: bool) -> Vec<(Item, Layer)> {
+fn group_items(kind: &GroupKind, fragment: &Fragment) -> Vec<(Item, Layer)> {
+    let Fragment {
+        top,
+        bottom,
+        first,
+        line_top,
+        ..
+    } = *fragment;
     match kind {
         GroupKind::Card {
             x,
@@ -338,10 +382,22 @@ fn group_items(kind: &GroupKind, top: f32, bottom: f32, first: bool) -> Vec<(Ite
             Layer::Back,
         )],
         GroupKind::Timeline { x, line, dot } => {
-            let center = x + line.width / 2.0;
+            // The dots start at the column's edge, where the headings start, and the line
+            // runs through their middle: a dot centered on the edge would hang out of the
+            // column.
+            let center = x + dot.diameter.max(line.width) / 2.0;
+            // The line is one from the first dot to the end of the last entry: it starts in
+            // the middle of the first entry's dot and at the end of the entry above for the
+            // others, and the dots lie on it.
+            let starts_the_line = first && dot.filled && (line_top - top).abs() < f32::EPSILON;
+            let from = if starts_the_line {
+                top + dot.top + dot.diameter / 2.0
+            } else {
+                line_top
+            };
             let mut items = vec![(
                 Item::Line(LineItem {
-                    from: rg_scene::Point::new(center, top),
+                    from: rg_scene::Point::new(center, from),
                     to: rg_scene::Point::new(center, bottom),
                     stroke: *line,
                 }),

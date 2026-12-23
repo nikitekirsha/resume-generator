@@ -53,7 +53,7 @@ impl Builder<'_> {
                 width -= 2.0 * t.entry.card_padding_x;
             }
             EntryStyle::Timeline => {
-                // The line is part of the indent, at its left edge.
+                // The line and its dots are part of the indent, from its left edge.
                 x += t.entry.timeline_indent;
                 width -= t.entry.timeline_indent;
             }
