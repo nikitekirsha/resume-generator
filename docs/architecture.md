@@ -100,8 +100,8 @@ The PDF is checked with pdftotext, pdfminer.six, pdfplumber, PyMuPDF and pypdf
 
 A theme is data (`rg_theme`): tokens in PDF points (colors, faces, sizes, spacing, rule widths,
 radii) and layout switches (heading style, header layout, the arrangement of the contacts and
-how their links print, entry style, bullet glyph, the color of the keywords line,
-separators), and what kinds of sections do differently from the rest (`sections`, by the
+how their links print, entry style, bullet glyph, the color and gap of each part of an
+entry, separators), and what kinds of sections do differently from the rest (`sections`, by the
 kind's name), which layout lays over the theme for the sections of that kind. A switch or
 token added later is optional in a theme file and left out while it has its default, so a
 file that does not use it reads in an older version of the application. Layout has no

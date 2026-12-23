@@ -93,9 +93,10 @@ elsewhere ⌘ is Ctrl.
 - The handle of the contact block opens how the contacts show: in a row, one on each line or
   in two columns, what stands between them in a row, and links in full or without
   `https://`. The settings of a section hold how sections of its kind look in the open
-  version (the style of their entries, the color of their keywords line, the space above
-  them) and the way back to the theme. Both change the version's theme, as the Customize
-  panel does.
+  version (the style of their entries, the space above them, and the color and the space
+  above of a part of their entries: the title, the place, the description, the bullets or
+  the keywords line, of the parts some entry of the section has) and the way back to the
+  theme. Both change the version's theme, as the Customize panel does.
 - Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
 - Small values use pickers: a skill group (its name and skills), tools and items in a row are
@@ -156,9 +157,9 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   `letter`), density (`regular`, `compact`), font, fit to one page and whether the photo shows,
   and the adjustments of "Customize theme" (the header's place, the arrangement of the
   contacts, their separator and their links, the heading style and size, the entry style and
-  gap, the bullet, the keywords line, the text and name sizes, the line height, the section
-  gap and the margins), which make the same customized theme the panel makes. With `section`
-  it sets what only sections of that kind do. A value it cannot read is refused with the
+  gap, the bullet, the color and gap of a part of an entry, the text and name sizes, the line
+  height, the section gap and the margins), which make the same customized theme the panel
+  makes. With `section` it sets what only sections of that kind do. A value it cannot read is refused with the
   values allowed. The review lists each setting it changes, before and after.
 - Contacts are changed as the contact popover changes them: `add_contact` and `set_contact` take
   an email, a phone, a link or a text (the city, "open to relocation") in the change's language,
@@ -214,16 +215,21 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   extractors read the resume in the order it is written.
 - The Customize panel edits the version's theme with a live page, in groups: the header (its
   place, the contacts' arrangement and separator, links in full or short, the name's size),
-  section headings (style and size), entries (style, gap, bullet, the color of the keywords
-  line and the gap above it), the text (size, line height) and the page (section gap,
-  margins). A header on a tinted block keeps its place.
+  section headings (style and size), entries (style, gap, bullet, and for each part of an
+  entry, its title, place, description, bullets or keywords line, a color of the theme (the
+  text's, the secondary one or the accent) and the space above it), the text (size, line
+  height) and the page (section gap, margins). A header on a tinted block keeps its place.
 - Design belongs to the version; a language has none of its own. Within a version the theme
   gives every section its look, and a kind of section can do a few things its own way (entry
-  style, bullet, the space above it, the gap between its entries, the color of its keywords
-  line), set from the section's settings on the page; "Follow the theme again" drops them.
+  style, bullet, the space above it, the gap between its entries, the color and gap of the
+  parts of its entries), set from the section's settings on the page; "Follow the theme
+  again" drops them. A single entry or bullet has no look of its own: every entry of a
+  section looks the same.
   Choosing another theme drops the customization and what kinds of sections did differently.
 - The keywords line of an entry (its tools) stands apart from the bullets above it and is set
-  in the secondary text color unless the theme says otherwise.
+  in the secondary text color unless its part is given another color or gap.
+- The line of a timeline runs from the middle of the first entry's dot through the gaps
+  between entries to the end of the last one, and the dots start at the column's edge.
 - A customized theme can be saved to a file and imported again. A free-form template designer
   is out of scope.
 - Font sizes come from the theme. "Fit to one page" searches spacing and size within bounds set
