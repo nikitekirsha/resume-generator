@@ -362,7 +362,7 @@ impl Updates {
     }
 }
 
-/// The line under "Resume Generator 0.6.0" in Settings: when the last check ran, or where the
+/// The line under "Resume Generator 0.7.0" in Settings: when the last check ran, or where the
 /// update stands.
 pub fn state_text(state: &UpdateState, cx: &App) -> String {
     let data = cx.global::<AppData>();
