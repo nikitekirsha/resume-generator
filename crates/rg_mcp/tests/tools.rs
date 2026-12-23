@@ -63,6 +63,7 @@ fn the_server_lists_the_twelve_tools_with_generated_schemas() {
         "fit_to_one_page",
         "line_height",
         "contacts",
+        "part_color",
         "section_reset",
         "use_shared_text",
         "hide_in_language",
@@ -1081,6 +1082,15 @@ fn a_design_setting_that_cannot_be_read_names_the_allowed_values() {
     );
 }
 
+fn by_part<'a>(parts: &'a Value, name: &str) -> &'a Value {
+    parts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|part| part["part"] == json!(name))
+        .unwrap_or_else(|| panic!("no part {name} in {parts}"))
+}
+
 /// The id of version `name` of the test resume.
 fn version_id(env: &common::Env, name: &str) -> Value {
     let resume = env.workspace.resume_copy(&env.resume).unwrap();
@@ -1335,10 +1345,14 @@ fn an_agent_arranges_the_contacts_and_gives_one_kind_of_section_its_own_look() {
         "propose_changes",
         json!({ "resume_id": env.resume, "version_id": senior, "changes": [
             design_change("Contacts under each other", json!({
-                "contacts": "lines", "links": "short", "keywords": "text", "text_size": 10,
+                "contacts": "lines", "links": "short", "text_size": 10,
+                "part": "keywords", "part_color": "text", "part_gap": 8,
             })),
             design_change("Jobs on cards", json!({
                 "section": experience, "entries": "cards", "section_gap": 20,
+            })),
+            design_change("Job titles in the accent", json!({
+                "section": experience, "part": "title", "part_color": "accent",
             })),
         ]}),
     );
@@ -1356,7 +1370,15 @@ fn an_agent_arranges_the_contacts_and_gives_one_kind_of_section_its_own_look() {
         .clone();
     assert_eq!(design["contacts"], json!("lines"), "{design}");
     assert_eq!(design["links"], json!("short"));
-    assert_eq!(design["keywords"], json!("text"));
+    assert_eq!(
+        by_part(&design["entry_parts"], "keywords"),
+        &json!({ "part": "keywords", "color": "text", "gap_above": 8.0 })
+    );
+    assert_eq!(
+        by_part(&design["entry_parts"], "title"),
+        &json!({ "part": "title", "color": "text" }),
+        "the page keeps its titles"
+    );
     assert_eq!(design["text_size"], json!(10.0));
     assert_eq!(
         design["entries"],
@@ -1365,7 +1387,10 @@ fn an_agent_arranges_the_contacts_and_gives_one_kind_of_section_its_own_look() {
     );
     assert_eq!(
         design["sections"],
-        json!([{ "section": "experience", "entries": "cards", "section_gap": 20.0 }])
+        json!([{
+            "section": "experience", "entries": "cards", "section_gap": 20.0,
+            "entry_parts": [{ "part": "title", "color": "accent" }],
+        }])
     );
 
     let (failed, result) = agent.call(

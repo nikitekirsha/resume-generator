@@ -7,7 +7,7 @@ use rg_model::{
     SectionBody, SectionKind,
 };
 
-use rg_theme::{EntryStyle, KeywordsColor};
+use rg_theme::{EntryPart, EntryParts, EntryStyle};
 
 use crate::change::Change;
 use crate::error::{Result, SessionError};
@@ -85,12 +85,15 @@ pub struct TagLine {
 
 /// How sections of one kind look: what the version's theme gives them, with what the kind
 /// does differently laid over it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SectionLook {
     /// How its entries are set apart.
     pub entries: EntryStyle,
-    /// The color of the keywords line of its entries.
-    pub keywords: KeywordsColor,
+    /// The look of each part of its entries: the color, and the space above it.
+    pub parts: EntryParts,
+    /// The parts an entry of the section has, in the order they print: a part no entry has
+    /// has nothing to set.
+    pub present: Vec<EntryPart>,
     /// The space above the section, in points.
     pub gap_above: f32,
     /// Whether the kind does anything differently from the rest of the page.
@@ -113,6 +116,25 @@ pub struct SectionInfo {
     pub form: Option<SectionForm>,
     /// How sections of its kind look in the open version.
     pub look: SectionLook,
+}
+
+/// The parts some entry of `body` has; none for a section without entries.
+fn parts_present(body: &SectionBody) -> Vec<EntryPart> {
+    let SectionBody::Entries(entries) = body else {
+        return Vec::new();
+    };
+    EntryPart::ALL
+        .into_iter()
+        .filter(|part| {
+            entries.iter().any(|entry| match part {
+                EntryPart::Title => true,
+                EntryPart::Place => !entry.place.is_empty() || entry.link.is_some(),
+                EntryPart::Description => !entry.description.is_empty(),
+                EntryPart::Bullets => !entry.bullets.is_empty(),
+                EntryPart::Keywords => !entry.keywords.is_empty(),
+            })
+        })
+        .collect()
 }
 
 impl TagLine {
@@ -432,9 +454,10 @@ impl Session {
             form: SectionForm::of(found),
             look: SectionLook {
                 entries: own.layout.entry_style,
-                keywords: own.layout.keywords,
+                parts: own.parts(),
                 gap_above: own.tokens.spacing.section_gap,
                 own: !theme.section(found.kind.name()).is_empty(),
+                present: parts_present(&found.body),
             },
         })
     }

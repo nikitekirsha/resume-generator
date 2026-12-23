@@ -7,8 +7,8 @@ use rg_fonts::{Family, bundled, match_face};
 use crate::builtin::builtin_by_id;
 use crate::color::Color;
 use crate::layout::{
-    BulletGlyph, ContactsLayout, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, KeywordsColor,
-    LinkDisplay, SectionOverrides, TextCase,
+    BulletGlyph, ContactsLayout, EntryPart, EntryParts, EntryStyle, HeaderLayout, HeaderRule,
+    HeadingStyle, LinkDisplay, PartColor, PartStyle, SectionOverrides, TextCase,
 };
 use crate::theme::Theme;
 use crate::tokens::{AccentRole, ColorToken};
@@ -19,8 +19,8 @@ pub const SECTION_GAP_RANGE: RangeInclusive<f32> = 0.0..=40.0;
 pub const LINE_HEIGHT_RANGE: RangeInclusive<f32> = 1.0..=2.0;
 /// Accepted gaps between entries, in points.
 pub const ENTRY_GAP_RANGE: RangeInclusive<f32> = 0.0..=24.0;
-/// Accepted gaps above the keywords line of an entry, in points.
-pub const KEYWORDS_GAP_RANGE: RangeInclusive<f32> = 0.0..=12.0;
+/// Accepted gaps above a part of an entry, in points.
+pub const PART_GAP_RANGE: RangeInclusive<f32> = 0.0..=16.0;
 /// Accepted sizes of the body text, in points.
 pub const TEXT_SIZE_RANGE: RangeInclusive<f32> = 7.0..=12.0;
 /// Accepted sizes of the name, in points.
@@ -33,6 +33,17 @@ pub const SIDE_MARGIN_RANGE: RangeInclusive<f32> = 18.0..=72.0;
 pub const TOP_MARGIN_RANGE: RangeInclusive<f32> = 18.0..=72.0;
 /// How far toward white the fill of a card is from the accent, in a theme that had no cards.
 const CARD_TINT: f32 = 0.95;
+
+/// `parts` with every gap inside [`PART_GAP_RANGE`] and none for the title, which has the gap
+/// between entries above it.
+fn clamped_parts(mut parts: EntryParts) -> EntryParts {
+    for part in EntryPart::ALL {
+        let style = parts.get_mut(part);
+        style.gap_above =
+            within(style.gap_above, &PART_GAP_RANGE).filter(|_| part != EntryPart::Title);
+    }
+    parts
+}
 
 /// `value` inside `range`; `None` for a number that is not finite.
 fn within(value: Option<f32>, range: &RangeInclusive<f32>) -> Option<f32> {
@@ -150,10 +161,9 @@ pub struct ThemeCustomization {
     pub links: Option<LinkDisplay>,
     /// How entries are set apart.
     pub entries: Option<EntryStyle>,
-    /// The color of the keywords line of an entry.
-    pub keywords: Option<KeywordsColor>,
-    /// Gap above the keywords line, in points; clamped to [`KEYWORDS_GAP_RANGE`].
-    pub keywords_gap: Option<f32>,
+    /// The colors of the parts of an entry and the gaps above them, in points, clamped to
+    /// [`PART_GAP_RANGE`]; a part or a value left out stays.
+    pub parts: EntryParts,
     /// Gap between entries, in points; clamped to [`ENTRY_GAP_RANGE`].
     pub entry_gap: Option<f32>,
     /// Size of the body text, in points; clamped to [`TEXT_SIZE_RANGE`].
@@ -200,8 +210,7 @@ impl Theme {
                 .find(|separator| separator.text() == layout.contact_separator),
             links: Some(layout.contact_links),
             entries: Some(layout.entry_style),
-            keywords: Some(layout.keywords),
-            keywords_gap: Some(t.spacing.keywords_top),
+            parts: self.parts(),
             entry_gap: Some(t.spacing.entry_gap),
             text_size: Some(t.sizes.body),
             name_size: Some(t.sizes.name),
@@ -230,9 +239,10 @@ impl Theme {
         if let Some(style) = customization.entries {
             theme.set_entry_style(style);
         }
-        if let Some(keywords) = customization.keywords {
-            theme.layout.keywords = keywords;
-        }
+        theme.layout.parts = theme
+            .layout
+            .parts
+            .merged(clamped_parts(customization.parts));
         match customization.heading {
             Some(HeadingChoice::Rule) => theme.layout.heading_style = HeadingStyle::Rule,
             Some(HeadingChoice::Chip) => theme.layout.heading_style = HeadingStyle::Chip,
@@ -327,9 +337,6 @@ impl Theme {
         if let Some(gap) = within(customization.entry_gap, &ENTRY_GAP_RANGE) {
             s.entry_gap = gap;
         }
-        if let Some(gap) = within(customization.keywords_gap, &KEYWORDS_GAP_RANGE) {
-            s.keywords_top = gap;
-        }
         if let Some(margin) = within(customization.side_margin, &SIDE_MARGIN_RANGE) {
             s.page_x = margin;
         }
@@ -379,6 +386,7 @@ impl Theme {
         let merged = theme.section(kind).merged(SectionOverrides {
             gap_above: within(overrides.gap_above, &SECTION_GAP_RANGE),
             entry_gap: within(overrides.entry_gap, &ENTRY_GAP_RANGE),
+            parts: clamped_parts(overrides.parts),
             ..overrides
         });
         if merged.is_empty() {
@@ -407,9 +415,7 @@ impl Theme {
         if let Some(bullet) = overrides.bullet {
             theme.layout.bullet = bullet;
         }
-        if let Some(keywords) = overrides.keywords {
-            theme.layout.keywords = keywords;
-        }
+        theme.layout.parts = theme.layout.parts.merged(overrides.parts);
         if let Some(gap) = overrides.gap_above {
             theme.tokens.spacing.section_gap = gap;
         }
@@ -417,6 +423,36 @@ impl Theme {
             theme.tokens.spacing.entry_gap = gap;
         }
         theme
+    }
+
+    /// The look of `part` of an entry: what the theme's parts say, else what its tokens give
+    /// it. The title has no gap of its own.
+    pub fn part(&self, part: EntryPart) -> PartStyle {
+        let spacing = &self.tokens.spacing;
+        let (color, gap) = match part {
+            EntryPart::Title => (PartColor::Ink, None),
+            EntryPart::Place => (PartColor::Muted, Some(spacing.entry_inner_gap)),
+            EntryPart::Description => (PartColor::Ink, Some(spacing.entry_inner_gap)),
+            EntryPart::Bullets => (
+                PartColor::Ink,
+                Some(spacing.entry_inner_gap + spacing.bullets_top),
+            ),
+            EntryPart::Keywords => (PartColor::Muted, Some(spacing.keywords_top)),
+        };
+        let own = self.layout.parts.get(part);
+        PartStyle {
+            color: own.color.or(Some(color)),
+            gap_above: gap.map(|gap| own.gap_above.unwrap_or(gap)),
+        }
+    }
+
+    /// The look of every part of an entry, see [`Theme::part`].
+    pub fn parts(&self) -> EntryParts {
+        let mut parts = EntryParts::default();
+        for part in EntryPart::ALL {
+            *parts.get_mut(part) = self.part(part);
+        }
+        parts
     }
 
     /// The theme with the accent applied.

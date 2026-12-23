@@ -94,7 +94,7 @@ pub use dates::{
 pub use design::{
     Customization, DesignChange, DesignRow, DesignSetting, SettingChange, ThemeChoice,
     built_in_themes, contacts_name, entries_name, font_families, header_name, heading_name,
-    keywords_name, links_name,
+    links_name, part_color_name, part_name,
 };
 pub use diff::DiffSummary;
 pub use editing::{BulletEnd, EditableField};
@@ -143,9 +143,10 @@ pub use rg_store::{
 /// The Customize panel's choices and the accent swatches, as the theme crate defines them.
 pub use rg_theme::{
     Accent as AccentSwatch, BulletGlyph, ContactSeparator, ContactsLayout, ENTRY_GAP_RANGE,
-    EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeadingChoice, KEYWORDS_GAP_RANGE, KeywordsColor,
-    LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, SECTION_GAP_RANGE, SIDE_MARGIN_RANGE,
-    SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, ThemeCustomization,
+    EntryPart, EntryParts, EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeadingChoice,
+    LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, PART_GAP_RANGE, PartColor, PartStyle,
+    SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE,
+    ThemeCustomization,
 };
 pub use save::Flush;
 pub use section_form::SectionForm;

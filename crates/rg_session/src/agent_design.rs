@@ -7,9 +7,9 @@ use std::ops::RangeInclusive;
 use rg_fonts::{Family, FamilyClass};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
 use rg_theme::{
-    BulletGlyph, Color, ContactSeparator, ContactsLayout, ENTRY_GAP_RANGE, EntryStyle,
-    HEADING_SIZE_RANGE, HeaderAlign, HeaderLayout, HeadingChoice, HeadingStyle, KEYWORDS_GAP_RANGE,
-    KeywordsColor, LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, SECTION_GAP_RANGE,
+    BulletGlyph, Color, ContactSeparator, ContactsLayout, ENTRY_GAP_RANGE, EntryPart, EntryParts,
+    EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeaderLayout, HeadingChoice, HeadingStyle,
+    LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, PART_GAP_RANGE, PartColor, SECTION_GAP_RANGE,
     SIDE_MARGIN_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, builtin, builtin_by_id,
     builtin_description,
 };
@@ -71,9 +71,20 @@ const ENTRIES: [(&str, EntryStyle); 3] = [
     ("timeline", EntryStyle::Timeline),
     ("cards", EntryStyle::Card),
 ];
-/// The colors of the keywords line by name.
-const KEYWORDS: [(&str, KeywordsColor); 2] =
-    [("grey", KeywordsColor::Muted), ("text", KeywordsColor::Ink)];
+/// The parts of an entry by name.
+const PARTS: [(&str, EntryPart); 5] = [
+    ("title", EntryPart::Title),
+    ("place", EntryPart::Place),
+    ("description", EntryPart::Description),
+    ("bullets", EntryPart::Bullets),
+    ("keywords", EntryPart::Keywords),
+];
+/// The colors of a part of an entry by name.
+const PART_COLORS: [(&str, PartColor); 3] = [
+    ("text", PartColor::Ink),
+    ("grey", PartColor::Muted),
+    ("accent", PartColor::Accent),
+];
 
 fn names<T>(list: &[(&'static str, T)]) -> String {
     list.iter()
@@ -191,9 +202,42 @@ pub(crate) fn read_entries(text: &str) -> Result<EntryStyle> {
     by_name(&ENTRIES, text, "entry style")
 }
 
-/// The color of the keywords line `text` names: `grey` or `text`.
-pub(crate) fn read_keywords(text: &str) -> Result<KeywordsColor> {
-    by_name(&KEYWORDS, text, "color of the keywords line")
+/// The part of an entry `text` names: `title`, `place`, `description`, `bullets` or
+/// `keywords`.
+pub(crate) fn read_part(text: &str) -> Result<EntryPart> {
+    by_name(&PARTS, text, "part of an entry")
+}
+
+/// The color of a part of an entry `text` names: `text`, `grey` or `accent`.
+pub(crate) fn read_part_color(text: &str) -> Result<PartColor> {
+    by_name(&PART_COLORS, text, "color of a part")
+}
+
+/// The parts of `parts` that say something, as an agent reads them.
+fn part_states(parts: &EntryParts) -> Vec<PartState> {
+    PARTS
+        .iter()
+        .map(|(name, part)| (name, parts.get(*part)))
+        .filter(|(_, style)| style.color.is_some() || style.gap_above.is_some())
+        .map(|(name, style)| PartState {
+            part: name,
+            color: style.color.map(|color| name_of(&PART_COLORS, &color)),
+            gap_above: style.gap_above.map(two_decimals),
+        })
+        .collect()
+}
+
+/// A part of an entry as an agent reads it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PartState {
+    /// `title`, `place`, `description`, `bullets` or `keywords`.
+    pub part: &'static str,
+    /// `text`, `grey` or `accent`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<&'static str>,
+    /// The space above it, in points; the title has none of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gap_above: Option<f64>,
 }
 
 /// `value` of setting `name` when it lies in `range`; refused with the range otherwise.
@@ -263,10 +307,9 @@ pub struct DesignState {
     pub entries: &'static str,
     /// The gap between entries, in points.
     pub entry_gap: f64,
-    /// `grey` or `text`.
-    pub keywords: &'static str,
-    /// The gap above the keywords line of an entry, in points.
-    pub keywords_gap: f64,
+    /// The parts of an entry (title, place, description, bullets, keywords line), each with
+    /// its color and the space above it.
+    pub entry_parts: Vec<PartState>,
     /// The size of the body text, in points.
     pub text_size: f64,
     /// The size of the name, in points.
@@ -300,9 +343,9 @@ pub struct SectionState {
     /// The gap between its entries, in points.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub entry_gap: Option<f64>,
-    /// The color of its keywords lines.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub keywords: Option<&'static str>,
+    /// What the parts of its entries do differently.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub entry_parts: Vec<PartState>,
 }
 
 fn section_state(kind: &str, overrides: SectionOverrides) -> SectionState {
@@ -312,7 +355,7 @@ fn section_state(kind: &str, overrides: SectionOverrides) -> SectionState {
         bullet: overrides.bullet.map(|bullet| name_of(&BULLETS, &bullet)),
         section_gap: overrides.gap_above.map(two_decimals),
         entry_gap: overrides.entry_gap.map(two_decimals),
-        keywords: overrides.keywords.map(|color| name_of(&KEYWORDS, &color)),
+        entry_parts: part_states(&overrides.parts),
     }
 }
 
@@ -358,8 +401,7 @@ pub fn design_state(design: &VersionDesign) -> DesignState {
         links: name_of(&LINKS, &theme.layout.contact_links),
         entries: name_of(&ENTRIES, &theme.layout.entry_style),
         entry_gap: two_decimals(theme.tokens.spacing.entry_gap),
-        keywords: name_of(&KEYWORDS, &theme.layout.keywords),
-        keywords_gap: two_decimals(theme.tokens.spacing.keywords_top),
+        entry_parts: part_states(&theme.parts()),
         text_size: two_decimals(theme.tokens.sizes.body),
         name_size: two_decimals(theme.tokens.sizes.name),
         heading_size: two_decimals(theme.tokens.sizes.heading),
@@ -461,10 +503,12 @@ pub struct CustomizeOptions {
     pub entries: Vec<NamedOption>,
     /// The gap between entries.
     pub entry_gap: RangeOption,
-    /// The color of the keywords line of an entry.
-    pub keywords: Vec<NamedOption>,
-    /// The gap above the keywords line of an entry.
-    pub keywords_gap: RangeOption,
+    /// The parts of an entry `part` names.
+    pub part: Vec<NamedOption>,
+    /// The colors `part_color` gives a part.
+    pub part_color: Vec<NamedOption>,
+    /// The gap `part_gap` puts above a part.
+    pub part_gap: RangeOption,
     /// The size of the body text.
     pub text_size: RangeOption,
     /// The size of the name.
@@ -572,6 +616,21 @@ fn contacts_options() -> Vec<NamedOption> {
     ]
 }
 
+/// The parts of an entry that take a color and a gap of their own.
+fn part_options() -> Vec<NamedOption> {
+    vec![
+        option("title", "The title line: the title and the organization."),
+        option("place", "The line of the place and the entry's link."),
+        option("description", "The description."),
+        option("bullets", "The bullets."),
+        option(
+            "keywords",
+            "The keywords line under an entry: its tools, its stack. Grey and apart from the \
+             bullets unless set otherwise.",
+        ),
+    ]
+}
+
 /// The ways to print a link contact.
 fn links_options() -> Vec<NamedOption> {
     vec![
@@ -647,17 +706,15 @@ fn customize_options() -> CustomizeOptions {
             option("cards", "Each entry on a tinted rounded card."),
         ],
         entry_gap: range(&ENTRY_GAP_RANGE, "points between entries"),
-        keywords: vec![
-            option(
-                "grey",
-                "The secondary text color, so the line of tools under an entry reads apart \
-                 from its bullets.",
-            ),
+        part: part_options(),
+        part_color: vec![
             option("text", "The body text color."),
+            option("grey", "The secondary text color."),
+            option("accent", "The accent."),
         ],
-        keywords_gap: range(
-            &KEYWORDS_GAP_RANGE,
-            "points above the keywords line of an entry",
+        part_gap: range(
+            &PART_GAP_RANGE,
+            "points above the part; the title has the entry gap above it instead",
         ),
         text_size: range(
             &TEXT_SIZE_RANGE,
@@ -673,7 +730,8 @@ fn customize_options() -> CustomizeOptions {
         ),
         section: "set_design with `section` (a section's id) changes what only sections of \
                   that kind do: entries, bullet, section_gap (the gap above it), entry_gap \
-                  and keywords. `section_reset: true` makes the kind follow the theme again.",
+                  and a part of its entries (part with part_color, part_gap). \
+                  `section_reset: true` makes the kind follow the theme again.",
     }
 }
 
@@ -805,7 +863,8 @@ mod tests {
             (state.header, state.contacts, state.links, state.entries),
             (Some("left"), "row", "full", "plain")
         );
-        assert_eq!(state.keywords, "grey");
+        let keywords = state.entry_parts.last().unwrap();
+        assert_eq!((keywords.part, keywords.color), ("keywords", Some("grey")));
         assert_eq!(state.sections, []);
     }
 }

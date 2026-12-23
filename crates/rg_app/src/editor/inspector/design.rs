@@ -30,11 +30,11 @@ use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, Vers
 use rg_scene::Images;
 use rg_session::{
     AccentSwatch, BulletGlyph, ContactSeparator, ContactsLayout, DesignPatch, DesignRow,
-    ENTRY_GAP_RANGE, EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeadingChoice, Intent,
-    KEYWORDS_GAP_RANGE, KeywordsColor, LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, PhotoView,
-    SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, Session, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE,
-    ThemeCustomization, built_in_themes, contacts_name, entries_name, font_families, header_name,
-    heading_name, keywords_name, links_name,
+    ENTRY_GAP_RANGE, EntryPart, EntryParts, EntryStyle, HEADING_SIZE_RANGE, HeaderAlign,
+    HeadingChoice, Intent, LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, PART_GAP_RANGE,
+    PartColor, PartStyle, PhotoView, SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, Session,
+    TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, ThemeCustomization, built_in_themes, contacts_name,
+    entries_name, font_families, header_name, heading_name, links_name, part_color_name, part_name,
 };
 use rg_ui::Choice;
 
@@ -59,7 +59,6 @@ enum Number {
     NameSize,
     HeadingSize,
     EntryGap,
-    KeywordsGap,
     TextSize,
     LineHeight,
     SectionGap,
@@ -68,11 +67,10 @@ enum Number {
 }
 
 impl Number {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 8] = [
         Self::NameSize,
         Self::HeadingSize,
         Self::EntryGap,
-        Self::KeywordsGap,
         Self::TextSize,
         Self::LineHeight,
         Self::SectionGap,
@@ -85,7 +83,6 @@ impl Number {
             Self::NameSize => &NAME_SIZE_RANGE,
             Self::HeadingSize => &HEADING_SIZE_RANGE,
             Self::EntryGap => &ENTRY_GAP_RANGE,
-            Self::KeywordsGap => &KEYWORDS_GAP_RANGE,
             Self::TextSize => &TEXT_SIZE_RANGE,
             Self::LineHeight => &LINE_HEIGHT_RANGE,
             Self::SectionGap => &SECTION_GAP_RANGE,
@@ -97,7 +94,7 @@ impl Number {
     fn step(self) -> f32 {
         match self {
             Self::LineHeight => LINE_HEIGHT_STEP,
-            Self::NameSize | Self::HeadingSize | Self::TextSize | Self::KeywordsGap => FINE_STEP,
+            Self::NameSize | Self::HeadingSize | Self::TextSize => FINE_STEP,
             Self::EntryGap | Self::SectionGap | Self::SideMargin | Self::TopMargin => GAP_STEP,
         }
     }
@@ -107,7 +104,6 @@ impl Number {
             Self::NameSize => tr("Name size"),
             Self::HeadingSize => tr("Heading size"),
             Self::EntryGap => tr("Entry gap"),
-            Self::KeywordsGap => tr("Gap above keywords"),
             Self::TextSize => tr("Text size"),
             Self::LineHeight => tr("Line height"),
             Self::SectionGap => tr("Section gap"),
@@ -123,7 +119,6 @@ impl Number {
             Self::NameSize => choices.name_size,
             Self::HeadingSize => choices.heading_size,
             Self::EntryGap => choices.entry_gap,
-            Self::KeywordsGap => choices.keywords_gap,
             Self::TextSize => choices.text_size,
             Self::LineHeight => choices.line_height,
             Self::SectionGap => choices.section_gap,
@@ -140,7 +135,6 @@ impl Number {
             Self::NameSize => choices.name_size = value,
             Self::HeadingSize => choices.heading_size = value,
             Self::EntryGap => choices.entry_gap = value,
-            Self::KeywordsGap => choices.keywords_gap = value,
             Self::TextSize => choices.text_size = value,
             Self::LineHeight => choices.line_height = value,
             Self::SectionGap => choices.section_gap = value,
@@ -179,6 +173,11 @@ pub struct DesignControls {
     heading: Entity<SelectState<Vec<Choice<HeadingChoice>>>>,
     /// The sliders of the Customize panel, one for each number.
     numbers: Vec<(Number, Entity<SliderState>)>,
+    /// The part of an entry whose color and gap the panel shows.
+    part: Entity<SelectState<Vec<Choice<EntryPart>>>>,
+    part_chosen: EntryPart,
+    /// The space above the chosen part.
+    part_gap: Entity<SliderState>,
     accent: Entity<ColorPickerState>,
     /// Whether the tab shows the theme's customization in place of the design.
     customizing: bool,
@@ -222,6 +221,17 @@ impl DesignControls {
                 (number, slider)
             })
             .collect();
+        let parts = EntryPart::ALL
+            .into_iter()
+            .map(|part| Choice::new(part, part_name(part)))
+            .collect();
+        let part = cx.new(|cx| SelectState::new(parts, None, window, cx));
+        let part_gap = cx.new(|_| {
+            SliderState::new()
+                .min(*PART_GAP_RANGE.start())
+                .max(*PART_GAP_RANGE.end())
+                .step(FINE_STEP)
+        });
         let accent = cx.new(|cx| ColorPickerState::new(window, cx));
         let controls = Self {
             theme,
@@ -229,6 +239,9 @@ impl DesignControls {
             bullet,
             heading,
             numbers,
+            part,
+            part_chosen: EntryPart::Title,
+            part_gap,
             accent,
             customizing: false,
             photo: PhotoView {
@@ -335,6 +348,39 @@ impl DesignControls {
                     cx,
                 );
             }),
+            cx.subscribe_in(&self.part, window, |editor, _, event, window, cx| {
+                let SelectEvent::Confirm(Some(part)) = event else {
+                    return;
+                };
+                editor.controls.part_chosen = *part;
+                let session = editor.session.clone();
+                editor
+                    .controls
+                    .sync_part(&crate::editor::lock(&session), window, cx);
+                cx.notify();
+            }),
+            cx.subscribe_in(
+                &self.part_gap,
+                window,
+                |editor, _, event, window, cx| match event {
+                    SliderEvent::Change(_) => cx.notify(),
+                    SliderEvent::Release(value) => {
+                        let style = PartStyle {
+                            gap_above: Some(value.start()),
+                            ..PartStyle::default()
+                        };
+                        let parts = EntryParts::only(editor.controls.part_chosen, style);
+                        editor.customize(
+                            ThemeCustomization {
+                                parts,
+                                ..ThemeCustomization::default()
+                            },
+                            window,
+                            cx,
+                        );
+                    }
+                },
+            ),
         ]
         .into_iter()
         .chain(self.numbers.iter().map(|(number, slider)| {
@@ -388,6 +434,7 @@ impl DesignControls {
                 slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
             }
         }
+        self.sync_part(session, window, cx);
         self.accent.update(cx, |picker, cx| match &design.accent {
             Accent::Custom(hex) => match Hsla::parse_hex(hex) {
                 Ok(color) => picker.set_value(color, window, cx),
@@ -399,6 +446,18 @@ impl DesignControls {
 }
 
 impl DesignControls {
+    /// Shows the chosen part of an entry in its select and its gap in the slider.
+    fn sync_part(&self, session: &Session, window: &mut Window, cx: &mut gpui_kit::App) {
+        let part = self.part_chosen;
+        self.part.update(cx, |select, cx| {
+            select.set_selected_value(&part, window, cx);
+        });
+        if let Some(gap) = session.customization().choices.parts.get(part).gap_above {
+            self.part_gap
+                .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+        }
+    }
+
     /// Reads the photo of `session` for the Photo group.
     pub fn read_photo(&mut self, session: &mut Session) {
         let photo = session.photo();
@@ -964,12 +1023,14 @@ fn headings_group(controls: &DesignControls, cx: &mut Context<Editor>) -> impl I
     )
 }
 
-/// Entries: their style and gap, the bullet, and the keywords line under an entry.
+/// Entries: their style and gap, the bullet, and the color and the space above of a part of
+/// an entry (its title, place, description, bullets or keywords line).
 fn entries_group(
     controls: &DesignControls,
     choices: &ThemeCustomization,
     cx: &mut Context<Editor>,
 ) -> impl IntoElement {
+    let part = controls.part_chosen;
     rg_ui::section(tr("Entries"), cx).child(
         v_form()
             .child(field().label(tr("Style").into_owned()).child(choice_tabs(
@@ -990,19 +1051,29 @@ fn entries_group(
             )
             .child(
                 field()
-                    .label(tr("Keywords line").into_owned())
-                    .child(choice_tabs(
-                        "keywords-color",
-                        &KEYWORDS.map(|keywords| (keywords, keywords_name(keywords))),
-                        choices.keywords,
-                        |keywords| ThemeCustomization {
-                            keywords: Some(keywords),
-                            ..ThemeCustomization::default()
-                        },
-                        cx,
-                    )),
+                    .label(tr("Part of an entry").into_owned())
+                    .child(Select::new(&controls.part).small()),
             )
-            .child(number_field(controls, Number::KeywordsGap, cx)),
+            .child(field().label(tr("Color").into_owned()).child(choice_tabs(
+                "part-color",
+                &PART_COLORS.map(|color| (color, part_color_name(color))),
+                choices.parts.get(part).color,
+                move |color| ThemeCustomization {
+                    parts: EntryParts::only(
+                        part,
+                        PartStyle {
+                            color: Some(color),
+                            ..PartStyle::default()
+                        },
+                    ),
+                    ..ThemeCustomization::default()
+                },
+                cx,
+            )))
+            // The title has the gap between entries above it.
+            .when(choices.parts.get(part).gap_above.is_some(), |form| {
+                form.child(part_gap_field(controls, cx))
+            }),
     )
 }
 
@@ -1047,7 +1118,7 @@ const SEPARATORS: [ContactSeparator; 3] = [
 ];
 const LINKS: [LinkDisplay; 2] = [LinkDisplay::Full, LinkDisplay::Short];
 const ENTRIES: [EntryStyle; 3] = [EntryStyle::Plain, EntryStyle::Timeline, EntryStyle::Card];
-const KEYWORDS: [KeywordsColor; 2] = [KeywordsColor::Muted, KeywordsColor::Ink];
+const PART_COLORS: [PartColor; 3] = [PartColor::Ink, PartColor::Muted, PartColor::Accent];
 
 /// A row of choices of the Customize panel, `selected` marked; picking one applies the
 /// customization `set` makes of it.
@@ -1055,9 +1126,9 @@ fn choice_tabs<T: Copy + PartialEq + 'static>(
     id: &'static str,
     choices: &[(T, String)],
     selected: Option<T>,
-    set: fn(T) -> ThemeCustomization,
+    set: impl Fn(T) -> ThemeCustomization + 'static,
     cx: &mut Context<Editor>,
-) -> impl IntoElement + use<T> {
+) -> impl IntoElement {
     let index = choices
         .iter()
         .position(|(choice, _)| Some(*choice) == selected)
@@ -1076,6 +1147,26 @@ fn choice_tabs<T: Copy + PartialEq + 'static>(
             choices
                 .iter()
                 .map(|(_, label)| Tab::new().label(label.clone()).flex_1()),
+        )
+}
+
+/// The slider of the space above the chosen part of an entry, with its value beside it.
+fn part_gap_field(controls: &DesignControls, cx: &mut Context<Editor>) -> Field {
+    let value = controls.part_gap.read(cx).value().start();
+    let value = (value * 10.).round() / 10.;
+    field()
+        .label(tr("Space above the part").into_owned())
+        .child(
+            h_flex()
+                .gap_3()
+                .items_center()
+                .child(div().flex_1().child(Slider::new(&controls.part_gap)))
+                .child(
+                    div()
+                        .w(px(SLIDER_VALUE_WIDTH))
+                        .text_right()
+                        .child(rg_ui::caption(trf("{value} pt", &[("value", &value)]), cx)),
+                ),
         )
 }
 

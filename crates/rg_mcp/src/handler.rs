@@ -30,8 +30,8 @@ plain_text: true only when you need the text as a reader sees it. A version's lo
 with a set_design change: list_designs describes every theme and every value of the other \
 settings (accent, paper, density, font, fit to one page, and the theme adjustments of \
 Customize theme: the header's place, contacts in a row, one per line or in two columns, links \
-with or without https://, heading and entry styles, the keywords line, sizes, gaps and \
-margins), and render_page shows a page as a picture, also as a waiting proposal would leave \
+with or without https://, heading and entry styles, the color and gap of a part of an \
+entry such as its keywords line, sizes, gaps and margins), and render_page shows a page as a picture, also as a waiting proposal would leave \
 it. set_design with a section changes what only sections of that kind do. A node can be left \
 out of one language of the resume with hide_in_language, in every version. To make a resume shorter, try density compact, the compact theme, a smaller \
 section_gap or fit_to_one_page, and compare the pages. You never write directly: propose_changes sends typed changes (each with a title and a \
@@ -119,7 +119,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Reads a resume as it can be addressed: header, contacts, sections, entries, bullets and skills with their node ids and field names, and the versions with what each includes, its design (theme, accent, paper, density, font, fit to one page, the photo, and the theme's adjustments: header, contacts, links, headings, entries, keywords line, sizes, gaps and margins, and what kinds of sections do differently) and how many pages it prints on, in the chosen version and language. Each text is {field, text}; its node is the id of the object that holds it, `own_text: true` marks a version's own text (with `same_as_shared: true` when it reads as the shared text does, so the version would lose nothing by following it), and each version lists how many own texts it has; `translated: false` marks a text shown in the main language because it has no translation. `job_post` is the read version's job post. `included` says whether the version shows a node; `hidden_in_languages` lists the languages that leave it out whatever the version. `section_id` reads one section alone; `plain_text: true` adds the version's plain text, which repeats every text."
+        description = "Reads a resume as it can be addressed: header, contacts, sections, entries, bullets and skills with their node ids and field names, and the versions with what each includes, its design (theme, accent, paper, density, font, fit to one page, the photo, and the theme's adjustments: header, contacts, links, headings, entries, the parts of an entry, sizes, gaps and margins, and what kinds of sections do differently) and how many pages it prints on, in the chosen version and language. Each text is {field, text}; its node is the id of the object that holds it, `own_text: true` marks a version's own text (with `same_as_shared: true` when it reads as the shared text does, so the version would lose nothing by following it), and each version lists how many own texts it has; `translated: false` marks a text shown in the main language because it has no translation. `job_post` is the read version's job post. `included` says whether the version shows a node; `hidden_in_languages` lists the languages that leave it out whatever the version. `section_id` reads one section alone; `plain_text: true` adds the version's plain text, which repeats every text."
     )]
     async fn get_resume(
         &self,
@@ -195,7 +195,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Lists what a version's design can be, for set_design: every built-in theme with its id, name, a description of how it looks and what it suits, its fonts and whether they are serif, its header, heading and entry style and its own accent color; the accents, fonts, paper sizes and densities; what fit to one page does; and the adjustments of Customize theme (the header's place, the contacts' arrangement, separator and links, heading style and size, entry style and gap, bullet, the keywords line, text and name sizes, line height, section gap, margins) with their values and ranges, and how one kind of section is set apart."
+        description = "Lists what a version's design can be, for set_design: every built-in theme with its id, name, a description of how it looks and what it suits, its fonts and whether they are serif, its header, heading and entry style and its own accent color; the accents, fonts, paper sizes and densities; what fit to one page does; and the adjustments of Customize theme (the header's place, the contacts' arrangement, separator and links, heading style and size, entry style and gap, bullet, the color and gap of a part of an entry (title, place, description, bullets, keywords line), text and name sizes, line height, section gap, margins) with their values and ranges, and how one kind of section is set apart."
     )]
     async fn list_designs(&self) -> Result<CallToolResult, ErrorData> {
         self.run("list_designs", |tools, _| tools.list_designs())

@@ -6,8 +6,8 @@ use rg_fonts::Family;
 use rg_i18n::{tr, trf};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
 use rg_theme::{
-    BulletGlyph, ContactSeparator, ContactsLayout, EntryStyle, HeaderAlign, HeadingChoice,
-    KeywordsColor, LinkDisplay, Theme, ThemeCustomization, builtin,
+    BulletGlyph, ContactSeparator, ContactsLayout, EntryPart, EntryStyle, HeaderAlign,
+    HeadingChoice, LinkDisplay, PartColor, Theme, ThemeCustomization, builtin,
 };
 
 use crate::intent::DesignPatch;
@@ -115,10 +115,10 @@ pub enum DesignSetting {
     Entries,
     /// The gap between entries.
     EntryGap,
-    /// The color of the keywords line of an entry.
-    Keywords,
-    /// The gap above the keywords line.
-    KeywordsGap,
+    /// The color of a part of an entry.
+    PartColor(EntryPart),
+    /// The gap above a part of an entry.
+    PartGap(EntryPart),
     /// The size of the body text.
     TextSize,
     /// The size of the name.
@@ -133,65 +133,73 @@ pub enum DesignSetting {
 
 impl DesignSetting {
     /// Every setting, in the Design tab's order and then the Customize panel's.
-    pub const ALL: [Self; 24] = [
-        Self::Theme,
-        Self::Accent,
-        Self::Paper,
-        Self::Density,
-        Self::Font,
-        Self::FitToOnePage,
-        Self::Photo,
-        Self::Header,
-        Self::Contacts,
-        Self::Separator,
-        Self::Links,
-        Self::NameSize,
-        Self::Heading,
-        Self::HeadingSize,
-        Self::Entries,
-        Self::EntryGap,
-        Self::Bullet,
-        Self::Keywords,
-        Self::KeywordsGap,
-        Self::TextSize,
-        Self::LineHeight,
-        Self::SectionGap,
-        Self::SideMargin,
-        Self::TopMargin,
-    ];
+    pub fn all() -> Vec<Self> {
+        let parts = |setting: fn(EntryPart) -> Self| EntryPart::ALL.into_iter().map(setting);
+        [
+            Self::Theme,
+            Self::Accent,
+            Self::Paper,
+            Self::Density,
+            Self::Font,
+            Self::FitToOnePage,
+            Self::Photo,
+            Self::Header,
+            Self::Contacts,
+            Self::Separator,
+            Self::Links,
+            Self::NameSize,
+            Self::Heading,
+            Self::HeadingSize,
+            Self::Entries,
+            Self::EntryGap,
+            Self::Bullet,
+        ]
+        .into_iter()
+        .chain(parts(Self::PartColor))
+        .chain(parts(Self::PartGap))
+        .chain([
+            Self::TextSize,
+            Self::LineHeight,
+            Self::SectionGap,
+            Self::SideMargin,
+            Self::TopMargin,
+        ])
+        .collect()
+    }
 
     /// The settings `patch` and `customization` set, in the Design tab's order.
     pub(crate) fn set_by(patch: &DesignPatch, customization: &ThemeCustomization) -> Vec<Self> {
         let c = customization;
-        [
-            (Self::Theme, patch.theme.is_some()),
-            (Self::Accent, patch.accent.is_some()),
-            (Self::Paper, patch.page.is_some()),
-            (Self::Density, patch.density.is_some()),
-            (Self::Font, patch.font.is_some()),
-            (Self::FitToOnePage, patch.fit_to_one_page.is_some()),
-            (Self::Photo, patch.photo_visible.is_some()),
-            (Self::Header, c.header.is_some()),
-            (Self::Contacts, c.contacts.is_some()),
-            (Self::Separator, c.separator.is_some()),
-            (Self::Links, c.links.is_some()),
-            (Self::NameSize, c.name_size.is_some()),
-            (Self::Heading, c.heading.is_some()),
-            (Self::HeadingSize, c.heading_size.is_some()),
-            (Self::Entries, c.entries.is_some()),
-            (Self::EntryGap, c.entry_gap.is_some()),
-            (Self::Bullet, c.bullet.is_some()),
-            (Self::Keywords, c.keywords.is_some()),
-            (Self::KeywordsGap, c.keywords_gap.is_some()),
-            (Self::TextSize, c.text_size.is_some()),
-            (Self::LineHeight, c.line_height.is_some()),
-            (Self::SectionGap, c.section_gap.is_some()),
-            (Self::SideMargin, c.side_margin.is_some()),
-            (Self::TopMargin, c.top_margin.is_some()),
-        ]
-        .into_iter()
-        .filter_map(|(setting, set)| set.then_some(setting))
-        .collect()
+        let part = |part: EntryPart| c.parts.get(part);
+        let all = Self::all();
+        all.into_iter()
+            .filter(|setting| match setting {
+                Self::Theme => patch.theme.is_some(),
+                Self::Accent => patch.accent.is_some(),
+                Self::Paper => patch.page.is_some(),
+                Self::Density => patch.density.is_some(),
+                Self::Font => patch.font.is_some(),
+                Self::FitToOnePage => patch.fit_to_one_page.is_some(),
+                Self::Photo => patch.photo_visible.is_some(),
+                Self::Header => c.header.is_some(),
+                Self::Contacts => c.contacts.is_some(),
+                Self::Separator => c.separator.is_some(),
+                Self::Links => c.links.is_some(),
+                Self::NameSize => c.name_size.is_some(),
+                Self::Heading => c.heading.is_some(),
+                Self::HeadingSize => c.heading_size.is_some(),
+                Self::Entries => c.entries.is_some(),
+                Self::EntryGap => c.entry_gap.is_some(),
+                Self::Bullet => c.bullet.is_some(),
+                Self::PartColor(which) => part(*which).color.is_some(),
+                Self::PartGap(which) => part(*which).gap_above.is_some(),
+                Self::TextSize => c.text_size.is_some(),
+                Self::LineHeight => c.line_height.is_some(),
+                Self::SectionGap => c.section_gap.is_some(),
+                Self::SideMargin => c.side_margin.is_some(),
+                Self::TopMargin => c.top_margin.is_some(),
+            })
+            .collect()
     }
 
     /// Whether the Design tab itself shows the setting, rather than "Customize theme".
@@ -228,8 +236,12 @@ impl DesignSetting {
             Self::Links => tr("Links"),
             Self::Entries => tr("Entries"),
             Self::EntryGap => tr("Entry gap"),
-            Self::Keywords => tr("Keywords line"),
-            Self::KeywordsGap => tr("Gap above keywords"),
+            Self::PartColor(part) => {
+                return format!("{} \u{00B7} {}", part_name(part), tr("Color"));
+            }
+            Self::PartGap(part) => {
+                return format!("{} \u{00B7} {}", part_name(part), tr("Space above"));
+            }
             Self::TextSize => tr("Text size"),
             Self::NameSize => tr("Name size"),
             Self::HeadingSize => tr("Heading size"),
@@ -292,9 +304,13 @@ impl DesignSetting {
                 .map_or_else(|| tr("Theme default").into_owned(), separator_name),
             Self::Links => links_name(choices.links.unwrap_or_default()),
             Self::Entries => entries_name(choices.entries.unwrap_or(EntryStyle::Plain)),
-            Self::Keywords => keywords_name(choices.keywords.unwrap_or_default()),
+            Self::PartColor(part) => choices
+                .parts
+                .get(part)
+                .color
+                .map_or_default(part_color_name),
+            Self::PartGap(part) => points(choices.parts.get(part).gap_above),
             Self::EntryGap => points(choices.entry_gap),
-            Self::KeywordsGap => points(choices.keywords_gap),
             Self::TextSize => points(choices.text_size),
             Self::NameSize => points(choices.name_size),
             Self::HeadingSize => points(choices.heading_size),
@@ -375,11 +391,24 @@ pub fn entries_name(entries: EntryStyle) -> String {
     .into_owned()
 }
 
-/// A color of the keywords line as the Customize panel names it.
-pub fn keywords_name(keywords: KeywordsColor) -> String {
-    match keywords {
-        KeywordsColor::Muted => tr("Grey"),
-        KeywordsColor::Ink => tr("As the text"),
+/// A part of an entry as the Customize panel names it.
+pub fn part_name(part: EntryPart) -> String {
+    match part {
+        EntryPart::Title => tr("Title"),
+        EntryPart::Place => tr("Place"),
+        EntryPart::Description => tr("Description"),
+        EntryPart::Bullets => tr("Bullets"),
+        EntryPart::Keywords => tr("Keywords line"),
+    }
+    .into_owned()
+}
+
+/// A color of a part of an entry as the Customize panel names it.
+pub fn part_color_name(color: PartColor) -> String {
+    match color {
+        PartColor::Ink => tr("As the text"),
+        PartColor::Muted => tr("Grey"),
+        PartColor::Accent => tr("Accent"),
     }
     .into_owned()
 }
@@ -440,7 +469,7 @@ pub struct DesignRow {
 /// The settings of the Design tab in `proposed`, and those of "Customize theme" that differ
 /// from `current`; each with its value in `current` when that differs.
 pub(crate) fn design_rows(current: &VersionDesign, proposed: &VersionDesign) -> Vec<DesignRow> {
-    DesignSetting::ALL
+    DesignSetting::all()
         .into_iter()
         .filter_map(|setting| {
             let value = setting.value(proposed, None);

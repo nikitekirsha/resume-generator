@@ -1199,8 +1199,13 @@ fn the_keywords_line_stands_apart_from_the_bullets_in_the_secondary_color() {
     let (color, gap) = keyword_run(theme, &mut layouter);
     assert_eq!(color.r, theme.tokens.colors.muted.r);
     let ink = theme.customized(&rg_theme::ThemeCustomization {
-        keywords: Some(rg_theme::KeywordsColor::Ink),
-        keywords_gap: Some(12.0),
+        parts: rg_theme::EntryParts::only(
+            rg_theme::EntryPart::Keywords,
+            rg_theme::PartStyle {
+                color: Some(rg_theme::PartColor::Ink),
+                gap_above: Some(12.0),
+            },
+        ),
         ..Default::default()
     });
     let (ink_color, wide_gap) = keyword_run(&ink, &mut layouter);
@@ -1241,4 +1246,60 @@ fn a_kind_of_section_is_laid_out_its_own_way_and_the_others_as_the_theme_says() 
         panic!("experience holds entries");
     };
     assert_eq!(cards(&own, &mut layouter), entries.len());
+}
+
+#[test]
+fn a_part_of_an_entry_is_drawn_in_its_color_with_its_gap_above() {
+    let resume = sample_resume();
+    let resolved = resolved(&resume, "en");
+    let theme = standard();
+    let accent = theme.customized(&rg_theme::ThemeCustomization {
+        parts: rg_theme::EntryParts {
+            title: rg_theme::PartStyle {
+                color: Some(rg_theme::PartColor::Accent),
+                gap_above: None,
+            },
+            bullets: rg_theme::PartStyle {
+                color: Some(rg_theme::PartColor::Muted),
+                gap_above: Some(16.0),
+            },
+            ..rg_theme::EntryParts::default()
+        },
+        ..Default::default()
+    });
+    let mut layouter = Layouter::new();
+    let experience = resolved
+        .sections
+        .iter()
+        .find(|s| s.kind == SectionKind::Experience)
+        .unwrap();
+    let ResolvedBody::Entries(entries) = &experience.body else {
+        panic!("experience holds entries");
+    };
+    let title = entries[0].title.field.clone();
+    let bullet = entries[0].bullets[0].text.field.clone();
+    let run_of = |theme: &Theme, field: &rg_model::FieldRef, layouter: &mut Layouter| {
+        let layout = lay_out(layouter, &resolved, theme, PageSize::A4, "en");
+        let target = SourceTarget::Field {
+            field: field.clone(),
+        };
+        let runs = text_runs(&layout.document);
+        let (_, run) = runs
+            .iter()
+            .find(|(_, run)| run.source.as_ref().is_some_and(|s| s.target == target))
+            .unwrap();
+        (run.color, run.origin.y)
+    };
+    let (title_color, _) = run_of(&accent, &title, &mut layouter);
+    assert_eq!(title_color.r, theme.tokens.colors.accent.r);
+    let (plain_title, _) = run_of(theme, &title, &mut layouter);
+    assert_eq!(plain_title.r, theme.tokens.colors.ink.r);
+
+    let (bullet_color, moved) = run_of(&accent, &bullet, &mut layouter);
+    let (_, at) = run_of(theme, &bullet, &mut layouter);
+    assert_eq!(bullet_color.r, theme.tokens.colors.muted.r);
+    assert!(
+        moved > at + 5.0,
+        "the bullets start lower: {at} then {moved}"
+    );
 }

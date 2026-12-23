@@ -2,7 +2,7 @@
 
 use rg_model::resolve::{ResolvedEntry, ResolvedSection};
 use rg_scene::{Role, SourceTarget, Stroke, ValueKind};
-use rg_theme::{EntryStyle, TextCase};
+use rg_theme::{EntryPart, EntryStyle, TextCase};
 
 use super::header::web_address;
 use super::{Align, Builder, Face, Rich, Stacking, hint, scene_color};
@@ -221,14 +221,13 @@ impl Builder<'_> {
             let shown = self.flow.group(p);
             place.push_linked(seg, shown, web_address(link));
         }
-        let inner_gap = t.spacing.entry_inner_gap;
         let has_after_place = !entry.description.text.is_empty()
             || !entry.bullets.is_empty()
             || !entry.keywords.is_empty();
         let title_exists = self.flow.pieces.len() > first_piece;
         if !place.is_empty() || self.is_placeholder(&place) {
             let gap = if title_exists {
-                inner_gap
+                self.part_gap(EntryPart::Place)
             } else {
                 head_stacking.gap
             };
@@ -248,7 +247,7 @@ impl Builder<'_> {
             let p = self.flow.node(Role::P, Some(node));
             let mut rich = Rich::default();
             rich.push(
-                self.field_seg(Face::Body, &entry.description, TextCase::AsWritten),
+                self.field_seg(Face::Description, &entry.description, TextCase::AsWritten),
                 p,
             );
             self.paragraph(
@@ -256,7 +255,7 @@ impl Builder<'_> {
                 columns.x,
                 columns.width,
                 Stacking {
-                    gap: inner_gap,
+                    gap: self.part_gap(EntryPart::Description),
                     keep_next: false,
                     keep_together: false,
                 },
@@ -275,7 +274,7 @@ impl Builder<'_> {
                     body,
                 );
                 let gap = if bullet_index == 0 {
-                    inner_gap + t.spacing.bullets_top
+                    self.part_gap(EntryPart::Bullets)
                 } else {
                     t.spacing.bullet_gap
                 };
@@ -314,7 +313,7 @@ impl Builder<'_> {
                 columns.x,
                 columns.width,
                 Stacking {
-                    gap: t.spacing.keywords_top,
+                    gap: self.part_gap(EntryPart::Keywords),
                     keep_next: false,
                     keep_together: false,
                 },

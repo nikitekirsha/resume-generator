@@ -25,15 +25,15 @@ pub use builtin::{builtin, builtin_by_id, builtin_description};
 pub use color::{Color, ColorParseError};
 pub use customize::{
     Accent, ContactSeparator, Density, ENTRY_GAP_RANGE, HEADING_SIZE_RANGE, HeaderAlign,
-    HeadingChoice, KEYWORDS_GAP_RANGE, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE, SECTION_GAP_RANGE,
+    HeadingChoice, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE, PART_GAP_RANGE, SECTION_GAP_RANGE,
     SIDE_MARGIN_RANGE, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, ThemeCustomization,
 };
 pub use error::{ThemeError, ThemeFileError};
 pub use file::FILE_FORMAT_VERSION;
 pub use fit::FitBounds;
 pub use layout::{
-    BulletGlyph, ContactsLayout, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, KeywordsColor,
-    LayoutSwitches, LinkDisplay, SectionOverrides, TextCase,
+    BulletGlyph, ContactsLayout, EntryPart, EntryParts, EntryStyle, HeaderLayout, HeaderRule,
+    HeadingStyle, LinkDisplay, PartColor, PartStyle, SectionOverrides, TextCase,
 };
 pub use theme::{MAX_LETTER_SPACING_EM, Theme};
 pub use tokens::{

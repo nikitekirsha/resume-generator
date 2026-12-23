@@ -6,10 +6,11 @@
 use pretty_assertions::assert_eq;
 use rg_fonts::Family;
 use rg_theme::{
-    Accent, BulletGlyph, Color, ColorToken, ContactsLayout, Density, EntryStyle,
-    FILE_FORMAT_VERSION, HeaderAlign, HeaderLayout, HeaderRule, HeadingChoice, HeadingStyle,
-    KeywordsColor, LinkDisplay, SECTION_GAP_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TextCase,
-    Theme, ThemeCustomization, ThemeFileError, builtin, builtin_by_id,
+    Accent, BulletGlyph, Color, ColorToken, ContactsLayout, Density, EntryPart, EntryParts,
+    EntryStyle, FILE_FORMAT_VERSION, HeaderAlign, HeaderLayout, HeaderRule, HeadingChoice,
+    HeadingStyle, LinkDisplay, PART_GAP_RANGE, PartColor, PartStyle, SECTION_GAP_RANGE,
+    SectionOverrides, TEXT_SIZE_RANGE, TextCase, Theme, ThemeCustomization, ThemeFileError,
+    builtin, builtin_by_id,
 };
 
 fn standard() -> &'static Theme {
@@ -383,7 +384,7 @@ fn a_theme_reports_the_customization_that_produces_it() {
 fn a_theme_that_uses_no_newer_choice_writes_a_file_an_older_version_reads() {
     let file = standard().to_file_value().unwrap();
     let theme = &file["theme"];
-    for newer in ["contacts", "contact_links", "keywords"] {
+    for newer in ["contacts", "contact_links", "parts"] {
         assert!(theme["layout"].get(newer).is_none(), "{newer}");
     }
     assert!(theme.get("sections").is_none());
@@ -391,14 +392,24 @@ fn a_theme_that_uses_no_newer_choice_writes_a_file_an_older_version_reads() {
     let customized = standard().customized(&ThemeCustomization {
         contacts: Some(ContactsLayout::Lines),
         links: Some(LinkDisplay::Short),
-        keywords: Some(KeywordsColor::Ink),
-        keywords_gap: Some(8.0),
+        parts: EntryParts::only(
+            EntryPart::Keywords,
+            PartStyle {
+                color: Some(PartColor::Ink),
+                gap_above: Some(8.0),
+            },
+        ),
         ..Default::default()
     });
     let text = customized.to_file_json().unwrap();
     assert!(text.contains("\"contacts\": \"lines\""));
     assert!(text.contains("\"contact_links\": \"short\""));
-    assert!(text.contains("\"keywords_top\": 8.0"));
+    let parts = &customized.to_file_value().unwrap()["theme"]["layout"]["parts"];
+    assert_eq!(
+        parts,
+        &serde_json::json!({ "keywords": { "color": "ink", "gap_above": 8.0 } }),
+        "only the part that was set apart is written"
+    );
     assert_eq!(Theme::from_file_json(&text).unwrap(), customized);
 }
 
@@ -501,4 +512,79 @@ fn a_kind_of_section_does_things_its_own_way_and_follows_the_theme_again() {
     assert_eq!(&own.without_section("projects"), standard());
     let same = own.with_section("skills", SectionOverrides::default());
     assert_eq!(same.sections.len(), 1, "an empty look adds nothing");
+}
+
+#[test]
+fn a_part_of_an_entry_takes_a_color_and_a_gap_and_the_others_keep_the_themes() {
+    let theme = standard();
+    let spacing = &theme.tokens.spacing;
+    let shown = theme.parts();
+    assert_eq!(shown.title.color, Some(PartColor::Ink));
+    assert_eq!(
+        shown.title.gap_above, None,
+        "the entry gap is above the title"
+    );
+    assert_eq!(shown.place.color, Some(PartColor::Muted));
+    assert_eq!(shown.keywords.color, Some(PartColor::Muted));
+    assert_eq!(shown.keywords.gap_above, Some(spacing.keywords_top));
+    assert_eq!(
+        shown.bullets.gap_above,
+        Some(spacing.entry_inner_gap + spacing.bullets_top)
+    );
+
+    let changed = theme.customized(&ThemeCustomization {
+        parts: EntryParts {
+            title: PartStyle {
+                color: Some(PartColor::Accent),
+                gap_above: Some(9.0),
+            },
+            bullets: PartStyle {
+                color: None,
+                gap_above: Some(99.0),
+            },
+            ..EntryParts::default()
+        },
+        ..Default::default()
+    });
+    changed.validate().unwrap();
+    let parts = changed.parts();
+    assert_eq!(parts.title.color, Some(PartColor::Accent));
+    assert_eq!(
+        parts.title.gap_above, None,
+        "the title takes no gap of its own"
+    );
+    assert_eq!(parts.bullets.gap_above, Some(*PART_GAP_RANGE.end()));
+    assert_eq!(parts.bullets.color, Some(PartColor::Ink));
+    assert_eq!(parts.place, shown.place);
+    assert_eq!(changed.customization().parts, parts);
+
+    let own = theme.with_section(
+        "projects",
+        SectionOverrides {
+            parts: EntryParts::only(
+                EntryPart::Description,
+                PartStyle {
+                    color: Some(PartColor::Muted),
+                    gap_above: None,
+                },
+            ),
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        own.for_section("projects")
+            .part(EntryPart::Description)
+            .color,
+        Some(PartColor::Muted)
+    );
+    assert_eq!(
+        own.for_section("experience")
+            .part(EntryPart::Description)
+            .color,
+        Some(PartColor::Ink)
+    );
+    assert_eq!(
+        Theme::from_file_json(&own.to_file_json().unwrap()).unwrap(),
+        own
+    );
 }

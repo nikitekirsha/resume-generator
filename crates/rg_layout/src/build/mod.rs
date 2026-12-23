@@ -20,7 +20,7 @@ use rg_scene::{
     Color, EllipseItem, Glyph, Item, LinkItem, Point, Rect, RectItem, Role, SourceTarget, TextRun,
     TextSource,
 };
-use rg_theme::{KeywordsColor, TextCase, Theme};
+use rg_theme::{EntryPart, PartColor, TextCase, Theme};
 
 use crate::flow::{DraftId, Flow, Layer, NodeIdx, Piece};
 use crate::locale::Language;
@@ -38,6 +38,8 @@ pub(crate) enum Face {
     EntryTitle,
     Dates,
     Place,
+    /// The description of an entry.
+    Description,
     /// The keywords line of an entry.
     Keywords,
 }
@@ -249,6 +251,21 @@ impl<'a> Builder<'a> {
         self.theme.tokens.spacing.page_x
     }
 
+    /// The color the theme gives `part` of an entry.
+    fn part_color(&self, part: EntryPart) -> rg_theme::Color {
+        let colors = &self.theme.tokens.colors;
+        match self.theme.part(part).color {
+            Some(PartColor::Muted) => colors.muted,
+            Some(PartColor::Accent) => colors.accent,
+            Some(PartColor::Ink) | None => colors.ink,
+        }
+    }
+
+    /// The space the theme puts above `part` of an entry.
+    pub fn part_gap(&self, part: EntryPart) -> f32 {
+        self.theme.part(part).gap_above.unwrap_or_default()
+    }
+
     pub fn style(&self, face: Face) -> TextStyle {
         let t = &self.theme.tokens;
         let pick = |face: &rg_fonts::Face| match_face(face.family, face.weight, face.italic);
@@ -292,14 +309,14 @@ impl<'a> Builder<'a> {
             Face::Bullet => (
                 pick(&font_of.body),
                 t.sizes.body,
-                t.colors.ink,
+                self.part_color(EntryPart::Bullets),
                 0.0,
                 LineHeight::Multiple(t.line_heights.bullets),
             ),
             Face::EntryTitle => (
                 pick(&font_of.entry_title),
                 t.sizes.entry_title,
-                t.colors.ink,
+                self.part_color(EntryPart::Title),
                 0.0,
                 LineHeight::Font,
             ),
@@ -313,17 +330,21 @@ impl<'a> Builder<'a> {
             Face::Place => (
                 pick(&font_of.place),
                 t.sizes.meta,
-                t.colors.muted,
+                self.part_color(EntryPart::Place),
                 0.0,
                 LineHeight::Font,
+            ),
+            Face::Description => (
+                pick(&font_of.body),
+                t.sizes.body,
+                self.part_color(EntryPart::Description),
+                0.0,
+                LineHeight::Multiple(t.line_heights.body),
             ),
             Face::Keywords => (
                 pick(&font_of.body),
                 t.sizes.body,
-                match self.theme.layout.keywords {
-                    KeywordsColor::Muted => t.colors.muted,
-                    KeywordsColor::Ink => t.colors.ink,
-                },
+                self.part_color(EntryPart::Keywords),
                 0.0,
                 LineHeight::Multiple(t.line_heights.body),
             ),

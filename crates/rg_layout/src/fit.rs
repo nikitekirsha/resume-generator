@@ -1,6 +1,6 @@
 //! Scaling a theme for "fit to one page".
 
-use rg_theme::Theme;
+use rg_theme::{EntryPart, Theme};
 
 /// The theme with vertical distances scaled by `spacing` and type by `font`.
 ///
@@ -33,6 +33,12 @@ pub(crate) fn scaled(theme: &Theme, spacing: f32, font: f32) -> Theme {
         &mut t.entry.timeline_dot_top,
     ] {
         *value *= spacing;
+    }
+    // The gaps the parts of an entry were given are vertical distances like the tokens'.
+    for part in EntryPart::ALL {
+        if let Some(gap) = &mut theme.layout.parts.get_mut(part).gap_above {
+            *gap *= spacing;
+        }
     }
     for value in [&mut t.line_heights.body, &mut t.line_heights.bullets] {
         *value = 1.0 + (*value - 1.0) * spacing;

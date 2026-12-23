@@ -91,15 +91,135 @@ pub enum LinkDisplay {
     Short,
 }
 
-/// The color of the keywords line under an entry (its tools, its stack).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// A part of an entry that can be set apart from the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum KeywordsColor {
-    /// The secondary text color, so the line reads apart from the bullets above it.
-    #[default]
-    Muted,
+pub enum EntryPart {
+    /// The title line: the title and the organization.
+    Title,
+    /// The line of the place and the entry's link.
+    Place,
+    /// The description.
+    Description,
+    /// The bullets.
+    Bullets,
+    /// The keywords line (the tools, the stack).
+    Keywords,
+}
+
+impl EntryPart {
+    /// Every part, in the order an entry prints them.
+    pub const ALL: [Self; 5] = [
+        Self::Title,
+        Self::Place,
+        Self::Description,
+        Self::Bullets,
+        Self::Keywords,
+    ];
+}
+
+/// The color of a part of an entry, by the theme color it takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartColor {
     /// The body text color.
     Ink,
+    /// The secondary text color.
+    Muted,
+    /// The accent.
+    Accent,
+}
+
+/// How one part of an entry differs from what the theme gives it. `None` follows the theme.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartStyle {
+    /// Its color.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<PartColor>,
+    /// The space above it, in points. The title has none of its own: the gap between entries
+    /// is above it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_above: Option<f32>,
+}
+
+impl PartStyle {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// This style with every choice of `other` laid over it.
+    fn merged(self, other: Self) -> Self {
+        Self {
+            color: other.color.or(self.color),
+            gap_above: other.gap_above.or(self.gap_above),
+        }
+    }
+}
+
+/// How the parts of an entry differ from what the theme gives them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EntryParts {
+    /// The title line.
+    #[serde(default, skip_serializing_if = "PartStyle::is_empty")]
+    pub title: PartStyle,
+    /// The line of the place and the link.
+    #[serde(default, skip_serializing_if = "PartStyle::is_empty")]
+    pub place: PartStyle,
+    /// The description.
+    #[serde(default, skip_serializing_if = "PartStyle::is_empty")]
+    pub description: PartStyle,
+    /// The bullets.
+    #[serde(default, skip_serializing_if = "PartStyle::is_empty")]
+    pub bullets: PartStyle,
+    /// The keywords line.
+    #[serde(default, skip_serializing_if = "PartStyle::is_empty")]
+    pub keywords: PartStyle,
+}
+
+impl EntryParts {
+    /// The style of `part`.
+    pub fn get(&self, part: EntryPart) -> PartStyle {
+        match part {
+            EntryPart::Title => self.title,
+            EntryPart::Place => self.place,
+            EntryPart::Description => self.description,
+            EntryPart::Bullets => self.bullets,
+            EntryPart::Keywords => self.keywords,
+        }
+    }
+
+    /// The style of `part`, to change.
+    pub fn get_mut(&mut self, part: EntryPart) -> &mut PartStyle {
+        match part {
+            EntryPart::Title => &mut self.title,
+            EntryPart::Place => &mut self.place,
+            EntryPart::Description => &mut self.description,
+            EntryPart::Bullets => &mut self.bullets,
+            EntryPart::Keywords => &mut self.keywords,
+        }
+    }
+
+    /// Whether every part follows the theme.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// These styles with every choice of `other` laid over them.
+    pub fn merged(mut self, other: Self) -> Self {
+        for part in EntryPart::ALL {
+            *self.get_mut(part) = self.get(part).merged(other.get(part));
+        }
+        self
+    }
+
+    /// Only the style of `part`.
+    pub fn only(part: EntryPart, style: PartStyle) -> Self {
+        let mut parts = Self::default();
+        *parts.get_mut(part) = style;
+        parts
+    }
 }
 
 /// The marker in front of a bullet.
@@ -123,7 +243,7 @@ impl BulletGlyph {
 }
 
 /// The choices that change how a page is built rather than how big or colored things are.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LayoutSwitches {
     /// How section titles look.
@@ -157,9 +277,10 @@ pub struct LayoutSwitches {
     /// How the address of a link contact is printed; in full when absent.
     #[serde(default, skip_serializing_if = "is_default")]
     pub contact_links: LinkDisplay,
-    /// The color of the keywords line of an entry; the secondary text color when absent.
-    #[serde(default, skip_serializing_if = "is_default")]
-    pub keywords: KeywordsColor,
+    /// How the parts of an entry differ from what the tokens give them: their colors and the
+    /// space above them. Left out while every part follows the tokens.
+    #[serde(default, skip_serializing_if = "EntryParts::is_empty")]
+    pub parts: EntryParts,
 }
 
 /// Whether a value is its type's default, which theme files leave out: a file that does not
@@ -185,9 +306,9 @@ pub struct SectionOverrides {
     /// The space between its entries, in points.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entry_gap: Option<f32>,
-    /// The color of the keywords line of its entries.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub keywords: Option<KeywordsColor>,
+    /// How the parts of its entries differ from the theme's.
+    #[serde(default, skip_serializing_if = "EntryParts::is_empty")]
+    pub parts: EntryParts,
 }
 
 impl SectionOverrides {
@@ -203,7 +324,7 @@ impl SectionOverrides {
             bullet: other.bullet.or(self.bullet),
             gap_above: other.gap_above.or(self.gap_above),
             entry_gap: other.entry_gap.or(self.entry_gap),
-            keywords: other.keywords.or(self.keywords),
+            parts: self.parts.merged(other.parts),
         }
     }
 }

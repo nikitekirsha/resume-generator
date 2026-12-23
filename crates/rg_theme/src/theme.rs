@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ThemeError;
 use crate::fit::FitBounds;
-use crate::layout::{LayoutSwitches, SectionOverrides};
+use crate::layout::{EntryPart, EntryParts, LayoutSwitches, SectionOverrides};
 use crate::tokens::Tokens;
 
 /// The widest letter spacing a theme may use, in ems.
@@ -175,12 +175,23 @@ impl Theme {
     }
 
     fn check_sections(&self) -> Result<(), ThemeError> {
+        let part_gaps = |parts: &EntryParts| {
+            EntryPart::ALL
+                .into_iter()
+                .filter_map(|part| parts.get(part).gap_above)
+                .collect::<Vec<_>>()
+        };
+        let valid = |gap: &f32| gap.is_finite() && *gap >= 0.0;
+        if !part_gaps(&self.layout.parts).iter().all(valid) {
+            return Err(self.fail("layout.parts", "gaps must be numbers that are not negative"));
+        }
         for (kind, section) in &self.sections {
             let gaps = [section.gap_above, section.entry_gap];
-            if gaps
+            if !gaps
                 .into_iter()
                 .flatten()
-                .any(|gap| !(gap.is_finite() && gap >= 0.0))
+                .chain(part_gaps(&section.parts))
+                .all(|gap| valid(&gap))
             {
                 return Err(self.fail(
                     &format!("sections.{kind}"),

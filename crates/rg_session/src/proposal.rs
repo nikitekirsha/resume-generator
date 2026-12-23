@@ -14,16 +14,17 @@ use rg_model::{
     resolve,
 };
 use rg_theme::{
-    ENTRY_GAP_RANGE, HEADING_SIZE_RANGE, KEYWORDS_GAP_RANGE, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE,
-    SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE,
-    ThemeCustomization,
+    ENTRY_GAP_RANGE, EntryParts, HEADING_SIZE_RANGE, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE,
+    PART_GAP_RANGE, PartStyle, SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, SectionOverrides,
+    TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, ThemeCustomization,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::agent_design::{
     read_accent, read_bullet, read_contacts, read_density, read_entries, read_font, read_header,
-    read_heading, read_in_range, read_keywords, read_links, read_paper, read_separator, read_theme,
+    read_heading, read_in_range, read_links, read_paper, read_part, read_part_color,
+    read_separator, read_theme,
 };
 use crate::dates::{DateProblem, read_date};
 use crate::design::{DesignChange, DesignSetting};
@@ -140,12 +141,18 @@ pub struct DesignFields {
     /// Customize theme: the gap between entries in points, 0 to 24.
     #[serde(default)]
     pub entry_gap: Option<f32>,
-    /// Customize theme: the color of the keywords line of an entry, `grey` or `text`.
+    /// Customize theme: a part of an entry to set apart, `title`, `place`, `description`,
+    /// `bullets` or `keywords` (the line of tools under an entry), with `part_color`,
+    /// `part_gap` or both.
     #[serde(default)]
-    pub keywords: Option<String>,
-    /// Customize theme: the gap above the keywords line in points, 0 to 12.
+    pub part: Option<String>,
+    /// Customize theme: the color of `part`, `text`, `grey` or `accent`.
     #[serde(default)]
-    pub keywords_gap: Option<f32>,
+    pub part_color: Option<String>,
+    /// Customize theme: the gap above `part` in points, 0 to 16; the title has the entry gap
+    /// above it instead.
+    #[serde(default)]
+    pub part_gap: Option<f32>,
     /// Customize theme: the size of the body text in points, 7 to 12; the other texts but
     /// the name and the section titles move in proportion.
     #[serde(default)]
@@ -163,8 +170,8 @@ pub struct DesignFields {
     #[serde(default)]
     pub top_margin: Option<f32>,
     /// A section, by id or `ref:`: the change is then for sections of its kind only, and
-    /// takes `entries`, `bullet`, `section_gap` (the gap above it), `entry_gap` and
-    /// `keywords`.
+    /// takes `entries`, `bullet`, `section_gap` (the gap above it), `entry_gap` and `part`
+    /// with its color and gap.
     #[serde(default)]
     pub section: Option<String>,
     /// With `section`: true to make that kind of section follow the theme again.
@@ -1377,20 +1384,21 @@ impl Planner {
                 bullet: customization.bullet,
                 gap_above: customization.section_gap,
                 entry_gap: customization.entry_gap,
-                keywords: customization.keywords,
+                parts: customization.parts,
             };
             let for_page = ThemeCustomization {
                 entries: None,
                 bullet: None,
                 section_gap: None,
                 entry_gap: None,
-                keywords: None,
+                parts: EntryParts::default(),
                 ..customization
             };
             if patch != DesignPatch::default() || for_page != ThemeCustomization::default() {
                 return Err(SessionError::NotApplicable(
                     "with a section, set_design takes entries, bullet, section_gap, entry_gap \
-                     and keywords; send the page's settings in a change without section"
+                     and part with part_color and part_gap; send the page's settings in a \
+                     change without section"
                         .to_owned(),
                 ));
             }
@@ -1399,7 +1407,8 @@ impl Planner {
             } else if look.is_empty() {
                 return Err(SessionError::NotApplicable(
                     "set_design for a section needs at least one of entries, bullet, \
-                     section_gap, entry_gap, keywords, or section_reset"
+                     section_gap, entry_gap, part with part_color or part_gap, or \
+                     section_reset"
                         .to_owned(),
                 ));
             } else {
@@ -1675,6 +1684,26 @@ fn read_design(design: &DesignFields) -> Result<(DesignPatch, ThemeCustomization
             .map(|value| read_in_range(name, value, range))
             .transpose()
     };
+    let parts = match (&design.part, &design.part_color, design.part_gap) {
+        (None, None, None) => EntryParts::default(),
+        (None, _, _) => {
+            return Err(SessionError::NotApplicable(
+                "part_color and part_gap need the part they are for".to_owned(),
+            ));
+        }
+        (Some(_), None, None) => {
+            return Err(SessionError::NotApplicable(
+                "a part needs part_color, part_gap or both".to_owned(),
+            ));
+        }
+        (Some(part), color, gap) => EntryParts::only(
+            read_part(part)?,
+            PartStyle {
+                color: color.as_deref().map(read_part_color).transpose()?,
+                gap_above: in_range("part_gap", gap, &PART_GAP_RANGE)?,
+            },
+        ),
+    };
     let customization = ThemeCustomization {
         heading: design.heading.as_deref().map(read_heading).transpose()?,
         bullet: design.bullet.as_deref().map(read_bullet).transpose()?,
@@ -1689,8 +1718,7 @@ fn read_design(design: &DesignFields) -> Result<(DesignPatch, ThemeCustomization
             .transpose()?,
         links: design.links.as_deref().map(read_links).transpose()?,
         entries: design.entries.as_deref().map(read_entries).transpose()?,
-        keywords: design.keywords.as_deref().map(read_keywords).transpose()?,
-        keywords_gap: in_range("keywords_gap", design.keywords_gap, &KEYWORDS_GAP_RANGE)?,
+        parts,
         entry_gap: in_range("entry_gap", design.entry_gap, &ENTRY_GAP_RANGE)?,
         text_size: in_range("text_size", design.text_size, &TEXT_SIZE_RANGE)?,
         name_size: in_range("name_size", design.name_size, &NAME_SIZE_RANGE)?,

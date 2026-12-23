@@ -25,8 +25,8 @@ use rg_model::{
 };
 use rg_scene::ValueKind;
 use rg_session::{
-    CardAction, ContactsLayout, EntryStyle, IncludedNode, LibraryFilter, LibraryItem, LinkDisplay,
-    Rule, SectionForm,
+    CardAction, ContactsLayout, EntryPart, EntryStyle, IncludedNode, LibraryFilter, LibraryItem,
+    LinkDisplay, PartColor, Rule, SectionForm,
 };
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
@@ -3232,6 +3232,18 @@ fn a_section_gets_a_look_of_its_own_from_its_settings_and_follows_the_theme_agai
         page_style(&mut app),
         Some(before.entries),
         "the page keeps its style"
+    );
+
+    // The title of the entries of this section in the accent: the others keep the theme's.
+    assert_eq!(cards.present.first(), Some(&EntryPart::Title));
+    assert_eq!(cards.parts.title.color, Some(PartColor::Ink));
+    app.act(|window, cx| window.within("section-look-part-color").click(2usize, cx));
+    assert_eq!(look(&mut app).parts.title.color, Some(PartColor::Accent));
+    let elsewhere = app.read(|editor, _| editor.session().customization().choices.parts);
+    assert_eq!(
+        elsewhere.title.color,
+        Some(PartColor::Ink),
+        "the page keeps its titles"
     );
 
     app.act(|window, cx| window.click("section-look-reset", cx));

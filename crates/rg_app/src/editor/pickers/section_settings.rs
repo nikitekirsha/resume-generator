@@ -1,12 +1,14 @@
 //! The settings of a section: how its items show, a free section as a text or a list, the
 //! label before the keywords of its entries, how sections of its kind look in the open
-//! version (their own entry style, keywords color and space above, over the version's theme),
+//! version (their own entry style, space above, and the color and gap of each part of their
+//! entries, over the version's theme),
 //! hiding it in the open version or language and deleting it.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::form::{Field, field, v_form};
+use gpui_kit::component::form::{Field, Form, field, v_form};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::separator::Separator;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -20,16 +22,20 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 use rg_model::{BodyKind, FieldKind, FieldRef, ItemsDisplay, NodeId};
 use rg_session::{
-    EntryStyle, Intent, KeywordsColor, SECTION_GAP_RANGE, SectionForm, SectionInfo,
-    SectionOverrides, TextTarget, entries_name, keywords_name, language_name,
+    EntryPart, EntryParts, EntryStyle, Intent, PART_GAP_RANGE, PartColor, PartStyle,
+    SECTION_GAP_RANGE, SectionForm, SectionInfo, SectionOverrides, TextTarget, entries_name,
+    language_name, part_color_name, part_name,
 };
+use rg_ui::Choice;
 
 use super::super::{Editor, flows};
 
 /// The width of the number beside the slider of the space above.
 const GAP_VALUE_WIDTH: f32 = 44.;
 const ENTRIES: [EntryStyle; 3] = [EntryStyle::Plain, EntryStyle::Timeline, EntryStyle::Card];
-const KEYWORDS: [KeywordsColor; 2] = [KeywordsColor::Muted, KeywordsColor::Ink];
+const PART_COLORS: [PartColor; 3] = [PartColor::Ink, PartColor::Muted, PartColor::Accent];
+/// One step of the slider of the space above a part, in points.
+const PART_GAP_STEP: f32 = 0.5;
 
 /// The settings popover of one section.
 pub struct SectionSettings {
@@ -41,6 +47,12 @@ pub struct SectionSettings {
     keywords_label: Option<Entity<InputState>>,
     /// The space above sections of this kind.
     gap_above: Entity<SliderState>,
+    /// The part of an entry whose color and gap show, of the parts the section's entries
+    /// have.
+    part: EntryPart,
+    part_select: Entity<SelectState<Vec<Choice<EntryPart>>>>,
+    /// The space above that part.
+    part_gap: Entity<SliderState>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -85,6 +97,8 @@ impl SectionSettings {
                 ),
             },
         );
+        let (part, part_select, part_gap, part_subscriptions) =
+            Self::part_controls(&info, window, cx);
         let subscriptions = keywords_label
             .iter()
             .map(|input| {
@@ -100,6 +114,7 @@ impl SectionSettings {
                 )
             })
             .chain(std::iter::once(gap_subscription))
+            .chain(part_subscriptions)
             .collect();
         Self {
             editor,
@@ -108,9 +123,81 @@ impl SectionSettings {
             info,
             keywords_label,
             gap_above,
+            part,
+            part_select,
+            part_gap,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
+    }
+
+    /// The controls of a part of the section's entries: the first part its entries have, the
+    /// select of those parts, the slider of the space above the chosen one, and what makes
+    /// their changes the section's look.
+    #[allow(clippy::type_complexity)] // the four things `new` stores, named there
+    fn part_controls(
+        info: &SectionInfo,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> (
+        EntryPart,
+        Entity<SelectState<Vec<Choice<EntryPart>>>>,
+        Entity<SliderState>,
+        [Subscription; 2],
+    ) {
+        let part = info
+            .look
+            .present
+            .first()
+            .copied()
+            .unwrap_or(EntryPart::Title);
+        let parts: Vec<Choice<EntryPart>> = info
+            .look
+            .present
+            .iter()
+            .map(|part| Choice::new(*part, part_name(*part)))
+            .collect();
+        let part_select = cx.new(|cx| {
+            let mut select = SelectState::new(parts, None, window, cx);
+            select.set_selected_value(&part, window, cx);
+            select
+        });
+        let part_gap = cx.new(|_| {
+            SliderState::new()
+                .min(*PART_GAP_RANGE.start())
+                .max(*PART_GAP_RANGE.end())
+                .step(PART_GAP_STEP)
+                .default_value(info.look.parts.get(part).gap_above.unwrap_or_default())
+        });
+        let part_subscriptions = [
+            cx.subscribe_in(
+                &part_select,
+                window,
+                |settings, _, event: &SelectEvent<Vec<Choice<EntryPart>>>, window, cx| {
+                    let SelectEvent::Confirm(Some(part)) = event else {
+                        return;
+                    };
+                    settings.part = *part;
+                    settings.read_info(window, cx);
+                },
+            ),
+            cx.subscribe_in(
+                &part_gap,
+                window,
+                |settings, _, event: &SliderEvent, window, cx| match event {
+                    SliderEvent::Change(_) => cx.notify(),
+                    SliderEvent::Release(value) => settings.set_part(
+                        PartStyle {
+                            gap_above: Some(value.start()),
+                            ..PartStyle::default()
+                        },
+                        window,
+                        cx,
+                    ),
+                },
+            ),
+        ];
+        (part, part_select, part_gap, part_subscriptions)
     }
 
     fn set_keywords_label(&mut self, value: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -144,9 +231,22 @@ impl SectionSettings {
             let gap = info.look.gap_above;
             self.gap_above
                 .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+            if let Some(gap) = info.look.parts.get(self.part).gap_above {
+                self.part_gap
+                    .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+            }
             self.info = info;
         }
         cx.notify();
+    }
+
+    /// Gives the chosen part of the entries of this kind of section `style`.
+    fn set_part(&mut self, style: PartStyle, window: &mut Window, cx: &mut Context<Self>) {
+        let look = SectionOverrides {
+            parts: EntryParts::only(self.part, style),
+            ..SectionOverrides::default()
+        };
+        self.set_look(look, window, cx);
     }
 
     /// Lays `look` over what sections of this kind do differently in the open version.
@@ -177,13 +277,13 @@ impl SectionSettings {
     fn look_tabs<T: Copy + PartialEq + 'static>(
         id: &'static str,
         choices: &[(T, String)],
-        selected: T,
-        set: fn(T) -> SectionOverrides,
+        selected: Option<T>,
+        set: impl Fn(T) -> SectionOverrides + 'static,
         cx: &Context<Self>,
-    ) -> impl IntoElement + use<T> {
+    ) -> impl IntoElement {
         let index = choices
             .iter()
-            .position(|(choice, _)| *choice == selected)
+            .position(|(choice, _)| Some(*choice) == selected)
             .unwrap_or(usize::MAX);
         let values: Vec<T> = choices.iter().map(|(choice, _)| *choice).collect();
         TabBar::new(id)
@@ -202,10 +302,64 @@ impl SectionSettings {
             )
     }
 
+    /// The part of an entry and its look: the parts some entry of the section has (a part no
+    /// entry has has nothing to color or to move), the color of the chosen one and the space
+    /// above it. The title has the gap between entries above it instead.
+    fn part_fields(&self, cx: &Context<Self>) -> Vec<Field> {
+        let part = self.part;
+        let style = self.info.look.parts.get(part);
+        let gap = (self.part_gap.read(cx).value().start() * 10.).round() / 10.;
+        let mut fields = vec![
+            field()
+                .label(tr("Part of an entry").into_owned())
+                .child(Select::new(&self.part_select).small()),
+            field()
+                .label(tr("Color").into_owned())
+                .child(Self::look_tabs(
+                    "section-look-part-color",
+                    &PART_COLORS.map(|color| (color, part_color_name(color))),
+                    style.color,
+                    move |color| SectionOverrides {
+                        parts: EntryParts::only(
+                            part,
+                            PartStyle {
+                                color: Some(color),
+                                ..PartStyle::default()
+                            },
+                        ),
+                        ..SectionOverrides::default()
+                    },
+                    cx,
+                )),
+        ];
+        if style.gap_above.is_some() {
+            fields.push(
+                field()
+                    .label(tr("Space above the part").into_owned())
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .items_center()
+                            .child(div().flex_1().child(Slider::new(&self.part_gap)))
+                            .child(
+                                div()
+                                    .w(px(GAP_VALUE_WIDTH))
+                                    .text_right()
+                                    .child(rg_ui::caption(
+                                        trf("{value} pt", &[("value", &gap)]),
+                                        cx,
+                                    )),
+                            ),
+                    ),
+            );
+        }
+        fields
+    }
+
     /// How sections of this kind look in the open version: what they do differently from its
     /// theme, and the way back to the theme.
     fn render_look(&self, cx: &Context<Self>) -> impl IntoElement {
-        let look = self.info.look;
+        let look = &self.info.look;
         let entries = self.info.body == BodyKind::Entries;
         let gap = self.gap_above.read(cx).value().start().round();
         v_flex()
@@ -218,7 +372,7 @@ impl SectionSettings {
                             Self::look_tabs(
                                 "section-look-entries",
                                 &ENTRIES.map(|style| (style, entries_name(style))),
-                                look.entries,
+                                Some(look.entries),
                                 |entries| SectionOverrides {
                                     entries: Some(entries),
                                     ..SectionOverrides::default()
@@ -226,20 +380,6 @@ impl SectionSettings {
                                 cx,
                             ),
                         ))
-                        .child(
-                            field()
-                                .label(tr("Keywords line").into_owned())
-                                .child(Self::look_tabs(
-                                    "section-look-keywords",
-                                    &KEYWORDS.map(|color| (color, keywords_name(color))),
-                                    look.keywords,
-                                    |keywords| SectionOverrides {
-                                        keywords: Some(keywords),
-                                        ..SectionOverrides::default()
-                                    },
-                                    cx,
-                                )),
-                        )
                     })
                     .child(
                         field().label(tr("Space above").into_owned()).child(
@@ -251,7 +391,10 @@ impl SectionSettings {
                                     rg_ui::caption(trf("{value} pt", &[("value", &gap)]), cx),
                                 )),
                         ),
-                    ),
+                    )
+                    .when(entries, |form| {
+                        self.part_fields(cx).into_iter().fold(form, Form::child)
+                    }),
             )
             .child(if look.own {
                 ListItem::new("section-look-reset")
