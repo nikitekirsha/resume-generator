@@ -1048,6 +1048,7 @@ fn a_design_change_sets_every_setting_and_customizes_the_theme_as_the_panel_does
             bullet: Some(BulletGlyph::Dash),
             section_gap: Some(8.0),
             line_height: Some(1.3),
+            ..ThemeCustomization::default()
         }))
         .unwrap();
     assert_eq!(design.theme, panel.design().theme);
@@ -1112,12 +1113,19 @@ fn a_design_change_names_the_allowed_values_of_a_setting_it_cannot_read() {
         "{paper}"
     );
     assert!(refused(json!({ "density": "tiny" })).contains("regular, compact"));
-    assert!(refused(json!({ "heading": "bar" })).contains("rule, caps, standard, chip"));
+    assert!(refused(json!({ "heading": "box" })).contains("rule, caps, standard, chip"));
+    assert!(refused(json!({ "contacts": "grid" })).contains("row, lines, columns"));
+    assert!(refused(json!({ "entries": "boxes" })).contains("plain, timeline, cards"));
+    assert!(refused(json!({ "text_size": 20 })).contains("7 to 12"));
     assert!(refused(json!({ "bullet": "star" })).contains("dot, dash"));
     assert!(refused(json!({ "font": "Comic Sans" })).contains("PT Serif"));
     assert!(refused(json!({ "line_height": 3.0 })).contains("1 to 2"));
     assert!(refused(json!({ "section_gap": -1 })).contains("0 to 40"));
-    assert!(refused(json!({})).contains("at least one of theme"));
+    assert!(refused(json!({})).contains("at least one setting"));
+    assert!(
+        refused(json!({ "section": sample.experience.to_string(), "paper": "letter" }))
+            .contains("with a section")
+    );
     assert!(refused(json!({ "paper": "a4" })).contains("would not change"));
 }
 
@@ -1739,12 +1747,42 @@ fn a_design_change_draws_the_page_with_the_proposed_design_only_while_it_is_look
                 "Regular".to_owned(),
                 "Compact".to_owned()
             ),
+            // What the other theme brings with it.
+            (
+                "Name size".to_owned(),
+                "19.9 pt".to_owned(),
+                "16.9 pt".to_owned()
+            ),
+            (
+                "Heading size".to_owned(),
+                "11.6 pt".to_owned(),
+                "10.3 pt".to_owned()
+            ),
+            (
+                "Entry gap".to_owned(),
+                "9.4 pt".to_owned(),
+                "6.2 pt".to_owned()
+            ),
+            (
+                "Text size".to_owned(),
+                "9.3 pt".to_owned(),
+                "8.8 pt".to_owned()
+            ),
             (
                 "Section gap".to_owned(),
                 "12 pt".to_owned(),
                 "8 pt".to_owned()
             ),
+            (
+                "Side margins".to_owned(),
+                "42.8 pt".to_owned(),
+                "33.8 pt".to_owned()
+            ),
         ]
+    );
+    assert!(
+        rows.iter().all(|row| row.label != "Contacts"),
+        "a setting of Customize theme that stays is not listed"
     );
     let review = &proposed.review.changes[0];
     assert_eq!(review.label, "Design");

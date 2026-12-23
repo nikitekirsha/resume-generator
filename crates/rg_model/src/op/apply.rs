@@ -40,6 +40,9 @@ pub fn apply(resume: &mut Resume, op: Op) -> Result<Op, OpError> {
             node,
             included,
         } => set_included(resume, &version, node, included),
+        Op::SetShownInLanguage { lang, node, shown } => {
+            set_shown_in_language(resume, lang, node, shown)
+        }
         Op::SetVersion { version, patch } => set_version(resume, &version, patch),
         Op::CreateVersion { version, index } => create_version(resume, version, index),
         Op::RemoveVersion { version } => remove_version(resume, &version),
@@ -286,7 +289,29 @@ fn remove(resume: &mut Resume, node: &NodeId) -> Result<Op, OpError> {
         node: data.clone(),
     }];
     restore.extend(detach_from_versions(resume, &data.ids()));
+    restore.extend(detach_from_languages(resume, &data.ids()));
     Ok(Op::Sequence { ops: restore })
+}
+
+/// Drops `ids` from what every language leaves out; returns the ops that restore them.
+fn detach_from_languages(resume: &mut Resume, ids: &[NodeId]) -> Vec<Op> {
+    let mut restore = Vec::new();
+    for (lang, hidden) in &mut resume.languages.hidden {
+        for id in ids {
+            if hidden.remove(id) {
+                restore.push(Op::SetShownInLanguage {
+                    lang: lang.clone(),
+                    node: id.clone(),
+                    shown: false,
+                });
+            }
+        }
+    }
+    resume
+        .languages
+        .hidden
+        .retain(|_, hidden| !hidden.is_empty());
+    restore
 }
 
 /// Drops `ids` from every version's exclusions and overrides; returns the ops that restore them.
@@ -377,6 +402,37 @@ fn set_included(
         version: version.clone(),
         node,
         included: was_included,
+    })
+}
+
+fn set_shown_in_language(
+    resume: &mut Resume,
+    lang: LangTag,
+    node: NodeId,
+    shown: bool,
+) -> Result<Op, OpError> {
+    if !resume.languages.contains(&lang) {
+        return Err(OpError::UnknownLanguage(lang));
+    }
+    let kind = locate(resume, &node)?.kind();
+    if !kind.is_includable() {
+        return Err(OpError::NotIncludable(kind));
+    }
+    let hidden = &mut resume.languages.hidden;
+    let was_shown = if shown {
+        let was_hidden = hidden
+            .get_mut(&lang)
+            .is_some_and(|nodes| nodes.remove(&node));
+        // A language that shows everything keeps no entry.
+        hidden.retain(|_, nodes| !nodes.is_empty());
+        !was_hidden
+    } else {
+        hidden.entry(lang.clone()).or_default().insert(node.clone())
+    };
+    Ok(Op::SetShownInLanguage {
+        lang,
+        node,
+        shown: was_shown,
     })
 }
 
@@ -480,10 +536,16 @@ fn remove_language(resume: &mut Resume, lang: LangTag) -> Result<Op, OpError> {
     let text_restore = apply_all(resume, removals)?;
     resume.languages.others.remove(index);
     resume.languages.exported.remove(&lang);
+    let hidden = resume.languages.hidden.remove(&lang).unwrap_or_default();
     let mut restore = vec![Op::AddLanguage {
-        lang,
+        lang: lang.clone(),
         index: Some(index),
     }];
+    restore.extend(hidden.into_iter().map(|node| Op::SetShownInLanguage {
+        lang: lang.clone(),
+        node,
+        shown: false,
+    }));
     if old_exported != resume.languages.exported {
         restore.push(Op::SetValue {
             node: resume.id.clone(),

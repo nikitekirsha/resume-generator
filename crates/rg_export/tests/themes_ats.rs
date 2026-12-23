@@ -14,7 +14,7 @@ use rg_layout::{LayoutOptions, Layouter};
 use rg_model::fixtures::alex_morgan;
 use rg_model::{LangTag, PageSize, Photo, PhotoType, resolve};
 use rg_scene::{Document, Images, Item, ItemRef, Role, SourceTarget, StructNode, ValueKind};
-use rg_theme::builtin;
+use rg_theme::{ContactsLayout, LinkDisplay, Theme, ThemeCustomization, builtin};
 
 const PHOTO: &str = "photo-0123abcd.jpg";
 
@@ -146,12 +146,35 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
             &LangTag::parse(language).expect("valid tag"),
         );
         let options = LayoutOptions::for_resume(&resolved);
-        for theme in builtin() {
+        // The English one without a photo also with the contacts one on each line and in two
+        // columns, their links short: the extractors must still read each contact whole.
+        let arranged = language == "en" && !photo;
+        let looks: Vec<(String, Theme)> = builtin()
+            .iter()
+            .flat_map(|theme| {
+                let arrangements = [
+                    ("-lines", ContactsLayout::Lines),
+                    ("-columns", ContactsLayout::Columns),
+                ];
+                let own = arrangements.into_iter().filter(move |_| arranged).map(
+                    move |(suffix, contacts)| {
+                        let look = theme.customized(&ThemeCustomization {
+                            contacts: Some(contacts),
+                            links: Some(LinkDisplay::Short),
+                            ..ThemeCustomization::default()
+                        });
+                        (format!("{}{suffix}", theme.id), look)
+                    },
+                );
+                std::iter::once((theme.id.clone(), theme.clone())).chain(own)
+            })
+            .collect();
+        for (id, theme) in &looks {
             let layout = layouter.layout(&resolved, theme, PageSize::A4, &options);
             let bytes =
                 pdf(&layout.document, &images, &PdfOptions::default()).expect("the layout exports");
             let suffix = if photo { "-photo" } else { "" };
-            let name = format!("{}-{language}{suffix}", theme.id);
+            let name = format!("{id}-{language}{suffix}");
             let path = out.join(format!("{name}.pdf"));
             std::fs::write(&path, bytes).expect("write PDF");
             let expected = expectations(&layout.document);

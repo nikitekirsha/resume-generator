@@ -20,7 +20,7 @@ use rg_scene::{
     Color, EllipseItem, Glyph, Item, LinkItem, Point, Rect, RectItem, Role, SourceTarget, TextRun,
     TextSource,
 };
-use rg_theme::{TextCase, Theme};
+use rg_theme::{KeywordsColor, TextCase, Theme};
 
 use crate::flow::{DraftId, Flow, Layer, NodeIdx, Piece};
 use crate::locale::Language;
@@ -38,6 +38,8 @@ pub(crate) enum Face {
     EntryTitle,
     Dates,
     Place,
+    /// The keywords line of an entry.
+    Keywords,
 }
 
 /// The look of one text role.
@@ -137,6 +139,9 @@ pub(crate) struct Builder<'a> {
     pub photo: bool,
     /// The kind of the section being built, which names the hints of its entries.
     pub section_kind: Option<SectionKind>,
+    /// The theme of each kind of section that does something differently from `theme`, by
+    /// the kind's name.
+    pub section_themes: &'a [(String, Theme)],
 }
 
 impl<'a> Builder<'a> {
@@ -163,6 +168,7 @@ impl<'a> Builder<'a> {
             placeholders: false,
             photo: false,
             section_kind: None,
+            section_themes: &[],
         }
     }
 
@@ -310,6 +316,16 @@ impl<'a> Builder<'a> {
                 t.colors.muted,
                 0.0,
                 LineHeight::Font,
+            ),
+            Face::Keywords => (
+                pick(&font_of.body),
+                t.sizes.body,
+                match self.theme.layout.keywords {
+                    KeywordsColor::Muted => t.colors.muted,
+                    KeywordsColor::Ink => t.colors.ink,
+                },
+                0.0,
+                LineHeight::Multiple(t.line_heights.body),
             ),
         };
         TextStyle {

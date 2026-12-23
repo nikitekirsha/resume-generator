@@ -165,11 +165,21 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             index,
         } => move_to(cx, node, parent, index),
         Intent::MoveBefore { node, before } => move_before(cx, node, before.as_ref()),
-        Intent::SetIncluded { node, included } => set_included(cx, node, included),
+        Intent::SetIncluded { node, included } => set_included(cx, &node, included),
+        Intent::SetShownInLanguage { node, lang, shown } => {
+            set_shown_in_language(cx, &node, &lang, shown)
+        }
+        Intent::Reveal { node } => reveal(cx, &node),
         Intent::SetDesign(patch) => set_design(cx, &patch),
         Intent::FitToJob => fit(cx),
         Intent::ShowKeyword { keyword } => job_actions::show_keyword(cx, &keyword),
         Intent::CustomizeTheme(customization) => job_actions::customize_theme(cx, &customization),
+        Intent::CustomizeSection { kind, look } => {
+            job_actions::change_theme(cx, |theme| theme.with_section(kind.name(), look))
+        }
+        Intent::ResetSectionLook { kind } => {
+            job_actions::change_theme(cx, |theme| theme.without_section(kind.name()))
+        }
         Intent::ApplyProposal {
             ops,
             accepted,
@@ -755,16 +765,23 @@ fn move_before(cx: &Context<'_>, node: NodeId, before: Option<&NodeId>) -> Resul
     move_to(cx, node, None, index)
 }
 
-pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Result<Prepared> {
-    let kind = includable_kind(cx.resume, &node).ok_or_else(|| {
-        let what = match place_of(cx.resume, &node).map(|place| place.kind) {
+/// The kind of `node` when a version or a language can leave it out; refused otherwise with
+/// what can be hidden.
+fn hideable_kind(cx: &Context<'_>, node: &NodeId) -> Result<NodeKind> {
+    includable_kind(cx.resume, node).ok_or_else(|| {
+        let what = match place_of(cx.resume, node).map(|place| place.kind) {
             Some(NodeKind::Skill) => {
-                "a version hides whole skill groups: hide the skill's group, or remove the skill"
+                "whole skill groups are hidden: hide the skill's group, or remove the skill"
             }
-            _ => "a version hides sections, entries, bullets, skill groups and contacts",
+            _ => "sections, entries, bullets, skill groups and contacts can be hidden",
         };
         SessionError::NotApplicable(format!("{node} cannot be hidden on its own; {what}"))
-    })?;
+    })
+}
+
+/// The ops that hide `node` in the open version, or show it there with what it sits in; none
+/// when it already is so.
+fn included_ops(cx: &Context<'_>, node: &NodeId, included: bool) -> Result<Vec<Op>> {
     let version = cx
         .resume
         .version(cx.version)
@@ -772,13 +789,13 @@ pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Re
     let mut targets = Vec::new();
     if included {
         targets.extend(
-            includable_ancestors(cx.resume, &node)
+            includable_ancestors(cx.resume, node)
                 .into_iter()
                 .filter(|id| version.excluded.contains(id)),
         );
     }
-    targets.push(node);
-    let ops: Vec<Op> = targets
+    targets.push(node.clone());
+    Ok(targets
         .into_iter()
         .filter(|id| version.excluded.contains(id) == included)
         .map(|id| Op::SetIncluded {
@@ -786,17 +803,81 @@ pub(crate) fn set_included(cx: &Context<'_>, node: NodeId, included: bool) -> Re
             node: id,
             included,
         })
-        .collect();
-    if ops.is_empty() {
-        return Ok(Prepared::unchanged());
+        .collect())
+}
+
+/// The ops that leave `node` out of `lang`, or show it there with what it sits in; none when
+/// it already is so.
+fn shown_in_language_ops(
+    cx: &Context<'_>,
+    node: &NodeId,
+    lang: &LangTag,
+    shown: bool,
+) -> Result<Vec<Op>> {
+    let languages = &cx.resume.languages;
+    if !languages.contains(lang) {
+        return Err(SessionError::UnknownLanguage(lang.clone()));
     }
+    let mut targets = Vec::new();
+    if shown {
+        targets.extend(includable_ancestors(cx.resume, node));
+    }
+    targets.push(node.clone());
+    Ok(targets
+        .into_iter()
+        .filter(|id| languages.hides(lang, id) == shown)
+        .map(|id| Op::SetShownInLanguage {
+            lang: lang.clone(),
+            node: id,
+            shown,
+        })
+        .collect())
+}
+
+fn visibility_label(kind: NodeKind, shown: bool) -> String {
     let thing = noun(kind);
-    let label = if included {
+    if shown {
         trf("Show {thing}", &[("thing", &thing)])
     } else {
         trf("Hide {thing}", &[("thing", &thing)])
-    };
-    Ok(Prepared::of(Edit::new(label, ops)))
+    }
+}
+
+pub(crate) fn set_included(cx: &Context<'_>, node: &NodeId, included: bool) -> Result<Prepared> {
+    let kind = hideable_kind(cx, node)?;
+    let ops = included_ops(cx, node, included)?;
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(
+        visibility_label(kind, included),
+        ops,
+    )))
+}
+
+fn set_shown_in_language(
+    cx: &Context<'_>,
+    node: &NodeId,
+    lang: &LangTag,
+    shown: bool,
+) -> Result<Prepared> {
+    let kind = hideable_kind(cx, node)?;
+    let ops = shown_in_language_ops(cx, node, lang, shown)?;
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(visibility_label(kind, shown), ops)))
+}
+
+/// Shows `node` on the open page again: in the open version and in the open language.
+fn reveal(cx: &Context<'_>, node: &NodeId) -> Result<Prepared> {
+    let kind = hideable_kind(cx, node)?;
+    let mut ops = included_ops(cx, node, true)?;
+    ops.extend(shown_in_language_ops(cx, node, cx.lang, true)?);
+    if ops.is_empty() {
+        return Ok(Prepared::unchanged());
+    }
+    Ok(Prepared::of(Edit::new(visibility_label(kind, true), ops)))
 }
 
 fn set_design(cx: &Context<'_>, patch: &DesignPatch) -> Result<Prepared> {

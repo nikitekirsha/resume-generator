@@ -60,6 +60,7 @@ fn is_fatal(issue: &Issue) -> bool {
         | Issue::BodyMismatch(_) => true,
         Issue::UnknownExcludedNode { .. }
         | Issue::NotExcludable { .. }
+        | Issue::InvalidHiddenInLanguage { .. }
         | Issue::InvalidOverride { .. }
         | Issue::EmptyOverride { .. }
         | Issue::EmptyOptionalText(_)

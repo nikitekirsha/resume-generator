@@ -25,6 +25,7 @@ pub(crate) fn scaled(theme: &Theme, spacing: f32, font: f32) -> Theme {
         &mut s.entry_inner_gap,
         &mut s.bullets_top,
         &mut s.bullet_gap,
+        &mut s.keywords_top,
         &mut t.header.padding_top,
         &mut t.header.padding_bottom,
         &mut t.heading.chip_padding_y,

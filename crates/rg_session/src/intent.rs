@@ -5,7 +5,7 @@ use rg_model::{
     Accent, DateInput, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op,
     PageSize, ParentRef, SectionKind, ThemeRef,
 };
-use rg_theme::ThemeCustomization;
+use rg_theme::{SectionOverrides, ThemeCustomization};
 
 use crate::section_form::SectionForm;
 
@@ -333,6 +333,23 @@ pub enum Intent {
         /// Whether the open version shows it.
         included: bool,
     },
+    /// Leaves a node out of a language, in every version, or shows it there again: a phone
+    /// number for one country, a profile nobody reads in another. Showing a node also shows
+    /// what it sits in.
+    SetShownInLanguage {
+        /// The node.
+        node: NodeId,
+        /// The language.
+        lang: LangTag,
+        /// Whether the language shows it.
+        shown: bool,
+    },
+    /// Brings a node the page does not show back onto it: shown in the open version and in
+    /// the open language, with what it sits in, as one step.
+    Reveal {
+        /// The node.
+        node: NodeId,
+    },
     /// Changes the design of the open version.
     SetDesign(DesignPatch),
     /// Adds a version and opens it.
@@ -406,6 +423,20 @@ pub enum Intent {
     /// The Customize panel: applies the choices to the version's theme, which becomes a custom
     /// theme stored in the version. Dragging a slider coalesces into one step.
     CustomizeTheme(ThemeCustomization),
+    /// The look of one kind of section, from its settings on the page: the choices are laid
+    /// over what sections of that kind already do differently from the version's theme, which
+    /// becomes a custom theme stored in the version.
+    CustomizeSection {
+        /// The kind of section.
+        kind: SectionKind,
+        /// What it does differently; `None` fields stay as they are.
+        look: SectionOverrides,
+    },
+    /// Sections of one kind follow the version's theme in everything again.
+    ResetSectionLook {
+        /// The kind of section.
+        kind: SectionKind,
+    },
     /// Applies the ops of an accepted agent proposal as one undo step. The history keeps a
     /// snapshot of the state before it, "Claude Code: 5 of 6 changes".
     ApplyProposal {

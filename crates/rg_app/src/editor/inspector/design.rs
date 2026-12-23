@@ -2,6 +2,7 @@
 //! customization in place of them while customizing; the photo under them.
 
 use std::borrow::Cow;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -28,8 +29,12 @@ use rg_i18n::{tr, trf};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
 use rg_scene::Images;
 use rg_session::{
-    AccentSwatch, BulletGlyph, DesignPatch, DesignRow, HeadingChoice, Intent, LINE_HEIGHT_RANGE,
-    PhotoView, SECTION_GAP_RANGE, Session, ThemeCustomization, built_in_themes, font_families,
+    AccentSwatch, BulletGlyph, ContactSeparator, ContactsLayout, DesignPatch, DesignRow,
+    ENTRY_GAP_RANGE, EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeadingChoice, Intent,
+    KEYWORDS_GAP_RANGE, KeywordsColor, LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, PhotoView,
+    SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, Session, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE,
+    ThemeCustomization, built_in_themes, contacts_name, entries_name, font_families, header_name,
+    heading_name, keywords_name, links_name,
 };
 use rg_ui::Choice;
 
@@ -41,10 +46,120 @@ const SLIDER_VALUE_WIDTH: f32 = 48.;
 const SWATCH_SIZE: f32 = 24.;
 /// The ring between a selected swatch and its border.
 const SWATCH_RING: f32 = 3.;
-/// One step of the section gap slider, in points.
-const SECTION_GAP_STEP: f32 = 1.;
+/// One step of a slider of points between blocks or at the page's edge.
+const GAP_STEP: f32 = 1.;
+/// One step of a slider of a font size or a small gap, in points.
+const FINE_STEP: f32 = 0.5;
 /// One step of the line height slider.
 const LINE_HEIGHT_STEP: f32 = 0.05;
+
+/// A number of the Customize panel, set with a slider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Number {
+    NameSize,
+    HeadingSize,
+    EntryGap,
+    KeywordsGap,
+    TextSize,
+    LineHeight,
+    SectionGap,
+    SideMargin,
+    TopMargin,
+}
+
+impl Number {
+    const ALL: [Self; 9] = [
+        Self::NameSize,
+        Self::HeadingSize,
+        Self::EntryGap,
+        Self::KeywordsGap,
+        Self::TextSize,
+        Self::LineHeight,
+        Self::SectionGap,
+        Self::SideMargin,
+        Self::TopMargin,
+    ];
+
+    fn range(self) -> &'static RangeInclusive<f32> {
+        match self {
+            Self::NameSize => &NAME_SIZE_RANGE,
+            Self::HeadingSize => &HEADING_SIZE_RANGE,
+            Self::EntryGap => &ENTRY_GAP_RANGE,
+            Self::KeywordsGap => &KEYWORDS_GAP_RANGE,
+            Self::TextSize => &TEXT_SIZE_RANGE,
+            Self::LineHeight => &LINE_HEIGHT_RANGE,
+            Self::SectionGap => &SECTION_GAP_RANGE,
+            Self::SideMargin => &SIDE_MARGIN_RANGE,
+            Self::TopMargin => &TOP_MARGIN_RANGE,
+        }
+    }
+
+    fn step(self) -> f32 {
+        match self {
+            Self::LineHeight => LINE_HEIGHT_STEP,
+            Self::NameSize | Self::HeadingSize | Self::TextSize | Self::KeywordsGap => FINE_STEP,
+            Self::EntryGap | Self::SectionGap | Self::SideMargin | Self::TopMargin => GAP_STEP,
+        }
+    }
+
+    fn label(self) -> String {
+        match self {
+            Self::NameSize => tr("Name size"),
+            Self::HeadingSize => tr("Heading size"),
+            Self::EntryGap => tr("Entry gap"),
+            Self::KeywordsGap => tr("Gap above keywords"),
+            Self::TextSize => tr("Text size"),
+            Self::LineHeight => tr("Line height"),
+            Self::SectionGap => tr("Section gap"),
+            Self::SideMargin => tr("Side margins"),
+            Self::TopMargin => tr("Top margin"),
+        }
+        .into_owned()
+    }
+
+    /// The number as the theme has it.
+    fn of(self, choices: &ThemeCustomization) -> Option<f32> {
+        match self {
+            Self::NameSize => choices.name_size,
+            Self::HeadingSize => choices.heading_size,
+            Self::EntryGap => choices.entry_gap,
+            Self::KeywordsGap => choices.keywords_gap,
+            Self::TextSize => choices.text_size,
+            Self::LineHeight => choices.line_height,
+            Self::SectionGap => choices.section_gap,
+            Self::SideMargin => choices.side_margin,
+            Self::TopMargin => choices.top_margin,
+        }
+    }
+
+    /// The customization that sets the number to `value`.
+    fn set(self, value: f32) -> ThemeCustomization {
+        let mut choices = ThemeCustomization::default();
+        let value = Some(value);
+        match self {
+            Self::NameSize => choices.name_size = value,
+            Self::HeadingSize => choices.heading_size = value,
+            Self::EntryGap => choices.entry_gap = value,
+            Self::KeywordsGap => choices.keywords_gap = value,
+            Self::TextSize => choices.text_size = value,
+            Self::LineHeight => choices.line_height = value,
+            Self::SectionGap => choices.section_gap = value,
+            Self::SideMargin => choices.side_margin = value,
+            Self::TopMargin => choices.top_margin = value,
+        }
+        choices
+    }
+
+    /// The number beside its slider.
+    fn shown(self, value: f32) -> String {
+        if self == Self::LineHeight {
+            format!("{value:.2}")
+        } else {
+            let value = (value * 10.).round() / 10.;
+            trf("{value} pt", &[("value", &value)])
+        }
+    }
+}
 /// The side of the photo's picture in the Photo group.
 const PHOTO_PREVIEW_SIZE: f32 = 64.;
 /// The room kept under the Photo group when it is brought into view.
@@ -61,8 +176,9 @@ pub struct DesignControls {
     theme: Entity<SelectState<ThemeChoices>>,
     font: Entity<SelectState<FontChoices>>,
     bullet: Entity<SelectState<Vec<Choice<BulletGlyph>>>>,
-    section_gap: Entity<SliderState>,
-    line_height: Entity<SliderState>,
+    heading: Entity<SelectState<Vec<Choice<HeadingChoice>>>>,
+    /// The sliders of the Customize panel, one for each number.
+    numbers: Vec<(Number, Entity<SliderState>)>,
     accent: Entity<ColorPickerState>,
     /// Whether the tab shows the theme's customization in place of the design.
     customizing: bool,
@@ -88,25 +204,31 @@ impl DesignControls {
             Choice::new(BulletGlyph::Dash, tr("– Dash")),
         ];
         let bullet = cx.new(|cx| SelectState::new(bullets, None, window, cx));
-        let section_gap = cx.new(|_| {
-            SliderState::new()
-                .min(*SECTION_GAP_RANGE.start())
-                .max(*SECTION_GAP_RANGE.end())
-                .step(SECTION_GAP_STEP)
-        });
-        let line_height = cx.new(|_| {
-            SliderState::new()
-                .min(*LINE_HEIGHT_RANGE.start())
-                .max(*LINE_HEIGHT_RANGE.end())
-                .step(LINE_HEIGHT_STEP)
-        });
+        let headings = HEADINGS
+            .into_iter()
+            .map(|heading| Choice::new(heading, heading_name(heading)))
+            .collect();
+        let heading = cx.new(|cx| SelectState::new(headings, None, window, cx));
+        let numbers = Number::ALL
+            .into_iter()
+            .map(|number| {
+                let range = number.range();
+                let slider = cx.new(|_| {
+                    SliderState::new()
+                        .min(*range.start())
+                        .max(*range.end())
+                        .step(number.step())
+                });
+                (number, slider)
+            })
+            .collect();
         let accent = cx.new(|cx| ColorPickerState::new(window, cx));
         let controls = Self {
             theme,
             font,
             bullet,
-            section_gap,
-            line_height,
+            heading,
+            numbers,
             accent,
             customizing: false,
             photo: PhotoView {
@@ -180,13 +302,13 @@ impl DesignControls {
         ]
     }
 
-    /// Turns the bullet, section gap and line height choices into customizations of the theme.
+    /// Turns the bullet, the heading style and the numbers into customizations of the theme.
     fn customize_subscriptions(
         &self,
         window: &mut Window,
         cx: &mut Context<Editor>,
     ) -> Vec<Subscription> {
-        vec![
+        [
             cx.subscribe_in(&self.bullet, window, |editor, _, event, window, cx| {
                 let SelectEvent::Confirm(Some(glyph)) = event else {
                     return;
@@ -200,37 +322,35 @@ impl DesignControls {
                     cx,
                 );
             }),
-            cx.subscribe_in(
-                &self.section_gap,
-                window,
-                |editor, _, event, window, cx| match event {
-                    SliderEvent::Change(_) => cx.notify(),
-                    SliderEvent::Release(value) => editor.customize(
-                        ThemeCustomization {
-                            section_gap: Some(value.start()),
-                            ..ThemeCustomization::default()
-                        },
-                        window,
-                        cx,
-                    ),
-                },
-            ),
-            cx.subscribe_in(
-                &self.line_height,
-                window,
-                |editor, _, event, window, cx| match event {
-                    SliderEvent::Change(_) => cx.notify(),
-                    SliderEvent::Release(value) => editor.customize(
-                        ThemeCustomization {
-                            line_height: Some(value.start()),
-                            ..ThemeCustomization::default()
-                        },
-                        window,
-                        cx,
-                    ),
-                },
-            ),
+            cx.subscribe_in(&self.heading, window, |editor, _, event, window, cx| {
+                let SelectEvent::Confirm(Some(heading)) = event else {
+                    return;
+                };
+                editor.customize(
+                    ThemeCustomization {
+                        heading: Some(*heading),
+                        ..ThemeCustomization::default()
+                    },
+                    window,
+                    cx,
+                );
+            }),
         ]
+        .into_iter()
+        .chain(self.numbers.iter().map(|(number, slider)| {
+            let number = *number;
+            cx.subscribe_in(
+                slider,
+                window,
+                move |editor, _, event, window, cx| match event {
+                    SliderEvent::Change(_) => cx.notify(),
+                    SliderEvent::Release(value) => {
+                        editor.customize(number.set(value.start()), window, cx);
+                    }
+                },
+            )
+        }))
+        .collect()
     }
 
     /// Shows the open version's design in the controls.
@@ -258,13 +378,15 @@ impl DesignControls {
                 select.set_selected_value(&glyph, window, cx);
             });
         }
-        if let Some(gap) = choices.section_gap {
-            self.section_gap
-                .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+        if let Some(heading) = choices.heading {
+            self.heading.update(cx, |select, cx| {
+                select.set_selected_value(&heading, window, cx);
+            });
         }
-        if let Some(height) = choices.line_height {
-            self.line_height
-                .update(cx, |slider, cx| slider.set_value(height, window, cx));
+        for (number, slider) in &self.numbers {
+            if let Some(value) = number.of(&choices) {
+                slider.update(cx, |slider, cx| slider.set_value(value, window, cx));
+            }
         }
         self.accent.update(cx, |picker, cx| match &design.accent {
             Accent::Custom(hex) => match Hsla::parse_hex(hex) {
@@ -700,13 +822,12 @@ fn swatches(
     )
 }
 
-/// The theme's customization: headings, bullets, spacing, and the theme as a file.
+/// The theme's customization, grouped by what it changes on the page: the header, section
+/// headings, entries, the text and the page; and the theme as a file.
 fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
     let customization = editor.session().customization();
     let choices = customization.choices;
     let controls = &editor.controls;
-    let gap = controls.section_gap.read(cx).value().start();
-    let line_height = controls.line_height.read(cx).value().start();
     rg_ui::panel()
         .child(
             h_flex()
@@ -741,33 +862,11 @@ fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
                         })),
                 ),
         )
-        .child(rg_ui::section(tr("Section headings"), cx).child(heading_tabs(choices.heading, cx)))
-        .child(
-            rg_ui::section(tr("Bullets"), cx).child(
-                v_form().child(
-                    field()
-                        .label(tr("Bullet").into_owned())
-                        .child(Select::new(&controls.bullet).small()),
-                ),
-            ),
-        )
-        .child(
-            rg_ui::section(tr("Spacing"), cx).child(
-                v_form()
-                    .child(slider_field(
-                        tr("Section gap").into_owned(),
-                        &controls.section_gap,
-                        trf("{value} pt", &[("value", &gap.round())]),
-                        cx,
-                    ))
-                    .child(slider_field(
-                        tr("Line height").into_owned(),
-                        &controls.line_height,
-                        format!("{line_height:.2}"),
-                        cx,
-                    )),
-            ),
-        )
+        .child(header_group(controls, &choices, cx))
+        .child(headings_group(controls, cx))
+        .child(entries_group(controls, &choices, cx))
+        .child(text_group(controls, cx))
+        .child(page_group(controls, cx))
         .child(
             h_flex().child(
                 Button::new("import-theme")
@@ -781,47 +880,212 @@ fn customize(editor: &Editor, cx: &mut Context<Editor>) -> impl IntoElement {
         )
 }
 
-/// The heading styles of the Customize panel, `heading` selected.
-fn heading_tabs(heading: Option<HeadingChoice>, cx: &mut Context<Editor>) -> impl IntoElement {
-    const CHOICES: [HeadingChoice; 4] = [
-        HeadingChoice::Rule,
-        HeadingChoice::Caps,
-        HeadingChoice::Standard,
-        HeadingChoice::Chip,
-    ];
-    let selected = CHOICES
-        .iter()
-        .position(|choice| Some(*choice) == heading)
-        .unwrap_or(usize::MAX);
-    TabBar::new("heading-style")
-        .segmented()
-        .small()
-        .selected_index(selected)
-        .on_click(cx.listener(|editor, index: &usize, window, cx| {
-            let heading = CHOICES.get(*index).copied();
-            editor.customize(
-                ThemeCustomization {
-                    heading,
+/// The header: where its text stands, how the contacts are arranged and separated, how
+/// links print and the name's size.
+fn header_group(
+    controls: &DesignControls,
+    choices: &ThemeCustomization,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement {
+    rg_ui::section(tr("Header"), cx).child(
+        v_form()
+            .child(match choices.header {
+                Some(header) => field().label(tr("Text").into_owned()).child(choice_tabs(
+                    "header-align",
+                    &HEADERS.map(|header| (header, header_name(header))),
+                    Some(header),
+                    |header| ThemeCustomization {
+                        header: Some(header),
+                        ..ThemeCustomization::default()
+                    },
+                    cx,
+                )),
+                // A header on a tinted block keeps its place.
+                None => field().child(rg_ui::caption(
+                    tr("This theme keeps its header on a block."),
+                    cx,
+                )),
+            })
+            .child(
+                field()
+                    .label(tr("Contacts").into_owned())
+                    .child(choice_tabs(
+                        "contacts-layout",
+                        &CONTACTS.map(|contacts| (contacts, contacts_name(contacts))),
+                        choices.contacts,
+                        |contacts| ThemeCustomization {
+                            contacts: Some(contacts),
+                            ..ThemeCustomization::default()
+                        },
+                        cx,
+                    )),
+            )
+            .when(choices.contacts == Some(ContactsLayout::Row), |form| {
+                form.child(
+                    field()
+                        .label(tr("Between contacts").into_owned())
+                        .child(choice_tabs(
+                            "contact-separator",
+                            &SEPARATORS
+                                .map(|separator| (separator, separator.text().trim().to_owned())),
+                            choices.separator,
+                            |separator| ThemeCustomization {
+                                separator: Some(separator),
+                                ..ThemeCustomization::default()
+                            },
+                            cx,
+                        )),
+                )
+            })
+            .child(field().label(tr("Links").into_owned()).child(choice_tabs(
+                "contact-links",
+                &LINKS.map(|links| (links, links_name(links))),
+                choices.links,
+                |links| ThemeCustomization {
+                    links: Some(links),
                     ..ThemeCustomization::default()
                 },
-                window,
                 cx,
-            );
-        }))
-        .child(Tab::new().label(tr("Rule")).flex_1())
-        .child(Tab::new().label(tr("Caps")).flex_1())
-        .child(Tab::new().label(tr("Standard")).flex_1())
-        .child(Tab::new().label(tr("Chip")).flex_1())
+            )))
+            .child(number_field(controls, Number::NameSize, cx)),
+    )
 }
 
-/// A slider with its value beside it.
-fn slider_field(
-    label: String,
-    slider: &Entity<SliderState>,
-    value: String,
+/// Section headings: their style and size.
+fn headings_group(controls: &DesignControls, cx: &mut Context<Editor>) -> impl IntoElement {
+    rg_ui::section(tr("Section headings"), cx).child(
+        v_form()
+            .child(
+                field()
+                    .label(tr("Style").into_owned())
+                    .child(Select::new(&controls.heading).small()),
+            )
+            .child(number_field(controls, Number::HeadingSize, cx)),
+    )
+}
+
+/// Entries: their style and gap, the bullet, and the keywords line under an entry.
+fn entries_group(
+    controls: &DesignControls,
+    choices: &ThemeCustomization,
     cx: &mut Context<Editor>,
-) -> Field {
-    field().label(label).child(
+) -> impl IntoElement {
+    rg_ui::section(tr("Entries"), cx).child(
+        v_form()
+            .child(field().label(tr("Style").into_owned()).child(choice_tabs(
+                "entry-style",
+                &ENTRIES.map(|entries| (entries, entries_name(entries))),
+                choices.entries,
+                |entries| ThemeCustomization {
+                    entries: Some(entries),
+                    ..ThemeCustomization::default()
+                },
+                cx,
+            )))
+            .child(number_field(controls, Number::EntryGap, cx))
+            .child(
+                field()
+                    .label(tr("Bullet").into_owned())
+                    .child(Select::new(&controls.bullet).small()),
+            )
+            .child(
+                field()
+                    .label(tr("Keywords line").into_owned())
+                    .child(choice_tabs(
+                        "keywords-color",
+                        &KEYWORDS.map(|keywords| (keywords, keywords_name(keywords))),
+                        choices.keywords,
+                        |keywords| ThemeCustomization {
+                            keywords: Some(keywords),
+                            ..ThemeCustomization::default()
+                        },
+                        cx,
+                    )),
+            )
+            .child(number_field(controls, Number::KeywordsGap, cx)),
+    )
+}
+
+/// The text: its size and line height.
+fn text_group(controls: &DesignControls, cx: &mut Context<Editor>) -> impl IntoElement {
+    rg_ui::section(tr("Text"), cx).child(
+        v_form()
+            .child(number_field(controls, Number::TextSize, cx))
+            .child(number_field(controls, Number::LineHeight, cx)),
+    )
+}
+
+/// The page: the gap between sections and the margins.
+fn page_group(controls: &DesignControls, cx: &mut Context<Editor>) -> impl IntoElement {
+    rg_ui::section(tr("Page"), cx).child(
+        v_form()
+            .child(number_field(controls, Number::SectionGap, cx))
+            .child(number_field(controls, Number::SideMargin, cx))
+            .child(number_field(controls, Number::TopMargin, cx)),
+    )
+}
+
+/// The heading styles of the Customize panel, in its order.
+const HEADINGS: [HeadingChoice; 6] = [
+    HeadingChoice::Rule,
+    HeadingChoice::Caps,
+    HeadingChoice::Standard,
+    HeadingChoice::Chip,
+    HeadingChoice::Bar,
+    HeadingChoice::Centered,
+];
+const HEADERS: [HeaderAlign; 2] = [HeaderAlign::Left, HeaderAlign::Centered];
+const CONTACTS: [ContactsLayout; 3] = [
+    ContactsLayout::Row,
+    ContactsLayout::Lines,
+    ContactsLayout::Columns,
+];
+const SEPARATORS: [ContactSeparator; 3] = [
+    ContactSeparator::Dot,
+    ContactSeparator::Bar,
+    ContactSeparator::Bullet,
+];
+const LINKS: [LinkDisplay; 2] = [LinkDisplay::Full, LinkDisplay::Short];
+const ENTRIES: [EntryStyle; 3] = [EntryStyle::Plain, EntryStyle::Timeline, EntryStyle::Card];
+const KEYWORDS: [KeywordsColor; 2] = [KeywordsColor::Muted, KeywordsColor::Ink];
+
+/// A row of choices of the Customize panel, `selected` marked; picking one applies the
+/// customization `set` makes of it.
+fn choice_tabs<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    choices: &[(T, String)],
+    selected: Option<T>,
+    set: fn(T) -> ThemeCustomization,
+    cx: &mut Context<Editor>,
+) -> impl IntoElement + use<T> {
+    let index = choices
+        .iter()
+        .position(|(choice, _)| Some(*choice) == selected)
+        .unwrap_or(usize::MAX);
+    let values: Vec<T> = choices.iter().map(|(choice, _)| *choice).collect();
+    TabBar::new(id)
+        .segmented()
+        .small()
+        .selected_index(index)
+        .on_click(cx.listener(move |editor, index: &usize, window, cx| {
+            if let Some(choice) = values.get(*index) {
+                editor.customize(set(*choice), window, cx);
+            }
+        }))
+        .children(
+            choices
+                .iter()
+                .map(|(_, label)| Tab::new().label(label.clone()).flex_1()),
+        )
+}
+
+/// The slider of `number` with its value beside it.
+fn number_field(controls: &DesignControls, number: Number, cx: &mut Context<Editor>) -> Field {
+    let Some((_, slider)) = controls.numbers.iter().find(|(known, _)| *known == number) else {
+        return field();
+    };
+    let value = slider.read(cx).value().start();
+    field().label(number.label()).child(
         h_flex()
             .gap_3()
             .items_center()
@@ -830,7 +1094,7 @@ fn slider_field(
                 div()
                     .w(px(SLIDER_VALUE_WIDTH))
                     .text_right()
-                    .child(rg_ui::caption(value, cx)),
+                    .child(rg_ui::caption(number.shown(value), cx)),
             ),
     )
 }

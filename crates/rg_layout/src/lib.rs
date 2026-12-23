@@ -249,6 +249,16 @@ impl Layouter {
         font: f32,
     ) -> (Document, BuildFacts) {
         let scaled = fit::scaled(theme, spacing, font);
+        // What a kind of section does differently is laid over the theme before the fit
+        // scales it, so its own gaps shrink with the rest.
+        let section_themes: Vec<(String, Theme)> = theme
+            .sections
+            .keys()
+            .map(|kind| {
+                let own = fit::scaled(&theme.for_section(kind), spacing, font);
+                (kind.clone(), own)
+            })
+            .collect();
         let mut builder = Builder::new(
             &scaled,
             options.language,
@@ -260,6 +270,7 @@ impl Layouter {
         );
         builder.placeholders = options.placeholders;
         builder.photo = options.show_photo;
+        builder.section_themes = &section_themes;
         let (flow, facts) = builder.build(resume);
         let t = &scaled.tokens;
         let frame = Frame {

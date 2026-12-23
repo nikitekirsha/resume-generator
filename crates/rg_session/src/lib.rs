@@ -93,7 +93,8 @@ pub use dates::{
 };
 pub use design::{
     Customization, DesignChange, DesignRow, DesignSetting, SettingChange, ThemeChoice,
-    built_in_themes, font_families,
+    built_in_themes, contacts_name, entries_name, font_families, header_name, heading_name,
+    keywords_name, links_name,
 };
 pub use diff::DiffSummary;
 pub use editing::{BulletEnd, EditableField};
@@ -120,7 +121,7 @@ pub use pending::{
     IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
 };
 pub use photo::{ChosenPhoto, PHOTO_EXTENSIONS, PhotoView};
-pub use pickers::{FieldPicker, SectionInfo, Tag, TagKind, TagLine, TagSuggestion};
+pub use pickers::{FieldPicker, SectionInfo, SectionLook, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{
@@ -141,8 +142,10 @@ pub use rg_store::{
 };
 /// The Customize panel's choices and the accent swatches, as the theme crate defines them.
 pub use rg_theme::{
-    Accent as AccentSwatch, BulletGlyph, HeadingChoice, LINE_HEIGHT_RANGE, SECTION_GAP_RANGE,
-    ThemeCustomization,
+    Accent as AccentSwatch, BulletGlyph, ContactSeparator, ContactsLayout, ENTRY_GAP_RANGE,
+    EntryStyle, HEADING_SIZE_RANGE, HeaderAlign, HeadingChoice, KEYWORDS_GAP_RANGE, KeywordsColor,
+    LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, SECTION_GAP_RANGE, SIDE_MARGIN_RANGE,
+    SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, ThemeCustomization,
 };
 pub use save::Flush;
 pub use section_form::SectionForm;
@@ -159,7 +162,7 @@ pub use settings_text::{
 pub use states::StatePreview;
 pub use storage::{BackupReport, StorageHold, backup_due};
 pub use views::{
-    ComputeCounts, ContactsRow, EntryRow, IncludedNode, IncludedTree, Outline, ScoreBand,
-    SectionRow, StatusBar, Untranslated, VersionRow,
+    ComputeCounts, ContactRow, ContactsRow, EntryRow, IncludedNode, IncludedTree, Outline,
+    ScoreBand, SectionRow, StatusBar, Untranslated, VersionRow,
 };
 pub use workspace::{CleanUp, LibraryItem, ResumeListing, VersionListing, Workspace};

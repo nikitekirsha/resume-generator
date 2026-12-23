@@ -1,12 +1,13 @@
 //! Language tags and the language configuration of a resume.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
 use crate::error::ParseError;
+use crate::id::NodeId;
 
 /// A BCP 47 style tag: a lowercase language and an optional uppercase region (`en`, `pt-BR`).
 ///
@@ -96,6 +97,12 @@ pub struct Languages {
     pub others: Vec<LangTag>,
     /// Languages included when exporting every version.
     pub exported: BTreeSet<LangTag>,
+    /// What each language leaves out, whatever the version: sections, entries, bullets, skill
+    /// groups, contacts and the contact block, by id. A phone number for one country or a
+    /// profile nobody reads in another shows only where it belongs. A language that shows
+    /// everything has no entry, so files written before this existed read unchanged.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hidden: BTreeMap<LangTag, BTreeSet<NodeId>>,
 }
 
 impl Languages {
@@ -105,7 +112,16 @@ impl Languages {
             exported: BTreeSet::from([primary.clone()]),
             primary,
             others: Vec::new(),
+            hidden: BTreeMap::new(),
         }
+    }
+
+    /// Whether `lang` leaves `node` out. A node inside a hidden one is hidden with it, which
+    /// the caller's walk of the document takes care of.
+    pub fn hides(&self, lang: &LangTag, node: &NodeId) -> bool {
+        self.hidden
+            .get(lang)
+            .is_some_and(|nodes| nodes.contains(node))
     }
 
     /// Whether `lang` is the primary language or one of the others.

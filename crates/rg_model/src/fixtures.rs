@@ -422,6 +422,7 @@ pub fn alex_morgan() -> Resume {
             primary: en(),
             others: vec![de()],
             exported: BTreeSet::from([en(), de()]),
+            hidden: BTreeMap::new(),
         },
         header: Header {
             name: same("Alex Morgan"),

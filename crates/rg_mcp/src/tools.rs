@@ -248,6 +248,29 @@ fn finding_json(finding: &rg_check::Finding) -> Value {
     value
 }
 
+/// How a version's job post matches it, as the Content tab shows: the keywords of the post the
+/// version shows, the ones only content it hides has (with the nodes to show), the ones the
+/// resume lacks and the ones the person set aside, and the words of the job's title the
+/// headline lacks.
+fn job_match_json(matched: &rg_check::KeywordMatch) -> Value {
+    let keywords = |hits: &[rg_check::KeywordHit]| -> Vec<String> {
+        hits.iter().map(|hit| hit.keyword.clone()).collect()
+    };
+    json!({
+        "keywords_matched": matched.matched(),
+        "keywords_total": matched.total(),
+        "in_version": keywords(&matched.in_version),
+        "hidden_in_version": matched.elsewhere.iter().map(|hit| json!({
+            "keyword": hit.keyword,
+            "nodes": hit.hidden_nodes,
+        })).collect::<Vec<_>>(),
+        "missing": keywords(&matched.missing),
+        "ignored": keywords(&matched.ignored),
+        "job_title": matched.title.job_title,
+        "title_words_missing_in_headline": matched.title.missing,
+    })
+}
+
 const DEFAULT_VOCABULARY_LIMIT: usize = 20;
 /// The width of a page picture when the agent names none, in pixels: legible, and small
 /// enough to send.
@@ -636,6 +659,10 @@ impl Tools {
             "hints": findings(&report.hints),
             "passed": report.passes.iter().map(|f| f.title.clone()).collect::<Vec<_>>(),
         });
+        if let Some(job) = &version.job {
+            value["job_post"] =
+                job_match_json(&rg_check::match_job(&job.text, &resume, &version.id, &lang));
+        }
         if let Some(proposal) = args.proposal_id {
             value["proposal_id"] = json!(proposal);
             value["message"] = json!(format!(

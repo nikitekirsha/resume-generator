@@ -7,6 +7,8 @@ use rg_model::{
     SectionBody, SectionKind,
 };
 
+use rg_theme::{EntryStyle, KeywordsColor};
+
 use crate::change::Change;
 use crate::error::{Result, SessionError};
 use crate::intent::{Intent, NewContent};
@@ -81,8 +83,22 @@ pub struct TagLine {
     pub tags: Vec<Tag>,
 }
 
+/// How sections of one kind look: what the version's theme gives them, with what the kind
+/// does differently laid over it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SectionLook {
+    /// How its entries are set apart.
+    pub entries: EntryStyle,
+    /// The color of the keywords line of its entries.
+    pub keywords: KeywordsColor,
+    /// The space above the section, in points.
+    pub gap_above: f32,
+    /// Whether the kind does anything differently from the rest of the page.
+    pub own: bool,
+}
+
 /// The settings of a section that the page offers.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SectionInfo {
     /// What kind of section it is.
     pub kind: SectionKind,
@@ -95,6 +111,8 @@ pub struct SectionInfo {
     /// How a free section shows: a text, a bulleted list or a list in a row; `None` for the
     /// other sections.
     pub form: Option<SectionForm>,
+    /// How sections of its kind look in the open version.
+    pub look: SectionLook,
 }
 
 impl TagLine {
@@ -404,12 +422,20 @@ impl Session {
             .into_iter()
             .find(|text| text.field == field)
             .map_or_default(|text| text.text.clone());
+        let theme = self.open_theme();
+        let own = theme.for_section(found.kind.name());
         Some(SectionInfo {
             kind: found.kind,
             body: found.kind.body_kind(),
             items: found.settings.items,
             keywords_label,
             form: SectionForm::of(found),
+            look: SectionLook {
+                entries: own.layout.entry_style,
+                keywords: own.layout.keywords,
+                gap_above: own.tokens.spacing.section_gap,
+                own: !theme.section(found.kind.name()).is_empty(),
+            },
         })
     }
 }

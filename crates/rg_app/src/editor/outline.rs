@@ -18,7 +18,7 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trf};
 use rg_model::{NodeId, SectionKind};
-use rg_session::{EntryRow, Intent, SectionRow, VersionRow, drop_before};
+use rg_session::{ContactRow, EntryRow, Intent, SectionRow, VersionRow, drop_before};
 
 use super::{Editor, flows, versions};
 use crate::commands::{OUTLINE_CONTEXT, OpenSelected, SelectNext, SelectPrevious};
@@ -239,16 +239,30 @@ pub(super) fn render(
                     &this,
                     "contacts-eye",
                     NodeId::contacts(),
-                    count_caption(Some(outline.contacts.count), 0),
-                    outline.contacts.hidden,
-                    true,
+                    count_caption(
+                        Some(outline.contacts.count),
+                        outline.contacts.hidden_items(),
+                    ),
+                    Hidden {
+                        version: outline.contacts.hidden,
+                        language: outline.contacts.language_hidden,
+                    },
+                    outline.contacts.items.is_empty(),
                 ))
                 .on_click({
                     let this = this.clone();
                     move |_, window, cx| {
                         this.update(cx, |editor, cx| editor.go_to_contacts(window, cx));
                     }
-                }),
+                })
+                .children(
+                    outline
+                        .contacts
+                        .items
+                        .iter()
+                        .enumerate()
+                        .map(|(at, contact)| contact_item(&this, contact, at)),
+                ),
         )
         .stop(&this, OutlineStop::Contacts, on(&OutlineStop::Contacts)),
     ];
@@ -385,17 +399,35 @@ fn count_caption(count: Option<usize>, hidden: usize) -> Option<String> {
     })
 }
 
-/// The count and the eye that hides `node` in the open version or shows it again. A row without
-/// a disclosure chevron keeps the chevron's room empty (`caret_room`), so every eye lines up.
+/// What keeps a row's node off the open page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Hidden {
+    /// The open version hides it.
+    version: bool,
+    /// The open language leaves it out, in every version.
+    language: bool,
+}
+
+impl Hidden {
+    fn any(self) -> bool {
+        self.version || self.language
+    }
+}
+
+/// The count and the eye that hides `node` in the open version, or brings a node the version
+/// or the language hides back onto the page. A row without a disclosure chevron keeps the
+/// chevron's room empty (`caret_room`), so every eye lines up.
 fn eye_suffix(
     this: &Entity<Editor>,
     id: impl Into<SharedString>,
     node: NodeId,
     count: Option<String>,
-    hidden: bool,
+    hidden: Hidden,
     caret_room: bool,
 ) -> impl Fn(&mut Window, &mut App) -> AnyElement + 'static {
     let (this, id) = (this.clone(), id.into());
+    let by_language = hidden.language;
+    let hidden = hidden.any();
     move |_, cx| {
         let (this, node) = (this.clone(), node.clone());
         let room = SharedString::from(format!("{id}-caret-room"));
@@ -413,7 +445,9 @@ fn eye_suffix(
                     } else {
                         IconName::Eye
                     })
-                    .tooltip(if hidden {
+                    .tooltip(if by_language {
+                        tr("Hidden in this language. Show it")
+                    } else if hidden {
                         tr("Show in this version")
                     } else {
                         tr("Hide in this version")
@@ -421,16 +455,15 @@ fn eye_suffix(
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         let node = node.clone();
-                        this.update(cx, |editor, cx| {
-                            editor.apply(
-                                Intent::SetIncluded {
-                                    node,
-                                    included: hidden,
-                                },
-                                window,
-                                cx,
-                            );
-                        });
+                        let intent = if hidden {
+                            Intent::Reveal { node }
+                        } else {
+                            Intent::SetIncluded {
+                                node,
+                                included: false,
+                            }
+                        };
+                        this.update(cx, |editor, cx| editor.apply(intent, window, cx));
                     }),
             )
             .when(caret_room, |row| {
@@ -455,8 +488,9 @@ fn section_menu(
     label: &str,
     index: usize,
     last: usize,
-    hidden: bool,
+    hidden: Hidden,
 ) -> impl Fn(PopupMenu, &mut Window, &mut App) -> PopupMenu + 'static {
+    let hidden = hidden.any();
     let (this, id, label) = (this.clone(), id.clone(), label.to_owned());
     move |menu: PopupMenu, _: &mut Window, _: &mut App| {
         let intent = |intent: fn(NodeId) -> Intent| {
@@ -478,16 +512,15 @@ fn section_menu(
             let (this, id) = (this.clone(), id.clone());
             move |_: &gpui_kit::ClickEvent, window: &mut Window, cx: &mut App| {
                 let node = id.clone();
-                this.update(cx, |editor, cx| {
-                    editor.apply(
-                        Intent::SetIncluded {
-                            node,
-                            included: hidden,
-                        },
-                        window,
-                        cx,
-                    );
-                });
+                let intent = if hidden {
+                    Intent::Reveal { node }
+                } else {
+                    Intent::SetIncluded {
+                        node,
+                        included: false,
+                    }
+                };
+                this.update(cx, |editor, cx| editor.apply(intent, window, cx));
             }
         };
         menu.item(
@@ -534,7 +567,10 @@ fn section_row(
 ) -> Row {
     let id = section.id.clone();
     let icon = section_icon(section.kind);
-    let hidden = section.hidden;
+    let hidden = Hidden {
+        version: section.hidden,
+        language: section.language_hidden,
+    };
     let menu = section_menu(this, &id, &section.label, index, last, hidden);
     let entries = section
         .entries
@@ -580,7 +616,11 @@ fn section_row(
 /// and untitled entries are dimmed.
 fn entry_item(this: &Entity<Editor>, entry: &EntryRow, index: usize, at: usize) -> SidebarMenuItem {
     let node = entry.id.clone();
-    let dimmed = entry.hidden || entry.untitled;
+    let hidden = Hidden {
+        version: entry.hidden,
+        language: entry.language_hidden,
+    };
+    let dimmed = hidden.any() || entry.untitled;
     let mut label = StyleRefinement::default();
     if dimmed {
         label = label.opacity(DIMMED);
@@ -593,11 +633,39 @@ fn entry_item(this: &Entity<Editor>, entry: &EntryRow, index: usize, at: usize) 
             format!("entry-eye-{index}-{at}"),
             node.clone(),
             None,
-            entry.hidden,
+            hidden,
             true,
         ))
         .on_click(move |_, window, cx| {
             this_click.update(cx, |editor, cx| editor.show_node(&node, window, cx));
+        })
+}
+
+/// The contact `contact`, number `at` of the contacts: a click opens its popover on the page;
+/// one the page does not show is dimmed, and its eye brings it back.
+fn contact_item(this: &Entity<Editor>, contact: &ContactRow, at: usize) -> SidebarMenuItem {
+    let node = contact.id.clone();
+    let hidden = Hidden {
+        version: contact.hidden,
+        language: contact.language_hidden,
+    };
+    let mut label = StyleRefinement::default();
+    if hidden.any() {
+        label = label.opacity(DIMMED);
+    }
+    let this_click = this.clone();
+    SidebarMenuItem::new(contact.label.clone())
+        .label_style(label)
+        .suffix(eye_suffix(
+            this,
+            format!("contact-eye-{at}"),
+            node.clone(),
+            None,
+            hidden,
+            true,
+        ))
+        .on_click(move |_, window, cx| {
+            this_click.update(cx, |editor, cx| editor.edit_contact(&node, window, cx));
         })
 }
 

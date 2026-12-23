@@ -1,11 +1,13 @@
 //! The theme type and its validation.
 
+use std::collections::BTreeMap;
+
 use rg_fonts::find;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ThemeError;
 use crate::fit::FitBounds;
-use crate::layout::LayoutSwitches;
+use crate::layout::{LayoutSwitches, SectionOverrides};
 use crate::tokens::Tokens;
 
 /// The widest letter spacing a theme may use, in ems.
@@ -26,6 +28,10 @@ pub struct Theme {
     /// How far "fit to one page" may shrink spacing and type; files without it use the default.
     #[serde(default)]
     pub fit: FitBounds,
+    /// What sections of one kind do differently from the rest of the theme, by the kind's name
+    /// (`experience`, `projects`, `text_block`). A theme without any leaves this out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sections: BTreeMap<String, SectionOverrides>,
 }
 
 impl Theme {
@@ -123,6 +129,7 @@ impl Theme {
             ("tokens.spacing.entry_inner_gap", t.spacing.entry_inner_gap),
             ("tokens.spacing.bullets_top", t.spacing.bullets_top),
             ("tokens.spacing.bullet_gap", t.spacing.bullet_gap),
+            ("tokens.spacing.keywords_top", t.spacing.keywords_top),
             ("tokens.header.padding_top", t.header.padding_top),
             ("tokens.header.padding_right", t.header.padding_right),
             ("tokens.header.padding_bottom", t.header.padding_bottom),
@@ -163,6 +170,23 @@ impl Theme {
             && !dash.iter().all(|d| d.is_finite() && *d > 0.0)
         {
             return Err(self.fail("tokens.header.rule_dash", "dash and gap must be positive"));
+        }
+        self.check_sections()
+    }
+
+    fn check_sections(&self) -> Result<(), ThemeError> {
+        for (kind, section) in &self.sections {
+            let gaps = [section.gap_above, section.entry_gap];
+            if gaps
+                .into_iter()
+                .flatten()
+                .any(|gap| !(gap.is_finite() && gap >= 0.0))
+            {
+                return Err(self.fail(
+                    &format!("sections.{kind}"),
+                    "gaps must be numbers that are not negative",
+                ));
+            }
         }
         Ok(())
     }

@@ -66,6 +66,42 @@ pub enum EntryStyle {
     Card,
 }
 
+/// How the contacts of the header are arranged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContactsLayout {
+    /// One after another with a separator between them, on as many lines as they need.
+    #[default]
+    Row,
+    /// One contact on each line.
+    Lines,
+    /// In two columns, read row by row.
+    Columns,
+}
+
+/// How the address of a link contact is printed. The link itself always opens the whole
+/// address.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkDisplay {
+    /// As it is stored: `https://www.example.com/in/alex/`.
+    #[default]
+    Full,
+    /// Without the scheme, a leading `www.` and a trailing slash: `example.com/in/alex`.
+    Short,
+}
+
+/// The color of the keywords line under an entry (its tools, its stack).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeywordsColor {
+    /// The secondary text color, so the line reads apart from the bullets above it.
+    #[default]
+    Muted,
+    /// The body text color.
+    Ink,
+}
+
 /// The marker in front of a bullet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -114,4 +150,60 @@ pub struct LayoutSwitches {
     pub skills_label_separator: String,
     /// Text between skills of a group.
     pub skills_item_separator: String,
+    /// How the contacts are arranged; a row when absent, as in files written before the
+    /// choice existed.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub contacts: ContactsLayout,
+    /// How the address of a link contact is printed; in full when absent.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub contact_links: LinkDisplay,
+    /// The color of the keywords line of an entry; the secondary text color when absent.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub keywords: KeywordsColor,
+}
+
+/// Whether a value is its type's default, which theme files leave out: a file that does not
+/// use a newer choice reads in an older version of the application too.
+pub(crate) fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// What one kind of section does differently from the rest of the theme. Every field is
+/// optional: `None` follows the theme.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SectionOverrides {
+    /// How its entries are set apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entries: Option<EntryStyle>,
+    /// Its bullet marker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bullet: Option<BulletGlyph>,
+    /// The space above it, in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_above: Option<f32>,
+    /// The space between its entries, in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_gap: Option<f32>,
+    /// The color of the keywords line of its entries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keywords: Option<KeywordsColor>,
+}
+
+impl SectionOverrides {
+    /// Whether the section follows the theme in everything.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// These overrides with every choice of `other` laid over them.
+    pub fn merged(self, other: Self) -> Self {
+        Self {
+            entries: other.entries.or(self.entries),
+            bullet: other.bullet.or(self.bullet),
+            gap_above: other.gap_above.or(self.gap_above),
+            entry_gap: other.entry_gap.or(self.entry_gap),
+            keywords: other.keywords.or(self.keywords),
+        }
+    }
 }

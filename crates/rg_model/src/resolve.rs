@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::date::DateRange;
 use crate::field::{FieldKind, FieldRef};
 use crate::id::NodeId;
-use crate::lang::LangTag;
+use crate::lang::{LangTag, Languages};
 use crate::resume::{Contact, LinkKind, Photo, Resume};
 use crate::section::{ItemsDisplay, SectionBody, SectionKind};
 use crate::text::Text;
@@ -226,11 +226,13 @@ struct Context<'a> {
     version: &'a Version,
     lang: &'a LangTag,
     primary: &'a LangTag,
+    languages: &'a Languages,
 }
 
 impl Context<'_> {
+    /// Neither the version nor the language leaves the node out.
     fn shown(&self, id: &NodeId) -> bool {
-        !self.version.excluded.contains(id)
+        !self.version.excluded.contains(id) && !self.languages.hides(self.lang, id)
     }
 
     /// Own text of the version in `lang`, else shared text in `lang`, else the same in the
@@ -299,6 +301,7 @@ pub fn resolve(resume: &Resume, version: &NodeId, lang: &LangTag) -> ResolvedRes
         version,
         lang,
         primary: &resume.languages.primary,
+        languages: &resume.languages,
     };
     let header_id = NodeId::header();
     let header = ResolvedHeader {
@@ -591,6 +594,44 @@ mod tests {
         )
         .unwrap();
         assert_eq!(resolve(&resume, &platform, &lang("en")).contacts, vec![]);
+    }
+
+    #[test]
+    fn what_a_language_leaves_out_shows_in_the_other_languages_of_every_version() {
+        let mut resume = fixture();
+        let phone = resume.contacts[2].id().clone();
+        let education = resume
+            .sections
+            .iter()
+            .find(|section| section.kind == SectionKind::Education)
+            .unwrap()
+            .id
+            .clone();
+        for node in [&phone, &education] {
+            apply(
+                &mut resume,
+                Op::SetShownInLanguage {
+                    lang: lang("de"),
+                    node: node.clone(),
+                    shown: false,
+                },
+            )
+            .unwrap();
+        }
+        for version in resume.versions.clone() {
+            let english = resolve(&resume, &version.id, &lang("en"));
+            let german = resolve(&resume, &version.id, &lang("de"));
+            assert!(german.contacts.iter().all(|contact| contact.id != phone));
+            assert!(
+                german
+                    .sections
+                    .iter()
+                    .all(|section| section.id != education)
+            );
+            if !version.excluded.contains(&phone) {
+                assert!(english.contacts.iter().any(|contact| contact.id == phone));
+            }
+        }
     }
 
     #[test]

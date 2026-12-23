@@ -6,13 +6,40 @@ use rg_fonts::{Family, bundled, match_face};
 
 use crate::builtin::builtin_by_id;
 use crate::color::Color;
-use crate::layout::{BulletGlyph, HeadingStyle, TextCase};
+use crate::layout::{
+    BulletGlyph, ContactsLayout, EntryStyle, HeaderLayout, HeaderRule, HeadingStyle, KeywordsColor,
+    LinkDisplay, SectionOverrides, TextCase,
+};
 use crate::theme::Theme;
+use crate::tokens::{AccentRole, ColorToken};
 
 /// Accepted section gaps of the Customize panel, in points.
 pub const SECTION_GAP_RANGE: RangeInclusive<f32> = 0.0..=40.0;
 /// Accepted line heights of the Customize panel, as multiples of the font size.
 pub const LINE_HEIGHT_RANGE: RangeInclusive<f32> = 1.0..=2.0;
+/// Accepted gaps between entries, in points.
+pub const ENTRY_GAP_RANGE: RangeInclusive<f32> = 0.0..=24.0;
+/// Accepted gaps above the keywords line of an entry, in points.
+pub const KEYWORDS_GAP_RANGE: RangeInclusive<f32> = 0.0..=12.0;
+/// Accepted sizes of the body text, in points.
+pub const TEXT_SIZE_RANGE: RangeInclusive<f32> = 7.0..=12.0;
+/// Accepted sizes of the name, in points.
+pub const NAME_SIZE_RANGE: RangeInclusive<f32> = 14.0..=36.0;
+/// Accepted sizes of section titles, in points.
+pub const HEADING_SIZE_RANGE: RangeInclusive<f32> = 7.0..=18.0;
+/// Accepted left and right page margins, in points.
+pub const SIDE_MARGIN_RANGE: RangeInclusive<f32> = 18.0..=72.0;
+/// Accepted top page margins, in points; the bottom margin moves in proportion.
+pub const TOP_MARGIN_RANGE: RangeInclusive<f32> = 18.0..=72.0;
+/// How far toward white the fill of a card is from the accent, in a theme that had no cards.
+const CARD_TINT: f32 = 0.95;
+
+/// `value` inside `range`; `None` for a number that is not finite.
+fn within(value: Option<f32>, range: &RangeInclusive<f32>) -> Option<f32> {
+    value
+        .filter(|value| value.is_finite())
+        .map(|value| value.clamp(*range.start(), *range.end()))
+}
 
 /// The accent a version asks for. "Theme default" is not an accent: the version simply does not
 /// apply one.
@@ -63,6 +90,43 @@ pub enum HeadingChoice {
     Standard,
     /// A filled pill.
     Chip,
+    /// A thin bar before the title.
+    Bar,
+    /// The title centered over a rule as wide as the page.
+    Centered,
+}
+
+/// Where the header's text stands. A header on a tinted block keeps its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeaderAlign {
+    /// At the start of the line.
+    Left,
+    /// Centered.
+    Centered,
+}
+
+/// What stands between contacts in a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContactSeparator {
+    /// A middle dot.
+    Dot,
+    /// A vertical bar.
+    Bar,
+    /// A bullet.
+    Bullet,
+}
+
+impl ContactSeparator {
+    const ALL: [Self; 3] = [Self::Dot, Self::Bar, Self::Bullet];
+
+    /// The separator as a theme stores it, spaces included.
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Dot => "  \u{00B7}  ",
+            Self::Bar => "  |  ",
+            Self::Bullet => "  \u{2022}  ",
+        }
+    }
 }
 
 /// What the Customize panel can change. Every field is optional: `None` keeps the theme's value.
@@ -76,39 +140,104 @@ pub struct ThemeCustomization {
     pub section_gap: Option<f32>,
     /// Line height of bullets as a multiple of the font size, clamped to [`LINE_HEIGHT_RANGE`].
     pub line_height: Option<f32>,
+    /// Where the header's text stands.
+    pub header: Option<HeaderAlign>,
+    /// How the contacts are arranged.
+    pub contacts: Option<ContactsLayout>,
+    /// What stands between contacts in a row.
+    pub separator: Option<ContactSeparator>,
+    /// How the address of a link contact is printed.
+    pub links: Option<LinkDisplay>,
+    /// How entries are set apart.
+    pub entries: Option<EntryStyle>,
+    /// The color of the keywords line of an entry.
+    pub keywords: Option<KeywordsColor>,
+    /// Gap above the keywords line, in points; clamped to [`KEYWORDS_GAP_RANGE`].
+    pub keywords_gap: Option<f32>,
+    /// Gap between entries, in points; clamped to [`ENTRY_GAP_RANGE`].
+    pub entry_gap: Option<f32>,
+    /// Size of the body text, in points; clamped to [`TEXT_SIZE_RANGE`].
+    pub text_size: Option<f32>,
+    /// Size of the name, in points; clamped to [`NAME_SIZE_RANGE`].
+    pub name_size: Option<f32>,
+    /// Size of section titles, in points; clamped to [`HEADING_SIZE_RANGE`].
+    pub heading_size: Option<f32>,
+    /// Left and right page margin, in points; clamped to [`SIDE_MARGIN_RANGE`].
+    pub side_margin: Option<f32>,
+    /// Top page margin, in points; clamped to [`TOP_MARGIN_RANGE`].
+    pub top_margin: Option<f32>,
 }
 
 impl Theme {
     /// The Customize panel's choices as this theme currently has them, the inverse of
-    /// [`Theme::customized`]. `heading` is `None` for styles the panel does not offer (bar,
-    /// centered, or plain titles in lower case).
+    /// [`Theme::customized`]. `heading` is `None` for plain titles in lower case, `header` for
+    /// a header on a block and `separator` for one the panel does not offer.
     pub fn customization(&self) -> ThemeCustomization {
         let heading = match (self.layout.heading_style, self.layout.heading_case) {
             (HeadingStyle::Rule, _) => Some(HeadingChoice::Rule),
             (HeadingStyle::Chip, _) => Some(HeadingChoice::Chip),
+            (HeadingStyle::Bar, _) => Some(HeadingChoice::Bar),
+            (HeadingStyle::Centered, _) => Some(HeadingChoice::Centered),
             (HeadingStyle::Plain, TextCase::Upper) => Some(HeadingChoice::Caps),
             (HeadingStyle::Plain, TextCase::AsWritten) => Some(HeadingChoice::Standard),
-            _ => None,
+            (HeadingStyle::Plain, TextCase::Lower) => None,
         };
+        let header = match self.layout.header_layout {
+            HeaderLayout::Left => Some(HeaderAlign::Left),
+            HeaderLayout::Centered => Some(HeaderAlign::Centered),
+            HeaderLayout::Block => None,
+        };
+        let (layout, t) = (&self.layout, &self.tokens);
         ThemeCustomization {
             heading,
-            bullet: Some(self.layout.bullet),
-            section_gap: Some(self.tokens.spacing.section_gap),
-            line_height: Some(self.tokens.line_heights.bullets),
+            bullet: Some(layout.bullet),
+            section_gap: Some(t.spacing.section_gap),
+            line_height: Some(t.line_heights.bullets),
+            header,
+            contacts: Some(layout.contacts),
+            separator: ContactSeparator::ALL
+                .into_iter()
+                .find(|separator| separator.text() == layout.contact_separator),
+            links: Some(layout.contact_links),
+            entries: Some(layout.entry_style),
+            keywords: Some(layout.keywords),
+            keywords_gap: Some(t.spacing.keywords_top),
+            entry_gap: Some(t.spacing.entry_gap),
+            text_size: Some(t.sizes.body),
+            name_size: Some(t.sizes.name),
+            heading_size: Some(t.sizes.heading),
+            side_margin: Some(t.spacing.page_x),
+            top_margin: Some(t.spacing.page_top),
         }
     }
 
     /// The theme with the Customize panel's choices applied.
     ///
-    /// Heading choices: `Rule` sets the rule style and `Chip` the chip style, both keeping the
+    /// Heading choices: `Rule`, `Chip`, `Bar` and `Centered` set that style, keeping the
     /// theme's letter case; `Caps` sets plain titles in upper case; `Standard` plain titles as
     /// written. The line height sets the bullets' line height and moves the body line height by
     /// the same factor, so the proportion between them stays. Non-finite numbers are ignored.
+    ///
+    /// The header's place is left alone on a block. A centered header takes a rule under it in
+    /// place of a bar at its side. Cards get a fill from the accent in a theme that had none.
+    /// The text size moves every text but the name and the section titles in proportion; a
+    /// size takes its letter spacing along. The top margin moves the bottom one in proportion.
     pub fn customized(&self, customization: &ThemeCustomization) -> Self {
         let mut theme = self.clone();
+        theme.apply_header(customization);
+        theme.apply_sizes(customization);
+        theme.apply_spacing(customization);
+        if let Some(style) = customization.entries {
+            theme.set_entry_style(style);
+        }
+        if let Some(keywords) = customization.keywords {
+            theme.layout.keywords = keywords;
+        }
         match customization.heading {
             Some(HeadingChoice::Rule) => theme.layout.heading_style = HeadingStyle::Rule,
             Some(HeadingChoice::Chip) => theme.layout.heading_style = HeadingStyle::Chip,
+            Some(HeadingChoice::Bar) => theme.layout.heading_style = HeadingStyle::Bar,
+            Some(HeadingChoice::Centered) => theme.layout.heading_style = HeadingStyle::Centered,
             Some(HeadingChoice::Caps) => {
                 theme.layout.heading_style = HeadingStyle::Plain;
                 theme.layout.heading_case = TextCase::Upper;
@@ -131,6 +260,161 @@ impl Theme {
             let lines = &mut theme.tokens.line_heights;
             lines.body *= height / lines.bullets;
             lines.bullets = height;
+        }
+        theme
+    }
+
+    fn apply_header(&mut self, customization: &ThemeCustomization) {
+        let on_block = self.layout.header_layout == HeaderLayout::Block;
+        match customization.header.filter(|_| !on_block) {
+            Some(HeaderAlign::Left) => self.layout.header_layout = HeaderLayout::Left,
+            Some(HeaderAlign::Centered) => {
+                self.layout.header_layout = HeaderLayout::Centered;
+                if self.layout.header_rule == HeaderRule::Left {
+                    // The bar's room goes with it, and the rule gets the room the built-in
+                    // themes give a rule under the header.
+                    self.layout.header_rule = HeaderRule::Bottom;
+                    self.tokens.header.padding_left = self.tokens.header.padding_right;
+                    if let Some(standard) = builtin_by_id("standard") {
+                        let below = standard.tokens.header.padding_bottom;
+                        let padding = &mut self.tokens.header.padding_bottom;
+                        *padding = padding.max(below);
+                    }
+                }
+            }
+            None => {}
+        }
+        if let Some(contacts) = customization.contacts {
+            self.layout.contacts = contacts;
+        }
+        if let Some(separator) = customization.separator {
+            separator
+                .text()
+                .clone_into(&mut self.layout.contact_separator);
+        }
+        if let Some(links) = customization.links {
+            self.layout.contact_links = links;
+        }
+    }
+
+    fn apply_sizes(&mut self, customization: &ThemeCustomization) {
+        let t = &mut self.tokens;
+        if let Some(size) = within(customization.text_size, &TEXT_SIZE_RANGE) {
+            let factor = size / t.sizes.body;
+            t.sizes.body = size;
+            for other in [
+                &mut t.sizes.entry_title,
+                &mut t.sizes.meta,
+                &mut t.sizes.contacts,
+                &mut t.sizes.headline,
+                &mut t.letter_spacing.headline,
+            ] {
+                *other *= factor;
+            }
+        }
+        if let Some(size) = within(customization.name_size, &NAME_SIZE_RANGE) {
+            t.letter_spacing.name *= size / t.sizes.name;
+            t.sizes.name = size;
+        }
+        if let Some(size) = within(customization.heading_size, &HEADING_SIZE_RANGE) {
+            t.letter_spacing.heading *= size / t.sizes.heading;
+            t.sizes.heading = size;
+        }
+    }
+
+    fn apply_spacing(&mut self, customization: &ThemeCustomization) {
+        let s = &mut self.tokens.spacing;
+        if let Some(gap) = within(customization.entry_gap, &ENTRY_GAP_RANGE) {
+            s.entry_gap = gap;
+        }
+        if let Some(gap) = within(customization.keywords_gap, &KEYWORDS_GAP_RANGE) {
+            s.keywords_top = gap;
+        }
+        if let Some(margin) = within(customization.side_margin, &SIDE_MARGIN_RANGE) {
+            s.page_x = margin;
+        }
+        if let Some(margin) = within(customization.top_margin, &TOP_MARGIN_RANGE) {
+            s.page_bottom = if s.page_top > 0.0 {
+                s.page_bottom * margin / s.page_top
+            } else {
+                margin
+            };
+            s.page_top = margin;
+        }
+    }
+
+    /// Sets how entries are set apart. Cards need a fill, which a theme without cards leaves
+    /// transparent: it becomes a light tint of the accent and follows the accent from then
+    /// on. Cards separate by their own padding, the other styles by the space the built-in
+    /// themes put above an entry.
+    fn set_entry_style(&mut self, style: EntryStyle) {
+        self.layout.entry_style = style;
+        let t = &mut self.tokens;
+        if style == EntryStyle::Card {
+            t.spacing.entry_separation = 0.0;
+            if t.colors.card_fill.a == 0 {
+                t.colors.card_fill = t.colors.accent.tinted(CARD_TINT);
+                t.accent_roles.push(AccentRole {
+                    token: ColorToken::CardFill,
+                    tint: CARD_TINT,
+                });
+            }
+        } else if t.spacing.entry_separation <= 0.0
+            && let Some(standard) = builtin_by_id("standard")
+        {
+            t.spacing.entry_separation = standard.tokens.spacing.entry_separation;
+        }
+    }
+
+    /// What sections of kind `kind` (`experience`, `projects`) do differently from the rest of
+    /// the theme, when anything.
+    pub fn section(&self, kind: &str) -> SectionOverrides {
+        self.sections.get(kind).copied().unwrap_or_default()
+    }
+
+    /// The theme with `overrides` laid over what sections of kind `kind` already do
+    /// differently; gaps are clamped like the theme's own.
+    pub fn with_section(&self, kind: &str, overrides: SectionOverrides) -> Self {
+        let mut theme = self.clone();
+        let merged = theme.section(kind).merged(SectionOverrides {
+            gap_above: within(overrides.gap_above, &SECTION_GAP_RANGE),
+            entry_gap: within(overrides.entry_gap, &ENTRY_GAP_RANGE),
+            ..overrides
+        });
+        if merged.is_empty() {
+            theme.sections.remove(kind);
+        } else {
+            theme.sections.insert(kind.to_owned(), merged);
+        }
+        theme
+    }
+
+    /// The theme with sections of kind `kind` following it in everything again.
+    pub fn without_section(&self, kind: &str) -> Self {
+        let mut theme = self.clone();
+        theme.sections.remove(kind);
+        theme
+    }
+
+    /// The theme sections of kind `kind` are laid out with: this one with what that kind does
+    /// differently.
+    pub fn for_section(&self, kind: &str) -> Self {
+        let overrides = self.section(kind);
+        let mut theme = self.clone();
+        if let Some(style) = overrides.entries {
+            theme.set_entry_style(style);
+        }
+        if let Some(bullet) = overrides.bullet {
+            theme.layout.bullet = bullet;
+        }
+        if let Some(keywords) = overrides.keywords {
+            theme.layout.keywords = keywords;
+        }
+        if let Some(gap) = overrides.gap_above {
+            theme.tokens.spacing.section_gap = gap;
+        }
+        if let Some(gap) = overrides.entry_gap {
+            theme.tokens.spacing.entry_gap = gap;
         }
         theme
     }

@@ -4,7 +4,7 @@
 use rg_check::match_job;
 use rg_i18n::tr;
 use rg_model::{CoalesceKey, NodeId, Op, ParentRef, ThemeRef, VersionPatch};
-use rg_theme::ThemeCustomization;
+use rg_theme::{Theme, ThemeCustomization};
 
 use crate::edit::{Context, Edit, Prepared, set_included};
 use crate::error::{Result, SessionError};
@@ -43,7 +43,7 @@ pub(crate) fn show_keyword(cx: &Context<'_>, keyword: &str) -> Result<Prepared> 
         .ok_or_else(|| {
             SessionError::NotApplicable(format!("{keyword} is not hidden in this version"))
         })?;
-    let prepared = set_included(cx, node, true)?;
+    let prepared = set_included(cx, &node, true)?;
     Ok(match prepared.edit {
         Some(mut edit) => {
             edit.label = tr("Include keyword").into_owned();
@@ -73,12 +73,21 @@ pub(crate) fn customize_theme(
     cx: &Context<'_>,
     customization: &ThemeCustomization,
 ) -> Result<Prepared> {
+    change_theme(cx, |theme| theme.customized(customization))
+}
+
+/// Gives the open version the theme `change` makes of its own, as a custom theme stored in
+/// the version. Changes of one version in a row are one undo step.
+pub(crate) fn change_theme(
+    cx: &Context<'_>,
+    change: impl FnOnce(&Theme) -> Theme,
+) -> Result<Prepared> {
     let version = cx
         .resume
         .version(cx.version)
         .ok_or_else(|| SessionError::UnknownVersion(cx.version.clone()))?;
     let base = base_theme(&version.design);
-    let customized = base.customized(customization);
+    let customized = change(&base);
     if customized == base {
         return Ok(Prepared::unchanged());
     }

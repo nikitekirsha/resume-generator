@@ -3,7 +3,7 @@
 use rg_model::resolve::{ResolvedContact, ResolvedContactValue};
 use rg_model::{NodeId, ResolvedResume, format_phone_international};
 use rg_scene::{ImageItem, Item, LineItem, Point, Rect, Role, SourceTarget, Stroke, ValueKind};
-use rg_theme::{HeaderLayout, HeaderRule, TextCase};
+use rg_theme::{ContactsLayout, HeaderLayout, HeaderRule, LinkDisplay, TextCase};
 
 use super::{Align, Builder, Face, Rich, hint, scene_color};
 use crate::flow::{Layer, NodeIdx, Piece};
@@ -200,8 +200,169 @@ impl Builder<'_> {
             .push(self.flow.draft(item, Layer::Back, artifact));
     }
 
-    /// The contacts as lines that break only between contacts.
+    /// The contacts as the theme arranges them: in a row, one on each line, or in two columns.
     fn contact_lines(
+        &mut self,
+        contacts: &[ResolvedContact],
+        paragraph: NodeIdx,
+        x: f32,
+        width: f32,
+        align: Align,
+    ) -> Vec<super::LineDraft> {
+        match self.theme.layout.contacts {
+            ContactsLayout::Row => self.contact_row(contacts, paragraph, x, width, align),
+            ContactsLayout::Lines => self.contact_cells(contacts, paragraph, x, width, align, 1),
+            ContactsLayout::Columns => self.contact_cells(contacts, paragraph, x, width, align, 2),
+        }
+    }
+
+    /// The contacts in cells, `columns` to a line, read line by line. A contact wider than its
+    /// cell takes a line of its own, and the last one of an odd number is alone on its line.
+    fn contact_cells(
+        &mut self,
+        contacts: &[ResolvedContact],
+        paragraph: NodeIdx,
+        x: f32,
+        width: f32,
+        align: Align,
+        columns: usize,
+    ) -> Vec<super::LineDraft> {
+        let gutter = if columns > 1 {
+            self.theme.tokens.header.photo_gap
+        } else {
+            0.0
+        };
+        #[allow(clippy::cast_precision_loss)] // one or two columns
+        let cell = ((width - gutter * (columns - 1) as f32) / columns as f32).max(0.0);
+        let units: Vec<Rich> = contacts
+            .iter()
+            .map(|contact| {
+                let span = self.flow.node(Role::Span, Some(paragraph));
+                self.contact_unit(contact, span)
+            })
+            .collect();
+        let widths: Vec<f32> = units
+            .iter()
+            .map(|unit| self.shaper.shape_own_direction(&unit.segs).width())
+            .collect();
+        let fits: Vec<bool> = widths.iter().map(|width| *width <= cell).collect();
+        let none = Rich::default();
+        let rtl = self.shaper.is_rtl();
+        // As many contacts as fit their cells share a line, up to its columns.
+        let mut rows: Vec<(usize, usize)> = Vec::new();
+        let mut index = 0;
+        while index < units.len() {
+            let mut count = 1;
+            while columns > 1
+                && count < columns
+                && fits[index]
+                && fits.get(index + count).copied().unwrap_or(false)
+            {
+                count += 1;
+            }
+            rows.push((index, count));
+            index += count;
+        }
+        // The second column follows the widest contact of the first rather than standing in
+        // the middle of the page. In a centered header the two columns are centered as one
+        // block, whose lines start together.
+        let widest = |column: usize| {
+            rows.iter()
+                .filter(|(_, count)| *count > 1)
+                .map(|(first, _)| widths[*first + column])
+                .fold(0.0, f32::max)
+        };
+        let step = (widest(0) + gutter).min(cell + gutter);
+        let paired = rows.iter().any(|(_, count)| *count > 1);
+        let block = step + widest(1);
+        let whole_line = (x, width, align);
+        let (x, width, align) = if align == Align::Center && paired && !rtl {
+            let inset = ((width - block) / 2.0).max(0.0);
+            (x + inset, width - inset, Align::Left)
+        } else {
+            whole_line
+        };
+        let mut lines = Vec::new();
+        for (index, count) in rows {
+            if count == 1 {
+                // A contact too wide to start with the block keeps the whole line.
+                let (x, width, align) = if widths[index] > width {
+                    whole_line
+                } else {
+                    (x, width, align)
+                };
+                lines.extend(self.flow_units(
+                    &units[index..=index],
+                    &none,
+                    &none,
+                    &[],
+                    x,
+                    width,
+                    align,
+                ));
+            } else {
+                let cells: Vec<(&Rich, f32)> = units[index..index + count]
+                    .iter()
+                    .enumerate()
+                    .map(|(column, unit)| {
+                        // The first cell is at the start of the line: the right in a
+                        // language written right to left.
+                        #[allow(clippy::cast_precision_loss)] // one or two columns
+                        let cell_x = if rtl {
+                            x + (count - 1 - column) as f32 * (cell + gutter)
+                        } else {
+                            x + column as f32 * step
+                        };
+                        (unit, cell_x)
+                    })
+                    .collect();
+                lines.extend(self.cells_on_a_line(&cells, cell, width, align));
+            }
+        }
+        lines
+    }
+
+    /// One line of cells `cell` wide, each unit at its x, all on the first one's baseline.
+    fn cells_on_a_line(
+        &mut self,
+        cells: &[(&Rich, f32)],
+        cell: f32,
+        width: f32,
+        align: Align,
+    ) -> Option<super::LineDraft> {
+        let none = Rich::default();
+        let mut line: Option<super::LineDraft> = None;
+        for (unit, cell_x) in cells {
+            let shaped = self.flow_units(
+                std::slice::from_ref(*unit),
+                &none,
+                &none,
+                &[],
+                *cell_x,
+                cell,
+                align,
+            );
+            for part in shaped {
+                line = Some(match line.take() {
+                    None => part,
+                    Some(mut whole) => {
+                        let shift = whole.ascent - part.ascent;
+                        for &id in &part.drafts {
+                            self.flow.shift(id, shift);
+                        }
+                        whole.height = whole.height.max(part.height + shift);
+                        whole.width = width;
+                        whole.drafts.extend(part.drafts);
+                        whole
+                    }
+                });
+            }
+        }
+        line
+    }
+
+    /// The contacts as lines that break only between contacts.
+    fn contact_row(
         &mut self,
         contacts: &[ResolvedContact],
         paragraph: NodeIdx,
@@ -276,13 +437,19 @@ impl Builder<'_> {
                 rich.push_linked(seg, span, format!("tel:{number}"));
             }
             ResolvedContactValue::Link { url, .. } => {
+                let short = self.theme.layout.contact_links == LinkDisplay::Short;
+                let shown = if short {
+                    short_address(url).to_owned()
+                } else {
+                    url.clone()
+                };
                 let seg = self.seg(
                     Face::Contacts,
-                    url.clone(),
+                    shown.clone(),
                     Origin::Source {
                         target: value(ValueKind::Link),
-                        text: url.clone(),
-                        generated: false,
+                        text: shown,
+                        generated: short,
                     },
                 );
                 rich.push_linked(seg, span, web_address(url));
@@ -290,6 +457,19 @@ impl Builder<'_> {
         }
         rich
     }
+}
+
+/// A web address as a reader needs it: without the scheme, a leading `www.` and a trailing
+/// slash. An address that is nothing else stays whole.
+fn short_address(url: &str) -> &str {
+    let trimmed = url.trim();
+    let rest = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(trimmed);
+    let rest = rest.strip_prefix("www.").unwrap_or(rest);
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    if rest.is_empty() { trimmed } else { rest }
 }
 
 /// The URL a link opens: the text as typed, with `https://` when it has no scheme.

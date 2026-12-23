@@ -52,6 +52,24 @@ pub enum BodyKind {
 }
 
 impl SectionKind {
+    /// The kind's name as files and agents write it: `experience`, `text_block`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Summary => "summary",
+            Self::Experience => "experience",
+            Self::Education => "education",
+            Self::Skills => "skills",
+            Self::Languages => "languages",
+            Self::Projects => "projects",
+            Self::Certifications => "certifications",
+            Self::Publications => "publications",
+            Self::Volunteering => "volunteering",
+            Self::Awards => "awards",
+            Self::TextBlock => "text_block",
+            Self::ItemList => "item_list",
+        }
+    }
+
     /// Whether a resume may hold several sections of this kind: only the free ones, a text and
     /// a list, repeat; every other kind appears once.
     pub fn repeats(self) -> bool {

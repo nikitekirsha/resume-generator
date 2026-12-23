@@ -1005,3 +1005,201 @@ fn a_resume_in_hebrew_starts_at_the_right_with_bullets_and_dates_mirrored() {
         "the phone number reads from left to right"
     );
 }
+
+/// The contact runs of the first page as (text, x, baseline y), in the order they are read.
+fn contact_runs(document: &Document, resolved: &ResolvedResume) -> Vec<(String, f32, f32)> {
+    let ids: Vec<_> = resolved.contacts.iter().map(|c| c.id.clone()).collect();
+    ordered_runs(document)
+        .into_iter()
+        .filter_map(|(_, _, run)| {
+            let node = match &run.source.as_ref()?.target {
+                SourceTarget::Field { field } => &field.node,
+                SourceTarget::Value { node, .. } => node,
+            };
+            ids.contains(node)
+                .then(|| (run.text.clone(), run.origin.x, run.origin.y))
+        })
+        .collect()
+}
+
+fn with_contacts(theme: &Theme, contacts: rg_theme::ContactsLayout) -> Theme {
+    theme.customized(&rg_theme::ThemeCustomization {
+        contacts: Some(contacts),
+        ..Default::default()
+    })
+}
+
+#[test]
+fn contacts_one_per_line_stand_under_each_other_in_their_order() {
+    let resume = sample_resume();
+    let resolved = resolved(&resume, "en");
+    let mut layouter = Layouter::new();
+    for theme in themes() {
+        let lines = with_contacts(theme, rg_theme::ContactsLayout::Lines);
+        let layout = lay_out(&mut layouter, &resolved, &lines, PageSize::A4, "en");
+        assert!(validate(&layout.document).is_ok(), "{}", theme.id);
+        let runs = contact_runs(&layout.document, &resolved);
+        assert_eq!(runs.len(), resolved.contacts.len(), "{}", theme.id);
+        for pair in runs.windows(2) {
+            assert!(pair[1].2 > pair[0].2, "{}: {pair:?}", theme.id);
+        }
+        let row = lay_out(&mut layouter, &resolved, theme, PageSize::A4, "en");
+        let separators = |document: &Document| {
+            text_runs(document)
+                .iter()
+                .filter(|(_, run)| run.text.trim() == "\u{00B7}")
+                .count()
+        };
+        assert!(separators(&row.document) > separators(&layout.document));
+    }
+}
+
+#[test]
+fn contacts_in_two_columns_are_read_row_by_row() {
+    let resume = sample_resume();
+    let resolved = resolved(&resume, "en");
+    let mut layouter = Layouter::new();
+    let columns = with_contacts(standard(), rg_theme::ContactsLayout::Columns);
+    let layout = lay_out(&mut layouter, &resolved, &columns, PageSize::A4, "en");
+    assert!(validate(&layout.document).is_ok());
+    let runs = contact_runs(&layout.document, &resolved);
+    assert_eq!(runs.len(), resolved.contacts.len());
+    // Two to a line: the second starts right of the first on the same baseline, and the
+    // third starts the next line under the first.
+    assert!((runs[0].2 - runs[1].2).abs() < 0.01, "{runs:?}");
+    assert!(runs[1].1 > runs[0].1);
+    assert!(runs[2].2 > runs[0].2);
+    assert!((runs[2].1 - runs[0].1).abs() < 0.01);
+    assert!((runs[3].1 - runs[1].1).abs() < 0.01, "the columns line up");
+    let lines = with_contacts(standard(), rg_theme::ContactsLayout::Lines);
+    let tall = lay_out(&mut layouter, &resolved, &lines, PageSize::A4, "en");
+    let last = |document: &Document| {
+        contact_runs(document, &resolved)
+            .iter()
+            .map(|run| run.2)
+            .fold(0.0, f32::max)
+    };
+    assert!(last(&layout.document) < last(&tall.document));
+}
+
+#[test]
+fn a_short_link_prints_without_its_scheme_and_opens_the_whole_address() {
+    let resume = sample_resume();
+    let mut resolved = resolved(&resume, "en");
+    let link = resolved
+        .contacts
+        .iter_mut()
+        .find_map(|contact| match &mut contact.value {
+            ResolvedContactValue::Link { url, .. } => Some(url),
+            _ => None,
+        })
+        .unwrap();
+    *link = "https://www.example.com/in/alex/".to_owned();
+    let short = standard().customized(&rg_theme::ThemeCustomization {
+        links: Some(rg_theme::LinkDisplay::Short),
+        ..Default::default()
+    });
+    let mut layouter = Layouter::new();
+    let texts = |theme: &Theme, layouter: &mut Layouter| {
+        let layout = lay_out(layouter, &resolved, theme, PageSize::A4, "en");
+        let links: Vec<String> = layout.document.pages[0]
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                Item::Link(link) => Some(link.url.clone()),
+                _ => None,
+            })
+            .collect();
+        (reading_order_of(&layout.document), links)
+    };
+    let (full_text, full_links) = texts(standard(), &mut layouter);
+    let (short_text, short_links) = texts(&short, &mut layouter);
+    assert!(full_text.contains("https://www.example.com/in/alex/"));
+    assert!(short_text.contains("example.com/in/alex"));
+    assert!(!short_text.contains("https://") && !short_text.contains("alex/"));
+    assert_eq!(full_links, short_links);
+    assert!(short_links.contains(&"https://www.example.com/in/alex/".to_owned()));
+}
+
+fn reading_order_of(document: &Document) -> String {
+    ordered_runs(document)
+        .into_iter()
+        .map(|(_, _, run)| run.text.as_str())
+        .collect::<Vec<_>>()
+        .join("")
+}
+
+#[test]
+fn the_keywords_line_stands_apart_from_the_bullets_in_the_secondary_color() {
+    let resume = sample_resume();
+    let mut resolved = resolved(&resume, "en");
+    let experience = resolved
+        .sections
+        .iter_mut()
+        .find(|s| s.kind == SectionKind::Experience)
+        .unwrap();
+    let ResolvedBody::Entries(entries) = &mut experience.body else {
+        panic!("experience holds entries");
+    };
+    let mut keyword = entries[0].bullets[0].clone();
+    keyword.text.text = "Kafka".to_owned();
+    entries[0].keywords = vec![keyword];
+    let mut layouter = Layouter::new();
+    let keyword_run = |theme: &Theme, layouter: &mut Layouter| {
+        let layout = lay_out(layouter, &resolved, theme, PageSize::A4, "en");
+        let runs = text_runs(&layout.document);
+        let (_, run) = runs.iter().find(|(_, run)| run.text == "Kafka").unwrap();
+        let above = runs
+            .iter()
+            .filter(|(_, other)| other.origin.y < run.origin.y)
+            .map(|(_, other)| other.origin.y)
+            .fold(0.0, f32::max);
+        (run.color, run.origin.y - above)
+    };
+    let theme = standard();
+    let (color, gap) = keyword_run(theme, &mut layouter);
+    assert_eq!(color.r, theme.tokens.colors.muted.r);
+    let ink = theme.customized(&rg_theme::ThemeCustomization {
+        keywords: Some(rg_theme::KeywordsColor::Ink),
+        keywords_gap: Some(12.0),
+        ..Default::default()
+    });
+    let (ink_color, wide_gap) = keyword_run(&ink, &mut layouter);
+    assert_eq!(ink_color.r, theme.tokens.colors.ink.r);
+    assert!(wide_gap > gap + 5.0, "{gap} then {wide_gap}");
+}
+
+#[test]
+fn a_kind_of_section_is_laid_out_its_own_way_and_the_others_as_the_theme_says() {
+    let resume = sample_resume();
+    let resolved = resolved(&resume, "en");
+    let own = standard().with_section(
+        "experience",
+        rg_theme::SectionOverrides {
+            entries: Some(rg_theme::EntryStyle::Card),
+            ..Default::default()
+        },
+    );
+    let mut layouter = Layouter::new();
+    let cards = |theme: &Theme, layouter: &mut Layouter| {
+        let layout = lay_out(layouter, &resolved, theme, PageSize::A4, "en");
+        assert!(validate(&layout.document).is_ok());
+        layout
+            .document
+            .pages
+            .iter()
+            .flat_map(|page| &page.items)
+            .filter(|item| matches!(item, Item::Rect(rect) if rect.radius > 0.0))
+            .count()
+    };
+    assert_eq!(cards(standard(), &mut layouter), 0);
+    let experience = resolved
+        .sections
+        .iter()
+        .find(|s| s.kind == SectionKind::Experience)
+        .unwrap();
+    let ResolvedBody::Entries(entries) = &experience.body else {
+        panic!("experience holds entries");
+    };
+    assert_eq!(cards(&own, &mut layouter), entries.len());
+}

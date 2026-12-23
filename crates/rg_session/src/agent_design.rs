@@ -7,8 +7,11 @@ use std::ops::RangeInclusive;
 use rg_fonts::{Family, FamilyClass};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
 use rg_theme::{
-    BulletGlyph, Color, EntryStyle, HeaderLayout, HeadingChoice, HeadingStyle, LINE_HEIGHT_RANGE,
-    SECTION_GAP_RANGE, builtin, builtin_by_id, builtin_description,
+    BulletGlyph, Color, ContactSeparator, ContactsLayout, ENTRY_GAP_RANGE, EntryStyle,
+    HEADING_SIZE_RANGE, HeaderAlign, HeaderLayout, HeadingChoice, HeadingStyle, KEYWORDS_GAP_RANGE,
+    KeywordsColor, LINE_HEIGHT_RANGE, LinkDisplay, NAME_SIZE_RANGE, SECTION_GAP_RANGE,
+    SIDE_MARGIN_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE, builtin, builtin_by_id,
+    builtin_description,
 };
 use serde::Serialize;
 
@@ -32,14 +35,45 @@ const DENSITIES: [(&str, Density); 2] =
 /// The font that keeps the theme's own families.
 const THEME_FONT: &str = "default";
 /// The heading styles of "Customize theme" by name.
-const HEADINGS: [(&str, HeadingChoice); 4] = [
+const HEADINGS: [(&str, HeadingChoice); 6] = [
     ("rule", HeadingChoice::Rule),
     ("caps", HeadingChoice::Caps),
     ("standard", HeadingChoice::Standard),
     ("chip", HeadingChoice::Chip),
+    ("bar", HeadingChoice::Bar),
+    ("centered", HeadingChoice::Centered),
 ];
 /// The bullet markers of "Customize theme" by name.
 const BULLETS: [(&str, BulletGlyph); 2] = [("dot", BulletGlyph::Dot), ("dash", BulletGlyph::Dash)];
+/// The places of the header's text by name.
+const HEADERS: [(&str, HeaderAlign); 2] = [
+    ("left", HeaderAlign::Left),
+    ("centered", HeaderAlign::Centered),
+];
+/// The arrangements of the contacts by name.
+const CONTACTS: [(&str, ContactsLayout); 3] = [
+    ("row", ContactsLayout::Row),
+    ("lines", ContactsLayout::Lines),
+    ("columns", ContactsLayout::Columns),
+];
+/// The separators of contacts in a row by name.
+const SEPARATORS: [(&str, ContactSeparator); 3] = [
+    ("dot", ContactSeparator::Dot),
+    ("bar", ContactSeparator::Bar),
+    ("bullet", ContactSeparator::Bullet),
+];
+/// The ways to print a link contact by name.
+const LINKS: [(&str, LinkDisplay); 2] =
+    [("full", LinkDisplay::Full), ("short", LinkDisplay::Short)];
+/// The entry styles by name.
+const ENTRIES: [(&str, EntryStyle); 3] = [
+    ("plain", EntryStyle::Plain),
+    ("timeline", EntryStyle::Timeline),
+    ("cards", EntryStyle::Card),
+];
+/// The colors of the keywords line by name.
+const KEYWORDS: [(&str, KeywordsColor); 2] =
+    [("grey", KeywordsColor::Muted), ("text", KeywordsColor::Ink)];
 
 fn names<T>(list: &[(&'static str, T)]) -> String {
     list.iter()
@@ -132,6 +166,36 @@ pub(crate) fn read_bullet(text: &str) -> Result<BulletGlyph> {
     by_name(&BULLETS, text, "bullet")
 }
 
+/// The place of the header's text `text` names: `left` or `centered`.
+pub(crate) fn read_header(text: &str) -> Result<HeaderAlign> {
+    by_name(&HEADERS, text, "place of the header")
+}
+
+/// The arrangement of the contacts `text` names: `row`, `lines` or `columns`.
+pub(crate) fn read_contacts(text: &str) -> Result<ContactsLayout> {
+    by_name(&CONTACTS, text, "arrangement of the contacts")
+}
+
+/// The separator of contacts `text` names: `dot`, `bar` or `bullet`.
+pub(crate) fn read_separator(text: &str) -> Result<ContactSeparator> {
+    by_name(&SEPARATORS, text, "separator of contacts")
+}
+
+/// The way to print link contacts `text` names: `full` or `short`.
+pub(crate) fn read_links(text: &str) -> Result<LinkDisplay> {
+    by_name(&LINKS, text, "way to print links")
+}
+
+/// The entry style `text` names: `plain`, `timeline` or `cards`.
+pub(crate) fn read_entries(text: &str) -> Result<EntryStyle> {
+    by_name(&ENTRIES, text, "entry style")
+}
+
+/// The color of the keywords line `text` names: `grey` or `text`.
+pub(crate) fn read_keywords(text: &str) -> Result<KeywordsColor> {
+    by_name(&KEYWORDS, text, "color of the keywords line")
+}
+
 /// `value` of setting `name` when it lies in `range`; refused with the range otherwise.
 pub(crate) fn read_in_range(name: &str, value: f32, range: &RangeInclusive<f32>) -> Result<f32> {
     if value.is_finite() && range.contains(&value) {
@@ -185,6 +249,71 @@ pub struct DesignState {
     pub section_gap: f64,
     /// The line height of bullets, as a multiple of the font size, to two decimals.
     pub line_height: f64,
+    /// Whether the version shows the resume's photo, when it has one.
+    pub photo: bool,
+    /// `left` or `centered`; `None` for a header on a tinted block, which keeps its place.
+    pub header: Option<&'static str>,
+    /// `row`, `lines` or `columns`.
+    pub contacts: &'static str,
+    /// `dot`, `bar` or `bullet`; `None` for a separator of the theme's own.
+    pub contact_separator: Option<&'static str>,
+    /// `full` or `short`.
+    pub links: &'static str,
+    /// `plain`, `timeline` or `cards`.
+    pub entries: &'static str,
+    /// The gap between entries, in points.
+    pub entry_gap: f64,
+    /// `grey` or `text`.
+    pub keywords: &'static str,
+    /// The gap above the keywords line of an entry, in points.
+    pub keywords_gap: f64,
+    /// The size of the body text, in points.
+    pub text_size: f64,
+    /// The size of the name, in points.
+    pub name_size: f64,
+    /// The size of section titles, in points.
+    pub heading_size: f64,
+    /// The left and right page margins, in points.
+    pub side_margin: f64,
+    /// The top page margin, in points.
+    pub top_margin: f64,
+    /// What sections of one kind do differently from the rest, by the kind's name; left out
+    /// when every section follows the theme.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<SectionState>,
+}
+
+/// What sections of one kind do differently from the rest of the page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SectionState {
+    /// The kind of section: `experience`, `projects`.
+    pub section: String,
+    /// Its entry style.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entries: Option<&'static str>,
+    /// Its bullet marker.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bullet: Option<&'static str>,
+    /// The gap above it, in points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub section_gap: Option<f64>,
+    /// The gap between its entries, in points.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entry_gap: Option<f64>,
+    /// The color of its keywords lines.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keywords: Option<&'static str>,
+}
+
+fn section_state(kind: &str, overrides: SectionOverrides) -> SectionState {
+    SectionState {
+        section: kind.to_owned(),
+        entries: overrides.entries.map(|style| name_of(&ENTRIES, &style)),
+        bullet: overrides.bullet.map(|bullet| name_of(&BULLETS, &bullet)),
+        section_gap: overrides.gap_above.map(two_decimals),
+        entry_gap: overrides.entry_gap.map(two_decimals),
+        keywords: overrides.keywords.map(|color| name_of(&KEYWORDS, &color)),
+    }
 }
 
 /// `value` to two decimals, as an agent reads a number: 1.45 rather than 1.4500000476837158.
@@ -220,6 +349,27 @@ pub fn design_state(design: &VersionDesign) -> DesignState {
                 .line_height
                 .unwrap_or(theme.tokens.line_heights.bullets),
         ),
+        photo: design.photo_visible,
+        header: choices.header.map(|header| name_of(&HEADERS, &header)),
+        contacts: name_of(&CONTACTS, &theme.layout.contacts),
+        contact_separator: choices
+            .separator
+            .map(|separator| name_of(&SEPARATORS, &separator)),
+        links: name_of(&LINKS, &theme.layout.contact_links),
+        entries: name_of(&ENTRIES, &theme.layout.entry_style),
+        entry_gap: two_decimals(theme.tokens.spacing.entry_gap),
+        keywords: name_of(&KEYWORDS, &theme.layout.keywords),
+        keywords_gap: two_decimals(theme.tokens.spacing.keywords_top),
+        text_size: two_decimals(theme.tokens.sizes.body),
+        name_size: two_decimals(theme.tokens.sizes.name),
+        heading_size: two_decimals(theme.tokens.sizes.heading),
+        side_margin: two_decimals(theme.tokens.spacing.page_x),
+        top_margin: two_decimals(theme.tokens.spacing.page_top),
+        sections: theme
+            .sections
+            .iter()
+            .map(|(kind, overrides)| section_state(kind, *overrides))
+            .collect(),
     }
 }
 
@@ -299,6 +449,46 @@ pub struct CustomizeOptions {
     pub section_gap: RangeOption,
     /// The line height of bullets.
     pub line_height: RangeOption,
+    /// Where the header's text stands.
+    pub header: Vec<NamedOption>,
+    /// How the contacts are arranged.
+    pub contacts: Vec<NamedOption>,
+    /// What stands between contacts in a row.
+    pub contact_separator: Vec<NamedOption>,
+    /// How the address of a link contact is printed.
+    pub links: Vec<NamedOption>,
+    /// How entries are set apart.
+    pub entries: Vec<NamedOption>,
+    /// The gap between entries.
+    pub entry_gap: RangeOption,
+    /// The color of the keywords line of an entry.
+    pub keywords: Vec<NamedOption>,
+    /// The gap above the keywords line of an entry.
+    pub keywords_gap: RangeOption,
+    /// The size of the body text.
+    pub text_size: RangeOption,
+    /// The size of the name.
+    pub name_size: RangeOption,
+    /// The size of section titles.
+    pub heading_size: RangeOption,
+    /// The left and right page margins.
+    pub side_margin: RangeOption,
+    /// The top page margin.
+    pub top_margin: RangeOption,
+    /// How one kind of section is set apart from the rest.
+    pub section: &'static str,
+}
+
+fn option(name: &'static str, description: &'static str) -> NamedOption {
+    NamedOption { name, description }
+}
+
+fn range(range: &RangeInclusive<f32>, unit: &'static str) -> RangeOption {
+    RangeOption {
+        min: *range.start(),
+        max: *range.end(),
+        unit,
+    }
 }
 
 /// Everything `set_design` can choose from.
@@ -352,6 +542,48 @@ fn theme_options() -> Vec<ThemeOption> {
         .collect()
 }
 
+/// The places of the header's text.
+fn header_options() -> Vec<NamedOption> {
+    vec![
+        option("left", "The name, headline and contacts at the left."),
+        option(
+            "centered",
+            "Centered; a bar beside the header becomes a rule under it. A header on a \
+             tinted block keeps its place.",
+        ),
+    ]
+}
+
+/// The arrangements of the contacts.
+fn contacts_options() -> Vec<NamedOption> {
+    vec![
+        option(
+            "row",
+            "One after another with a separator, wrapping between contacts.",
+        ),
+        option(
+            "lines",
+            "One contact on each line: for many or long contacts.",
+        ),
+        option(
+            "columns",
+            "In two columns, read row by row: half the height of lines.",
+        ),
+    ]
+}
+
+/// The ways to print a link contact.
+fn links_options() -> Vec<NamedOption> {
+    vec![
+        option("full", "The address as stored, https:// included."),
+        option(
+            "short",
+            "Without https://, www. and a trailing slash; the link still opens the \
+             whole address.",
+        ),
+    ]
+}
+
 /// What "Customize theme" adjusts, with the values of each.
 fn customize_options() -> CustomizeOptions {
     CustomizeOptions {
@@ -375,6 +607,11 @@ fn customize_options() -> CustomizeOptions {
                 name: "chip",
                 description: "The title in a filled pill.",
             },
+            option("bar", "A thin bar before the title."),
+            option(
+                "centered",
+                "The title centered over a rule as wide as the page.",
+            ),
         ],
         bullet: vec![
             NamedOption {
@@ -396,6 +633,47 @@ fn customize_options() -> CustomizeOptions {
             max: *LINE_HEIGHT_RANGE.end(),
             unit: "times the font size, for bullets; body text moves in proportion",
         },
+        header: header_options(),
+        contacts: contacts_options(),
+        contact_separator: vec![
+            option("dot", "A middle dot."),
+            option("bar", "A vertical bar."),
+            option("bullet", "A bullet."),
+        ],
+        links: links_options(),
+        entries: vec![
+            option("plain", "Nothing around an entry."),
+            option("timeline", "A line at the left with a dot at each entry."),
+            option("cards", "Each entry on a tinted rounded card."),
+        ],
+        entry_gap: range(&ENTRY_GAP_RANGE, "points between entries"),
+        keywords: vec![
+            option(
+                "grey",
+                "The secondary text color, so the line of tools under an entry reads apart \
+                 from its bullets.",
+            ),
+            option("text", "The body text color."),
+        ],
+        keywords_gap: range(
+            &KEYWORDS_GAP_RANGE,
+            "points above the keywords line of an entry",
+        ),
+        text_size: range(
+            &TEXT_SIZE_RANGE,
+            "points, the body text; entry titles, dates, contacts and the headline move in \
+             proportion",
+        ),
+        name_size: range(&NAME_SIZE_RANGE, "points, the name"),
+        heading_size: range(&HEADING_SIZE_RANGE, "points, section titles"),
+        side_margin: range(&SIDE_MARGIN_RANGE, "points, left and right of the page"),
+        top_margin: range(
+            &TOP_MARGIN_RANGE,
+            "points above the header; the bottom margin moves in proportion",
+        ),
+        section: "set_design with `section` (a section's id) changes what only sections of \
+                  that kind do: entries, bullet, section_gap (the gap above it), entry_gap \
+                  and keywords. `section_reset: true` makes the kind follow the theme again.",
     }
 }
 
@@ -477,7 +755,9 @@ mod tests {
         let message = |result: Result<()>| result.unwrap_err().to_string();
         assert!(message(read_paper("b5").map(drop)).contains("a4, letter"));
         assert!(message(read_density("tiny").map(drop)).contains("regular, compact"));
-        assert!(message(read_heading("bar").map(drop)).contains("rule, caps, standard, chip"));
+        assert!(message(read_heading("box").map(drop)).contains("rule, caps, standard, chip"));
+        assert!(message(read_contacts("grid").map(drop)).contains("row, lines, columns"));
+        assert!(message(read_entries("boxes").map(drop)).contains("plain, timeline, cards"));
         assert!(message(read_bullet("star").map(drop)).contains("dot, dash"));
         assert!(message(read_font("Comic Sans").map(drop)).contains("Inter"));
         assert!(message(read_accent("pink").map(drop)).contains("violet, blue, teal, orange"));
@@ -521,5 +801,11 @@ mod tests {
         );
         assert_eq!(state.heading, Some("rule"));
         assert_eq!(state.bullet, "dot");
+        assert_eq!(
+            (state.header, state.contacts, state.links, state.entries),
+            (Some("left"), "row", "full", "plain")
+        );
+        assert_eq!(state.keywords, "grey");
+        assert_eq!(state.sections, []);
     }
 }

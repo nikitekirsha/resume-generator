@@ -62,6 +62,12 @@ fn the_server_lists_the_twelve_tools_with_generated_schemas() {
         "set_design",
         "fit_to_one_page",
         "line_height",
+        "contacts",
+        "section_reset",
+        "use_shared_text",
+        "hide_in_language",
+        "remove_version",
+        "set_job_post",
     ] {
         assert!(schema.contains(word), "{word} is in the schema: {schema}");
     }
@@ -1073,4 +1079,364 @@ fn a_design_setting_that_cannot_be_read_names_the_allowed_values() {
             && text.contains("regular, compact"),
         "{text}"
     );
+}
+
+/// The id of version `name` of the test resume.
+fn version_id(env: &common::Env, name: &str) -> Value {
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    json!(
+        resume
+            .versions
+            .iter()
+            .find(|version| version.name == name)
+            .unwrap()
+            .id
+    )
+}
+
+#[test]
+fn own_texts_that_repeat_the_shared_text_are_marked_and_go_back_to_it_in_one_change() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let (senior, _) = bullet_change(&env, "");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    let entry = resume
+        .sections
+        .iter()
+        .find_map(|s| match &s.body {
+            rg_model::SectionBody::Entries(entries) => entries.first(),
+            _ => None,
+        })
+        .unwrap();
+    let text_of = |bullet: &rg_model::Bullet| {
+        bullet
+            .text
+            .get_raw(&resume.languages.primary)
+            .unwrap()
+            .to_owned()
+    };
+    let own = |bullet: &rg_model::Bullet, text: &str| {
+        json!({
+            "kind": "set_field", "title": "Own text", "reason": "For this version.",
+            "node": bullet.id, "field": "bullet", "text": text, "own_to_version": true,
+        })
+    };
+    // One own text repeats the shared text, the other differs from it.
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [
+            own(&entry.bullets[0], &text_of(&entry.bullets[0])),
+            own(&entry.bullets[1], "Rewritten for senior roles"),
+        ]}),
+    );
+    assert!(!failed, "{result}");
+
+    let (_, read) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "version_id": senior }),
+    );
+    let bullets = read["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["kind"] == json!("experience"))
+        .unwrap()["content"]["entries"][0]["bullets"]
+        .clone();
+    assert_eq!(bullets[0]["text"]["own_text"], json!(true));
+    assert_eq!(bullets[0]["text"]["same_as_shared"], json!(true));
+    assert_eq!(bullets[1]["text"]["own_text"], json!(true));
+    assert!(bullets[1]["text"].get("same_as_shared").is_none());
+    let summary = read["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == senior)
+        .unwrap();
+    assert_eq!(summary["own_texts"], json!(2));
+
+    let back = |fields: Value| {
+        let mut change = json!({
+            "kind": "use_shared_text", "title": "Follow the shared text",
+            "reason": "The own text repeats it.",
+        });
+        for (key, value) in fields.as_object().unwrap() {
+            change[key] = value.clone();
+        }
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [change] })
+    };
+    let (failed, result) = agent.call("propose_changes", back(json!({ "only_identical": true })));
+    assert!(!failed, "{result}");
+    let own_fields = |env: &common::Env| {
+        let resume = env.workspace.resume_copy(&env.resume).unwrap();
+        let version = resume
+            .versions
+            .iter()
+            .find(|v| json!(v.id) == senior)
+            .unwrap();
+        version.overrides.len()
+    };
+    assert_eq!(own_fields(&env), 1, "the own text that differs stays");
+
+    let (failed, error) = agent.call("propose_changes", back(json!({ "only_identical": true })));
+    assert!(failed);
+    assert!(
+        error.as_str().unwrap().contains("has no own text there"),
+        "{error}"
+    );
+
+    let (failed, result) = agent.call(
+        "propose_changes",
+        back(json!({ "node": entry.id, "all_languages": true })),
+    );
+    assert!(!failed, "{result}");
+    assert_eq!(
+        own_fields(&env),
+        0,
+        "an entry gives back its bullets' own texts"
+    );
+}
+
+#[test]
+fn an_agent_renames_moves_and_deletes_versions_and_sets_a_job_post() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let senior = version_id(&env, "Senior");
+    let change = |kind: &str, fields: Value| {
+        let mut change = json!({ "kind": kind, "title": "Versions", "reason": "Tidying up." });
+        for (key, value) in fields.as_object().unwrap() {
+            change[key] = value.clone();
+        }
+        change
+    };
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [
+            change("create_version", json!({ "name": "Draft", "ref": "draft" })),
+            change("rename_version", json!({ "version": "ref:draft", "name": "Platform" })),
+            change("move_version", json!({ "version": "ref:draft", "before": senior })),
+            change("set_job_post", json!({
+                "version": "ref:draft",
+                "text": "Staff Data Engineer\nWe use Kafka, Airflow and Kubernetes.",
+            })),
+        ]}),
+    );
+    assert!(!failed, "{result}");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    let position = |name: &str| resume.versions.iter().position(|v| v.name == name).unwrap();
+    assert!(position("Platform") < position("Senior"));
+    let platform = &resume.versions[position("Platform")];
+    assert!(platform.job.as_ref().unwrap().text.contains("Kafka"));
+
+    let (failed, report) = agent.call(
+        "check_screening",
+        json!({ "resume_id": env.resume, "version_id": platform.id }),
+    );
+    assert!(!failed, "{report}");
+    let job = &report["job_post"];
+    assert_eq!(job["job_title"], json!("Staff Data Engineer"));
+    assert!(job["keywords_total"].as_u64().unwrap() >= 2, "{job}");
+
+    let (failed, error) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": platform.id, "changes": [
+            change("remove_version", json!({ "version": platform.id })),
+        ]}),
+    );
+    assert!(failed);
+    assert!(
+        error.as_str().unwrap().contains("its own version"),
+        "{error}"
+    );
+
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [
+            change("remove_version", json!({ "version": platform.id })),
+        ]}),
+    );
+    assert!(!failed, "{result}");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    assert!(resume.versions.iter().all(|v| v.name != "Platform"));
+}
+
+#[test]
+fn an_agent_removes_a_language_and_turns_a_list_into_a_text() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "changes": [
+            { "kind": "add_section", "title": "Talks", "reason": "A list of talks.",
+              "section_type": "item_list", "section_title": "Talks", "ref": "talks" },
+            { "kind": "add_item", "title": "Talk", "reason": "The first talk.",
+              "parent": "ref:talks", "text": "Data Council 2024" },
+            { "kind": "add_item", "title": "Talk", "reason": "The second talk.",
+              "parent": "ref:talks", "text": "Berlin Buzzwords 2023" },
+            { "kind": "set_section_display", "title": "As a text", "reason": "Reads better.",
+              "section": "ref:talks", "display": "text" },
+            { "kind": "remove_language", "title": "No German", "reason": "Not needed.",
+              "tag": "de" },
+        ]}),
+    );
+    assert!(!failed, "{result}");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    assert!(!resume.languages.all().any(|lang| lang.as_str() == "de"));
+    let text = resume
+        .sections
+        .iter()
+        .find_map(|section| match &section.body {
+            rg_model::SectionBody::Prose(text)
+                if section.kind == rg_model::SectionKind::TextBlock =>
+            {
+                text.get_raw(&resume.languages.primary)
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(text, "Data Council 2024\nBerlin Buzzwords 2023");
+}
+
+#[test]
+fn an_agent_arranges_the_contacts_and_gives_one_kind_of_section_its_own_look() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let senior = version_id(&env, "Senior");
+    let (_, options) = agent.call("list_designs", json!({}));
+    let customize = &options["customize"];
+    assert_eq!(
+        by_name(&customize["contacts"], "lines")["name"],
+        json!("lines")
+    );
+    assert_eq!(customize["text_size"]["min"], json!(7.0));
+    assert!(
+        customize["section"]
+            .as_str()
+            .unwrap()
+            .contains("section_reset")
+    );
+
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    let experience = resume
+        .sections
+        .iter()
+        .find(|section| section.kind == rg_model::SectionKind::Experience)
+        .unwrap()
+        .id
+        .clone();
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [
+            design_change("Contacts under each other", json!({
+                "contacts": "lines", "links": "short", "keywords": "text", "text_size": 10,
+            })),
+            design_change("Jobs on cards", json!({
+                "section": experience, "entries": "cards", "section_gap": 20,
+            })),
+        ]}),
+    );
+    assert!(!failed, "{result}");
+    let (_, read) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "version_id": senior }),
+    );
+    let design = read["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|version| version["id"] == senior)
+        .unwrap()["design"]
+        .clone();
+    assert_eq!(design["contacts"], json!("lines"), "{design}");
+    assert_eq!(design["links"], json!("short"));
+    assert_eq!(design["keywords"], json!("text"));
+    assert_eq!(design["text_size"], json!(10.0));
+    assert_eq!(
+        design["entries"],
+        json!("plain"),
+        "the page keeps its entry style"
+    );
+    assert_eq!(
+        design["sections"],
+        json!([{ "section": "experience", "entries": "cards", "section_gap": 20.0 }])
+    );
+
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume, "version_id": senior, "changes": [
+            design_change("As the theme", json!({ "section": experience, "section_reset": true })),
+        ]}),
+    );
+    assert!(!failed, "{result}");
+    let (_, read) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "version_id": senior }),
+    );
+    let design = read["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|version| version["id"] == senior)
+        .unwrap()["design"]
+        .clone();
+    assert!(design.get("sections").is_none(), "{design}");
+}
+
+#[test]
+fn an_agent_leaves_a_contact_out_of_one_language_and_shows_it_again() {
+    let mut env = env();
+    env.start();
+    env.set_mode(AgentMode::ApplyAutomatically);
+    let mut agent = env.agent("Test Agent");
+    let resume = env.workspace.resume_copy(&env.resume).unwrap();
+    let phone = resume
+        .contacts
+        .iter()
+        .find(|contact| matches!(contact, rg_model::Contact::Phone { .. }))
+        .unwrap()
+        .id()
+        .clone();
+    let change = |kind: &str| {
+        json!({ "resume_id": env.resume, "changes": [{
+            "kind": kind, "title": "German number", "reason": "Only for Germany.",
+            "node": phone, "tag": "de",
+        }]})
+    };
+    let (failed, result) = agent.call("propose_changes", change("hide_in_language"));
+    assert!(!failed, "{result}");
+    let contact_of = |read: &Value| {
+        read["contacts"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|contact| contact["id"] == json!(phone))
+            .unwrap()
+            .clone()
+    };
+    let (_, english) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    assert_eq!(contact_of(&english)["hidden_in_languages"], json!(["de"]));
+    assert_eq!(contact_of(&english)["included"], json!(true));
+    let (_, german) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "language": "de", "plain_text": true }),
+    );
+    let (_, english) = agent.call(
+        "get_resume",
+        json!({ "resume_id": env.resume, "plain_text": true }),
+    );
+    let number = "1512";
+    assert!(english["plain_text"].as_str().unwrap().contains(number));
+    assert!(!german["plain_text"].as_str().unwrap().contains(number));
+
+    let (failed, result) = agent.call("propose_changes", change("show_in_language"));
+    assert!(!failed, "{result}");
+    let (_, read) = agent.call("get_resume", json!({ "resume_id": env.resume }));
+    assert!(contact_of(&read).get("hidden_in_languages").is_none());
 }

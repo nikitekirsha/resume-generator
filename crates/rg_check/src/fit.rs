@@ -24,22 +24,18 @@ pub fn fit_to_job(resume: &Resume, version: &NodeId, job: &KeywordMatch) -> Vec<
     let primary = &resume.languages.primary;
     let vocabulary = vocabulary();
     let mut ops = Vec::new();
-    for section in resume
-        .sections
-        .iter()
-        .filter(|s| !version_data.excluded.contains(&s.id))
-    {
+    // What the version or the post's language leaves out is not on the page to begin with.
+    let shown =
+        |id: &NodeId| !version_data.excluded.contains(id) && !resume.languages.hides(&job.lang, id);
+    for section in resume.sections.iter().filter(|s| shown(&s.id)) {
         let SectionBody::Entries(entries) = &section.body else {
             continue;
         };
-        for entry in entries
-            .iter()
-            .filter(|e| !version_data.excluded.contains(&e.id))
-        {
-            let shown: Vec<_> = entry
+        for entry in entries.iter().filter(|e| shown(&e.id)) {
+            let kept: Vec<_> = entry
                 .bullets
                 .iter()
-                .filter(|b| !version_data.excluded.contains(&b.id))
+                .filter(|b| shown(&b.id))
                 .map(|bullet| {
                     let field = FieldRef::new(bullet.id.clone(), FieldKind::Bullet);
                     let text =
@@ -51,10 +47,9 @@ pub fn fit_to_job(resume: &Resume, version: &NodeId, job: &KeywordMatch) -> Vec<
                     (bullet, has_keyword)
                 })
                 .collect();
-            let any_keyword = shown.iter().any(|(_, has)| *has);
+            let any_keyword = kept.iter().any(|(_, has)| *has);
             ops.extend(
-                shown
-                    .iter()
+                kept.iter()
                     .enumerate()
                     .filter(|(index, (_, has))| !has && (any_keyword || *index > 0))
                     .map(|(_, (bullet, _))| Op::SetIncluded {

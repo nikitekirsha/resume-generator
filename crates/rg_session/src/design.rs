@@ -5,7 +5,10 @@
 use rg_fonts::Family;
 use rg_i18n::{tr, trf};
 use rg_model::{Accent, AccentName, Density, FontChoice, PageSize, ThemeRef, VersionDesign};
-use rg_theme::{BulletGlyph, HeadingChoice, Theme, ThemeCustomization, builtin};
+use rg_theme::{
+    BulletGlyph, ContactSeparator, ContactsLayout, EntryStyle, HeaderAlign, HeadingChoice,
+    KeywordsColor, LinkDisplay, Theme, ThemeCustomization, builtin,
+};
 
 use crate::intent::DesignPatch;
 use crate::pipeline::base_theme;
@@ -98,25 +101,68 @@ pub enum DesignSetting {
     SectionGap,
     /// The line height of bullets.
     LineHeight,
+    /// Whether the version shows the photo.
+    Photo,
+    /// Where the header's text stands.
+    Header,
+    /// How the contacts are arranged.
+    Contacts,
+    /// What stands between contacts in a row.
+    Separator,
+    /// How the address of a link contact is printed.
+    Links,
+    /// How entries are set apart.
+    Entries,
+    /// The gap between entries.
+    EntryGap,
+    /// The color of the keywords line of an entry.
+    Keywords,
+    /// The gap above the keywords line.
+    KeywordsGap,
+    /// The size of the body text.
+    TextSize,
+    /// The size of the name.
+    NameSize,
+    /// The size of section titles.
+    HeadingSize,
+    /// The left and right page margins.
+    SideMargin,
+    /// The top page margin.
+    TopMargin,
 }
 
 impl DesignSetting {
     /// Every setting, in the Design tab's order and then the Customize panel's.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 24] = [
         Self::Theme,
         Self::Accent,
         Self::Paper,
         Self::Density,
         Self::Font,
         Self::FitToOnePage,
+        Self::Photo,
+        Self::Header,
+        Self::Contacts,
+        Self::Separator,
+        Self::Links,
+        Self::NameSize,
         Self::Heading,
+        Self::HeadingSize,
+        Self::Entries,
+        Self::EntryGap,
         Self::Bullet,
-        Self::SectionGap,
+        Self::Keywords,
+        Self::KeywordsGap,
+        Self::TextSize,
         Self::LineHeight,
+        Self::SectionGap,
+        Self::SideMargin,
+        Self::TopMargin,
     ];
 
     /// The settings `patch` and `customization` set, in the Design tab's order.
     pub(crate) fn set_by(patch: &DesignPatch, customization: &ThemeCustomization) -> Vec<Self> {
+        let c = customization;
         [
             (Self::Theme, patch.theme.is_some()),
             (Self::Accent, patch.accent.is_some()),
@@ -124,14 +170,42 @@ impl DesignSetting {
             (Self::Density, patch.density.is_some()),
             (Self::Font, patch.font.is_some()),
             (Self::FitToOnePage, patch.fit_to_one_page.is_some()),
-            (Self::Heading, customization.heading.is_some()),
-            (Self::Bullet, customization.bullet.is_some()),
-            (Self::SectionGap, customization.section_gap.is_some()),
-            (Self::LineHeight, customization.line_height.is_some()),
+            (Self::Photo, patch.photo_visible.is_some()),
+            (Self::Header, c.header.is_some()),
+            (Self::Contacts, c.contacts.is_some()),
+            (Self::Separator, c.separator.is_some()),
+            (Self::Links, c.links.is_some()),
+            (Self::NameSize, c.name_size.is_some()),
+            (Self::Heading, c.heading.is_some()),
+            (Self::HeadingSize, c.heading_size.is_some()),
+            (Self::Entries, c.entries.is_some()),
+            (Self::EntryGap, c.entry_gap.is_some()),
+            (Self::Bullet, c.bullet.is_some()),
+            (Self::Keywords, c.keywords.is_some()),
+            (Self::KeywordsGap, c.keywords_gap.is_some()),
+            (Self::TextSize, c.text_size.is_some()),
+            (Self::LineHeight, c.line_height.is_some()),
+            (Self::SectionGap, c.section_gap.is_some()),
+            (Self::SideMargin, c.side_margin.is_some()),
+            (Self::TopMargin, c.top_margin.is_some()),
         ]
         .into_iter()
         .filter_map(|(setting, set)| set.then_some(setting))
         .collect()
+    }
+
+    /// Whether the Design tab itself shows the setting, rather than "Customize theme".
+    fn on_design_tab(self) -> bool {
+        matches!(
+            self,
+            Self::Theme
+                | Self::Accent
+                | Self::Paper
+                | Self::Density
+                | Self::Font
+                | Self::FitToOnePage
+                | Self::Photo
+        )
     }
 
     /// The setting's name in the interface language.
@@ -147,14 +221,37 @@ impl DesignSetting {
             Self::Bullet => tr("Bullet"),
             Self::SectionGap => tr("Section gap"),
             Self::LineHeight => tr("Line height"),
+            Self::Photo => tr("Photo"),
+            Self::Header => tr("Header"),
+            Self::Contacts => tr("Contacts"),
+            Self::Separator => tr("Between contacts"),
+            Self::Links => tr("Links"),
+            Self::Entries => tr("Entries"),
+            Self::EntryGap => tr("Entry gap"),
+            Self::Keywords => tr("Keywords line"),
+            Self::KeywordsGap => tr("Gap above keywords"),
+            Self::TextSize => tr("Text size"),
+            Self::NameSize => tr("Name size"),
+            Self::HeadingSize => tr("Heading size"),
+            Self::SideMargin => tr("Side margins"),
+            Self::TopMargin => tr("Top margin"),
         }
         .into_owned()
     }
 
-    /// The setting's value in `design`, as the Design tab words it.
-    fn value(self, design: &VersionDesign) -> String {
+    /// The setting's value in `design`, as the Design tab words it: the theme's own, or what
+    /// sections of kind `section` do with it.
+    fn value(self, design: &VersionDesign, section: Option<&str>) -> String {
         let on_off = |on: bool| if on { tr("On") } else { tr("Off") }.into_owned();
-        let choices = base_theme(design).customization();
+        let theme = base_theme(design);
+        let choices = match section {
+            Some(kind) => theme.for_section(kind).customization(),
+            None => theme.customization(),
+        };
+        let points = |value: Option<f32>| {
+            let value = (value.unwrap_or_default() * 10.0).round() / 10.0;
+            trf("{value} pt", &[("value", &value)])
+        };
         match self {
             Self::Theme => match design.theme {
                 ThemeRef::Builtin(_) => theme_name(design),
@@ -182,14 +279,27 @@ impl DesignSetting {
                 FontChoice::Family(name) => name.clone(),
             },
             Self::FitToOnePage => on_off(design.fit_to_one_page),
-            Self::Heading => match choices.heading {
-                Some(HeadingChoice::Rule) => tr("Rule"),
-                Some(HeadingChoice::Caps) => tr("Caps"),
-                Some(HeadingChoice::Standard) => tr("Standard"),
-                Some(HeadingChoice::Chip) => tr("Chip"),
-                None => tr("Theme default"),
-            }
-            .into_owned(),
+            Self::Heading => choices
+                .heading
+                .map_or_else(|| tr("Theme default").into_owned(), heading_name),
+            Self::Photo => on_off(design.photo_visible),
+            Self::Header => choices
+                .header
+                .map_or_else(|| tr("On a block").into_owned(), header_name),
+            Self::Contacts => contacts_name(choices.contacts.unwrap_or_default()),
+            Self::Separator => choices
+                .separator
+                .map_or_else(|| tr("Theme default").into_owned(), separator_name),
+            Self::Links => links_name(choices.links.unwrap_or_default()),
+            Self::Entries => entries_name(choices.entries.unwrap_or(EntryStyle::Plain)),
+            Self::Keywords => keywords_name(choices.keywords.unwrap_or_default()),
+            Self::EntryGap => points(choices.entry_gap),
+            Self::KeywordsGap => points(choices.keywords_gap),
+            Self::TextSize => points(choices.text_size),
+            Self::NameSize => points(choices.name_size),
+            Self::HeadingSize => points(choices.heading_size),
+            Self::SideMargin => points(choices.side_margin),
+            Self::TopMargin => points(choices.top_margin),
             Self::Bullet => match choices.bullet {
                 Some(BulletGlyph::Dash) => tr("– Dash"),
                 Some(BulletGlyph::Dot) | None => tr("• Dot"),
@@ -204,6 +314,76 @@ impl DesignSetting {
     }
 }
 
+/// A section heading style as the Customize panel names it.
+pub fn heading_name(heading: HeadingChoice) -> String {
+    match heading {
+        HeadingChoice::Rule => tr("Rule"),
+        HeadingChoice::Caps => tr("Caps"),
+        HeadingChoice::Standard => tr("Standard"),
+        HeadingChoice::Chip => tr("Chip"),
+        HeadingChoice::Bar => tr("Bar"),
+        HeadingChoice::Centered => tr("Centered"),
+    }
+    .into_owned()
+}
+
+/// A place of the header's text as the Customize panel names it.
+pub fn header_name(header: HeaderAlign) -> String {
+    match header {
+        HeaderAlign::Left => tr("Left"),
+        HeaderAlign::Centered => tr("Centered"),
+    }
+    .into_owned()
+}
+
+/// An arrangement of the contacts as the Customize panel names it.
+pub fn contacts_name(contacts: ContactsLayout) -> String {
+    match contacts {
+        ContactsLayout::Row => tr("Row"),
+        ContactsLayout::Lines => tr("Lines"),
+        ContactsLayout::Columns => tr("Columns"),
+    }
+    .into_owned()
+}
+
+/// A separator of contacts as the Customize panel names it.
+pub fn separator_name(separator: ContactSeparator) -> String {
+    match separator {
+        ContactSeparator::Dot => tr("· Dot"),
+        ContactSeparator::Bar => tr("| Bar"),
+        ContactSeparator::Bullet => tr("• Bullet"),
+    }
+    .into_owned()
+}
+
+/// A way to print link contacts as the Customize panel names it.
+pub fn links_name(links: LinkDisplay) -> String {
+    match links {
+        LinkDisplay::Full => tr("Full address"),
+        LinkDisplay::Short => tr("Without https://"),
+    }
+    .into_owned()
+}
+
+/// An entry style as the Customize panel names it.
+pub fn entries_name(entries: EntryStyle) -> String {
+    match entries {
+        EntryStyle::Plain => tr("Plain"),
+        EntryStyle::Timeline => tr("Timeline"),
+        EntryStyle::Card => tr("Cards"),
+    }
+    .into_owned()
+}
+
+/// A color of the keywords line as the Customize panel names it.
+pub fn keywords_name(keywords: KeywordsColor) -> String {
+    match keywords {
+        KeywordsColor::Muted => tr("Grey"),
+        KeywordsColor::Ink => tr("As the text"),
+    }
+    .into_owned()
+}
+
 /// What a proposed design change does: the settings it sets, with the version's design before
 /// and after it.
 #[derive(Debug, Clone, PartialEq)]
@@ -214,6 +394,9 @@ pub struct DesignChange {
     pub after: VersionDesign,
     /// The settings the change sets, in the Design tab's order.
     pub settings: Vec<DesignSetting>,
+    /// The kind of section the change is for, by its name, when it changes what only that
+    /// kind does; `None` for a change of the whole page.
+    pub section: Option<String>,
 }
 
 /// One setting of a design change as the review reads it: "Density: Regular → Compact".
@@ -254,19 +437,21 @@ pub struct DesignRow {
     pub current: Option<String>,
 }
 
-/// Every setting of `proposed`, each with its value in `current` when that differs.
+/// The settings of the Design tab in `proposed`, and those of "Customize theme" that differ
+/// from `current`; each with its value in `current` when that differs.
 pub(crate) fn design_rows(current: &VersionDesign, proposed: &VersionDesign) -> Vec<DesignRow> {
     DesignSetting::ALL
         .into_iter()
-        .map(|setting| {
-            let value = setting.value(proposed);
-            let now = setting.value(current);
-            DesignRow {
+        .filter_map(|setting| {
+            let value = setting.value(proposed, None);
+            let now = setting.value(current, None);
+            let changed = now != value;
+            (changed || setting.on_design_tab()).then(|| DesignRow {
                 setting,
                 label: setting.label(),
-                current: (now != value).then_some(now),
+                current: changed.then_some(now),
                 value,
-            }
+            })
         })
         .collect()
 }
@@ -278,8 +463,8 @@ impl DesignChange {
             .iter()
             .map(|setting| SettingChange {
                 setting: setting.label(),
-                before: setting.value(&self.before),
-                after: setting.value(&self.after),
+                before: setting.value(&self.before, self.section.as_deref()),
+                after: setting.value(&self.after, self.section.as_deref()),
             })
             .filter(|change| change.before != change.after)
             .collect()
@@ -364,7 +549,7 @@ mod tests {
                 heading: Some(HeadingChoice::Chip),
                 bullet: Some(BulletGlyph::Dash),
                 section_gap: Some(20.0),
-                line_height: None,
+                ..ThemeCustomization::default()
             }))
             .unwrap();
         let choices = session.customization().choices;

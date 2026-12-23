@@ -153,6 +153,15 @@ fn replace(
     for (version, field, text) in own_texts {
         ops.extend(own_text_ops(&version, &field, &text));
     }
+    for (lang, hidden) in &resume.languages.hidden {
+        if hidden.contains(&old.id) {
+            ops.push(Op::SetShownInLanguage {
+                lang: lang.clone(),
+                node: id.clone(),
+                shown: false,
+            });
+        }
+    }
     Ok(Replacement { ops, created: id })
 }
 

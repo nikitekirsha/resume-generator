@@ -8,8 +8,8 @@ use std::borrow::Cow;
 
 use rg_i18n::tr;
 use rg_model::{
-    Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, SectionKind, Text,
-    Version,
+    Entry, FieldKind, FieldRef, LangTag, Languages, NodeId, Resume, Section, SectionBody,
+    SectionKind, Text, Version,
 };
 use serde::Serialize;
 
@@ -94,6 +94,7 @@ struct Collector<'a> {
     version: &'a Version,
     lang: &'a LangTag,
     primary: &'a LangTag,
+    languages: &'a Languages,
     out: Vec<Located>,
 }
 
@@ -146,6 +147,9 @@ impl Collector<'_> {
             &place,
         );
         for bullet in &entry.bullets {
+            if self.left_out(&bullet.id) {
+                continue;
+            }
             let visible = visible && !self.version.excluded.contains(&bullet.id);
             self.push(FieldKind::Bullet, &bullet.id, &bullet.text, visible, &place);
         }
@@ -160,7 +164,15 @@ impl Collector<'_> {
         }
     }
 
+    /// The language leaves the node out: it is no content of this language, in any version.
+    fn left_out(&self, id: &NodeId) -> bool {
+        self.languages.hides(self.lang, id)
+    }
+
     fn section(&mut self, section: &Section) {
+        if self.left_out(&section.id) {
+            return;
+        }
         let shown = |collector: &Self, id: &NodeId| !collector.version.excluded.contains(id);
         let section_visible = shown(self, &section.id);
         let place = Place {
@@ -173,12 +185,18 @@ impl Collector<'_> {
             }
             SectionBody::Entries(entries) => {
                 for entry in entries {
+                    if self.left_out(&entry.id) {
+                        continue;
+                    }
                     let visible = section_visible && shown(self, &entry.id);
                     self.entry(entry, visible);
                 }
             }
             SectionBody::SkillGroups(groups) => {
                 for group in groups {
+                    if self.left_out(&group.id) {
+                        continue;
+                    }
                     let visible = section_visible && shown(self, &group.id);
                     for skill in &group.skills {
                         self.push(FieldKind::Skill, &skill.id, &skill.name, visible, &place);
@@ -210,6 +228,7 @@ pub(crate) fn content(resume: &Resume, version: &Version, lang: &LangTag) -> Vec
         version,
         lang,
         primary: &resume.languages.primary,
+        languages: &resume.languages,
         out: Vec::new(),
     };
     let header = NodeId::header();

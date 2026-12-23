@@ -787,6 +787,112 @@ fn set_included_hides_and_shows_nodes_in_a_version() {
     });
 }
 
+// SetShownInLanguage
+
+#[test]
+fn a_language_leaves_a_node_out_and_shows_it_again() {
+    let resume = fixture();
+    let phone = resume.contacts[2].id().clone();
+    let hidden = assert_inverts(Op::SetShownInLanguage {
+        lang: lang("de"),
+        node: phone.clone(),
+        shown: false,
+    });
+    assert!(hidden.languages.hides(&lang("de"), &phone));
+    assert!(!hidden.languages.hides(&lang("en"), &phone));
+    assert_eq!(validate(&hidden), vec![]);
+    let mut shown = hidden.clone();
+    apply(
+        &mut shown,
+        Op::SetShownInLanguage {
+            lang: lang("de"),
+            node: phone,
+            shown: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        shown, resume,
+        "a language that shows everything keeps no entry"
+    );
+    assert_inverts(Op::SetShownInLanguage {
+        lang: lang("en"),
+        node: section(&resume, SectionKind::Education).id.clone(),
+        shown: false,
+    });
+    assert_inverts(Op::SetShownInLanguage {
+        lang: lang("en"),
+        node: NodeId::contacts(),
+        shown: false,
+    });
+}
+
+#[test]
+fn what_a_language_hides_goes_with_the_node_and_with_the_language_and_comes_back() {
+    let mut resume = fixture();
+    let clinic = job(&resume, "Clinic Labs").id.clone();
+    let phone = resume.contacts[2].id().clone();
+    for node in [&clinic, &phone] {
+        apply(
+            &mut resume,
+            Op::SetShownInLanguage {
+                lang: lang("de"),
+                node: node.clone(),
+                shown: false,
+            },
+        )
+        .unwrap();
+    }
+    let before = resume.clone();
+    let inverse = apply(
+        &mut resume,
+        Op::Remove {
+            node: clinic.clone(),
+        },
+    )
+    .unwrap();
+    assert!(!resume.languages.hides(&lang("de"), &clinic));
+    assert_eq!(validate(&resume), vec![]);
+    apply(&mut resume, inverse).unwrap();
+    assert_eq!(resume, before);
+
+    let inverse = apply(&mut resume, Op::RemoveLanguage { lang: lang("de") }).unwrap();
+    assert!(resume.languages.hidden.is_empty());
+    assert_eq!(validate(&resume), vec![]);
+    apply(&mut resume, inverse).unwrap();
+    assert_eq!(resume, before);
+}
+
+#[test]
+fn a_language_hides_only_its_own_nodes_that_can_be_hidden() {
+    let resume = fixture();
+    let phone = resume.contacts[2].id().clone();
+    assert_rejected(
+        Op::SetShownInLanguage {
+            lang: lang("fr"),
+            node: phone,
+            shown: false,
+        },
+        |e| matches!(e, OpError::UnknownLanguage(_)),
+    );
+    assert_rejected(
+        Op::SetShownInLanguage {
+            lang: lang("de"),
+            node: NodeId::header(),
+            shown: false,
+        },
+        |e| matches!(e, OpError::NotIncludable(NodeKind::Header)),
+    );
+    assert_rejected(
+        Op::SetShownInLanguage {
+            lang: lang("de"),
+            node: new_id(),
+            shown: false,
+        },
+        |e| matches!(e, OpError::UnknownNode(_)),
+    );
+}
+
 #[test]
 fn set_included_rejects_unknown_versions_nodes_and_kinds_that_cannot_be_hidden() {
     let resume = fixture();

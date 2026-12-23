@@ -211,6 +211,23 @@ pub struct Spacing {
     pub bullets_top: f32,
     /// Between bullets.
     pub bullet_gap: f32,
+    /// Above the keywords line of an entry, so that it does not read as one more bullet.
+    #[serde(
+        default = "default_keywords_top",
+        skip_serializing_if = "is_default_keywords_top"
+    )]
+    pub keywords_top: f32,
+}
+
+// Theme files written before the keywords line had a gap of its own get this one, and a file
+// that keeps it leaves it out.
+fn default_keywords_top() -> f32 {
+    4.5
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // the signature serde asks for
+fn is_default_keywords_top(value: &f32) -> bool {
+    (*value - default_keywords_top()).abs() < f32::EPSILON
 }
 
 /// Numbers of the header.

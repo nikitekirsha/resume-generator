@@ -26,10 +26,8 @@ use crate::commands::{
     CONTEXT, DeleteBlock, DuplicateEntry, MoveBlockDown, MoveBlockUp, PAGE_CONTEXT,
 };
 
-/// The handle's width with its plus and its grip.
+/// The handle's width with its two parts: the plus, and the grip or the contacts' look.
 const HANDLE_WIDTH: f32 = 36.;
-/// The handle's width with its plus only, beside the contact line.
-const HANDLE_ADD_WIDTH: f32 = 22.;
 /// The handle's height.
 const HANDLE_HEIGHT: f32 = 22.;
 /// The room between the handle and its block.
@@ -103,16 +101,12 @@ impl Editor {
         .size_full()
     }
 
-    /// The handle beside `block`: its plus adds below, its grip drags the block; the contact
-    /// line's handle only adds a contact.
+    /// The handle beside `block`: its plus adds below, its grip drags the block. The contact
+    /// block's handle adds a contact and, in place of a grip, opens how the contacts show.
     fn handle(&self, block: &PageBlock, pixels: f32, cx: &Context<Self>) -> AnyElement {
         let (x, y, _, _) = scaled(block.rect, pixels);
         let adds_only = block.kind == BlockKind::Contacts;
-        let width = if adds_only {
-            HANDLE_ADD_WIDTH
-        } else {
-            HANDLE_WIDTH
-        };
+        let width = HANDLE_WIDTH;
         let add_tip = SharedString::from(if adds_only {
             tr("Add a contact").into_owned()
         } else {
@@ -158,6 +152,29 @@ impl Editor {
                     }),
                 )
         });
+        let looked = block.clone();
+        let look = adds_only.then(|| {
+            part("block-handle-look")
+                .cursor_pointer()
+                .child(Icon::new(IconName::SlidersHorizontal).xsmall())
+                .tooltip(|window, cx| {
+                    Tooltip::new(
+                        tr("How the contacts show: in a row, one per line or in columns")
+                            .into_owned(),
+                    )
+                    .build(window, cx)
+                })
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |editor, _, window, cx| {
+                    editor.open_picker(
+                        PickerKind::ContactsLook,
+                        looked.page,
+                        looked.rect,
+                        window,
+                        cx,
+                    );
+                }))
+        });
         h_flex()
             .id("block-handle")
             .test_support()
@@ -170,6 +187,7 @@ impl Editor {
             .popover_style(cx)
             .child(add)
             .children(grip)
+            .children(look)
             .child(self.surface_marker(0.))
             .into_any_element()
     }

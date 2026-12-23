@@ -1,23 +1,35 @@
 //! The settings of a section: how its items show, a free section as a text or a list, the
-//! label before the keywords of its entries, hiding it in the open version and deleting it.
+//! label before the keywords of its entries, how sections of its kind look in the open
+//! version (their own entry style, keywords color and space above, over the version's theme),
+//! hiding it in the open version or language and deleting it.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::form::{Field, field, v_form};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::separator::Separator;
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, Styled as _, Subscription, WeakEntity, Window,
+    IntoElement, ParentElement as _, Render, Styled as _, Subscription, WeakEntity, Window, div,
+    px,
 };
 use rg_i18n::{tr, trf};
 use rg_model::{BodyKind, FieldKind, FieldRef, ItemsDisplay, NodeId};
-use rg_session::{Intent, SectionForm, SectionInfo, TextTarget};
+use rg_session::{
+    EntryStyle, Intent, KeywordsColor, SECTION_GAP_RANGE, SectionForm, SectionInfo,
+    SectionOverrides, TextTarget, entries_name, keywords_name, language_name,
+};
 
 use super::super::{Editor, flows};
+
+/// The width of the number beside the slider of the space above.
+const GAP_VALUE_WIDTH: f32 = 44.;
+const ENTRIES: [EntryStyle; 3] = [EntryStyle::Plain, EntryStyle::Timeline, EntryStyle::Card];
+const KEYWORDS: [KeywordsColor; 2] = [KeywordsColor::Muted, KeywordsColor::Ink];
 
 /// The settings popover of one section.
 pub struct SectionSettings {
@@ -27,6 +39,8 @@ pub struct SectionSettings {
     info: SectionInfo,
     /// The label before keywords, for sections whose entries have keywords.
     keywords_label: Option<Entity<InputState>>,
+    /// The space above sections of this kind.
+    gap_above: Entity<SliderState>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -49,6 +63,28 @@ impl SectionSettings {
                         .default_value(info.keywords_label.clone())
                 })
             });
+        let gap_above = cx.new(|_| {
+            SliderState::new()
+                .min(*SECTION_GAP_RANGE.start())
+                .max(*SECTION_GAP_RANGE.end())
+                .step(1.)
+                .default_value(info.look.gap_above)
+        });
+        let gap_subscription = cx.subscribe_in(
+            &gap_above,
+            window,
+            |settings, _, event: &SliderEvent, window, cx| match event {
+                SliderEvent::Change(_) => cx.notify(),
+                SliderEvent::Release(value) => settings.set_look(
+                    SectionOverrides {
+                        gap_above: Some(value.start()),
+                        ..SectionOverrides::default()
+                    },
+                    window,
+                    cx,
+                ),
+            },
+        );
         let subscriptions = keywords_label
             .iter()
             .map(|input| {
@@ -63,6 +99,7 @@ impl SectionSettings {
                     },
                 )
             })
+            .chain(std::iter::once(gap_subscription))
             .collect();
         Self {
             editor,
@@ -70,6 +107,7 @@ impl SectionSettings {
             name,
             info,
             keywords_label,
+            gap_above,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
@@ -94,6 +132,147 @@ impl SectionSettings {
                 );
             })
             .ok();
+    }
+
+    /// Reads the section's settings again after a change made elsewhere changed them.
+    fn read_info(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let info = self
+            .editor
+            .upgrade()
+            .and_then(|editor| editor.read(cx).session().section_info(&self.section));
+        if let Some(info) = info {
+            let gap = info.look.gap_above;
+            self.gap_above
+                .update(cx, |slider, cx| slider.set_value(gap, window, cx));
+            self.info = info;
+        }
+        cx.notify();
+    }
+
+    /// Lays `look` over what sections of this kind do differently in the open version.
+    fn set_look(&mut self, look: SectionOverrides, window: &mut Window, cx: &mut Context<Self>) {
+        let (kind, section) = (self.info.kind, self.section.clone());
+        self.editor
+            .update(cx, |editor, cx| {
+                editor.apply(Intent::CustomizeSection { kind, look }, window, cx);
+                editor.picker_follows_top(&section, cx);
+            })
+            .ok();
+        self.read_info(window, cx);
+    }
+
+    /// Sections of this kind follow the version's theme in everything again.
+    fn reset_look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (kind, section) = (self.info.kind, self.section.clone());
+        self.editor
+            .update(cx, |editor, cx| {
+                editor.apply(Intent::ResetSectionLook { kind }, window, cx);
+                editor.picker_follows_top(&section, cx);
+            })
+            .ok();
+        self.read_info(window, cx);
+    }
+
+    /// A row of choices of the look, `selected` marked.
+    fn look_tabs<T: Copy + PartialEq + 'static>(
+        id: &'static str,
+        choices: &[(T, String)],
+        selected: T,
+        set: fn(T) -> SectionOverrides,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<T> {
+        let index = choices
+            .iter()
+            .position(|(choice, _)| *choice == selected)
+            .unwrap_or(usize::MAX);
+        let values: Vec<T> = choices.iter().map(|(choice, _)| *choice).collect();
+        TabBar::new(id)
+            .segmented()
+            .small()
+            .selected_index(index)
+            .on_click(cx.listener(move |settings, index: &usize, window, cx| {
+                if let Some(choice) = values.get(*index) {
+                    settings.set_look(set(*choice), window, cx);
+                }
+            }))
+            .children(
+                choices
+                    .iter()
+                    .map(|(_, label)| Tab::new().label(label.clone()).flex_1()),
+            )
+    }
+
+    /// How sections of this kind look in the open version: what they do differently from its
+    /// theme, and the way back to the theme.
+    fn render_look(&self, cx: &Context<Self>) -> impl IntoElement {
+        let look = self.info.look;
+        let entries = self.info.body == BodyKind::Entries;
+        let gap = self.gap_above.read(cx).value().start().round();
+        v_flex()
+            .gap_3()
+            .child(rg_ui::heading(tr("Look in this version"), cx))
+            .child(
+                v_form()
+                    .when(entries, |form| {
+                        form.child(field().label(tr("Entries").into_owned()).child(
+                            Self::look_tabs(
+                                "section-look-entries",
+                                &ENTRIES.map(|style| (style, entries_name(style))),
+                                look.entries,
+                                |entries| SectionOverrides {
+                                    entries: Some(entries),
+                                    ..SectionOverrides::default()
+                                },
+                                cx,
+                            ),
+                        ))
+                        .child(
+                            field()
+                                .label(tr("Keywords line").into_owned())
+                                .child(Self::look_tabs(
+                                    "section-look-keywords",
+                                    &KEYWORDS.map(|color| (color, keywords_name(color))),
+                                    look.keywords,
+                                    |keywords| SectionOverrides {
+                                        keywords: Some(keywords),
+                                        ..SectionOverrides::default()
+                                    },
+                                    cx,
+                                )),
+                        )
+                    })
+                    .child(
+                        field().label(tr("Space above").into_owned()).child(
+                            h_flex()
+                                .gap_3()
+                                .items_center()
+                                .child(div().flex_1().child(Slider::new(&self.gap_above)))
+                                .child(div().w(px(GAP_VALUE_WIDTH)).text_right().child(
+                                    rg_ui::caption(trf("{value} pt", &[("value", &gap)]), cx),
+                                )),
+                        ),
+                    ),
+            )
+            .child(if look.own {
+                ListItem::new("section-look-reset")
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .text_sm()
+                            .child(Icon::new(IconName::Undo2).small())
+                            .child(tr("Follow the theme again")),
+                    )
+                    .on_click(cx.listener(|settings, _, window, cx| {
+                        settings.reset_look(window, cx);
+                    }))
+                    .into_any_element()
+            } else {
+                rg_ui::caption(
+                    tr("Follows the theme. A change here is for sections of this kind only."),
+                    cx,
+                )
+                .into_any_element()
+            })
     }
 
     fn show_items(&mut self, display: ItemsDisplay, window: &mut Window, cx: &mut Context<Self>) {
@@ -171,20 +350,28 @@ impl SectionSettings {
         )
     }
 
-    fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Hides the section in the open version, or leaves it out of the open language in every
+    /// version; the outline's eye brings it back.
+    fn hide(&mut self, in_language: bool, window: &mut Window, cx: &mut Context<Self>) {
         let node = self.section.clone();
         self.editor
             .update(cx, |editor, cx| {
                 editor.drop_picker(window, cx);
                 editor.forget_hover();
-                editor.apply(
+                let intent = if in_language {
+                    let lang = editor.session().language().clone();
+                    Intent::SetShownInLanguage {
+                        node,
+                        lang,
+                        shown: false,
+                    }
+                } else {
                     Intent::SetIncluded {
                         node,
                         included: false,
-                    },
-                    window,
-                    cx,
-                );
+                    }
+                };
+                editor.apply(intent, window, cx);
             })
             .ok();
     }
@@ -231,8 +418,10 @@ impl Focusable for SectionSettings {
 
 impl Render for SectionSettings {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let version = self.editor.upgrade().map_or_else(String::new, |editor| {
-            editor.read(cx).location().1.to_owned()
+        let (version, language) = self.editor.upgrade().map_or_default(|editor| {
+            let editor = editor.read(cx);
+            let language = editor.session().language_to_hide_in().map(language_name);
+            (editor.location().1.to_owned(), language)
         });
         let form = self.info.form.is_some();
         let items = !form && matches!(self.info.body, BodyKind::SkillGroups | BodyKind::Items);
@@ -264,6 +453,8 @@ impl Render for SectionSettings {
                 )
                 .child(Separator::horizontal())
             })
+            .child(self.render_look(cx))
+            .child(Separator::horizontal())
             .child(
                 v_flex()
                     .gap_1()
@@ -277,9 +468,27 @@ impl Render for SectionSettings {
                                     .child(trf("Hide in \"{version}\"", &[("version", &version)])),
                             )
                             .on_click(cx.listener(|settings, _, window, cx| {
-                                settings.hide(window, cx);
+                                settings.hide(false, window, cx);
                             })),
                     )
+                    .when_some(language, |list, language| {
+                        list.child(
+                            ListItem::new("section-hide-language")
+                                .child(
+                                    h_flex()
+                                        .gap_2()
+                                        .text_sm()
+                                        .child(Icon::new(IconName::Languages).small())
+                                        .child(trf(
+                                            "Hide in {language}, in every version",
+                                            &[("language", &language)],
+                                        )),
+                                )
+                                .on_click(cx.listener(|settings, _, window, cx| {
+                                    settings.hide(true, window, cx);
+                                })),
+                        )
+                    })
                     .child(
                         ListItem::new("section-delete")
                             .child(

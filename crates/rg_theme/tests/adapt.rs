@@ -6,8 +6,10 @@
 use pretty_assertions::assert_eq;
 use rg_fonts::Family;
 use rg_theme::{
-    Accent, BulletGlyph, Color, ColorToken, Density, FILE_FORMAT_VERSION, HeadingChoice,
-    HeadingStyle, TextCase, Theme, ThemeCustomization, ThemeFileError, builtin, builtin_by_id,
+    Accent, BulletGlyph, Color, ColorToken, ContactsLayout, Density, EntryStyle,
+    FILE_FORMAT_VERSION, HeaderAlign, HeaderLayout, HeaderRule, HeadingChoice, HeadingStyle,
+    KeywordsColor, LinkDisplay, SECTION_GAP_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TextCase,
+    Theme, ThemeCustomization, ThemeFileError, builtin, builtin_by_id,
 };
 
 fn standard() -> &'static Theme {
@@ -375,4 +377,128 @@ fn a_theme_reports_the_customization_that_produces_it() {
         ..Default::default()
     });
     assert_eq!(chip.customization().heading, Some(HeadingChoice::Chip));
+}
+
+#[test]
+fn a_theme_that_uses_no_newer_choice_writes_a_file_an_older_version_reads() {
+    let file = standard().to_file_value().unwrap();
+    let theme = &file["theme"];
+    for newer in ["contacts", "contact_links", "keywords"] {
+        assert!(theme["layout"].get(newer).is_none(), "{newer}");
+    }
+    assert!(theme.get("sections").is_none());
+    assert!(theme["tokens"]["spacing"].get("keywords_top").is_none());
+    let customized = standard().customized(&ThemeCustomization {
+        contacts: Some(ContactsLayout::Lines),
+        links: Some(LinkDisplay::Short),
+        keywords: Some(KeywordsColor::Ink),
+        keywords_gap: Some(8.0),
+        ..Default::default()
+    });
+    let text = customized.to_file_json().unwrap();
+    assert!(text.contains("\"contacts\": \"lines\""));
+    assert!(text.contains("\"contact_links\": \"short\""));
+    assert!(text.contains("\"keywords_top\": 8.0"));
+    assert_eq!(Theme::from_file_json(&text).unwrap(), customized);
+}
+
+#[test]
+fn the_header_is_centered_except_on_a_block_and_a_side_bar_becomes_a_rule_below() {
+    let centered = |id: &str| {
+        builtin_by_id(id).unwrap().customized(&ThemeCustomization {
+            header: Some(HeaderAlign::Centered),
+            ..Default::default()
+        })
+    };
+    let editorial = centered("editorial");
+    assert_eq!(editorial.layout.header_layout, HeaderLayout::Centered);
+    assert_eq!(editorial.layout.header_rule, HeaderRule::Bottom);
+    assert_eq!(editorial.tokens.header.padding_left, 0.0);
+    editorial.validate().unwrap();
+
+    let graphite = centered("graphite");
+    assert_eq!(graphite.layout.header_layout, HeaderLayout::Block);
+    assert_eq!(graphite.customization().header, None);
+    assert_eq!(&graphite, builtin_by_id("graphite").unwrap());
+}
+
+#[test]
+fn cards_get_a_fill_that_follows_the_accent_in_a_theme_that_had_none() {
+    let cards = standard().customized(&ThemeCustomization {
+        entries: Some(EntryStyle::Card),
+        ..Default::default()
+    });
+    assert_eq!(cards.layout.entry_style, EntryStyle::Card);
+    assert_eq!(cards.tokens.colors.card_fill.a, 255);
+    assert_eq!(cards.tokens.spacing.entry_separation, 0.0);
+    let orange = cards.with_accent(Accent::Orange);
+    assert_ne!(
+        orange.tokens.colors.card_fill,
+        cards.tokens.colors.card_fill
+    );
+
+    let plain = cards.customized(&ThemeCustomization {
+        entries: Some(EntryStyle::Plain),
+        ..Default::default()
+    });
+    assert_eq!(
+        plain.tokens.spacing.entry_separation,
+        standard().tokens.spacing.entry_separation
+    );
+}
+
+#[test]
+fn sizes_take_their_letter_spacing_along_and_every_theme_stays_valid() {
+    for theme in builtin() {
+        let changed = theme.customized(&ThemeCustomization {
+            text_size: Some(7.0),
+            name_size: Some(14.0),
+            heading_size: Some(7.0),
+            side_margin: Some(30.0),
+            top_margin: Some(18.0),
+            entry_gap: Some(2.0),
+            ..Default::default()
+        });
+        changed.validate().unwrap();
+        assert_eq!(changed.tokens.sizes.body, 7.0);
+        let factor = 7.0 / theme.tokens.sizes.body;
+        assert!((changed.tokens.sizes.meta - theme.tokens.sizes.meta * factor).abs() < 1e-4);
+        assert_eq!(changed.tokens.spacing.page_x, 30.0);
+        assert!(changed.tokens.spacing.page_bottom < theme.tokens.spacing.page_bottom);
+    }
+    let huge = standard().customized(&ThemeCustomization {
+        text_size: Some(99.0),
+        ..Default::default()
+    });
+    assert_eq!(huge.tokens.sizes.body, *TEXT_SIZE_RANGE.end());
+}
+
+#[test]
+fn a_kind_of_section_does_things_its_own_way_and_follows_the_theme_again() {
+    let own = standard().with_section(
+        "projects",
+        SectionOverrides {
+            entries: Some(EntryStyle::Card),
+            gap_above: Some(99.0),
+            ..Default::default()
+        },
+    );
+    own.validate().unwrap();
+    let projects = own.for_section("projects");
+    assert_eq!(projects.layout.entry_style, EntryStyle::Card);
+    assert_eq!(
+        projects.tokens.spacing.section_gap,
+        *SECTION_GAP_RANGE.end()
+    );
+    assert_eq!(
+        own.for_section("experience").layout.entry_style,
+        EntryStyle::Plain
+    );
+    assert_eq!(own.layout.entry_style, EntryStyle::Plain);
+
+    let text = own.to_file_json().unwrap();
+    assert_eq!(Theme::from_file_json(&text).unwrap(), own);
+    assert_eq!(&own.without_section("projects"), standard());
+    let same = own.with_section("skills", SectionOverrides::default());
+    assert_eq!(same.sections.len(), 1, "an empty look adds nothing");
 }

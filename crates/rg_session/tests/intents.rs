@@ -1657,3 +1657,107 @@ fn only_a_text_or_a_list_section_changes_its_form() {
     });
     assert!(matches!(refused, Err(SessionError::NotApplicable(_))));
 }
+
+#[test]
+fn a_contact_left_out_of_a_language_shows_in_the_others_and_comes_back_with_its_block() {
+    let env = env();
+    let mut session = env.open_sample();
+    let phone = session
+        .resume()
+        .contacts
+        .iter()
+        .find(|contact| matches!(contact, Contact::Phone { .. }))
+        .unwrap()
+        .id()
+        .clone();
+    let shown_in = |session: &Session, tag: &str| {
+        resolve(session.resume(), session.version(), &lang(tag))
+            .contacts
+            .iter()
+            .any(|contact| contact.id == phone)
+    };
+    applies_as_one_step(
+        &mut session,
+        Intent::SetShownInLanguage {
+            node: phone.clone(),
+            lang: lang("de"),
+            shown: false,
+        },
+        "Hide contact",
+    );
+    assert!(shown_in(&session, "en"));
+    assert!(!shown_in(&session, "de"));
+    assert!(changes_nothing(
+        &mut session,
+        Intent::SetShownInLanguage {
+            node: phone.clone(),
+            lang: lang("de"),
+            shown: false,
+        }
+    ));
+
+    // The whole block is left out as well: showing the contact shows the block around it.
+    session
+        .apply(Intent::SetShownInLanguage {
+            node: NodeId::contacts(),
+            lang: lang("de"),
+            shown: false,
+        })
+        .unwrap();
+    session
+        .apply(Intent::SetShownInLanguage {
+            node: phone.clone(),
+            lang: lang("de"),
+            shown: true,
+        })
+        .unwrap();
+    assert!(shown_in(&session, "de"));
+    assert!(session.resume().languages.hidden.is_empty());
+
+    let unknown = session.apply(Intent::SetShownInLanguage {
+        node: phone,
+        lang: lang("fr"),
+        shown: false,
+    });
+    assert!(matches!(unknown, Err(SessionError::UnknownLanguage(_))));
+}
+
+#[test]
+fn revealing_a_node_shows_it_in_the_open_version_and_language_as_one_step() {
+    let env = env();
+    let mut session = env.open_sample();
+    let education = section_id(session.resume(), SectionKind::Education);
+    let open = session.language().clone();
+    for intent in [
+        Intent::SetIncluded {
+            node: education.clone(),
+            included: false,
+        },
+        Intent::SetShownInLanguage {
+            node: education.clone(),
+            lang: open.clone(),
+            shown: false,
+        },
+    ] {
+        session.apply(intent).unwrap();
+    }
+    let on_page = |session: &Session| {
+        resolve(session.resume(), session.version(), session.language())
+            .sections
+            .iter()
+            .any(|section| section.id == education)
+    };
+    assert!(!on_page(&session));
+    applies_as_one_step(
+        &mut session,
+        Intent::Reveal {
+            node: education.clone(),
+        },
+        "Show section",
+    );
+    assert!(on_page(&session));
+    assert!(changes_nothing(
+        &mut session,
+        Intent::Reveal { node: education }
+    ));
+}

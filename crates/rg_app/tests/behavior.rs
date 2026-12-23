@@ -24,7 +24,10 @@ use rg_model::{
     SectionKind,
 };
 use rg_scene::ValueKind;
-use rg_session::{CardAction, IncludedNode, LibraryFilter, LibraryItem, Rule, SectionForm};
+use rg_session::{
+    CardAction, ContactsLayout, EntryStyle, IncludedNode, LibraryFilter, LibraryItem, LinkDisplay,
+    Rule, SectionForm,
+};
 use rg_store::{AppFolders, Build, Environment, TestClock};
 use tempfile::TempDir;
 
@@ -3102,6 +3105,156 @@ fn the_outline_lists_the_entries_of_a_section_and_their_eyes_hide_and_show_them(
     app.act(|window, cx| window.click(format!("entry-eye-{index}-0"), cx));
     assert!(!row_of(&mut app).entries[0].hidden, "and shows it again");
     assert!(app.read(|editor, _| editor.session().place_on_page(&first.id).is_some()));
+}
+
+#[gpui_kit::test]
+fn a_contact_is_hidden_in_a_version_or_a_language_from_its_popover_and_the_outline_brings_it_back(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|resume| resume.name.starts_with("Example: Backend engineer"));
+    let (index, link) = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .contacts
+            .iter()
+            .enumerate()
+            .find(|(_, contact)| matches!(contact, Contact::Link { .. }))
+            .map(|(index, contact)| (index, contact.id().clone()))
+            .expect("the example has a link")
+    });
+    let row = |app: &mut App| app.read(|editor, _| editor.outline().contacts.items[index].clone());
+    let on_page =
+        |app: &mut App| app.read(|editor, _| editor.session().place_on_page(&link).is_some());
+    let open = app.read(|editor, _| editor.session().language().clone());
+
+    app.click_value(&link, ValueKind::Link);
+    app.act(|window, cx| window.click("contact-hide-language", cx));
+    assert!(row(&mut app).language_hidden, "the language leaves it out");
+    assert!(!row(&mut app).hidden, "the version still has it");
+    assert!(!on_page(&mut app));
+    assert!(app.read(|editor, _| editor.session().resume().languages.hides(&open, &link)));
+    assert_eq!(app.read(|editor, _| editor.picker().cloned()), None);
+
+    app.act(|window, cx| window.within("outline-contacts").click("caret", cx));
+    app.act(|window, cx| window.click(format!("contact-eye-{index}"), cx));
+    assert!(!row(&mut app).language_hidden, "the eye brings it back");
+    assert!(on_page(&mut app));
+
+    app.click_value(&link, ValueKind::Link);
+    app.act(|window, cx| window.click("contact-hide-version", cx));
+    assert!(row(&mut app).hidden, "the version hides it");
+    assert!(!on_page(&mut app));
+    app.act(|window, cx| window.click(format!("contact-eye-{index}"), cx));
+    assert!(on_page(&mut app));
+}
+
+#[gpui_kit::test]
+fn the_handle_of_the_contacts_sets_how_they_show_and_the_popover_stays_open(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let contacts =
+        |app: &mut App| app.read(|editor, _| editor.session().customization().choices.contacts);
+    let height = |app: &mut App| {
+        app.read(|editor, _| {
+            let blocks = editor.session().page_blocks().blocks;
+            blocks
+                .iter()
+                .find(|block| block.node == NodeId::contacts())
+                .map(|block| block.rect.height)
+                .expect("the page shows the contacts")
+        })
+    };
+    assert_eq!(contacts(&mut app), Some(ContactsLayout::Row));
+    let in_a_row = height(&mut app);
+
+    app.hover_block(&NodeId::contacts());
+    app.act(|window, cx| window.click("block-handle-look", cx));
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::ContactsLook)
+    );
+    app.act(|window, cx| window.within("contacts-look-layout").click(1usize, cx));
+    assert_eq!(contacts(&mut app), Some(ContactsLayout::Lines));
+    assert!(height(&mut app) > in_a_row * 2., "one contact on each line");
+    assert_eq!(
+        app.read(|editor, _| editor.picker().cloned()),
+        Some(PickerKind::ContactsLook),
+        "the popover stays for the next choice"
+    );
+    assert!(!shows_id(&mut app, "contacts-look-separator"));
+
+    app.act(|window, cx| window.within("contacts-look-layout").click(2usize, cx));
+    assert_eq!(contacts(&mut app), Some(ContactsLayout::Columns));
+    app.act(|window, cx| window.within("contacts-look-links").click(1usize, cx));
+    assert_eq!(
+        app.read(|editor, _| editor.session().customization().choices.links),
+        Some(LinkDisplay::Short)
+    );
+
+    app.act(|window, cx| window.press("escape", cx));
+    app.act(|window, cx| window.press(&command("z"), cx));
+    assert_eq!(contacts(&mut app), Some(ContactsLayout::Row), "one undo");
+}
+
+#[gpui_kit::test]
+fn a_section_gets_a_look_of_its_own_from_its_settings_and_follows_the_theme_again(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let experience = app.section(SectionKind::Experience);
+    let look = |app: &mut App| {
+        app.read(|editor, _| {
+            editor
+                .session()
+                .section_info(&experience)
+                .expect("the section is there")
+                .look
+        })
+    };
+    let page_style =
+        |app: &mut App| app.read(|editor, _| editor.session().customization().choices.entries);
+    let before = look(&mut app);
+    assert!(!before.own);
+
+    app.hover_block(&experience);
+    app.act(|window, cx| window.click("block-settings", cx));
+    assert!(!shows_id(&mut app, "section-look-reset"));
+    app.act(|window, cx| window.within("section-look-entries").click(2usize, cx));
+    let cards = look(&mut app);
+    assert_eq!(cards.entries, EntryStyle::Card);
+    assert!(cards.own);
+    assert_eq!(
+        page_style(&mut app),
+        Some(before.entries),
+        "the page keeps its style"
+    );
+
+    app.act(|window, cx| window.click("section-look-reset", cx));
+    assert_eq!(look(&mut app), before);
+}
+
+#[gpui_kit::test]
+fn a_resume_in_one_language_offers_no_language_to_hide_a_contact_in(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let link = app.read(|editor, _| {
+        editor
+            .session()
+            .resume()
+            .contacts
+            .iter()
+            .find(|contact| matches!(contact, Contact::Link { .. }))
+            .map(|contact| contact.id().clone())
+            .expect("the example has a link")
+    });
+    app.click_value(&link, ValueKind::Link);
+    assert!(shows_id(&mut app, "contact-hide-version"));
+    assert!(!shows_id(&mut app, "contact-hide-language"));
 }
 
 #[gpui_kit::test]

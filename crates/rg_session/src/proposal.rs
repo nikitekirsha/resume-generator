@@ -5,19 +5,25 @@
 //! with the reason and its index, and nothing of the proposal is kept.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use rg_model::{
     Contact, DateEnd, DateError, DateInput, FieldKind, FieldRef, ItemsDisplay, LangTag, LinkKind,
-    NodeId, NodeKind, Op, PartialDate, Resume, SectionBody, SectionKind, ThemeRef, VersionDesign,
-    format_phone_international, is_email_address, is_web_address, parse_phone_input, resolve,
+    NodeId, NodeKind, Op, PartialDate, Resume, SectionBody, SectionKind, TextScope, ThemeRef,
+    VersionDesign, format_phone_international, is_email_address, is_web_address, parse_phone_input,
+    resolve,
 };
-use rg_theme::{LINE_HEIGHT_RANGE, SECTION_GAP_RANGE, ThemeCustomization};
+use rg_theme::{
+    ENTRY_GAP_RANGE, HEADING_SIZE_RANGE, KEYWORDS_GAP_RANGE, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE,
+    SECTION_GAP_RANGE, SIDE_MARGIN_RANGE, SectionOverrides, TEXT_SIZE_RANGE, TOP_MARGIN_RANGE,
+    ThemeCustomization,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::agent_design::{
-    read_accent, read_bullet, read_density, read_font, read_heading, read_in_range, read_paper,
-    read_theme,
+    read_accent, read_bullet, read_contacts, read_density, read_entries, read_font, read_header,
+    read_heading, read_in_range, read_keywords, read_links, read_paper, read_separator, read_theme,
 };
 use crate::dates::{DateProblem, read_date};
 use crate::design::{DesignChange, DesignSetting};
@@ -27,6 +33,8 @@ use crate::ids::SharedIds;
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
 };
+use crate::section_form::SectionForm;
+use crate::tree::is_within;
 
 /// One change an agent proposes: what it does, a short title and the reason the person reads in
 /// the review.
@@ -77,6 +85,100 @@ pub struct EntryFields {
     /// A link to the work: the project's page, the paper, the certificate.
     #[serde(default)]
     pub link: Option<String>,
+}
+
+/// The settings a `set_design` change sets; one left out stays as it is.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct DesignFields {
+    /// The version, by id or `ref:`; the proposal's version when absent.
+    #[serde(default)]
+    pub version: Option<String>,
+    /// A built-in theme id such as `standard`, `classic` or `compact`. Choosing a theme
+    /// drops the adjustments of an earlier "Customize theme".
+    #[serde(default)]
+    pub theme: Option<String>,
+    /// The accent: `default` (the theme's own), `violet`, `blue`, `teal`, `orange` or a
+    /// color like `#7C3AED`.
+    #[serde(default)]
+    pub accent: Option<String>,
+    /// The paper size: `a4` or `letter`.
+    #[serde(default)]
+    pub paper: Option<String>,
+    /// `regular`, or `compact` for smaller type and tighter spacing.
+    #[serde(default)]
+    pub density: Option<String>,
+    /// A font family such as `Inter` or `PT Serif` for every text, or `default` for the
+    /// theme's own fonts.
+    #[serde(default)]
+    pub font: Option<String>,
+    /// True to shrink spacing and type until the resume fits one page.
+    #[serde(default)]
+    pub fit_to_one_page: Option<bool>,
+    /// Customize theme: the section heading style, `rule`, `caps`, `standard`, `chip`,
+    /// `bar` or `centered`.
+    #[serde(default)]
+    pub heading: Option<String>,
+    /// True to show the resume's photo in the version, false to hide it.
+    #[serde(default)]
+    pub photo: Option<bool>,
+    /// Customize theme: where the header's text stands, `left` or `centered`.
+    #[serde(default)]
+    pub header: Option<String>,
+    /// Customize theme: how the contacts are arranged, `row`, `lines` (one per line) or
+    /// `columns` (two columns).
+    #[serde(default)]
+    pub contacts: Option<String>,
+    /// Customize theme: what stands between contacts in a row, `dot`, `bar` or `bullet`.
+    #[serde(default)]
+    pub contact_separator: Option<String>,
+    /// Customize theme: how link contacts print, `full` or `short` (no `https://`).
+    #[serde(default)]
+    pub links: Option<String>,
+    /// Customize theme: how entries are set apart, `plain`, `timeline` or `cards`.
+    #[serde(default)]
+    pub entries: Option<String>,
+    /// Customize theme: the gap between entries in points, 0 to 24.
+    #[serde(default)]
+    pub entry_gap: Option<f32>,
+    /// Customize theme: the color of the keywords line of an entry, `grey` or `text`.
+    #[serde(default)]
+    pub keywords: Option<String>,
+    /// Customize theme: the gap above the keywords line in points, 0 to 12.
+    #[serde(default)]
+    pub keywords_gap: Option<f32>,
+    /// Customize theme: the size of the body text in points, 7 to 12; the other texts but
+    /// the name and the section titles move in proportion.
+    #[serde(default)]
+    pub text_size: Option<f32>,
+    /// Customize theme: the size of the name in points, 14 to 36.
+    #[serde(default)]
+    pub name_size: Option<f32>,
+    /// Customize theme: the size of section titles in points, 7 to 18.
+    #[serde(default)]
+    pub heading_size: Option<f32>,
+    /// Customize theme: the left and right page margins in points, 18 to 72.
+    #[serde(default)]
+    pub side_margin: Option<f32>,
+    /// Customize theme: the top page margin in points, 18 to 72.
+    #[serde(default)]
+    pub top_margin: Option<f32>,
+    /// A section, by id or `ref:`: the change is then for sections of its kind only, and
+    /// takes `entries`, `bullet`, `section_gap` (the gap above it), `entry_gap` and
+    /// `keywords`.
+    #[serde(default)]
+    pub section: Option<String>,
+    /// With `section`: true to make that kind of section follow the theme again.
+    #[serde(default)]
+    pub section_reset: bool,
+    /// Customize theme: the bullet marker, `dot` or `dash`.
+    #[serde(default)]
+    pub bullet: Option<String>,
+    /// Customize theme: the gap between sections in points, 0 to 40.
+    #[serde(default)]
+    pub section_gap: Option<f32>,
+    /// Customize theme: the line height of bullets as a multiple of the font size, 1 to 2.
+    #[serde(default)]
+    pub line_height: Option<f32>,
 }
 
 /// What a change does. Node ids and field names are the ones `get_resume` lists; a node an
@@ -160,6 +262,24 @@ pub enum ChangeAction {
         /// The version.
         version: String,
     },
+    /// Leaves a node out of one language of the resume, in every version: a phone number for
+    /// one country, a profile nobody reads in another, a section a market does not expect.
+    /// Two contacts of a kind, each shown in its own language, give each language its own.
+    HideInLanguage {
+        /// The node: a section, an entry, a bullet, a skill group, a contact or `contacts`.
+        node: String,
+        /// The language tag, such as `de`; the change's language when absent.
+        #[serde(default)]
+        tag: Option<String>,
+    },
+    /// Shows a node a language leaves out, with what it sits in.
+    ShowInLanguage {
+        /// The node.
+        node: String,
+        /// The language tag; the change's language when absent.
+        #[serde(default)]
+        tag: Option<String>,
+    },
     /// Adds a version.
     CreateVersion {
         /// The version's name: "Platform, Stripe".
@@ -172,47 +292,11 @@ pub enum ChangeAction {
         job_post: Option<String>,
     },
     /// Changes the design of a version as the Design tab does: any of its settings, and the
-    /// adjustments of "Customize theme" (`heading`, `bullet`, `section_gap`, `line_height`),
-    /// which apply to the theme the version has after this change. A setting left out stays.
-    /// `list_designs` lists every value with what it looks like.
-    SetDesign {
-        /// The version, by id or `ref:`; the proposal's version when absent.
-        #[serde(default)]
-        version: Option<String>,
-        /// A built-in theme id such as `standard`, `classic` or `compact`. Choosing a theme
-        /// drops the adjustments of an earlier "Customize theme".
-        #[serde(default)]
-        theme: Option<String>,
-        /// The accent: `default` (the theme's own), `violet`, `blue`, `teal`, `orange` or a
-        /// color like `#7C3AED`.
-        #[serde(default)]
-        accent: Option<String>,
-        /// The paper size: `a4` or `letter`.
-        #[serde(default)]
-        paper: Option<String>,
-        /// `regular`, or `compact` for smaller type and tighter spacing.
-        #[serde(default)]
-        density: Option<String>,
-        /// A font family such as `Inter` or `PT Serif` for every text, or `default` for the
-        /// theme's own fonts.
-        #[serde(default)]
-        font: Option<String>,
-        /// True to shrink spacing and type until the resume fits one page.
-        #[serde(default)]
-        fit_to_one_page: Option<bool>,
-        /// Customize theme: the section heading style, `rule`, `caps`, `standard` or `chip`.
-        #[serde(default)]
-        heading: Option<String>,
-        /// Customize theme: the bullet marker, `dot` or `dash`.
-        #[serde(default)]
-        bullet: Option<String>,
-        /// Customize theme: the gap between sections in points, 0 to 40.
-        #[serde(default)]
-        section_gap: Option<f32>,
-        /// Customize theme: the line height of bullets as a multiple of the font size, 1 to 2.
-        #[serde(default)]
-        line_height: Option<f32>,
-    },
+    /// adjustments of "Customize theme" (the header, the contacts, headings, entries, the
+    /// keywords line, sizes and spacing), which apply to the theme the version has after this
+    /// change. A setting left out stays. With `section`, the change is for sections of that
+    /// kind only. `list_designs` lists every value with what it looks like.
+    SetDesign(Box<DesignFields>),
     /// Adds a language to the resume: a translation of the same content. Until a text is
     /// written in it (with `set_field` and that change's `language`), the main language's text
     /// prints in its place.
@@ -304,8 +388,68 @@ pub enum ChangeAction {
     SetSectionDisplay {
         /// The section.
         section: String,
-        /// `row` or `bullets`.
+        /// `row` or `bullets`; a text block or a list section also takes `text`, which makes
+        /// each item a line of one text, as `row` or `bullets` makes each line of a text an
+        /// item. Between a text and a list the section gets a new id, which the answer lists.
         display: String,
+    },
+    /// Gives texts a version rewrote for itself (`own_text: true` in `get_resume`) back to the
+    /// text every version shares, as "Back to shared" does: the version then follows the
+    /// shared text again. Without `node` it covers every own text of the version.
+    UseSharedText {
+        /// The version, by id or `ref:`; the proposal's version when absent.
+        #[serde(default)]
+        version: Option<String>,
+        /// The node whose own texts go, with everything inside it (a section with its
+        /// entries, an entry with its bullets); every own text of the version when absent.
+        #[serde(default)]
+        node: Option<String>,
+        /// One field of `node`, by the name `get_resume` gives it; every field when absent.
+        #[serde(default)]
+        field: Option<String>,
+        /// True to drop only the own texts that read exactly as the shared text does, which
+        /// changes nothing on the page; false drops them all.
+        #[serde(default)]
+        only_identical: bool,
+        /// True to cover every language of the resume; false only the change's language.
+        #[serde(default)]
+        all_languages: bool,
+    },
+    /// Renames a version.
+    RenameVersion {
+        /// The version, by id or `ref:`.
+        version: String,
+        /// The new name.
+        name: String,
+    },
+    /// Deletes a version with what it hides and its own texts; the shared content stays. The
+    /// last version and the proposal's own version cannot be deleted.
+    RemoveVersion {
+        /// The version, by id or `ref:`.
+        version: String,
+    },
+    /// Moves a version in the list of versions.
+    MoveVersion {
+        /// The version, by id or `ref:`.
+        version: String,
+        /// The version it goes in front of; the end of the list when absent.
+        #[serde(default)]
+        before: Option<String>,
+    },
+    /// Sets the job post a version is written for, which the keyword match of
+    /// `check_screening` reads; an empty text removes it.
+    SetJobPost {
+        /// The version, by id or `ref:`; the proposal's version when absent.
+        #[serde(default)]
+        version: Option<String>,
+        /// The text of the job post.
+        text: String,
+    },
+    /// Removes a language from the resume with every text written in it. The main language
+    /// cannot be removed.
+    RemoveLanguage {
+        /// The language tag, such as `de`.
+        tag: String,
     },
 }
 
@@ -355,6 +499,22 @@ pub enum ChangeKind {
     SetContact,
     /// A section shows its items in a row or as bullets.
     SetSectionDisplay,
+    /// Own texts of a version went back to the shared text.
+    UseSharedText,
+    /// A version was renamed.
+    RenameVersion,
+    /// A version was deleted.
+    RemoveVersion,
+    /// A version was moved in the list.
+    MoveVersion,
+    /// The job post of a version changed.
+    SetJobPost,
+    /// A language was removed.
+    RemoveLanguage,
+    /// A node is left out of a language.
+    HideInLanguage,
+    /// A node is shown in a language again.
+    ShowInLanguage,
 }
 
 impl ChangeAction {
@@ -369,7 +529,7 @@ impl ChangeAction {
             Self::HideInVersion { .. } => ChangeKind::HideInVersion,
             Self::ShowInVersion { .. } => ChangeKind::ShowInVersion,
             Self::CreateVersion { .. } => ChangeKind::CreateVersion,
-            Self::SetDesign { .. } => ChangeKind::SetDesign,
+            Self::SetDesign(_) => ChangeKind::SetDesign,
             Self::AddLanguage { .. } => ChangeKind::AddLanguage,
             Self::SetPrimaryLanguage { .. } => ChangeKind::SetPrimaryLanguage,
             Self::AddContact { .. } => ChangeKind::AddContact,
@@ -379,6 +539,14 @@ impl ChangeAction {
             Self::RenameResume { .. } => ChangeKind::RenameResume,
             Self::SetContact { .. } => ChangeKind::SetContact,
             Self::SetSectionDisplay { .. } => ChangeKind::SetSectionDisplay,
+            Self::UseSharedText { .. } => ChangeKind::UseSharedText,
+            Self::RenameVersion { .. } => ChangeKind::RenameVersion,
+            Self::RemoveVersion { .. } => ChangeKind::RemoveVersion,
+            Self::MoveVersion { .. } => ChangeKind::MoveVersion,
+            Self::SetJobPost { .. } => ChangeKind::SetJobPost,
+            Self::RemoveLanguage { .. } => ChangeKind::RemoveLanguage,
+            Self::HideInLanguage { .. } => ChangeKind::HideInLanguage,
+            Self::ShowInLanguage { .. } => ChangeKind::ShowInLanguage,
         }
     }
 }
@@ -405,6 +573,14 @@ impl ChangeKind {
             Self::RenameResume => "rename_resume",
             Self::SetContact => "set_contact",
             Self::SetSectionDisplay => "set_section_display",
+            Self::UseSharedText => "use_shared_text",
+            Self::RenameVersion => "rename_version",
+            Self::RemoveVersion => "remove_version",
+            Self::MoveVersion => "move_version",
+            Self::SetJobPost => "set_job_post",
+            Self::RemoveLanguage => "remove_language",
+            Self::HideInLanguage => "hide_in_language",
+            Self::ShowInLanguage => "show_in_language",
         }
     }
 }
@@ -855,6 +1031,24 @@ impl Planner {
                 planned.target = Some(id);
                 planned.ops = edit.ops;
             }
+            ChangeAction::HideInLanguage { node: id, tag }
+            | ChangeAction::ShowInLanguage { node: id, tag } => {
+                let shown = kind == ChangeKind::ShowInLanguage;
+                let id = self.node(&id)?;
+                let lang = match tag {
+                    Some(tag) => language(&tag)?,
+                    None => self.lang.clone(),
+                };
+                planned.before = self.describe(&id);
+                planned.after = Some(lang.to_string());
+                let edit = self.run_here(Intent::SetShownInLanguage {
+                    node: id.clone(),
+                    lang,
+                    shown,
+                })?;
+                planned.target = Some(id);
+                planned.ops = edit.ops;
+            }
             ChangeAction::CreateVersion {
                 name,
                 from,
@@ -874,78 +1068,8 @@ impl Planner {
                 planned.after = Some(name);
                 planned.ops = edit.ops;
             }
-            ChangeAction::SetDesign {
-                version,
-                theme,
-                accent,
-                paper,
-                density,
-                font,
-                fit_to_one_page,
-                heading,
-                bullet,
-                section_gap,
-                line_height,
-            } => {
-                let version = match version {
-                    Some(text) => self.version_of(&text)?,
-                    None => self.version.clone(),
-                };
-                let patch = DesignPatch {
-                    theme: theme
-                        .as_deref()
-                        .map(read_theme)
-                        .transpose()?
-                        .map(ThemeRef::Builtin),
-                    accent: accent.as_deref().map(read_accent).transpose()?,
-                    page: paper.as_deref().map(read_paper).transpose()?,
-                    density: density.as_deref().map(read_density).transpose()?,
-                    font: font.as_deref().map(read_font).transpose()?,
-                    fit_to_one_page,
-                    // Agents cannot show or hide the photo.
-                    photo_visible: None,
-                };
-                let customization = ThemeCustomization {
-                    heading: heading.as_deref().map(read_heading).transpose()?,
-                    bullet: bullet.as_deref().map(read_bullet).transpose()?,
-                    section_gap: section_gap
-                        .map(|gap| read_in_range("section_gap", gap, &SECTION_GAP_RANGE))
-                        .transpose()?,
-                    line_height: line_height
-                        .map(|height| read_in_range("line_height", height, &LINE_HEIGHT_RANGE))
-                        .transpose()?,
-                };
-                let settings = DesignSetting::set_by(&patch, &customization);
-                if settings.is_empty() {
-                    return Err(SessionError::NotApplicable(
-                        "set_design needs at least one of theme, accent, paper, density, font, \
-                         fit_to_one_page, heading, bullet, section_gap, line_height"
-                            .to_owned(),
-                    ));
-                }
-                let before = self.design_of(&version);
-                let mut ops = Vec::new();
-                if patch != DesignPatch::default()
-                    && let Some(edit) = self.try_run(&version, Intent::SetDesign(patch))?
-                {
-                    ops.extend(edit.ops);
-                }
-                if customization != ThemeCustomization::default()
-                    && let Some(edit) =
-                        self.try_run(&version, Intent::CustomizeTheme(customization))?
-                {
-                    ops.extend(edit.ops);
-                }
-                if ops.is_empty() {
-                    return Err(SessionError::NotApplicable(NOTHING_CHANGES.to_owned()));
-                }
-                planned.design = Some(DesignChange {
-                    before,
-                    after: self.design_of(&version),
-                    settings,
-                });
-                planned.version = version;
-                planned.ops = ops;
+            ChangeAction::SetDesign(design) => {
+                self.plan_design(&design, &mut planned)?;
             }
             ChangeAction::AddLanguage { tag } => {
                 let lang = language(&tag)?;
@@ -1078,19 +1202,300 @@ impl Planner {
             }
             ChangeAction::SetSectionDisplay { section, display } => {
                 let id = self.node(&section)?;
-                let (current, display) = self.section_display(&id, &display)?;
-                planned.before = Some(display_name(current).to_owned());
-                planned.after = Some(display_name(display).to_owned());
-                planned.ops = self
-                    .run_here(Intent::SetItemsDisplay {
+                let (current, form) = self.section_form(&id, &display)?;
+                planned.before = Some(form_name(current).to_owned());
+                planned.after = Some(form_name(form).to_owned());
+                let intent = match (current, form) {
+                    (Shown::Items(_), Shown::Items(display)) => Intent::SetItemsDisplay {
                         section: id.clone(),
                         display,
+                    },
+                    (_, form) => Intent::SetSectionForm {
+                        section: id.clone(),
+                        form: form.section_form(),
+                    },
+                };
+                let edit = self.run_here(intent)?;
+                planned.created = edit.created.first().cloned();
+                planned.target = Some(planned.created.clone().unwrap_or(id));
+                planned.ops = edit.ops;
+            }
+            ChangeAction::UseSharedText {
+                version,
+                node,
+                field,
+                only_identical,
+                all_languages,
+            } => {
+                let version = match version {
+                    Some(text) => self.version_of(&text)?,
+                    None => self.version.clone(),
+                };
+                let node = node.as_deref().map(|id| self.node(id)).transpose()?;
+                let field = match (&node, field) {
+                    (Some(id), Some(name)) => Some(self.field_named(id, name.trim())?),
+                    (None, Some(_)) => {
+                        return Err(SessionError::NotApplicable(
+                            "a field needs the node that holds it".to_owned(),
+                        ));
+                    }
+                    (_, None) => None,
+                };
+                let dropped = self.own_texts(
+                    &version,
+                    node.as_ref(),
+                    field.as_ref(),
+                    only_identical,
+                    all_languages,
+                );
+                if dropped.is_empty() {
+                    return Err(SessionError::NotApplicable(format!(
+                        "version {version} has no own text there{}; get_resume marks own \
+                         texts with own_text: true",
+                        if only_identical {
+                            " that reads as the shared text does"
+                        } else {
+                            ""
+                        }
+                    )));
+                }
+                if let [(only, lang, own)] = dropped.as_slice() {
+                    planned.before = Some(own.clone());
+                    planned.after = self
+                        .scratch
+                        .texts()
+                        .into_iter()
+                        .find(|(shared, _)| shared == only)
+                        .and_then(|(_, text)| text.get_raw(lang).map(str::to_owned));
+                    planned.target = Some(only.node.clone());
+                }
+                let ops: Vec<Op> = dropped
+                    .into_iter()
+                    .map(|(field, lang, _)| Op::SetText {
+                        field,
+                        lang,
+                        scope: TextScope::Version(version.clone()),
+                        value: None,
+                    })
+                    .collect();
+                rg_model::apply_all(&mut self.scratch, ops.clone())?;
+                planned.version = version;
+                planned.ops = ops;
+            }
+            ChangeAction::RenameVersion { version, name } => {
+                let version = self.version_of(&version)?;
+                planned.before = self.scratch.version(&version).map(|v| v.name.clone());
+                planned.after = Some(name.trim().to_owned());
+                planned.ops = self
+                    .run_here(Intent::RenameVersion {
+                        version: version.clone(),
+                        name,
                     })?
                     .ops;
-                planned.target = Some(id);
+                planned.version = version;
+            }
+            ChangeAction::RemoveVersion { version } => {
+                let version = self.version_of(&version)?;
+                if version == self.version {
+                    return Err(SessionError::NotApplicable(
+                        "a proposal cannot delete its own version; send the proposal with \
+                         another version_id"
+                            .to_owned(),
+                    ));
+                }
+                planned.before = self.scratch.version(&version).map(|v| v.name.clone());
+                planned.ops = self.run_here(Intent::RemoveVersion { version })?.ops;
+            }
+            ChangeAction::MoveVersion { version, before } => {
+                let version = self.version_of(&version)?;
+                let before = before
+                    .as_deref()
+                    .map(|other| self.version_of(other))
+                    .transpose()?;
+                planned.before = self.scratch.version(&version).map(|v| v.name.clone());
+                planned.ops = self.run_here(Intent::MoveVersion { version, before })?.ops;
+            }
+            ChangeAction::SetJobPost { version, text } => {
+                let version = match version {
+                    Some(text) => self.version_of(&text)?,
+                    None => self.version.clone(),
+                };
+                let first_line = |text: &str| {
+                    text.trim()
+                        .lines()
+                        .next()
+                        .map(|line| line.trim().to_owned())
+                        .filter(|line| !line.is_empty())
+                };
+                planned.before = self
+                    .scratch
+                    .version(&version)
+                    .and_then(|v| v.job.as_ref())
+                    .and_then(|job| first_line(&job.text));
+                planned.after = first_line(&text);
+                planned.ops = self.run(&version, Intent::SetJobText { text })?.ops;
+                planned.version = version;
+            }
+            ChangeAction::RemoveLanguage { tag } => {
+                let lang = language(&tag)?;
+                if lang == self.lang {
+                    return Err(SessionError::NotApplicable(format!(
+                        "{lang} is the language this change is written in; send it in \
+                         another language"
+                    )));
+                }
+                planned.before = Some(lang.to_string());
+                planned.ops = self.run_here(Intent::RemoveLanguage { lang })?.ops;
             }
         }
         Ok(planned)
+    }
+
+    /// Plans a `set_design` change: the Design tab's settings, then the Customize panel's,
+    /// or, with a section, what only sections of its kind do.
+    fn plan_design(&mut self, design: &DesignFields, planned: &mut PlannedChange) -> Result<()> {
+        let version = match &design.version {
+            Some(text) => self.version_of(text)?,
+            None => self.version.clone(),
+        };
+        let (patch, customization) = read_design(design)?;
+        let settings = DesignSetting::set_by(&patch, &customization);
+        let before = self.design_of(&version);
+        let mut ops = Vec::new();
+        let section = match &design.section {
+            Some(text) => Some(self.section_kind(text)?),
+            None if design.section_reset => {
+                return Err(SessionError::NotApplicable(
+                    "section_reset needs the section it is for".to_owned(),
+                ));
+            }
+            None => None,
+        };
+        if let Some(kind) = section {
+            let look = SectionOverrides {
+                entries: customization.entries,
+                bullet: customization.bullet,
+                gap_above: customization.section_gap,
+                entry_gap: customization.entry_gap,
+                keywords: customization.keywords,
+            };
+            let for_page = ThemeCustomization {
+                entries: None,
+                bullet: None,
+                section_gap: None,
+                entry_gap: None,
+                keywords: None,
+                ..customization
+            };
+            if patch != DesignPatch::default() || for_page != ThemeCustomization::default() {
+                return Err(SessionError::NotApplicable(
+                    "with a section, set_design takes entries, bullet, section_gap, entry_gap \
+                     and keywords; send the page's settings in a change without section"
+                        .to_owned(),
+                ));
+            }
+            let intent = if design.section_reset {
+                Intent::ResetSectionLook { kind }
+            } else if look.is_empty() {
+                return Err(SessionError::NotApplicable(
+                    "set_design for a section needs at least one of entries, bullet, \
+                     section_gap, entry_gap, keywords, or section_reset"
+                        .to_owned(),
+                ));
+            } else {
+                Intent::CustomizeSection { kind, look }
+            };
+            if let Some(edit) = self.try_run(&version, intent)? {
+                ops.extend(edit.ops);
+            }
+        } else {
+            if settings.is_empty() {
+                return Err(SessionError::NotApplicable(
+                    "set_design needs at least one setting: theme, accent, paper, density, \
+                     font, fit_to_one_page, photo, or one of Customize theme's (list_designs \
+                     names them)"
+                        .to_owned(),
+                ));
+            }
+            if patch != DesignPatch::default()
+                && let Some(edit) = self.try_run(&version, Intent::SetDesign(patch))?
+            {
+                ops.extend(edit.ops);
+            }
+            if customization != ThemeCustomization::default()
+                && let Some(edit) = self.try_run(&version, Intent::CustomizeTheme(customization))?
+            {
+                ops.extend(edit.ops);
+            }
+        }
+        if ops.is_empty() {
+            return Err(SessionError::NotApplicable(NOTHING_CHANGES.to_owned()));
+        }
+        planned.design = Some(DesignChange {
+            before,
+            after: self.design_of(&version),
+            settings,
+            section: section.map(|kind| kind.name().to_owned()),
+        });
+        planned.version = version;
+        planned.ops = ops;
+        Ok(())
+    }
+
+    /// The kind of the section `text` names, by id or `ref:`.
+    fn section_kind(&self, text: &str) -> Result<SectionKind> {
+        let id = self.node(text)?;
+        self.scratch
+            .sections
+            .iter()
+            .find(|section| section.id == id)
+            .map(|section| section.kind)
+            .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not a section")))
+    }
+
+    /// The own texts of `version` a `use_shared_text` change drops: each with its language
+    /// and what it reads. `node` narrows them to a node and what is inside it, `field` to one
+    /// field; `only_identical` keeps those that read as the shared text, and without
+    /// `all_languages` only the planner's language counts.
+    fn own_texts(
+        &self,
+        version: &NodeId,
+        node: Option<&NodeId>,
+        field: Option<&FieldRef>,
+        only_identical: bool,
+        all_languages: bool,
+    ) -> Vec<(FieldRef, LangTag, String)> {
+        let Some(stored) = self.scratch.version(version) else {
+            return Vec::new();
+        };
+        let shared = self.scratch.texts();
+        let shared_text = |own: &FieldRef, lang: &LangTag| {
+            shared
+                .iter()
+                .find(|(field, _)| field == own)
+                .and_then(|(_, text)| text.get_raw(lang))
+        };
+        let mut found = Vec::new();
+        for (own, text) in &stored.overrides {
+            let covered = match (field, node) {
+                (Some(field), _) => own == field,
+                (None, Some(node)) => is_within(&self.scratch, &own.node, node),
+                (None, None) => true,
+            };
+            if !covered {
+                continue;
+            }
+            for (lang, value) in text.iter() {
+                if !all_languages && lang != &self.lang {
+                    continue;
+                }
+                if only_identical && shared_text(own, lang) != Some(value) {
+                    continue;
+                }
+                found.push((own.clone(), lang.clone(), value.to_owned()));
+            }
+        }
+        found
     }
 
     /// Changes contact `id` to `value`, of `contact_type` when one is named: the popover's
@@ -1141,35 +1546,46 @@ impl Planner {
         self.run_here(intent)
     }
 
-    /// How section `id` shows its items now, and the display `text` names; refused for a
-    /// section whose items do not show either way.
-    fn section_display(&self, id: &NodeId, text: &str) -> Result<(ItemsDisplay, ItemsDisplay)> {
+    /// How section `id` shows now, and the form `text` names: a list of skills in a row or as
+    /// bullets, a free text or list also as a text. Refused for a section that shows one way
+    /// only, and for `text` on a section of skills.
+    fn section_form(&self, id: &NodeId, text: &str) -> Result<(Shown, Shown)> {
         let section = self
             .scratch
             .sections
             .iter()
             .find(|section| &section.id == id)
             .ok_or_else(|| SessionError::NotApplicable(format!("{id} is not a section")))?;
-        if !matches!(
-            section.body,
-            SectionBody::SkillGroups(_) | SectionBody::Items(_)
-        ) {
-            return Err(SessionError::NotApplicable(
-                "only a section of skills or a list section shows its items in a row or as \
-                 bullets"
-                    .to_owned(),
-            ));
-        }
-        let display = DISPLAYS
-            .iter()
-            .find(|(name, _)| *name == text.trim())
-            .map(|(_, display)| *display)
-            .ok_or_else(|| {
-                SessionError::NotApplicable(format!(
-                    "{text:?} is not a display; use row or bullets"
-                ))
-            })?;
-        Ok((section.settings.items, display))
+        let free = SectionForm::of(section).is_some();
+        let current = match &section.body {
+            SectionBody::SkillGroups(_) | SectionBody::Items(_) => {
+                Shown::Items(section.settings.items)
+            }
+            SectionBody::Prose(_) if free => Shown::Text,
+            _ => {
+                return Err(SessionError::NotApplicable(
+                    "only a section of skills, a list section or a text block changes how it \
+                     shows"
+                        .to_owned(),
+                ));
+            }
+        };
+        let wanted = text.trim();
+        let form = if wanted == TEXT_FORM && free {
+            Shown::Text
+        } else if let Some((_, display)) = DISPLAYS.iter().find(|(name, _)| *name == wanted) {
+            Shown::Items(*display)
+        } else {
+            return Err(SessionError::NotApplicable(format!(
+                "{text:?} is not a display of this section; use {}",
+                if free {
+                    "row, bullets or text"
+                } else {
+                    "row or bullets"
+                }
+            )));
+        };
+        Ok((current, form))
     }
 
     /// Sets the dates typed for `entry` ("mar 2021", "2021-03", "present"): every end given is
@@ -1237,6 +1653,54 @@ impl Planner {
     }
 }
 
+/// The Design tab's settings and the Customize panel's choices a `set_design` change names,
+/// each read by its name or checked against its range.
+fn read_design(design: &DesignFields) -> Result<(DesignPatch, ThemeCustomization)> {
+    let patch = DesignPatch {
+        theme: design
+            .theme
+            .as_deref()
+            .map(read_theme)
+            .transpose()?
+            .map(ThemeRef::Builtin),
+        accent: design.accent.as_deref().map(read_accent).transpose()?,
+        page: design.paper.as_deref().map(read_paper).transpose()?,
+        density: design.density.as_deref().map(read_density).transpose()?,
+        font: design.font.as_deref().map(read_font).transpose()?,
+        fit_to_one_page: design.fit_to_one_page,
+        photo_visible: design.photo,
+    };
+    let in_range = |name: &str, value: Option<f32>, range: &RangeInclusive<f32>| {
+        value
+            .map(|value| read_in_range(name, value, range))
+            .transpose()
+    };
+    let customization = ThemeCustomization {
+        heading: design.heading.as_deref().map(read_heading).transpose()?,
+        bullet: design.bullet.as_deref().map(read_bullet).transpose()?,
+        section_gap: in_range("section_gap", design.section_gap, &SECTION_GAP_RANGE)?,
+        line_height: in_range("line_height", design.line_height, &LINE_HEIGHT_RANGE)?,
+        header: design.header.as_deref().map(read_header).transpose()?,
+        contacts: design.contacts.as_deref().map(read_contacts).transpose()?,
+        separator: design
+            .contact_separator
+            .as_deref()
+            .map(read_separator)
+            .transpose()?,
+        links: design.links.as_deref().map(read_links).transpose()?,
+        entries: design.entries.as_deref().map(read_entries).transpose()?,
+        keywords: design.keywords.as_deref().map(read_keywords).transpose()?,
+        keywords_gap: in_range("keywords_gap", design.keywords_gap, &KEYWORDS_GAP_RANGE)?,
+        entry_gap: in_range("entry_gap", design.entry_gap, &ENTRY_GAP_RANGE)?,
+        text_size: in_range("text_size", design.text_size, &TEXT_SIZE_RANGE)?,
+        name_size: in_range("name_size", design.name_size, &NAME_SIZE_RANGE)?,
+        heading_size: in_range("heading_size", design.heading_size, &HEADING_SIZE_RANGE)?,
+        side_margin: in_range("side_margin", design.side_margin, &SIDE_MARGIN_RANGE)?,
+        top_margin: in_range("top_margin", design.top_margin, &TOP_MARGIN_RANGE)?,
+    };
+    Ok((patch, customization))
+}
+
 fn language(tag: &str) -> Result<LangTag> {
     tag.trim().parse().map_err(|_| {
         SessionError::NotApplicable(format!("{tag:?} is not a language tag such as en or pt-BR"))
@@ -1274,12 +1738,37 @@ const DISPLAYS: [(&str, ItemsDisplay); 2] = [
     ("bullets", ItemsDisplay::AsBullets),
 ];
 
-/// The name `set_section_display` gives a display.
-fn display_name(display: ItemsDisplay) -> &'static str {
-    DISPLAYS
-        .iter()
-        .find(|(_, known)| *known == display)
-        .map_or("", |(name, _)| name)
+/// The name `set_section_display` gives a free section shown as one text.
+const TEXT_FORM: &str = "text";
+
+/// How a section shows what it holds, as `set_section_display` names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shown {
+    /// Items in a row or as bullets.
+    Items(ItemsDisplay),
+    /// One text.
+    Text,
+}
+
+impl Shown {
+    fn section_form(self) -> SectionForm {
+        match self {
+            Self::Text => SectionForm::Text,
+            Self::Items(ItemsDisplay::AsBullets) => SectionForm::BulletedList,
+            Self::Items(ItemsDisplay::InRow) => SectionForm::ListInRow,
+        }
+    }
+}
+
+/// The name `set_section_display` gives a form.
+fn form_name(form: Shown) -> &'static str {
+    match form {
+        Shown::Text => TEXT_FORM,
+        Shown::Items(display) => DISPLAYS
+            .iter()
+            .find(|(_, known)| *known == display)
+            .map_or("", |(name, _)| name),
+    }
 }
 
 /// The type of a stored contact by the name changes give it.

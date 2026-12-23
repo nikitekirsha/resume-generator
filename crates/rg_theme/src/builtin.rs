@@ -63,6 +63,7 @@ fn parse_all() -> Builtins {
                 tokens: file.tokens,
                 layout: file.layout,
                 fit: file.fit,
+                sections: std::collections::BTreeMap::new(),
             };
             (theme, file.description)
         })

@@ -119,6 +119,15 @@ pub enum Op {
         /// Whether the node is shown.
         included: bool,
     },
+    /// Leaves a node out of a language, in every version, or shows it there again.
+    SetShownInLanguage {
+        /// The language.
+        lang: LangTag,
+        /// The node.
+        node: NodeId,
+        /// Whether the language shows the node.
+        shown: bool,
+    },
     /// Changes the name, design or job of a version.
     SetVersion {
         /// The version.

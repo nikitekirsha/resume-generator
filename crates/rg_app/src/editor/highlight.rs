@@ -37,17 +37,7 @@ impl Editor {
                 self.highlight(place, cx);
             }
             FindingStep::Show(node) => self.show_node(&node, window, cx),
-            FindingStep::EditContact(contact) => {
-                let value = self
-                    .session()
-                    .contact(&contact)
-                    .and_then(|stored| contact_value(&stored));
-                let kind = PickerKind::Contact {
-                    contact: Some(contact.clone()),
-                    draft: None,
-                };
-                self.open_picker_on(kind, &contact, value, window, cx);
-            }
+            FindingStep::EditContact(contact) => self.edit_contact(&contact, window, cx),
             FindingStep::EditDates(entry) => {
                 let kind = PickerKind::Dates {
                     entry: entry.clone(),
@@ -64,6 +54,27 @@ impl Editor {
             }
             FindingStep::ShowIncluded => self.show_tab(InspectorTab::Content, cx),
             FindingStep::ShowPhoto => self.reveal_photo(window, cx),
+        }
+    }
+
+    /// Goes to `contact` on the page and opens its popover; a text contact, which is edited on
+    /// the page, is outlined for a moment. Nothing happens for a contact the page hides.
+    pub(super) fn edit_contact(
+        &mut self,
+        contact: &NodeId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let stored = self.session().contact(contact);
+        match stored.as_ref().and_then(contact_value) {
+            Some(value) => {
+                let kind = PickerKind::Contact {
+                    contact: Some(contact.clone()),
+                    draft: None,
+                };
+                self.open_picker_on(kind, contact, Some(value), window, cx);
+            }
+            None => self.show_node(contact, window, cx),
         }
     }
 

@@ -4,6 +4,7 @@
 
 mod add_section;
 mod contact;
+mod contacts_look;
 mod dates;
 mod language;
 mod photo;
@@ -25,6 +26,7 @@ use rg_session::{ContactInput, FieldPicker};
 use super::Editor;
 pub use add_section::AddSectionMenu;
 pub use contact::ContactPicker;
+pub use contacts_look::ContactsLook;
 pub use dates::DatesPicker;
 pub use language::LanguagePicker;
 pub use photo::PhotoMenu;
@@ -39,6 +41,8 @@ const TAGS_WIDTH: f32 = 300.;
 const LANGUAGE_WIDTH: f32 = 260.;
 /// The width of the contact picker.
 const CONTACT_WIDTH: f32 = 280.;
+/// The width of the contacts' look.
+const CONTACTS_LOOK_WIDTH: f32 = 300.;
 /// The width of the section settings.
 const SETTINGS_WIDTH: f32 = 300.;
 /// The width of the menu of sections to add.
@@ -91,6 +95,8 @@ pub enum PickerKind {
     },
     /// The photo: showing it in the open version, replacing and removing it.
     Photo,
+    /// How the contacts show: their arrangement, their separator and their links.
+    ContactsLook,
 }
 
 impl PickerKind {
@@ -103,7 +109,7 @@ impl PickerKind {
             Self::Contact { contact, .. } => contact.as_ref(),
             Self::SectionSettings { section } => Some(section),
             Self::AddSection { after } => after.as_ref(),
-            Self::Photo => None,
+            Self::Photo | Self::ContactsLook => None,
         }
     }
 }
@@ -118,6 +124,7 @@ enum PickerView {
     SectionSettings(Entity<SectionSettings>),
     AddSection(Entity<AddSectionMenu>),
     Photo(Entity<PhotoMenu>),
+    ContactsLook(Entity<ContactsLook>),
 }
 
 impl PickerView {
@@ -130,6 +137,7 @@ impl PickerView {
             Self::SectionSettings(view) => view.clone().into_any_element(),
             Self::AddSection(view) => view.clone().into_any_element(),
             Self::Photo(view) => view.clone().into_any_element(),
+            Self::ContactsLook(view) => view.clone().into_any_element(),
         }
     }
 
@@ -142,6 +150,7 @@ impl PickerView {
             Self::SectionSettings(view) => view.focus_handle(cx),
             Self::AddSection(view) => view.focus_handle(cx),
             Self::Photo(view) => view.focus_handle(cx),
+            Self::ContactsLook(view) => view.focus_handle(cx),
         }
     }
 
@@ -154,6 +163,7 @@ impl PickerView {
             Self::SectionSettings(_) => SETTINGS_WIDTH,
             Self::AddSection(_) => ADD_SECTION_WIDTH,
             Self::Photo(_) => PHOTO_WIDTH,
+            Self::ContactsLook(_) => CONTACTS_LOOK_WIDTH,
         }
     }
 
@@ -253,6 +263,9 @@ impl Editor {
                 )
             }
             PickerKind::Photo => PickerView::Photo(cx.new(|cx| PhotoMenu::new(editor, cx))),
+            PickerKind::ContactsLook => {
+                PickerView::ContactsLook(cx.new(|cx| ContactsLook::new(editor, cx)))
+            }
         };
         self.picker_serial += 1;
         let focus = view.focus(cx);
@@ -344,6 +357,34 @@ impl Editor {
             _ => {
                 self.take_picker(window, cx);
             }
+        }
+    }
+
+    /// Hangs the open picker under the block of `node` again, after a change moved or resized
+    /// the block; it stays where it is when the page no longer shows the block.
+    pub(super) fn picker_follows(&mut self, node: &NodeId, cx: &mut Context<Self>) {
+        let blocks = self.session().page_blocks();
+        let Some(block) = blocks.blocks.iter().find(|block| &block.node == node) else {
+            return;
+        };
+        if let Some(open) = self.picker.as_mut() {
+            open.page = block.page;
+            open.anchor = block.rect;
+            cx.notify();
+        }
+    }
+
+    /// Hangs the open picker from the top of the block of `node` again, as the settings of a
+    /// section hang, after a change moved the block.
+    pub(super) fn picker_follows_top(&mut self, node: &NodeId, cx: &mut Context<Self>) {
+        let blocks = self.session().page_blocks();
+        let Some(block) = blocks.blocks.iter().find(|block| &block.node == node) else {
+            return;
+        };
+        if let Some(open) = self.picker.as_mut() {
+            open.page = block.page;
+            open.anchor = Rect::new(block.rect.x, block.rect.y, block.rect.width, 0.);
+            cx.notify();
         }
     }
 

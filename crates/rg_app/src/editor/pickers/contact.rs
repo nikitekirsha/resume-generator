@@ -3,11 +3,14 @@
 //! its calling code chooses itself. What is not a value of its kind says why; a contact is
 //! kept when the popover closes.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::list::ListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::separator::Separator;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, IntoElement, ParentElement as _,
@@ -15,7 +18,7 @@ use gpui_kit::{
 };
 use rg_i18n::{tr, trf};
 use rg_model::{NodeId, example_national_phone};
-use rg_session::{ContactInput, ContactKind, Intent, phone_region_choices};
+use rg_session::{ContactInput, ContactKind, Intent, language_name, phone_region_choices};
 use rg_ui::{Choice, Choices};
 
 use super::super::Editor;
@@ -218,6 +221,91 @@ impl ContactPicker {
             .ok();
     }
 
+    /// Hides the contact in the open version, or leaves it out of the open language in every
+    /// version, and closes the popover; what was typed is kept first.
+    fn hide(&mut self, in_language: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(contact) = self.contact.clone() else {
+            return;
+        };
+        let kept = self.kept(cx);
+        self.removed = true;
+        self.editor
+            .update(cx, |editor, cx| {
+                editor.drop_picker(window, cx);
+                if let Some((stored, input)) = kept {
+                    editor.save_contact(stored.as_ref(), &input, window, cx);
+                }
+                let intent = if in_language {
+                    let lang = editor.session().language().clone();
+                    Intent::SetShownInLanguage {
+                        node: contact,
+                        lang,
+                        shown: false,
+                    }
+                } else {
+                    Intent::SetIncluded {
+                        node: contact,
+                        included: false,
+                    }
+                };
+                editor.apply(intent, window, cx);
+            })
+            .ok();
+    }
+
+    /// Where the contact shows: hiding it in the open version, or in the open language in
+    /// every version when the resume has several. The outline's eye brings it back. Nothing
+    /// for a contact that is not stored yet.
+    fn render_places(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let editor = self.contact.as_ref().and_then(|_| self.editor.upgrade())?;
+        let editor = editor.read(cx);
+        let language = editor.session().language_to_hide_in().map(language_name);
+        let version = editor.location().1.to_owned();
+        Some(Self::places(&version, language, cx))
+    }
+
+    fn places(
+        version: &str,
+        language: Option<String>,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        v_flex().gap_3().child(Separator::horizontal()).child(
+            v_flex()
+                .gap_1()
+                .child(
+                    ListItem::new("contact-hide-version")
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .text_sm()
+                                .child(Icon::new(IconName::EyeOff).small())
+                                .child(trf("Hide in \"{version}\"", &[("version", &version)])),
+                        )
+                        .on_click(cx.listener(|picker, _, window, cx| {
+                            picker.hide(false, window, cx);
+                        })),
+                )
+                .when_some(language, |list, language| {
+                    list.child(
+                        ListItem::new("contact-hide-language")
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .text_sm()
+                                    .child(Icon::new(IconName::Languages).small())
+                                    .child(trf(
+                                        "Hide in {language}, in every version",
+                                        &[("language", &language)],
+                                    )),
+                            )
+                            .on_click(cx.listener(|picker, _, window, cx| {
+                                picker.hide(true, window, cx);
+                            })),
+                    )
+                }),
+        )
+    }
+
     /// Removes the contact and closes the popover.
     fn remove(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(contact) = self.contact.clone() else {
@@ -321,6 +409,7 @@ impl Render for ContactPicker {
                         ))
                     }),
             )
+            .children(self.render_places(cx))
             .child(
                 h_flex()
                     .gap_2()

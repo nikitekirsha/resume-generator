@@ -15,7 +15,19 @@ use crate::shaper::Origin;
 const ITEM_LIST_SEPARATOR: char = '\u{00B7}';
 
 impl Builder<'_> {
+    /// A section, laid out with the theme of its kind when that kind does something
+    /// differently from the rest of the page.
     pub(super) fn section(&mut self, root: NodeIdx, section: &ResolvedSection) {
+        let page_theme = self.theme;
+        let themes = self.section_themes;
+        if let Some((_, own)) = themes.iter().find(|(kind, _)| kind == section.kind.name()) {
+            self.theme = own;
+        }
+        self.section_in_theme(root, section);
+        self.theme = page_theme;
+    }
+
+    fn section_in_theme(&mut self, root: NodeIdx, section: &ResolvedSection) {
         self.section_kind = Some(section.kind);
         let node = self.flow.node(Role::Section, Some(root));
         self.heading(node, section);

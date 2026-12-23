@@ -301,17 +301,20 @@ impl Builder<'_> {
                 .as_ref()
                 .filter(|l| !l.text.is_empty())
             {
-                rich.push(self.field_seg(Face::Body, label, TextCase::AsWritten), p);
+                rich.push(
+                    self.field_seg(Face::Keywords, label, TextCase::AsWritten),
+                    p,
+                );
                 let separator = theme.layout.skills_label_separator.clone();
-                rich.push(self.glue(Face::Body, &separator), p);
+                rich.push(self.glue(Face::Keywords, &separator), p);
             }
-            self.joined(&mut rich, Face::Body, &entry.keywords, p);
+            self.joined(&mut rich, Face::Keywords, &entry.keywords, p);
             self.paragraph(
                 &rich,
                 columns.x,
                 columns.width,
                 Stacking {
-                    gap: inner_gap,
+                    gap: t.spacing.keywords_top,
                     keep_next: false,
                     keep_together: false,
                 },

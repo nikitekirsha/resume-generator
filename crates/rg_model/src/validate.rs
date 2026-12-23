@@ -44,6 +44,15 @@ pub enum Issue {
         /// The node.
         node: NodeId,
     },
+    /// A language leaves out a node that does not exist or cannot be hidden, or the language
+    /// is not one of the resume's.
+    #[error("language {lang} hides {node}, which it cannot")]
+    InvalidHiddenInLanguage {
+        /// The language.
+        lang: LangTag,
+        /// The node.
+        node: NodeId,
+    },
     /// A version overrides a text that does not exist.
     #[error("version {version} overrides {field}, which is not a text field")]
     InvalidOverride {
@@ -134,6 +143,19 @@ fn check_languages(resume: &Resume, issues: &mut Vec<Issue>) {
     }
     for lang in languages.exported.iter().filter(|l| !languages.contains(l)) {
         issues.push(Issue::ExportedLanguageUnknown(lang.clone()));
+    }
+    for (lang, hidden) in &languages.hidden {
+        for node in hidden {
+            let hideable = resume
+                .locate(node)
+                .is_some_and(|location| location.kind().is_includable());
+            if !hideable || !languages.contains(lang) {
+                issues.push(Issue::InvalidHiddenInLanguage {
+                    lang: lang.clone(),
+                    node: node.clone(),
+                });
+            }
+        }
     }
 }
 

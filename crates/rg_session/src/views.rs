@@ -3,11 +3,12 @@
 
 use rg_layout::Language;
 use rg_model::{
-    FieldKind, FieldRef, LangTag, NodeId, NodeKind, Resume, Section, SectionBody, SectionKind,
-    Text, Version,
+    FieldKind, FieldRef, LangTag, Languages, NodeId, NodeKind, Resume, Section, SectionBody,
+    SectionKind, Text, Version,
 };
 
 use crate::autosave::SaveStatus;
+use crate::proposal::describe_node;
 
 /// The contacts row of the outline.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +17,33 @@ pub struct ContactsRow {
     pub count: usize,
     /// Whether the open version hides the contact block.
     pub hidden: bool,
+    /// Whether the open language leaves the contact block out.
+    pub language_hidden: bool,
+    /// The contacts, in order.
+    pub items: Vec<ContactRow>,
+}
+
+impl ContactsRow {
+    /// How many of the contacts the open page does not show.
+    pub fn hidden_items(&self) -> usize {
+        self.items
+            .iter()
+            .filter(|contact| contact.hidden || contact.language_hidden)
+            .count()
+    }
+}
+
+/// A contact under the contacts row of the outline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContactRow {
+    /// The contact.
+    pub id: NodeId,
+    /// What it reads: the address, the number as printed, the link or the text.
+    pub label: String,
+    /// Whether the open version hides the contact.
+    pub hidden: bool,
+    /// Whether the open language leaves the contact out.
+    pub language_hidden: bool,
 }
 
 /// A section row of the outline.
@@ -31,14 +59,19 @@ pub struct SectionRow {
     pub count: Option<usize>,
     /// Whether the open version hides the section.
     pub hidden: bool,
+    /// Whether the open language leaves the section out.
+    pub language_hidden: bool,
     /// The entries of a section of entries, in order; empty for other sections.
     pub entries: Vec<EntryRow>,
 }
 
 impl SectionRow {
-    /// How many of its entries the open version hides.
+    /// How many of its entries the open page does not show.
     pub fn hidden_entries(&self) -> usize {
-        self.entries.iter().filter(|entry| entry.hidden).count()
+        self.entries
+            .iter()
+            .filter(|entry| entry.hidden || entry.language_hidden)
+            .count()
     }
 }
 
@@ -53,6 +86,8 @@ pub struct EntryRow {
     pub untitled: bool,
     /// Whether the open version hides the entry.
     pub hidden: bool,
+    /// Whether the open language leaves the entry out.
+    pub language_hidden: bool,
 }
 
 /// A version row of the outline.
@@ -206,8 +241,9 @@ fn entry_rows(
     section: &Section,
     version: &Version,
     lang: &LangTag,
-    primary: &LangTag,
+    languages: &Languages,
 ) -> Vec<EntryRow> {
+    let primary = &languages.primary;
     let SectionBody::Entries(entries) = &section.body else {
         return Vec::new();
     };
@@ -234,6 +270,7 @@ fn entry_rows(
                 label,
                 untitled,
                 hidden: version.excluded.contains(&entry.id),
+                language_hidden: languages.hides(lang, &entry.id),
             }
         })
         .collect()
@@ -264,6 +301,17 @@ pub(crate) fn outline(
         contacts: ContactsRow {
             count: resume.contacts.len(),
             hidden: open.excluded.contains(&NodeId::contacts()),
+            language_hidden: resume.languages.hides(lang, &NodeId::contacts()),
+            items: resume
+                .contacts
+                .iter()
+                .map(|contact| ContactRow {
+                    id: contact.id().clone(),
+                    label: describe_node(resume, contact.id(), lang).unwrap_or_default(),
+                    hidden: open.excluded.contains(contact.id()),
+                    language_hidden: resume.languages.hides(lang, contact.id()),
+                })
+                .collect(),
         },
         sections: resume
             .sections
@@ -274,7 +322,8 @@ pub(crate) fn outline(
                 label: section_label(section, open, lang, primary),
                 count: count_of(&section.body),
                 hidden: open.excluded.contains(&section.id),
-                entries: entry_rows(section, open, lang, primary),
+                language_hidden: resume.languages.hides(lang, &section.id),
+                entries: entry_rows(section, open, lang, &resume.languages),
             })
             .collect(),
         versions: resume

@@ -436,6 +436,7 @@ fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
         | ChangeKind::SetDates
         | ChangeKind::SetContact
         | ChangeKind::SetSectionDisplay => Mark::Changed,
+        ChangeKind::UseSharedText if in_open_version => Mark::Changed,
         ChangeKind::AddEntry
         | ChangeKind::AddBullet
         | ChangeKind::AddContact
@@ -451,7 +452,15 @@ fn mark_of(kind: ChangeKind, in_open_version: bool) -> Mark {
         | ChangeKind::SetDesign
         | ChangeKind::AddLanguage
         | ChangeKind::SetPrimaryLanguage
-        | ChangeKind::RenameResume => Mark::Other,
+        | ChangeKind::RenameResume
+        | ChangeKind::UseSharedText
+        | ChangeKind::RenameVersion
+        | ChangeKind::RemoveVersion
+        | ChangeKind::MoveVersion
+        | ChangeKind::SetJobPost
+        | ChangeKind::RemoveLanguage
+        | ChangeKind::HideInLanguage
+        | ChangeKind::ShowInLanguage => Mark::Other,
     }
 }
 
@@ -479,14 +488,21 @@ fn previewed(kind: ChangeKind, in_open_version: bool) -> bool {
         | ChangeKind::AddItem
         | ChangeKind::SetContact
         | ChangeKind::SetSectionDisplay => true,
-        ChangeKind::ShowInVersion => in_open_version,
+        ChangeKind::ShowInVersion | ChangeKind::UseSharedText => in_open_version,
         ChangeKind::Remove
         | ChangeKind::HideInVersion
         | ChangeKind::CreateVersion
         | ChangeKind::SetDesign
         | ChangeKind::AddLanguage
         | ChangeKind::SetPrimaryLanguage
-        | ChangeKind::RenameResume => false,
+        | ChangeKind::RenameResume
+        | ChangeKind::RenameVersion
+        | ChangeKind::RemoveVersion
+        | ChangeKind::MoveVersion
+        | ChangeKind::SetJobPost
+        | ChangeKind::RemoveLanguage
+        | ChangeKind::HideInLanguage
+        | ChangeKind::ShowInLanguage => false,
     }
 }
 

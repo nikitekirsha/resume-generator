@@ -107,6 +107,12 @@ impl Session {
         &self.lang
     }
 
+    /// The open language when the resume is written in more than one, so that a language
+    /// can leave something out that another shows; `None` for a resume in one language.
+    pub fn language_to_hide_in(&self) -> Option<&LangTag> {
+        (!self.resume.languages.others.is_empty()).then_some(&self.lang)
+    }
+
     /// Counts the changes of the document, undo and redo included.
     pub fn document_revision(&self) -> u64 {
         self.document_revision

@@ -761,6 +761,14 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
     /// rewritten for the open version, the dates, a contact, the tags of a skill group and its
     /// name, a language, a list's settings, a version that shows no section and the sections
     /// to add.
+    /// How the contacts show, opened from the handle of the contact block.
+    fn contacts_look_screen(pictures: &mut Pictures) {
+        hover_block(pictures, &NodeId::contacts());
+        pictures.click("block-handle-look");
+        pictures.take("page-contacts-look");
+        pictures.press("escape");
+    }
+
     fn page_control_screens(pictures: &mut Pictures) {
         let editor = editor(pictures);
         let (entry, bullet, skill, phone, sections) = pictures.cx.update(|cx| {
@@ -806,6 +814,8 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures.click("block-settings");
         pictures.take("page-section-settings");
         pictures.press("escape");
+
+        contacts_look_screen(pictures);
 
         own_text_screen(pictures, bullet);
 

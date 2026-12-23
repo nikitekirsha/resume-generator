@@ -1,7 +1,8 @@
 //! A resume as an agent reads it: every node with its id and the name of each text field, so a
 //! change can address it. A text is `{ "field", "text" }`, and its node is the id of the object
-//! that holds it; `"own_text": true` marks a version's own text and `"translated": false` a text
-//! shown in the main language for want of a translation. Other flags are left out.
+//! that holds it; `"own_text": true` marks a version's own text (`"same_as_shared": true` when
+//! it reads as the shared text does) and `"translated": false` a text shown in the main
+//! language for want of a translation. Other flags are left out.
 
 use rg_model::{
     Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, Text,
@@ -36,7 +37,7 @@ pub fn describe(resume: &Resume, version: &Version, lang: &LangTag) -> Value {
         lang,
     };
     let contacts_shown = !version.excluded.contains(&NodeId::contacts());
-    json!({
+    let mut value = json!({
         "id": resume.id,
         "name": resume.name,
         "version": { "id": version.id, "name": version.name },
@@ -54,8 +55,48 @@ pub fn describe(resume: &Resume, version: &Version, lang: &LangTag) -> Value {
             "items": resume.contacts.iter().map(|c| reader.contact(c, contacts_shown)).collect::<Vec<_>>(),
         },
         "sections": resume.sections.iter().map(|s| reader.section(s)).collect::<Vec<_>>(),
+        "job_post": version.job.as_ref().map(|job| job.text.clone()),
         "versions": resume.versions.iter().map(|v| version_summary(resume, v)).collect::<Vec<_>>(),
-    })
+    });
+    mark_hidden_in_languages(&mut value, resume);
+    value
+}
+
+/// Adds `"hidden_in_languages": ["de"]` to every node of `value` a language leaves out, so
+/// the node tree says where each node shows without listing the languages on every node.
+fn mark_hidden_in_languages(value: &mut Value, resume: &Resume) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                mark_hidden_in_languages(item, resume);
+            }
+        }
+        Value::Object(object) => {
+            let languages: Vec<&str> =
+                object
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .map_or_default(|id| {
+                        resume
+                            .languages
+                            .hidden
+                            .iter()
+                            .filter(|(_, nodes)| nodes.iter().any(|node| node.as_str() == id))
+                            .map(|(lang, _)| lang.as_str())
+                            .collect()
+                    });
+            if !languages.is_empty() && object.contains_key("included") {
+                object.insert("hidden_in_languages".to_owned(), json!(languages));
+            }
+            for (key, child) in object.iter_mut() {
+                // The version summaries name nodes too, but only what each version hides.
+                if key != "versions" {
+                    mark_hidden_in_languages(child, resume);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Section `id` alone, as [`describe`] lists it, with the resume and version it belongs to;
@@ -72,21 +113,29 @@ pub fn describe_section(
         version,
         lang,
     };
-    Some(json!({
+    let mut value = json!({
         "id": resume.id,
         "name": resume.name,
         "version": { "id": version.id, "name": version.name },
         "language": lang,
         "section": reader.section(section),
-    }))
+    });
+    mark_hidden_in_languages(&mut value, resume);
+    Some(value)
 }
 
 fn version_summary(resume: &Resume, version: &Version) -> Value {
+    let own_texts: usize = version
+        .overrides
+        .values()
+        .map(|text| text.iter().count())
+        .sum();
     json!({
         "id": version.id,
         "name": version.name,
         "design": design_state(&version.design),
         "has_job_post": version.job.is_some(),
+        "own_texts": own_texts,
         "sections": resume.sections.iter().map(|section| json!({
             "id": section.id,
             "included": !version.excluded.contains(&section.id),
@@ -111,6 +160,10 @@ impl Reader<'_> {
         let mut value = json!({ "field": field_name(kind), "text": text });
         if own_text {
             value["own_text"] = json!(true);
+            // An own text that repeats the shared one keeps the version from following it.
+            if shared.get(self.lang) == Some(text.as_str()) {
+                value["same_as_shared"] = json!(true);
+            }
         }
         if !translated {
             value["translated"] = json!(false);
