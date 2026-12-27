@@ -22,8 +22,8 @@ mod tools;
 
 pub use activity::{ACTIVITY_LIMIT, Activity, AgentInfo};
 pub use args::{
-    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
+    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ProposeChangesArgs,
+    RenderPageArgs, SearchVocabularyArgs,
 };
 pub use events::{ActivityEntry, AgentEvent, EventSink};
 pub use server::{AgentServer, ServerError, ServerStatus};

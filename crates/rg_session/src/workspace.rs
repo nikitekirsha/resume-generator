@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, SourceKind, Text, Version, validate};
+use rg_model::{IdSource, LangTag, NodeId, RandomIds, Resume, Text, Version, validate};
 use rg_store::{
     Clock, HISTORY_RETENTION_DAYS, Loaded, SnapshotId, SnapshotInfo, Store, StoreStats,
     TRASH_RETENTION_DAYS,
@@ -16,7 +16,6 @@ use crate::examples::example_resumes;
 use crate::history_list::{HistoryDay, history_days};
 use crate::ids::SharedIds;
 use crate::library_state::ResumeState;
-use crate::pending::PendingItem;
 use crate::pipeline::{
     EditorAids, SharedLayouter, check_version, layout_version, load_images, new_layouter,
 };
@@ -59,9 +58,6 @@ pub struct ResumeListing {
     pub archived: bool,
     /// When the resume was last opened; `None` when it never was.
     pub last_opened: Option<Timestamp>,
-    /// How the resume came in, when known ("Imported from PDF"): the kept original's kind, or
-    /// what an import remembered.
-    pub source: Option<SourceKind>,
     /// Whether an agent's proposal for the resume waits for review.
     pub proposal_waiting: bool,
 }
@@ -71,8 +67,6 @@ pub struct ResumeListing {
 pub enum LibraryItem {
     /// A resume that can be opened.
     Resume(ResumeListing),
-    /// An import waiting for review, or one whose files cannot be read.
-    Pending(PendingItem),
     /// A file that cannot be used. When `id` is known its history can be listed and a saved
     /// state restored with [`Workspace::restore_saved_state`].
     Damaged {
@@ -146,8 +140,8 @@ impl Workspace {
         })
     }
 
-    /// The settings this workspace works with: defaults for new resumes, import and backup
-    /// choices, export options. They start as [`Settings::default`]; the caller loads the
+    /// The settings this workspace works with: defaults for new resumes, backup choices,
+    /// export options. They start as [`Settings::default`]; the caller loads the
     /// settings file and passes it to [`Workspace::set_settings`].
     pub fn settings(&self) -> Settings {
         self.settings
@@ -180,8 +174,7 @@ impl Workspace {
         self.store.root()
     }
 
-    /// Everything in the folder: the resumes, newest first, then the pending imports, then the
-    /// files that cannot be used. Each version carries its screening score; scoring lays every
+    /// Everything in the folder: the resumes, newest first, then the files that cannot be used. Each version carries its screening score; scoring lays every
     /// version out, so call this off the interface thread for a large library. See
     /// [`Workspace::library_view`] for the sidebar's lists.
     pub fn library(&self) -> Result<Vec<LibraryItem>> {
@@ -227,7 +220,6 @@ impl Workspace {
                 .collect(),
             archived: remembered.archived,
             last_opened: remembered.last_opened,
-            source: Self::source_of(resume, remembered),
             proposal_waiting,
         }
     }
@@ -258,7 +250,7 @@ impl Workspace {
         Ok(resume.id)
     }
 
-    /// A resume from an import draft. The draft must be a valid document; it gets one version
+    /// A resume from a draft made elsewhere. The draft must be a valid document; it gets one version
     /// "Main" if it has none, and its creation and modification time are now.
     pub fn create_from_draft(&self, mut draft: Resume) -> Result<NodeId> {
         if let Some(issue) = validate(&draft).first() {
@@ -292,7 +284,7 @@ impl Workspace {
             .collect()
     }
 
-    /// Copies a resume as "<title> copy", with its photo and kept original. Returns the id of
+    /// Copies a resume as "<title> copy", with its photo. Returns the id of
     /// the copy.
     pub fn duplicate(&self, id: &NodeId) -> Result<NodeId> {
         let _writing = self.writes.enter()?;
@@ -308,14 +300,6 @@ impl Workspace {
                 Ok(bytes) => self.store.put_asset(&copy.id, &photo.file, &bytes)?,
                 Err(_) => copy.header.photo = None,
             }
-        }
-        for file in copy.source.iter().map(|s| s.file.clone()) {
-            let path = self.store.asset_path(id, &file)?;
-            let bytes = std::fs::read(&path).map_err(|source| SessionError::Io {
-                path: path.clone(),
-                source,
-            })?;
-            self.store.put_asset(&copy.id, &file, &bytes)?;
         }
         self.store.create(&copy)?;
         Ok(copy.id)

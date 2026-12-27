@@ -25,8 +25,6 @@ const COLUMN_WIDTH: f32 = 440.;
 /// How the person wants to begin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
-    /// Read a resume that exists.
-    Import,
     /// Let an agent write it.
     Agent,
     /// A blank resume in the editor.
@@ -142,7 +140,7 @@ impl Onboarding {
         };
         v_flex()
             .gap_4()
-            .child(rg_ui::title(tr("Bring the resume you already have, or start from scratch")))
+            .child(rg_ui::title(tr("Start with an agent or a blank page")))
             .child(div().child(tr(
                 "Write it once, keep a version for every job, and export a PDF that people and screening software both read correctly.",
             )))
@@ -153,8 +151,7 @@ impl Onboarding {
             .child(
                 v_flex()
                     .gap_2()
-                    .child(choice("start-import", tr("Import a resume"), IconName::FileDown, Start::Import, true))
-                    .child(choice("start-agent", tr("Have an agent draft it"), IconName::Bot, Start::Agent, false))
+                    .child(choice("start-agent", tr("Have an agent draft it"), IconName::Bot, Start::Agent, true))
                     .child(choice("start-blank", tr("Start with a blank page"), IconName::FilePlus, Start::Blank, false)),
             )
             .child(

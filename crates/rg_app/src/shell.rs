@@ -2,13 +2,14 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::notification::Notification;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AppContext as _, Context, Entity, ExternalPaths, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
 };
 use rg_i18n::{tr, trf, trn};
 use rg_model::NodeId;
-use rg_session::{SaveStatus, StorageHold, agent_name, untitled_import};
+use rg_session::{SaveStatus, StorageHold, agent_name};
 
 use crate::agents::{AgentNews, Agents};
 use crate::app_actions::MainWindow;
@@ -55,6 +56,9 @@ impl Shell {
                         if let Screen::Editor(editor) = &shell.screen {
                             editor.update(cx, |editor, cx| editor.edit_name(window, cx));
                         }
+                    }
+                    LibraryEvent::Added => {
+                        shell.once_settled(Self::show_library, window, cx);
                     }
                 },
             );
@@ -330,9 +334,6 @@ impl Shell {
         agents.update(cx, Agents::follow_settings);
         self.show_library(window, cx);
         match start {
-            Some(Start::Import) => self
-                .library
-                .update(cx, |library, cx| library::import(library, window, cx)),
             Some(Start::Agent) => crate::settings::open(crate::settings::Pane::Agents, cx),
             Some(Start::Blank) => self
                 .library
@@ -344,7 +345,7 @@ impl Shell {
 
 impl Shell {
     /// Tells about what an agent did elsewhere than in the open resume: a proposal for another
-    /// resume, a resume it created, a text it left for review.
+    /// resume or a resume it created.
     fn tell(&mut self, news: &AgentNews, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = cx.global::<AppData>().workspace().clone();
         let this = cx.entity();
@@ -379,43 +380,18 @@ impl Shell {
                 });
                 toast(&topic, Notification::info(text), Some(open), window, cx);
             }
-            AgentNews::ImportCreated { id, agent } => {
-                let name = workspace
-                    .pending_import(id)
-                    .ok()
-                    .and_then(|pending| pending.file_name)
-                    .unwrap_or_else(untitled_import);
-                let text = trf(
-                    "{agent} added \"{name}\" to the library for review",
-                    &[("agent", &agent_name(agent)), ("name", &name)],
-                );
-                let topic = Topic::Import(id.to_string());
-                let (id, library) = (id.clone(), self.library.clone());
-                let review = ToastAction::new(tr("Review"), move |window, cx| {
-                    crate::import::open_review(&id, false, library.clone(), window, cx);
-                });
-                toast(&topic, Notification::info(text), Some(review), window, cx);
-            }
             _ => {}
         }
     }
 
-    /// A picture dropped on the page of the open resume becomes its photo; other files dropped
-    /// anywhere on the window are imported.
+    /// A picture dropped on the page of the open resume becomes its photo.
     fn dropped(&mut self, paths: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(self.screen, Screen::Onboarding(_)) {
-            return;
-        }
         if let Screen::Editor(editor) = &self.screen {
             let at = window.mouse_position();
-            let photo = editor.update(cx, |editor, cx| {
-                editor.drop_photo(paths.paths(), at, window, cx)
+            editor.update(cx, |editor, cx| {
+                editor.drop_photo(paths.paths(), at, window, cx);
             });
-            if photo {
-                return;
-            }
         }
-        crate::import::read_dropped(self.library.clone(), paths.paths(), window, cx);
     }
 }
 
@@ -429,9 +405,12 @@ impl Render for Shell {
         div()
             .id("shell")
             .size_full()
-            .on_drop(cx.listener(Self::dropped))
-            .drag_over::<ExternalPaths>(|style, _, _, cx| {
-                style.border_2().border_color(cx.theme().drag_border)
+            .when(matches!(self.screen, Screen::Editor(_)), |shell| {
+                shell
+                    .on_drop(cx.listener(Self::dropped))
+                    .drag_over::<ExternalPaths>(|style, _, _, cx| {
+                        style.border_2().border_color(cx.theme().drag_border)
+                    })
             })
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)

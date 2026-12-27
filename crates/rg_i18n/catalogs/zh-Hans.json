@@ -1,5 +1,4 @@
 {
-  " and ": "和",
   "\"{address}\" is not an email address.": "「{address}」不是电子邮件地址。",
   "\"{a}\" and \"{b}\" overlap": "「{a}」和「{b}」重叠",
   "\"{name}\" can be opened again": "「{name}」可以再次打开",
@@ -24,6 +23,7 @@
   "A resume keeps at least one version.": "简历至少保留一个版本。",
   "A resume keeps at least one version. Create another one first, then delete this one.": "简历至少保留一个版本。请先创建另一个版本，再删除此版本。",
   "A resume needs a name": "简历需要一个名字",
+  "A resume saved from this app": "从本应用保存的简历",
   "A version needs a name": "版本需要一个名称",
   "About": "关于",
   "About Resume Generator": "关于 Resume Generator",
@@ -65,7 +65,6 @@
   "Add section": "添加章节",
   "Add skill": "添加技能",
   "Add skill group": "添加技能分组",
-  "Add the dates, or leave the entry undated.": "添加日期，或让此记录不带日期。",
   "Add your name": "添加你的姓名",
   "Address": "地址",
   "Adds machine-readable contacts and dates for screening tools.": "为筛选工具添加机器可读的联系方式和日期。",
@@ -75,7 +74,6 @@
   "Agent server is on": "代理服务器已开启",
   "Agents": "代理",
   "Agents can read resumes and run checks, but cannot change anything.": "代理可以读取简历并运行检查，但不能更改任何内容。",
-  "Alex Morgan\nSenior Data Engineer\n...": "张伟\n高级数据工程师\n...",
   "All entries ticked, untick what you don't need": "已勾选全部条目，取消勾选不需要的",
   "All resumes": "所有简历",
   "Allow agents on {computer}": "允许 {computer} 上的代理",
@@ -120,7 +118,6 @@
   "Blank resume": "空白简历",
   "Blocks the PDF": "阻止生成 PDF",
   "Blue": "蓝色",
-  "Bring the resume you already have, or start from scratch": "导入你已有的简历，或从零开始",
   "Bulgarian": "保加利亚语",
   "Bullet": "要点",
   "Bulleted list": "项目符号列表",
@@ -160,8 +157,6 @@
   "Choose a folder that is not inside the data folder and does not contain it.": "请选择一个既不在数据文件夹内、也不包含数据文件夹的文件夹。",
   "Choose a language": "选择语言",
   "Choose a photo": "选择照片",
-  "Choose another file": "选择其他文件",
-  "Choose file": "选择文件",
   "Choose what's included": "选择内容",
   "Choose which copy stays": "选择保留哪个副本",
   "City": "城市",
@@ -189,7 +184,6 @@
   "Compact": "紧凑",
   "Company": "公司",
   "Complete": "已完成",
-  "Confirm": "确认",
   "Connect an agent": "连接代理",
   "Connected": "已连接",
   "Contact": "联系方式",
@@ -213,7 +207,6 @@
   "Couldn't write {path}: {reason}": "无法写入 {path}：{reason}",
   "Country code": "国家代码",
   "Create and choose content": "创建并选择内容",
-  "Create resume": "创建简历",
   "Current": "当前",
   "Custom": "自定义",
   "Customize theme": "自定义主题",
@@ -234,6 +227,7 @@
   "Delete \"{name}\"?": "删除「{name}」？",
   "Delete if empty": "为空时删除",
   "Delete now": "立即删除",
+  "Delete the selected resumes?": "删除所选简历？",
   "Delete this entry": "删除此记录",
   "Delete this entry?": "删除此记录？",
   "Delete this section": "删除此章节",
@@ -247,13 +241,11 @@
   "Density": "密度",
   "Depends on \"{title}\", which you rejected": "依赖你已拒绝的「{title}」",
   "Description": "描述",
+  "Deselect all": "取消全选",
   "Design": "设计",
   "Design sets the theme, page size and accent of this version. Content edits what you selected. Check scores the version the way screening tools read it.": "「设计」设置此版本的主题、页面尺寸和强调色。「内容」编辑你所选的内容。「检查」按照筛选工具读取的方式为版本评分。",
   "Design, content, check": "设计、内容、检查",
   "Differs from now: {parts}": "与当前不同：{parts}",
-  "Discard": "丢弃",
-  "Discard \"{name}\"?": "丢弃「{name}」？",
-  "Discard import": "丢弃导入",
   "Do not count this word": "不计入此词",
   "Documentation": "文档",
   "Done": "完成",
@@ -263,7 +255,6 @@
   "Downloading version {version}...": "正在下载版本 {version}...",
   "Downloading version {version}... {percent}%": "正在下载版本 {version}... {percent}%",
   "Drag to move": "拖动以移动",
-  "Drop a PDF, DOCX or JSON file": "拖入 PDF、DOCX 或 JSON 文件",
   "Duplicate": "复制",
   "Duplicate entry": "复制记录",
   "Duplicate resume": "复制简历",
@@ -289,12 +280,10 @@
   "Embed structured data": "嵌入结构化数据",
   "Emoji, and characters no font on this computer has, can't go into the PDF. Remove or replace them.": "表情符号以及本机任何字体都没有的字符无法放入 PDF。请删除或替换它们。",
   "End": "结束",
-  "End date": "结束日期",
   "English": "英语",
   "English (United Kingdom)": "英语（英国）",
   "English (United States)": "英语（美国）",
   "Entries": "条目",
-  "Entry": "记录",
   "Entry gap": "条目间距",
   "Every command can be run from the palette; these are the shortcuts. Click Change, then press the new keys.": "所有命令都可在命令面板中运行；此处是快捷键。点击「更改」，然后按下新的按键。",
   "Every day": "每天",
@@ -306,6 +295,7 @@
   "Everything stays on {computer}. No account.": "一切都保存在 {computer} 上。无需账户。",
   "Everything written in {name} is removed from every version. You can undo this with {keys}.": "所有用 {name} 撰写的内容都会从每个版本中移除。你可以用 {keys} 撤销。",
   "Experience": "工作经历",
+  "Export": "导出",
   "Export PDF": "导出 PDF",
   "Export all versions as ZIP": "将所有版本导出为 ZIP",
   "Export defaults": "导出默认设置",
@@ -382,18 +372,12 @@
   "Hints, not rules.\n{count} things could be better.": {
     "other": "这些只是提示，不是规则。\n有 {count} 处可以改进。"
   },
+  "How PDFs are named and made, and where they go.": "PDF 如何命名和生成，以及保存到哪里。",
   "How often": "备份频率",
-  "How resumes come in and how PDFs go out.": "简历如何导入，以及 PDF 如何导出。",
   "How the contacts show": "联系方式的显示方式",
   "How the contacts show: in a row, one per line or in columns": "联系方式的显示方式：同行、每行一个或分栏",
   "Hungarian": "匈牙利语",
-  "Import": "导入",
-  "Import & export": "导入与导出",
-  "Import a file": "导入文件",
-  "Import a resume": "导入简历",
   "Import theme": "导入主题",
-  "Imported from {source} · needs review": "导入自 {source} · 需要审阅",
-  "Imported resume": "已导入的简历",
   "In \"{name}\"": "在「{name}」中",
   "In a row": "同行显示",
   "Include": "包含",
@@ -404,7 +388,6 @@
   "International style, for example +49 1512 3456789.": "国际格式，例如 +49 1512 3456789。",
   "Issuer": "颁发机构",
   "It disappears from every version. You can undo this with {keys}.": "它会从每个版本中消失。你可以用 {keys} 撤销。",
-  "It will be kept as a note.": "它将保留为备注。",
   "Italian": "意大利语",
   "Item": "条目",
   "Items": "条目",
@@ -422,7 +405,6 @@
   "June": "六月",
   "KB": "KB",
   "Keep": "保留",
-  "Keep the original file": "保留原始文件",
   "Keep this one": "保留此副本",
   "Keep this state in the history": "将此状态保存到历史记录",
   "Keyboard": "键盘",
@@ -455,7 +437,6 @@
   "Local only · 127.0.0.1": "仅本地 · 127.0.0.1",
   "Location": "所在地",
   "Look in this version": "此版本中的外观",
-  "Looks like {dates}. Confirm or edit.": "看起来是 {dates}。请确认或编辑。",
   "MB": "MB",
   "Main": "主版本",
   "Main language": "主要语言",
@@ -486,11 +467,11 @@
   "Move version": "移动版本",
   "Move your resumes to \"{path}\"?": "将简历移到「{path}」？",
   "Move {thing}": "移动{thing}",
+  "Moved to the Trash: {count}": "已移到废纸篓：{count}",
   "Moved {count} files to {path}": {
     "other": "已将 {count} 个文件移动到 {path}"
   },
   "Moving...": "正在移动...",
-  "Name": "姓名",
   "Name size": "姓名字号",
   "New bullet": "新要点",
   "New contact": "新联系方式",
@@ -508,13 +489,9 @@
   "No command matches \"{query}\".": "没有与「{query}」匹配的命令。",
   "No date": "无日期",
   "No email in the contacts": "联系方式中没有电子邮件",
-  "No email, phone or links found": "未找到电子邮件、电话或链接",
-  "No grouping could be proposed.": "无法提出分组建议。",
-  "No headline": "没有标题",
   "No headline under your name": "姓名下方没有标题",
   "No link to a profile or portfolio": "没有个人资料或作品集链接",
   "No month": "无月份",
-  "No name found": "未找到姓名",
   "No releases found. Checked {when}.": "未找到版本。检查时间：{when}。",
   "No resumes yet": "还没有简历",
   "No sections in this version": "此版本没有章节",
@@ -526,10 +503,8 @@
   "Not checked yet.": "尚未检查。",
   "Not in the resume · {count}": "简历中没有 · {count}",
   "Not ready to export": "尚不能导出",
-  "Notes": "备注",
   "Nothing archived": "没有已归档的简历",
   "Nothing has been kept yet. A state is kept on its own after every 10 minutes of editing and when the resume closes. Press {keys} to keep the current state now.": "还没有保存任何状态。每编辑 10 分钟以及关闭简历时会自动保存一个状态。按 {keys} 立即保存当前状态。",
-  "Nothing in it looks like a resume. Choose another file, or paste the text.": "其中的内容看起来不像简历。请选择其他文件，或粘贴文本。",
   "Nothing is listening": "没有在监听",
   "Nothing matches \"{query}\"": "没有与「{query}」匹配的结果",
   "Nothing opened lately": "最近没有打开过的简历",
@@ -549,8 +524,8 @@
   "One resume, several languages": "一份简历，多种语言",
   "Open": "打开",
   "Open \"{name}\"": "打开「{name}」",
-  "Open \"{name}\". Double-click or press Return": "打开「{name}」。双击或按 Return 键",
   "Open Resume Generator": "打开 Resume Generator",
+  "Open a JSON copy": "打开 JSON 副本",
   "Open it": "打开",
   "Open the check": "打开检查",
   "Open the library in that folder?": "打开该文件夹中的资料库？",
@@ -564,8 +539,6 @@
   "Outline": "大纲",
   "Overlapping dates read as a mistake. Shorten one of the two.": "重叠的日期会被视为错误。请缩短其中一个。",
   "Own text": "专属文本",
-  "PDF, DOCX or text": "PDF、DOCX 或文本",
-  "PDF, DOCX, plain text, JSON backups.": "PDF、DOCX、纯文本、JSON 备份。",
   "PDF, {version}": "PDF，{version}",
   "Page": "页面",
   "Paper size": "纸张尺寸",
@@ -575,12 +548,7 @@
   "Paste a job post or its link. Keywords are matched on this Mac.": "粘贴职位描述或其链接。关键词会在这台 Mac 上进行匹配。",
   "Paste a job post to see its keywords.": "粘贴职位描述，即可查看其关键词。",
   "Paste lines": "粘贴行",
-  "Paste or type the text of your resume": "粘贴或输入你的简历文本",
-  "Paste text": "粘贴文本",
   "Paste the job post to see which keywords your resume lacks. It stays on this Mac.": "粘贴职位描述，即可查看简历缺少哪些关键词。内容保留在这台 Mac 上。",
-  "Paste the text instead": "改为粘贴文本",
-  "Paste the text of your resume": "粘贴你的简历文本",
-  "Pasted text": "粘贴的文本",
   "Phone": "电话",
   "Phone region": "电话区域",
   "Photo": "照片",
@@ -610,7 +578,6 @@
   "Proposed {count} changes": {
     "other": "提出了 {count} 项更改"
   },
-  "Proposed: {groups}.": "建议：{groups}。",
   "Proposed: {value}": "建议：{value}",
   "Publications": "出版物",
   "Publications and talks": "出版物与演讲",
@@ -620,9 +587,7 @@
   "Quit anyway": "仍然退出",
   "Quit when done": "完成后退出",
   "Quitting now could leave it half done. Resume Generator can quit as soon as it is done.": "现在退出可能会让操作只完成一半。Resume Generator 可以在完成后立即退出。",
-  "Read text": "读取文本",
   "Readers and parsers expect the latest entry on top.": "读者和解析器都希望最新的记录在最上方。",
-  "Reading the text": "正在读取文本",
   "Ready to send": "可以发送",
   "Recent": "最近",
   "Recruiters look you up. Add the profile used where you apply (LinkedIn, hh.ru, XING), GitHub or a portfolio.": "招聘人员会搜索你。请添加你求职所在地常用的个人资料（LinkedIn、hh.ru、XING）、GitHub 或作品集。",
@@ -670,7 +635,6 @@
   "Resumes you opened in the last 14 days are listed here.": "此处列出你在最近 14 天内打开过的简历。",
   "Reveal": "显示",
   "Review": "审阅",
-  "Review what we found": "查看我们找到的内容",
   "Rewritten for \"{version}\" only": "仅为「{version}」重写",
   "Rewritten for \"{version}\" only. Click to go back to the shared text": "仅为「{version}」重写。点击可恢复共享文本",
   "Role": "职位",
@@ -706,7 +670,9 @@
   "Section settings: how the items show, the label before keywords": "章节设置：条目的显示方式，以及关键词前的标签",
   "Section: {name}": "章节：{name}",
   "Sections": "章节",
+  "Select": "选择",
   "Select all": "全选",
+  "Selected: {count}": "已选择：{count}",
   "Sep": "9月",
   "September": "九月",
   "Services": "服务",
@@ -744,19 +710,16 @@
   "Spanish": "西班牙语",
   "Standard": "标准",
   "Start": "开始",
-  "Start date": "开始日期",
   "Start from": "起始方式",
   "Start from an empty page": "从空白页开始",
   "Start it with + and the country, as in +49. Forms abroad reject the rest.": "以 + 和国家代码开头，例如 +49。境外表单会拒绝其余部分。",
   "Start with a blank page": "从空白页开始",
-  "Start with a blank resume, import a PDF, DOCX or text, or ask an agent to write one.": "从空白简历开始，导入 PDF、DOCX 或文本，或请代理来撰写。",
+  "Start with a blank resume, open a JSON copy, or ask an agent to write one.": "从空白简历开始，打开 JSON 副本，或请代理来撰写。",
+  "Start with an agent or a blank page": "从代理或空白页开始",
   "Storage": "存储",
-  "Stores a copy of the imported PDF or ZIP with the resume.": "将导入的 PDF 或 ZIP 副本与简历一起保存。",
   "Style": "样式",
   "Suggest values while typing": "输入时提示内容",
   "Summary": "个人简介",
-  "Supported files": "支持的文件",
-  "Swapped to {dates}. Confirm or edit.": "已改为 {dates}。请确认或编辑。",
   "Swedish": "瑞典语",
   "Switch the language you edit here. Every language shares the same versions and layout.": "切换你在此处编辑的语言。所有语言共享相同的版本和版式。",
   "Switch to the next language": "切换到下一种语言",
@@ -767,7 +730,6 @@
   "Teal": "青绿",
   "Text": "文本",
   "Text block": "文本块",
-  "Text from {agent}": "来自 {agent} 的文本",
   "Text is selectable, single column": "文本可选，单栏",
   "Text size": "正文字号",
   "The PDF as plain text in reading order. You can paste it into an application form or an AI assistant.": "按阅读顺序排列的纯文本版 PDF。你可以将其粘贴到申请表或 AI 助手中。",
@@ -790,7 +752,6 @@
   "The file changed elsewhere once more. Look at the new copy, then choose again.": "文件在别处又被修改了。请查看新的副本，然后重新选择。",
   "The file was changed outside the app. Open the resume again to see it.": "文件在应用之外被更改了。请重新打开简历查看。",
   "The header has no name.": "页眉没有姓名。",
-  "The import is thrown away. The original file is not touched.": "导入内容将被丢弃。原始文件不会改动。",
   "The installer was opened. This copy is portable and stays as it is; the installer sets up a separate, installed copy.": "安装程序已打开。此副本为便携版，保持不变；安装程序会另外设置一个已安装的副本。",
   "The latest changes are only in this window and are lost when it closes. {reason}": "最新的更改只在此窗口中，关闭后就会丢失。{reason}",
   "The library already holds this resume, so nothing changed.": "资料库中已有此简历，因此没有任何更改。",
@@ -823,6 +784,7 @@
   "The same entries and look": "相同的条目和外观",
   "The same texts with a different set of entries and look. Nothing to retype.": "相同的文本，但条目集合和外观不同。无需重新输入。",
   "The saved state could not be restored exactly, so nothing changed.": "无法精确恢复已保存的状态，因此未做任何更改。",
+  "The selected resumes are moved to the Trash and can be put back from the Trash for 30 days.": "所选简历将移到废纸篓，30 天内可从废纸篓还原。",
   "The settings file could not be read, so Resume Generator started with the default settings. The damaged file was kept as {path}. If your resumes were in another folder, choose it again in Settings → Storage.": "无法读取设置文件，因此 Resume Generator 以默认设置启动。损坏的文件已保存为 {path}。如果你的简历在另一个文件夹中，请在 设置 → 存储 中重新选择它。",
   "The update could not be installed automatically ({reason}). The disk image was opened. Drag Resume Generator to Applications.": "无法自动安装更新（{reason}）。磁盘映像已打开。请将 Resume Generator 拖到「应用程序」。",
   "The update server could not be reached. Check the internet connection and try again.": "无法连接更新服务器。请检查网络连接后重试。",
@@ -830,22 +792,12 @@
   "Theme": "主题",
   "Theme default": "主题默认",
   "Theme saved": "主题已保存",
-  "There is no text to read": "没有可读取的文本",
-  "There is no text to read.": "没有可读取的文本。",
   "They print in {language} for now.": "目前它们以{language}打印。",
-  "This DOCX file cannot be read.": "无法读取此 DOCX 文件。",
-  "This PDF cannot be read.": "无法读取此 PDF。",
-  "This PDF has no text to read": "此 PDF 中没有可读取的文本",
-  "This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.": "此 PDF 中没有可读取的文本：每一页都是图片。请将原件导出为带可选文本的 PDF，或直接粘贴文本。",
-  "This PDF is protected with a password. Remove the password and try again.": "此 PDF 受密码保护。请移除密码后重试。",
-  "This PDF is too large to read whole, so the text stops early. Check what is missing before you create the resume.": "此 PDF 太大，无法完整读取，因此文本提前结束。创建简历前，请检查缺少的内容。",
-  "This backup was written by a newer version of Resume Generator. Update the app to import it.": "此备份由更新版本的 Resume Generator 写入。请更新应用后再导入。",
+  "This JSON file is not a resume saved from this app.": "此 JSON 文件不是从本应用保存的简历。",
   "This changes the theme of this version. Customize theme has the rest.": "这会更改此版本的主题。其余设置在「自定义主题」中。",
-  "This file can't be read": "无法读取此文件",
-  "This file is not a resume backup.": "此文件不是简历备份。",
+  "This copy was written by a newer version of Resume Generator. Update the app to open it.": "此副本由更新版本的 Resume Generator 写入。请更新应用后再打开。",
+  "This file is not JSON. Choose a JSON copy saved from this app.": "此文件不是 JSON。请选择从本应用保存的 JSON 副本。",
   "This folder holds other files. Choose an empty folder.": "此文件夹包含其他文件。请选择一个空文件夹。",
-  "This import can't be reviewed: {problem}. Discard it from its menu.": "无法审阅此导入：{problem}。请从其菜单中丢弃。",
-  "This import is damaged. You can only discard it.": "此导入已损坏，只能丢弃。",
   "This is the data folder already.": "这已经是数据文件夹。",
   "This is the only version": "这是唯一的版本",
   "This picture can't be read. It may be damaged.": "无法读取此图片，它可能已损坏。",
@@ -880,7 +832,6 @@
   "Two quick defaults": "两项快速默认设置",
   "Type": "排版",
   "Type a date like \"mar 21\", \"3/2021\" or \"2021\".": "输入日期，如“mar 21”“3/2021”或“2021”。",
-  "Type the name to put at the top of the resume.": "输入要放在简历顶部的姓名。",
   "Type the year with four digits, from 1900 to 2100.": "请用四位数字输入年份，范围 1900 到 2100。",
   "Typing": "输入",
   "URL": "URL",
@@ -889,8 +840,6 @@
   "Unarchive": "取消归档",
   "Undo": "撤销",
   "Undo {action}": "撤销{action}",
-  "Unmatched line: \"{line}\"": "未匹配的行：「{line}」",
-  "Untitled import": "未命名的导入",
   "Untitled resume": "未命名简历",
   "Updates": "更新",
   "Use \"Present\" for a job that has not ended.": "对尚未结束的工作，请使用「至今」。",
@@ -948,7 +897,6 @@
   "Zoom": "缩放",
   "Zoom in": "放大",
   "Zoom out": "缩小",
-  "a JSON backup": "一份 JSON 备份",
   "a proposal from {agent} waits for review": "来自 {agent} 的提议正在等待审阅",
   "agents can only read": "代理只能读取",
   "automatic": "自动",
@@ -956,7 +904,6 @@
   "contact": "联系方式",
   "contact block": "联系方式区块",
   "email": "电子邮件",
-  "end date reads \"{text}\"": "结束日期为「{text}」",
   "entry": "记录",
   "header": "页眉",
   "item": "条目",
@@ -967,15 +914,11 @@
   "not connected": "未连接",
   "of 100": "/ 100",
   "on {date} at {time}": "{date} {time}",
-  "or": "或",
   "phone": "电话",
-  "phone (formatted {number})": "电话（{number}）",
   "resume": "简历",
   "section": "章节",
   "skill": "技能",
   "skill group": "技能分组",
-  "start date reads \"{text}\"": "开始日期为「{text}」",
-  "text": "文本",
   "the request did not fit the resume": "请求与简历不符",
   "this Mac": "这台 Mac",
   "this computer": "这台电脑",
@@ -986,7 +929,6 @@
   "yesterday": "昨天",
   "yesterday at {time}": "昨天 {time}",
   "yesterday, {time}": "昨天 {time}",
-  "{agent} added \"{name}\" to the library for review": "{agent} 把「{name}」添加到资料库以供审阅",
   "{agent} created a resume": "{agent} 创建了一份简历",
   "{agent} proposed changes to \"{name}\"": "{agent} 对「{name}」提出了修改建议",
   "{agent} proposed {count} changes to \"{name}\"": {
@@ -996,9 +938,6 @@
   "{a} and {b} are listed in Skills only": "{a}和{b}仅列在技能中",
   "{a}, {b} and {c} are listed in Skills only": "{a}、{b}和{c}仅列在技能中",
   "{before} → {after}": "{before} → {after}",
-  "{count} awards": {
-    "other": "{count} 项奖项"
-  },
   "{count} bullets": {
     "other": "{count} 条要点"
   },
@@ -1010,9 +949,6 @@
   },
   "{count} bullets, as plain lines": {
     "other": "{count} 条要点，以普通行显示"
-  },
-  "{count} certifications": {
-    "other": "{count} 个证书"
   },
   "{count} characters can't be printed: {characters}": {
     "other": "有 {count} 个字符无法打印：{characters}"
@@ -1032,21 +968,12 @@
   "{count} files could not be read.": {
     "other": "{count} 个文件无法读取。"
   },
-  "{count} groups": {
-    "other": "{count} 个分组"
-  },
   "{count} h ago": "{count} 小时前",
   "{count} hints": {
     "other": "{count} 条提示"
   },
   "{count} history snapshots": {
     "other": "{count} 个历史快照"
-  },
-  "{count} items": {
-    "other": "{count} 个条目"
-  },
-  "{count} jobs": {
-    "other": "{count} 份工作"
   },
   "{count} jobs have no complete dates": {
     "other": "{count} 份工作缺少完整日期"
@@ -1071,17 +998,11 @@
   "{count} pairs of jobs overlap": {
     "other": "{count} 对工作经历重叠"
   },
-  "{count} projects": {
-    "other": "{count} 个项目"
-  },
   "{count} proposals from agents are waiting": {
     "other": "有 {count} 条来自代理的建议在等待"
   },
   "{count} proposals from agents were dropped: they were for the library you left": {
     "other": "已丢弃 {count} 个来自代理的提议：它们针对的是你离开的资料库"
-  },
-  "{count} publications": {
-    "other": "{count} 项出版物"
   },
   "{count} resumes": {
     "other": "{count} 份简历"
@@ -1091,12 +1012,6 @@
   },
   "{count} resumes replaced (their earlier state is in the history)": {
     "other": "已替换 {count} 份简历（其先前状态保存在历史记录中）"
-  },
-  "{count} roles": {
-    "other": "{count} 个职务"
-  },
-  "{count} schools": {
-    "other": "{count} 所学校"
   },
   "{count} sections": {
     "other": "{count} 个章节"
@@ -1110,9 +1025,6 @@
   "{count} skills are listed in Skills only": {
     "other": "{count} 项技能仅列在技能中"
   },
-  "{count} skills in one line. Group them?": {
-    "other": "{count} 项技能在同一行。要分组吗？"
-  },
   "{count} texts": {
     "other": "{count} 段文本"
   },
@@ -1125,12 +1037,6 @@
   "{count} texts are wider than the page": {
     "other": "{count} 段文本超出页面宽度"
   },
-  "{count} unmatched lines will be kept as notes": {
-    "other": "{count} 行未匹配的内容将保留为备注"
-  },
-  "{count} unmatched lines will be kept as notes.": {
-    "other": "{count} 行未匹配的内容将保留为备注。"
-  },
   "{count} versions": {
     "other": "{count} 个版本"
   },
@@ -1142,9 +1048,6 @@
   "{date}, {year}": "{date}，{year}",
   "{day} {month}": "{month}{day}日",
   "{day} {month} {year}": "{year}年{month}{day}日",
-  "{entry}: no dates found": "{entry}：未找到日期",
-  "{entry}: the end date is before the start date": "{entry}：结束日期早于开始日期",
-  "{entry}: {reads}": "{entry}：{reads}",
   "{errors}, {hints}": "{errors}，{hints}",
   "{file} is damaged and cannot be opened.": "{file} 已损坏，无法打开。",
   "{file} is no longer in the data folder. It was moved or deleted outside the app.": "{file} 已不在数据文件夹中，它在应用之外被移动或删除了。",
@@ -1152,10 +1055,8 @@
   "{keyword} · in \"{place}\"": "{keyword} · 位于「{place}」",
   "{matched} of {total} keywords are in this version": "{total} 个关键词中有 {matched} 个出现在此版本中",
   "{month} {day}": "{month}{day}日",
-  "{month} {year}": "{year}年{month}",
   "{name} (custom)": "{name}（自定义）",
   "{name} - all versions.zip": "{name} - 所有版本.zip",
-  "{name} cannot be imported. Use a PDF, DOCX, text or JSON file.": "无法导入 {name}。请使用 PDF、DOCX、文本或 JSON 文件。",
   "{name} copy": "{name} 副本",
   "{name} does not match its checksum.": "{name} 与其校验和不匹配。",
   "{name} is larger than the release says.": "{name} 比发布信息所写的更大。",
@@ -1168,10 +1069,6 @@
   "{numbers}. Plain JSON files, readable without this app.": "{numbers}。纯 JSON 文件，无需本应用即可读取。",
   "{program} exited with {code}": "{program} 退出，代码 {code}",
   "{reason} The download was deleted.": "{reason} 下载的文件已删除。",
-  "{sections} and {jobs}": "{sections}和{jobs}",
-  "{sections}, {count} need a look": {
-    "other": "{sections}，{count} 项需要检查"
-  },
   "{section} is empty": "{section}为空",
   "{section} is not newest first": "{section}没有最新的在前",
   "{setting}: {before} → {after}": "{setting}：{before} → {after}",
@@ -1190,8 +1087,6 @@
   "{tool} failed: {error}": "{tool} 失败：{error}",
   "{value} pt": "{value} pt",
   "{version}, page {page}": "{version}，第 {page} 页",
-  "{words} · nothing recognized yet": "{words} · 尚未识别到内容",
-  "{words} · {parts} recognized so far": "{words} · 已识别：{parts}",
   "| Bar": "| 竖线",
   "· Dot": "· 圆点",
   "– Dash": "– 短横线",

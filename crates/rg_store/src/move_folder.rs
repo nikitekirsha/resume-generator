@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{FolderProblem, Result, StoreError};
 use crate::index::INDEX_FILE;
-use crate::store::{ASSETS_DIR, HISTORY_DIR, IMPORTS_DIR, LIBRARY_STATE_FILE, Store, TRASH_DIR};
+use crate::store::{ASSETS_DIR, HISTORY_DIR, LIBRARY_STATE_FILE, Store, TRASH_DIR};
 use crate::{LibraryEntry, SystemClock};
 
 /// What [`move_data_folder`] did.
@@ -31,9 +31,8 @@ fn hidden(name: &str) -> bool {
 /// Moves the data folder `from` into the folder `to`.
 ///
 /// When `to` has no files (it may not exist yet, and is made only once every check passed),
-/// every file of the store in `from` is copied
-/// (the resume files, `index.json`, `library.json` and the assets, history, trash and imports
-/// folders; hidden files and anything else, such as backups, exports or the application's
+/// every file of the store in `from` is copied (the resume files, `index.json`, `library.json`
+/// and the assets, history and trash folders; hidden files and anything else, such as backups, exports or the application's
 /// settings, stay), each copy is compared byte for byte with its original, every resume is loaded
 /// from the copy, and only then the old files are removed (and the old folder, if nothing else is
 /// left in it). When copying or a check fails, what the copy made in `to` is removed again, so a
@@ -208,9 +207,7 @@ fn store_files(root: &Path) -> Result<Vec<PathBuf>> {
         let is_json = Path::new(&name).extension().is_some_and(|e| e == "json");
         if kind.is_file() && is_json && !hidden(&name) {
             files.push(PathBuf::from(&name));
-        } else if kind.is_dir()
-            && [ASSETS_DIR, HISTORY_DIR, TRASH_DIR, IMPORTS_DIR].contains(&name.as_str())
-        {
+        } else if kind.is_dir() && [ASSETS_DIR, HISTORY_DIR, TRASH_DIR].contains(&name.as_str()) {
             list_files(root, Path::new(&name), &mut files)?;
         }
     }

@@ -1,5 +1,5 @@
-//! What the library remembers about a resume: archived, last opened, how it came in; the
-//! sidebar's lists, counts and search.
+//! What the library remembers about a resume: archived, last opened; the sidebar's lists,
+//! counts and search.
 
 mod common;
 
@@ -7,8 +7,8 @@ use std::fs;
 
 use common::{env, lang};
 use pretty_assertions::assert_eq;
+use rg_model::NodeId;
 use rg_model::fixtures::alex_morgan;
-use rg_model::{NodeId, SourceKind};
 use rg_session::{LibraryFilter, LibraryItem, ResumeListing};
 
 fn resumes(items: &[LibraryItem]) -> Vec<&ResumeListing> {
@@ -16,7 +16,7 @@ fn resumes(items: &[LibraryItem]) -> Vec<&ResumeListing> {
         .iter()
         .filter_map(|item| match item {
             LibraryItem::Resume(listing) => Some(listing),
-            _ => None,
+            LibraryItem::Damaged { .. } => None,
         })
         .collect()
 }
@@ -43,7 +43,6 @@ fn a_resume_nobody_touched_is_not_archived_and_was_never_opened() {
     assert_eq!(listing.id, id);
     assert!(!listing.archived);
     assert_eq!(listing.last_opened, None);
-    assert_eq!(listing.source, None);
 }
 
 #[test]
@@ -172,23 +171,6 @@ fn an_unreadable_state_file_is_the_same_as_none() {
     let items = env.workspace.library().unwrap();
     assert_eq!(resumes(&items)[0].id, id);
     assert!(!resumes(&items)[0].archived);
-}
-
-#[test]
-fn a_resume_made_from_an_import_remembers_what_it_came_from() {
-    let env = env();
-    let pending = env
-        .workspace
-        .read_import(
-            rg_session::ImportSource::Text("Jane Doe\nEngineer\n\nSKILLS\nRust, Go".to_owned()),
-            None,
-            &mut |_| {},
-        )
-        .unwrap();
-    let id = env.workspace.create_from_import(&pending.id).unwrap();
-    let items = env.workspace.library().unwrap();
-    let listing = resumes(&items).into_iter().find(|l| l.id == id).unwrap();
-    assert_eq!(listing.source, Some(SourceKind::Text));
 }
 
 #[test]

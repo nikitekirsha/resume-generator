@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 
 use rg_i18n::{tr, trf};
-use rg_import::ImportError;
 use rg_model::{LangTag, NodeId, OpError, ParseError, SectionKind};
 use rg_photo::PhotoError;
-use rg_store::{FolderProblem, MigrateError, StoreError};
+use rg_store::{FolderProblem, StoreError};
 
+use crate::json_copy::JsonCopyError;
 use crate::storage::StorageHold;
 
 /// Why an operation of the workspace or a session failed. User input never panics: a bad value
@@ -51,7 +51,7 @@ pub enum SessionError {
         kind_tag(*.0)
     )]
     SectionExists(SectionKind),
-    /// The resume handed in (an import draft) is not a valid document.
+    /// The resume handed in is not a valid document.
     #[error("the resume is not valid: {0}")]
     InvalidResume(String),
     /// The resume has errors that block the PDF.
@@ -80,16 +80,9 @@ pub enum SessionError {
     /// The document could not be turned into JSON.
     #[error("cannot serialize the resume: {0}")]
     Json(#[from] serde_json::Error),
-    /// A source could not be read into a draft: a scan without a text layer, an unreadable or
-    /// unsupported file, a text without words.
+    /// A file does not open as a JSON copy of a resume.
     #[error(transparent)]
-    Import(#[from] rg_import::ImportError),
-    /// A doubt of a pending import could not be settled.
-    #[error(transparent)]
-    Resolve(#[from] rg_import::ResolveError),
-    /// There is no pending import with this id.
-    #[error("no pending import {0}")]
-    UnknownImport(NodeId),
+    JsonCopy(#[from] JsonCopyError),
     /// A change of an agent's proposal does not apply; nothing of the proposal is kept.
     #[error("changes[{index}] ({kind}): {reason}")]
     InvalidChange {
@@ -119,17 +112,6 @@ pub enum SessionError {
     /// The document changed so that a change of a proposal no longer applies.
     #[error("{0}")]
     StaleChange(String),
-    /// A file of a kind the importer does not read, named by its file name.
-    #[error("{0}: this kind of file cannot be imported")]
-    UnsupportedImport(String),
-    /// The files of a pending import cannot be read; it can still be discarded.
-    #[error("the pending import {id} is damaged: {reason}")]
-    DamagedImport {
-        /// The draft.
-        id: NodeId,
-        /// What is wrong, for display and logs.
-        reason: String,
-    },
     /// Dates typed for an entry cannot be read.
     #[error(transparent)]
     Dates(#[from] crate::dates::DateProblem),
@@ -162,7 +144,6 @@ impl SessionError {
     pub fn message(&self) -> String {
         match self {
             Self::Store(error) => store_message(error),
-            Self::Import(error) => import_message(error),
             Self::Io { path, source } => trf(
                 "Couldn't write {path}: {reason}",
                 &[("path", &path.display()), ("reason", source)],
@@ -181,13 +162,6 @@ impl SessionError {
                 tr("The saved state could not be restored exactly, so nothing changed.")
                     .into_owned()
             }
-            Self::UnsupportedImport(name) => trf(
-                "{name} cannot be imported. Use a PDF, DOCX, text or JSON file.",
-                &[("name", name)],
-            ),
-            Self::DamagedImport { .. } => {
-                tr("This import is damaged. You can only discard it.").into_owned()
-            }
             Self::Export(rg_export::ExportError::Unprintable(characters)) => trf(
                 "The PDF can't hold these characters: {characters}. Remove or replace them.",
                 &[("characters", &characters_list(characters))],
@@ -205,6 +179,7 @@ impl SessionError {
             }
             Self::Zip(reason) => trf("Couldn't write the ZIP: {reason}", &[("reason", reason)]),
             Self::Dates(problem) => problem.message(),
+            Self::JsonCopy(problem) => problem.message(),
             Self::Photo(problem) => photo_message(problem),
             Self::LibraryBusy(StorageHold::Restoring) => {
                 tr("The library is being restored from a backup. Try again when it is done.")
@@ -293,28 +268,6 @@ fn photo_message(problem: &PhotoError) -> String {
     }
 }
 
-fn import_message(error: &ImportError) -> String {
-    match error {
-        ImportError::NoTextLayer => {
-            tr("This PDF has no text to read: every page is a picture. Export the original as a PDF with selectable text, or paste the text.").into_owned()
-        }
-        ImportError::InvalidPdf(_) => tr("This PDF cannot be read.").into_owned(),
-        ImportError::EncryptedPdf => {
-            tr("This PDF is protected with a password. Remove the password and try again.")
-                .into_owned()
-        }
-        ImportError::InvalidDocx(_) => tr("This DOCX file cannot be read.").into_owned(),
-        ImportError::InvalidBackup(MigrateError::UnsupportedVersion { .. }) => tr(
-            "This backup was written by a newer version of Resume Generator. Update the app to import it.",
-        )
-        .into_owned(),
-        ImportError::InvalidBackup(_) | ImportError::InvalidJson(_) => {
-            tr("This file is not a resume backup.").into_owned()
-        }
-        ImportError::EmptyText => tr("There is no text to read.").into_owned(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,8 +283,8 @@ mod tests {
             "This folder holds other files. Choose an empty folder."
         );
         assert_eq!(
-            SessionError::Import(ImportError::EncryptedPdf).message(),
-            "This PDF is protected with a password. Remove the password and try again."
+            SessionError::Photo(PhotoError::UnsupportedFormat).message(),
+            "Choose a JPEG, PNG or WebP picture."
         );
     }
 

@@ -51,20 +51,18 @@ impl Editor {
     }
 
     /// A picture among `paths` dropped at `at` (in the window) onto a page becomes the photo.
-    /// Whether the drop was taken; other files and drops elsewhere are left to the window.
+    /// Other files and drops elsewhere do nothing.
     pub fn drop_photo(
         &mut self,
         paths: &[PathBuf],
         at: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) {
         let picture = paths.iter().find(|path| is_picture(path));
-        let Some(path) = picture.filter(|_| self.desk.on_page(at).is_some()) else {
-            return false;
-        };
-        self.read_photo(path.clone(), window, cx);
-        true
+        if let Some(path) = picture.filter(|_| self.desk.on_page(at).is_some()) {
+            self.read_photo(path.clone(), window, cx);
+        }
     }
 
     /// Where the photo shows: its page and its middle, in pixels from the page's corner at the

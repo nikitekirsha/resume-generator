@@ -31,7 +31,7 @@ fn a_backup_zip_contains_every_resume_asset_and_snapshot_but_not_the_trash() {
         .put_asset(&first.id, "photo.jpg", b"jpeg")
         .unwrap();
     env.store
-        .put_asset(&second.id, "original.pdf", b"%PDF")
+        .put_asset(&second.id, "photo.jpg", b"other")
         .unwrap();
     let snapshot = env
         .store
@@ -51,7 +51,7 @@ fn a_backup_zip_contains_every_resume_asset_and_snapshot_but_not_the_trash() {
         "data-engineer.json".to_owned(),
         "index.json".to_owned(),
         format!("assets/{}/photo.jpg", first.id),
-        format!("assets/{}/original.pdf", second.id),
+        format!("assets/{}/photo.jpg", second.id),
         format!("history/{}/{snapshot}.json.gz", first.id),
         format!("history/{}/{snapshot}.meta.json", first.id),
     ]

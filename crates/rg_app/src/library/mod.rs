@@ -7,6 +7,8 @@ mod restore;
 mod thumbnails;
 mod view;
 
+use std::collections::BTreeSet;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -23,7 +25,7 @@ use crate::data::AppData;
 use crate::palette::Entry;
 use thumbnails::Thumbnails;
 
-pub use flows::{import, new_resume, tell_trashed};
+pub use flows::{new_resume, open_json_copy, tell_trashed};
 
 /// The key context of the library's keyboard shortcuts.
 const CONTEXT: &str = "Library";
@@ -47,10 +49,12 @@ actions!(
         SelectUp,
         /// Selects the card below.
         SelectDown,
-        /// Opens the selected card.
+        /// Opens the selected card, or ticks it while several are chosen.
         OpenSelected,
-        /// Moves the selected resume to the trash, or discards the selected import, after asking.
+        /// Moves the selected resume, or the ticked ones, to the trash, after asking.
         TrashSelected,
+        /// Unticks every card, which ends choosing several.
+        StopTicking,
         /// Copies the selected resume.
         DuplicateSelected,
         /// Exports the selected resume as a PDF.
@@ -77,6 +81,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", SelectUp, context),
         KeyBinding::new("down", SelectDown, context),
         KeyBinding::new("enter", OpenSelected, context),
+        KeyBinding::new("escape", StopTicking, context),
         KeyBinding::new(trash, TrashSelected, context),
         KeyBinding::new("delete", TrashSelected, context),
         KeyBinding::new(duplicate, DuplicateSelected, context),
@@ -91,6 +96,8 @@ pub enum LibraryEvent {
     Open(NodeId),
     /// Open this new, blank resume in the editor with the caret in its name.
     OpenBlank(NodeId),
+    /// Show the library: a resume was added to it and its card selected.
+    Added,
 }
 
 /// The library screen's state.
@@ -102,6 +109,9 @@ pub struct Library {
     trash: Vec<TrashListing>,
     counts: LibraryCounts,
     selected: Option<String>,
+    /// The keys of the ticked cards. While there is one, several cards are chosen at once: a
+    /// click ticks a card and does not open it.
+    ticked: BTreeSet<String>,
     thumbnails: Thumbnails,
     problem: Option<String>,
     focus: FocusHandle,
@@ -144,6 +154,7 @@ impl Library {
             trash: Vec::new(),
             counts: LibraryCounts::default(),
             selected: None,
+            ticked: BTreeSet::new(),
             thumbnails: Thumbnails::default(),
             problem: None,
             focus: cx.focus_handle(),
@@ -195,6 +206,7 @@ impl Library {
             self.selected =
                 was_at.and_then(|at| keys.get(at.min(keys.len().saturating_sub(1))).cloned());
         }
+        self.ticked.retain(|key| keys.contains(key));
         self.thumbnails.request(&self.items, cx);
         cx.notify();
     }
@@ -203,6 +215,7 @@ impl Library {
     pub fn show(&mut self, filter: LibraryFilter, cx: &mut Context<Self>) {
         self.filter = filter;
         self.selected = None;
+        self.ticked.clear();
         self.reload(cx);
     }
 
@@ -235,6 +248,62 @@ impl Library {
     pub fn select(&mut self, key: &str, cx: &mut Context<Self>) {
         self.selected = Some(key.to_owned());
         cx.notify();
+    }
+
+    /// The keys of the ticked cards; several cards are chosen at once while there is one.
+    pub fn ticked(&self) -> &BTreeSet<String> {
+        &self.ticked
+    }
+
+    /// Ticks the card `key`, which starts choosing several cards.
+    pub fn tick(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.ticked.insert(key.to_owned());
+        cx.notify();
+    }
+
+    /// Whether every card that can be ticked is.
+    fn all_ticked(&self) -> bool {
+        let mut cards = self.items.iter().filter(|item| can_tick(item));
+        cards.all(|item| self.ticked.contains(&item.key()))
+    }
+
+    /// Ticks every card that can go to the Trash.
+    fn tick_all(&mut self, cx: &mut Context<Self>) {
+        let all = self.items.iter().filter(|item| can_tick(item));
+        self.ticked = all.map(LibraryItem::key).collect();
+        cx.notify();
+    }
+
+    /// Unticks every card, which ends choosing several.
+    pub fn untick_all(&mut self, cx: &mut Context<Self>) {
+        self.ticked.clear();
+        cx.notify();
+    }
+
+    /// The ids of the ticked resumes, in the order of the cards.
+    fn ticked_ids(&self) -> Vec<NodeId> {
+        self.items
+            .iter()
+            .filter(|item| self.ticked.contains(&item.key()))
+            .filter_map(|item| item.id().cloned())
+            .collect()
+    }
+
+    /// What a click or Return does with a card: it opens, or says why it cannot; while several
+    /// are chosen it is ticked or unticked.
+    fn activate(&mut self, item: &LibraryItem, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.ticked.is_empty() {
+            let key = item.key();
+            if can_tick(item) && !self.ticked.remove(&key) {
+                self.ticked.insert(key);
+            }
+            cx.notify();
+            return;
+        }
+        match item.primary_action() {
+            Some(action) => flows::run(action, item, self, window, cx),
+            None => flows::explain_unopenable(item, window, cx),
+        }
     }
 
     /// Empties the search field.
@@ -313,21 +382,25 @@ impl Library {
     }
 
     fn open_selected(&mut self, _: &OpenSelected, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(item) = self.selected_item().cloned() else {
-            return;
-        };
-        match item.primary_action() {
-            Some(action) => flows::run(action, &item, self, window, cx),
-            None => flows::explain_unopenable(&item, window, cx),
+        if let Some(item) = self.selected_item().cloned() {
+            self.activate(&item, window, cx);
         }
     }
 
     fn trash_selected(&mut self, _: &TrashSelected, window: &mut Window, cx: &mut Context<Self>) {
-        let action = match self.selected_item() {
-            Some(LibraryItem::Pending(_)) => CardAction::DiscardImport,
-            _ => CardAction::MoveToTrash,
-        };
-        self.act_on_selected(action, window, cx);
+        if self.ticked.is_empty() {
+            self.act_on_selected(CardAction::MoveToTrash, window, cx);
+        } else {
+            flows::trash_ticked(self, window, cx);
+        }
+    }
+
+    fn stop_ticking_now(&mut self, _: &StopTicking, _: &mut Window, cx: &mut Context<Self>) {
+        if self.ticked.is_empty() {
+            cx.propagate();
+        } else {
+            self.untick_all(cx);
+        }
     }
 
     fn duplicate_selected(
@@ -387,6 +460,11 @@ impl Library {
 pub(crate) const THUMBNAIL_WIDTH: f32 = CARD_WIDTH - 2.;
 /// The height of a card's thumbnail: an A4 page's proportions.
 pub(crate) const THUMBNAIL_HEIGHT: f32 = 280.;
+
+/// Whether a card can be ticked: what is done with the ticked ones is moving them to the Trash.
+fn can_tick(item: &LibraryItem) -> bool {
+    item.actions().contains(&CardAction::MoveToTrash)
+}
 
 /// The hint of the empty search field.
 fn search_hint() -> std::borrow::Cow<'static, str> {

@@ -115,30 +115,6 @@ fn a_file_that_is_not_a_zip_is_damaged() {
 }
 
 #[test]
-fn pending_imports_come_back_unless_the_folder_has_them() {
-    let env = env();
-    let draft = env.root().join("imports").join("draftdraft");
-    fs::create_dir_all(&draft).unwrap();
-    fs::write(draft.join("draft.json"), "{}").unwrap();
-    let zip = env
-        .store
-        .backup_to(&env.dir.path().join("Backups"), &TimeZone::UTC)
-        .unwrap();
-    let fresh = rg_store::Store::open(env.dir.path().join("Other"), env.clock.clone()).unwrap();
-    fresh.restore_from_backup(&zip).unwrap();
-    assert_eq!(
-        fs::read(fresh.root().join("imports/draftdraft/draft.json")).unwrap(),
-        b"{}"
-    );
-    fs::write(fresh.root().join("imports/draftdraft/draft.json"), "mine").unwrap();
-    fresh.restore_from_backup(&zip).unwrap();
-    assert_eq!(
-        fs::read(fresh.root().join("imports/draftdraft/draft.json")).unwrap(),
-        b"mine"
-    );
-}
-
-#[test]
 fn a_resume_in_the_trash_comes_out_of_it_when_a_backup_brings_it_back() {
     let env = env();
     let sample = env.with_fixture().resume;

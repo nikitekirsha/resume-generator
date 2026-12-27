@@ -22,19 +22,11 @@ fn backups_in(folder: &std::path::Path) -> Vec<String> {
 }
 
 #[test]
-fn a_backup_is_a_zip_named_with_the_date_and_holds_resumes_and_pending_imports_but_no_trash() {
+fn a_backup_is_a_zip_named_with_the_date_and_holds_resumes_but_no_trash() {
     let env = env();
     env.workspace.create_from_draft(alex_morgan()).unwrap();
     let gone = env.workspace.create_blank("Gone", &lang("en")).unwrap();
     env.workspace.move_to_trash(&gone).unwrap();
-    let pending = env
-        .workspace
-        .read_import(
-            rg_session::ImportSource::Text("Jane Doe\nEngineer\n\nSKILLS\nRust, Go".to_owned()),
-            None,
-            &mut |_| {},
-        )
-        .unwrap();
     let folder = env.dir.path().join("Backups");
 
     let report = env
@@ -55,10 +47,6 @@ fn a_backup_is_a_zip_named_with_the_date_and_holds_resumes_and_pending_imports_b
         .collect();
     assert!(
         names.contains(&"data-engineer.json".to_owned()),
-        "{names:?}"
-    );
-    assert!(
-        names.contains(&format!("imports/{}/draft.json", pending.id)),
         "{names:?}"
     );
     assert!(

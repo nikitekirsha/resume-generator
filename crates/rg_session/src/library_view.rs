@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use jiff::{SignedDuration, Timestamp};
-use rg_model::{NodeId, Resume, SectionBody, SourceKind};
+use rg_model::{NodeId, Resume, SectionBody};
 use rg_store::{LibraryEntry, Loaded};
 
 use crate::error::Result;
@@ -17,7 +17,7 @@ pub const RECENT_DAYS: i64 = 14;
 /// A list of the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LibraryFilter {
-    /// "All resumes": everything that is not archived, newest first, with pending imports.
+    /// "All resumes": everything that is not archived, newest first.
     All,
     /// "Recent": not archived and opened in the last 14 days, the most recently opened first.
     Recent,
@@ -30,7 +30,7 @@ pub enum LibraryFilter {
 /// The numbers beside "All resumes", "Archived" and "Trash".
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LibraryCounts {
-    /// Resumes that are not archived (files that cannot be opened count; pending imports do not).
+    /// Resumes that are not archived (files that cannot be opened count).
     pub all: usize,
     /// Archived resumes.
     pub archived: usize,
@@ -93,8 +93,7 @@ impl Workspace {
     /// The library as one of the sidebar's lists, narrowed by `query`: case and diacritics are
     /// ignored and every word must be found in the resume's name, headline, version names, or
     /// the titles and organizations of its entries in any language. An empty query shows the
-    /// whole list. Files that cannot be opened and pending imports belong to "All resumes" and
-    /// are shown while they match (a pending import by its name). The Trash lists the deleted
+    /// whole list. Files that cannot be opened are shown only then. The Trash lists the deleted
     /// resumes whose name matches.
     pub fn library_view(&self, filter: LibraryFilter, query: &str) -> Result<LibraryView> {
         self.gather(Some(filter), query)
@@ -253,15 +252,6 @@ impl Workspace {
             })
             .collect();
 
-        let in_all = matches!(filter, None | Some(LibraryFilter::All));
-        if in_all {
-            items.extend(
-                self.pending_imports()?
-                    .into_iter()
-                    .filter(|item| words.is_empty() || matches_pending(item, &words))
-                    .map(LibraryItem::Pending),
-            );
-        }
         for file in damaged {
             let archived = file.id.as_ref().is_some_and(|id| state.of(id).archived);
             if archived {
@@ -299,25 +289,12 @@ impl Workspace {
             counts,
         })
     }
-
-    pub(crate) fn source_of(resume: &Resume, remembered: &ResumeState) -> Option<SourceKind> {
-        resume
-            .source
-            .as_ref()
-            .map(|source| source.kind)
-            .or(remembered.imported_from)
-    }
 }
 
 /// A file of the data folder that cannot be opened.
 pub(crate) struct DamagedFile {
     file: String,
     id: Option<NodeId>,
-}
-
-fn matches_pending(item: &crate::pending::PendingItem, words: &[String]) -> bool {
-    let name = fold(&item.name());
-    words.iter().all(|word| name.contains(word))
 }
 
 #[cfg(test)]

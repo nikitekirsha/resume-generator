@@ -39,7 +39,6 @@ fn the_server_lists_the_twelve_tools_with_generated_schemas() {
             "export_pdf",
             "get_proposal",
             "get_resume",
-            "import_text",
             "list_designs",
             "list_resumes",
             "propose_changes",
@@ -331,9 +330,6 @@ fn write_tools_refuse_in_read_only_mode_and_read_tools_still_work() {
     );
     assert!(failed);
     assert!(error.as_str().unwrap().contains("read-only"), "{error}");
-    let (failed, error) = agent.call("import_text", json!({ "text": "Jane Doe\nEngineer" }));
-    assert!(failed);
-    assert!(error.as_str().unwrap().contains("read-only"), "{error}");
     let (failed, error) = agent.call(
         "create_resume",
         json!({ "name": "Jane Doe", "language": "en" }),
@@ -598,44 +594,6 @@ fn export_pdf_is_refused_while_the_check_has_errors() {
     assert!(
         error.as_str().unwrap().contains("not ready to export"),
         "{error}"
-    );
-}
-
-#[test]
-fn import_text_leaves_a_pending_import_shows_what_it_read_and_creates_no_resume() {
-    let mut env = env();
-    env.start();
-    let mut agent = env.agent("Test Agent");
-    let before = env.workspace.library().unwrap().len();
-    let (failed, result) = agent.call(
-        "import_text",
-        json!({ "text": "Jane Doe\nSenior Engineer\njane@example.com\n\nEXPERIENCE\nEngineer, Acme   Mar 2020 - Present\n- Built things\n" }),
-    );
-    assert!(!failed, "{result}");
-    let id = result["import_id"].as_str().unwrap();
-    assert!(result["review"].as_str().unwrap().contains("section"));
-    let parsed = result["parsed"].to_string();
-    assert!(
-        parsed.contains("Jane Doe") && parsed.contains("Acme"),
-        "{parsed}"
-    );
-    assert!(result["doubts"].is_array());
-    let pending = env.workspace.pending_imports().unwrap();
-    assert_eq!(pending.len(), 1);
-    assert_eq!(pending[0].id().as_str(), id);
-    // The library lists the pending import next to the resumes, but no resume was created.
-    let resumes = env
-        .workspace
-        .library()
-        .unwrap()
-        .into_iter()
-        .filter(|item| matches!(item, rg_session::LibraryItem::Resume(_)))
-        .count();
-    assert_eq!(resumes, before);
-    assert!(
-        env.events()
-            .iter()
-            .any(|e| matches!(e, AgentEvent::ImportCreated { .. }))
     );
 }
 

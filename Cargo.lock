@@ -6748,32 +6748,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rg_import"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "image",
- "jiff 1.0.1",
- "krilla",
- "lopdf",
- "phonenumber",
- "pretty_assertions",
- "quick-xml",
- "rg_export",
- "rg_i18n",
- "rg_layout",
- "rg_model",
- "rg_photo",
- "rg_scene",
- "rg_store",
- "rg_theme",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
 name = "rg_layout"
 version = "0.1.0"
 dependencies = [
@@ -6885,7 +6859,6 @@ dependencies = [
  "rg_export",
  "rg_fonts",
  "rg_i18n",
- "rg_import",
  "rg_layout",
  "rg_model",
  "rg_photo",

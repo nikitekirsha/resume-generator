@@ -26,8 +26,7 @@ pub fn is_plain_file_name(name: &str) -> bool {
 }
 
 /// Whether `name` is the name of a stored photo: `photo-` followed by eight lowercase hex digits
-/// (the start of a hash of the file) and `.jpg`. Names of other assets, such as a kept
-/// original, are not.
+/// (the start of a hash of the file) and `.jpg`.
 pub fn is_photo_file_name(name: &str) -> bool {
     name.strip_prefix(PHOTO_FILE_PREFIX)
         .and_then(|rest| rest.strip_suffix(PHOTO_FILE_SUFFIX))
@@ -102,31 +101,6 @@ pub struct Photo {
     pub file: String,
     /// Format of the image.
     pub media_type: PhotoType,
-}
-
-/// Kinds of file a resume can be imported from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SourceKind {
-    /// A PDF with a text layer.
-    Pdf,
-    /// A Word document.
-    Docx,
-    /// Pasted or dropped plain text.
-    Text,
-    /// A JSON backup.
-    Json,
-}
-
-/// The original file a resume was imported from, kept next to it when the user asks for it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SourceFile {
-    /// Name of the file inside the resume's asset folder (`original.pdf`); a plain name without
-    /// path separators.
-    pub file: String,
-    /// What the file is.
-    pub kind: SourceKind,
 }
 
 /// Name, headline and photo.
@@ -247,9 +221,6 @@ pub struct Resume {
     pub sections: Vec<Section>,
     /// Versions in the order of the outline.
     pub versions: Vec<Version>,
-    /// The kept original of an import, if the user chose to keep it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<SourceFile>,
     /// When the resume was created.
     pub created: Timestamp,
     /// When the resume was last changed. Ops do not touch it; the store stamps saves.
@@ -268,7 +239,6 @@ impl Resume {
             contacts: Vec::new(),
             sections: Vec::new(),
             versions: Vec::new(),
-            source: None,
             created: now,
             modified: now,
         }
@@ -516,26 +486,18 @@ mod tests {
     }
 
     #[test]
-    fn photo_and_source_are_references_to_files_and_absent_when_unset() {
+    fn a_photo_is_a_reference_to_a_file_and_absent_when_unset() {
         let mut resume = fixture();
         let json = resume.to_json_pretty().unwrap();
-        assert!(!json.contains("\"photo\"") && !json.contains("\"source\""));
+        assert!(!json.contains("\"photo\""));
         resume.header.photo = Some(Photo {
             file: "photo.jpg".into(),
             media_type: PhotoType::Jpeg,
-        });
-        resume.source = Some(SourceFile {
-            file: "original.docx".into(),
-            kind: SourceKind::Docx,
         });
         let value = serde_json::to_value(&resume).unwrap();
         assert_eq!(
             value["header"]["photo"],
             serde_json::json!({"file": "photo.jpg", "media_type": "jpeg"})
-        );
-        assert_eq!(
-            value["source"],
-            serde_json::json!({"file": "original.docx", "kind": "docx"})
         );
         assert_eq!(serde_json::from_value::<Resume>(value).unwrap(), resume);
     }
@@ -550,7 +512,7 @@ mod tests {
             "photo-0123abc.jpg",
             "photo-0123abcde.jpg",
             "photo-0123abcd.png",
-            "original.pdf",
+            "notes.txt",
         ] {
             assert!(!is_photo_file_name(other), "{other}");
         }

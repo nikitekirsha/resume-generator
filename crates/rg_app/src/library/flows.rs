@@ -1,19 +1,18 @@
 //! What the library does with a card, and the ways to start a resume: open, rename, copy,
-//! export, archive, discard, trash; import and a new blank resume.
+//! export, archive, trash; a new blank resume and a JSON copy.
 
 use std::path::PathBuf;
 
 use gpui_kit::component::notification::Notification;
-use gpui_kit::{App, AppContext as _, Context, FocusHandle, Window};
+use gpui_kit::{App, AppContext as _, Context, FocusHandle, PathPromptOptions, Window};
 use rg_i18n::{tr, trf};
 use rg_model::NodeId;
-use rg_session::{CardAction, LibraryItem, PendingItem, SessionError, TrashListing};
+use rg_session::{CardAction, LibraryFilter, LibraryItem, SessionError, TrashListing};
 
 use super::{Library, LibraryEvent};
 use crate::app_actions::MainWindow;
 use crate::data::AppData;
 use crate::dialogs;
-use crate::import::ImportTab;
 use crate::notices::{ToastAction, Topic, show_downloaded, show_failure, toast};
 
 /// Does `action` with the card of `item`.
@@ -40,10 +39,6 @@ pub fn run(
             cx.emit(LibraryEvent::Open(id));
             library.reload(cx);
         }),
-        CardAction::Review => {
-            review(item, window, cx);
-            Ok(())
-        }
         CardAction::Rename => {
             rename(&library.focus.clone(), &id, &item.name(), window, cx);
             Ok(())
@@ -63,10 +58,6 @@ pub fn run(
         CardAction::Archive | CardAction::Unarchive => workspace
             .set_archived(&id, action == CardAction::Archive)
             .map(|()| library.reload(cx)),
-        CardAction::DiscardImport => {
-            discard(&library.focus.clone(), &id, &item.name(), window, cx);
-            Ok(())
-        }
         CardAction::MoveToTrash => {
             trash(&library.focus.clone(), &id, item, window, cx);
             Ok(())
@@ -94,10 +85,6 @@ pub fn refused_while_held(window: &mut Window, cx: &mut App) -> bool {
 /// Says why a card cannot be opened: its file is damaged.
 pub fn explain_unopenable(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
     let message = match item {
-        LibraryItem::Pending(PendingItem::Damaged { reason, .. }) => trf(
-            "This import can't be reviewed: {problem}. Discard it from its menu.",
-            &[("problem", reason)],
-        ),
         LibraryItem::Damaged { id: Some(id), file } => {
             let message = tr(
                 "This resume can't be opened. Its file is damaged, so the editor can't show it. A saved state can take its place.",
@@ -142,21 +129,52 @@ pub fn new_resume(library: &mut Library, window: &mut Window, cx: &mut Context<L
     }
 }
 
-/// Opens the import dialog: a file to choose or drop, or text to paste.
-pub fn import(_: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
+/// Asks for a JSON copy of a resume and adds its resume to the library.
+pub fn open_json_copy(_: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
     if refused_while_held(window, cx) {
         return;
     }
-    crate::import::open(cx.entity(), ImportTab::File, window, cx);
+    let chosen = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn_in(window, async move |library, cx| {
+        let Ok(Ok(Some(paths))) = chosen.await else {
+            return;
+        };
+        let Some(path) = paths.into_iter().next() else {
+            return;
+        };
+        library
+            .update_in(cx, |_, window, cx| read_json_copy(path, window, cx))
+            .ok();
+    })
+    .detach();
 }
 
-/// The review of an import waiting in the library.
-fn review(item: &LibraryItem, window: &mut Window, cx: &mut Context<Library>) {
-    let LibraryItem::Pending(PendingItem::Ready(listing)) = item else {
-        explain_unopenable(item, window, cx);
-        return;
-    };
-    crate::import::open_review(&listing.id, false, cx.entity(), window, cx);
+/// Adds the resume of the JSON copy at `path` to the library off the window's thread and
+/// selects its card, or says why the file does not open.
+fn read_json_copy(path: PathBuf, window: &mut Window, cx: &mut Context<Library>) {
+    let workspace = cx.global::<AppData>().workspace().clone();
+    let opening = cx.background_spawn(async move { workspace.open_json_copy(&path) });
+    cx.spawn_in(window, async move |library, cx| {
+        let opened = opening.await;
+        library
+            .update_in(cx, |library, window, cx| match opened {
+                Ok(id) => {
+                    // The card shows whatever list or search was on screen.
+                    library.show(LibraryFilter::All, cx);
+                    library.clear_search(window, cx);
+                    library.select(id.as_str(), cx);
+                    cx.emit(LibraryEvent::Added);
+                }
+                Err(error) => show_failure(&error.message(), window, cx),
+            })
+            .ok();
+    })
+    .detach();
 }
 
 fn rename(
@@ -191,35 +209,6 @@ fn save_name(
     }
 }
 
-fn discard(
-    owner: &FocusHandle,
-    id: &NodeId,
-    name: &str,
-    window: &mut Window,
-    cx: &mut Context<Library>,
-) {
-    let title = trf("Discard \"{name}\"?", &[("name", &name)]);
-    dialogs::confirm(
-        owner,
-        title,
-        tr("The import is thrown away. The original file is not touched.").into_owned(),
-        tr("Discard").into_owned(),
-        {
-            let id = id.clone();
-            move |library: &mut Library, window, cx| match cx
-                .global::<AppData>()
-                .workspace()
-                .discard_import(&id)
-            {
-                Ok(()) => library.reload(cx),
-                Err(error) => show_failure(&error.message(), window, cx),
-            }
-        },
-        window,
-        cx,
-    );
-}
-
 fn trash(
     owner: &FocusHandle,
     id: &NodeId,
@@ -229,7 +218,7 @@ fn trash(
 ) {
     let versions = match item {
         LibraryItem::Resume(resume) => resume.versions.len(),
-        _ => 0,
+        LibraryItem::Damaged { .. } => 0,
     };
     let message = dialogs::trash_message(versions);
     dialogs::confirm(
@@ -251,6 +240,72 @@ fn trash(
                 Err(error) => show_failure(&error.message(), window, cx),
             }
         },
+        window,
+        cx,
+    );
+}
+
+/// Asks before moving the ticked resumes to the Trash, moves them and ends the choosing.
+pub fn trash_ticked(library: &mut Library, window: &mut Window, cx: &mut Context<Library>) {
+    if refused_while_held(window, cx) {
+        return;
+    }
+    let ids = library.ticked_ids();
+    if ids.is_empty() {
+        return;
+    }
+    dialogs::confirm(
+        &library.focus.clone(),
+        tr("Delete the selected resumes?").into_owned(),
+        tr("The selected resumes are moved to the Trash and can be put back from the Trash for 30 days.")
+            .into_owned(),
+        tr("Move to Trash").into_owned(),
+        move |library: &mut Library, window, cx| {
+            let workspace = cx.global::<AppData>().workspace().clone();
+            let mut moved = Vec::new();
+            let mut failure = None;
+            for id in &ids {
+                match workspace.move_to_trash(id) {
+                    Ok(()) => moved.push(id.clone()),
+                    Err(error) => {
+                        failure = Some(error.message());
+                        break;
+                    }
+                }
+            }
+            library.untick_all(cx);
+            library.reload(cx);
+            if let Some(message) = failure {
+                show_failure(&message, window, cx);
+            }
+            if !moved.is_empty() {
+                tell_trashed_together(moved, window, cx);
+            }
+        },
+        window,
+        cx,
+    );
+}
+
+/// Says how many resumes went to the Trash together, with an Undo that puts them all back.
+fn tell_trashed_together(ids: Vec<NodeId>, window: &mut Window, cx: &mut App) {
+    let text = trf("Moved to the Trash: {count}", &[("count", &ids.len())]);
+    let undo = ToastAction::new(tr("Undo"), move |window, cx| {
+        let workspace = cx.global::<AppData>().workspace().clone();
+        // Every resume is tried, also after one that does not come back.
+        let failures: Vec<_> = ids
+            .iter()
+            .filter_map(|id| workspace.restore_from_trash(id).err())
+            .collect();
+        MainWindow::reload_library(cx);
+        if let Some(error) = failures.first() {
+            show_failure(&error.message(), window, cx);
+        }
+    });
+    toast(
+        &Topic::Trash,
+        Notification::success(text),
+        Some(undo),
         window,
         cx,
     );
@@ -351,8 +406,6 @@ fn write_file(
 }
 
 fn show_file(item: &LibraryItem, cx: &mut Context<Library>) {
-    if let Some(file) = item.file() {
-        let path = cx.global::<AppData>().workspace().root().join(file);
-        cx.reveal_path(&path);
-    }
+    let path = cx.global::<AppData>().workspace().root().join(item.file());
+    cx.reveal_path(&path);
 }

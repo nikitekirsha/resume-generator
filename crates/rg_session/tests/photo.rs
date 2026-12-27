@@ -7,7 +7,6 @@ use std::fs;
 
 use common::env;
 use rg_export::ExportError;
-use rg_import::ImportSource;
 use rg_model::{PhotoType, is_photo_file_name};
 use rg_scene::Item;
 use rg_session::{ExportOptions, Session, SessionError};
@@ -280,7 +279,7 @@ fn a_damaged_photo_file_is_treated_as_missing() {
 }
 
 #[test]
-fn a_json_copy_carries_the_photo_and_importing_it_makes_the_same_resume_with_its_photo() {
+fn a_json_copy_carries_the_photo_and_the_file_of_the_resume_does_not() {
     let env = env();
     let mut session = env.open_sample();
     session.set_photo(&red()).unwrap();
@@ -304,58 +303,6 @@ fn a_json_copy_carries_the_photo_and_importing_it_makes_the_same_resume_with_its
         })
         .unwrap();
     assert!(stored.contains(&file) && !stored.contains("\"data\""));
-
-    // Into another library: the photo comes along, stored under the same content name.
-    let other = common::env();
-    let pending = other
-        .workspace
-        .read_import(
-            ImportSource::Json(copy.bytes),
-            Some("copy.json"),
-            &mut |_| {},
-        )
-        .unwrap();
-    let pages = other.workspace.pending_import_pages(&pending);
-    assert!(
-        pages[0]
-            .items
-            .iter()
-            .any(|item| matches!(item, Item::Image(_)))
-    );
-    let created = other.workspace.create_from_import(&pending.id).unwrap();
-    let mut imported = other.workspace.open_session(&created).unwrap();
-    assert_eq!(
-        imported.resume().header.photo,
-        session.resume().header.photo
-    );
-    assert_eq!(imported.resume().sections, session.resume().sections);
-    assert!(imported.photo().images.jpeg(&file).is_some());
-    assert!(has_image(&mut imported));
-}
-
-#[test]
-fn a_json_copy_without_the_picture_imports_without_the_photo() {
-    let env = env();
-    let mut session = env.open_sample();
-    session.set_photo(&red()).unwrap();
-    let copy = session.export_json().unwrap();
-    let mut value: serde_json::Value = serde_json::from_slice(&copy.bytes).unwrap();
-    value["header"]["photo"]
-        .as_object_mut()
-        .unwrap()
-        .remove("data");
-    let other = common::env();
-    let pending = other
-        .workspace
-        .read_import(
-            ImportSource::Json(value.to_string().into_bytes()),
-            None,
-            &mut |_| {},
-        )
-        .unwrap();
-    let created = other.workspace.create_from_import(&pending.id).unwrap();
-    let imported = other.workspace.open_session(&created).unwrap();
-    assert_eq!(imported.resume().header.photo, None);
 }
 
 #[test]

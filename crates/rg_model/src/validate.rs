@@ -89,7 +89,7 @@ pub enum Issue {
     /// A language is listed twice, or the primary language is also among the others.
     #[error("language {0} is listed more than once")]
     DuplicateLanguage(LangTag),
-    /// The photo or the kept original names a file that is not a plain file name.
+    /// The photo names a file that is not a plain file name.
     #[error("{0:?} is not a plain file name")]
     InvalidAssetName(String),
     /// An exported language is not a language of the resume.
@@ -113,7 +113,7 @@ pub fn validate(resume: &Resume) -> Vec<Issue> {
     }
     check_ids(resume, &mut issues);
     check_languages(resume, &mut issues);
-    check_asset_names(resume, &mut issues);
+    check_photo_name(resume, &mut issues);
     check_sections(resume, &mut issues);
     check_texts(resume, &mut issues);
     for version in &resume.versions {
@@ -159,13 +159,11 @@ fn check_languages(resume: &Resume, issues: &mut Vec<Issue>) {
     }
 }
 
-fn check_asset_names(resume: &Resume, issues: &mut Vec<Issue>) {
-    let photo = resume.header.photo.as_ref().map(|p| &p.file);
-    let source = resume.source.as_ref().map(|s| &s.file);
-    for file in photo.into_iter().chain(source) {
-        if !is_plain_file_name(file) {
-            issues.push(Issue::InvalidAssetName(file.clone()));
-        }
+fn check_photo_name(resume: &Resume, issues: &mut Vec<Issue>) {
+    if let Some(photo) = &resume.header.photo
+        && !is_plain_file_name(&photo.file)
+    {
+        issues.push(Issue::InvalidAssetName(photo.file.clone()));
     }
 }
 
@@ -292,8 +290,8 @@ mod tests {
     }
 
     #[test]
-    fn photo_and_source_files_must_be_plain_names() {
-        use crate::resume::{Photo, PhotoType, SourceFile, SourceKind};
+    fn a_photo_file_must_have_a_plain_name() {
+        use crate::resume::{Photo, PhotoType};
         let photo = |file: &str| Photo {
             file: file.into(),
             media_type: PhotoType::Jpeg,
@@ -308,15 +306,6 @@ mod tests {
                 [Issue::InvalidAssetName(bad.into())]
             );
         }
-        assert_eq!(
-            issues_after(|r| {
-                r.source = Some(SourceFile {
-                    file: "../original.pdf".into(),
-                    kind: SourceKind::Pdf,
-                });
-            }),
-            [Issue::InvalidAssetName("../original.pdf".into())]
-        );
     }
 
     #[test]

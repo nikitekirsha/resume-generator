@@ -36,7 +36,7 @@ fn a_blank_resume_without_a_name_gets_a_placeholder_title() {
 }
 
 #[test]
-fn a_resume_from_an_import_draft_is_created_with_the_drafts_content() {
+fn a_resume_from_a_draft_is_created_with_the_drafts_content() {
     let env = env();
     let mut draft = alex_morgan();
     draft.versions.clear();

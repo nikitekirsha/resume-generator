@@ -14,7 +14,7 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
 };
 use rg_i18n::{tr, trf};
 use rg_session::{LibraryFilter, TrashListing};
@@ -51,6 +51,7 @@ impl Render for Library {
             .on_action(cx.listener(Self::select_down))
             .on_action(cx.listener(Self::open_selected))
             .on_action(cx.listener(Self::trash_selected))
+            .on_action(cx.listener(Self::stop_ticking_now))
             .on_action(cx.listener(Self::duplicate_selected))
             .on_action(cx.listener(Self::export_selected))
             .on_action(cx.listener(Self::focus_search))
@@ -157,35 +158,35 @@ impl Library {
             return rg_ui::empty_state(
                 IconName::FilePlus,
                 tr("No resumes yet"),
-                tr("Start with a blank resume, import a PDF, DOCX or text, or ask an agent to write one."),
+                tr("Start with a blank resume, open a JSON copy, or ask an agent to write one."),
                 vec![
                     Self::new_resume_button("empty-new-resume", cx).into_any_element(),
-                    Self::import_button("empty-import", cx).into_any_element(),
+                    Self::json_copy_button(cx).into_any_element(),
                     Button::new("empty-ask-agent")
                         .outline()
                         .icon(IconName::Bot)
                         .label(tr("Ask an agent"))
-                        .on_click(|_, _, cx| crate::settings::open(crate::settings::Pane::Agents, cx))
+                        .on_click(|_, _, cx| {
+                            crate::settings::open(crate::settings::Pane::Agents, cx);
+                        })
                         .into_any_element(),
                 ],
             )
             .into_any_element();
         }
+        let ticked = Some(self.ticked.len()).filter(|count| *count > 0);
+        let title = match ticked {
+            Some(count) => trf("Selected: {count}", &[("count", &count)]),
+            None => filter_title(self.filter),
+        };
         let header = h_flex()
             .justify_between()
             .items_center()
-            .child(
-                div()
-                    .text_lg()
-                    .font_semibold()
-                    .child(filter_title(self.filter)),
-            )
-            .when(self.filter != LibraryFilter::Trash, |header| {
-                header.child(
-                    rg_ui::buttons()
-                        .child(Self::import_button("import", cx))
-                        .child(Self::new_resume_button("new-resume", cx)),
-                )
+            .child(div().text_lg().font_semibold().child(title))
+            .map(|header| match ticked {
+                Some(_) => header.child(self.ticking_buttons(cx)),
+                None if self.filter == LibraryFilter::Trash => header,
+                None => header.child(Self::new_resume_button("new-resume", cx)),
             });
         let content = if self.filter == LibraryFilter::Trash {
             self.trash_list(&query, cx)
@@ -197,9 +198,11 @@ impl Library {
             let entity = cx.entity();
             let tiles = self.items.iter().map(|item| {
                 let selected = self.selected.as_deref() == Some(item.key().as_str());
+                let ticked = ticked.map(|_| self.ticked.contains(&item.key()));
                 tile(
                     item,
                     selected,
+                    ticked,
                     self.thumbnails.get(item),
                     item.meta(now, &zone),
                     entity.clone(),
@@ -230,24 +233,12 @@ impl Library {
 
     fn start_cards(cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
-        let import = entity.clone();
+        let json_copy = entity.clone();
         let blank = entity;
         rg_ui::section(tr("Start from"), cx).child(
             h_flex()
                 .w_full()
                 .gap_4()
-                .child(
-                    start_card(
-                        "start-import",
-                        IconName::FileDown,
-                        tr("Import a file"),
-                        tr("PDF, DOCX or text"),
-                        cx,
-                    )
-                    .on_click(move |_, window, cx| {
-                        import.update(cx, |library, cx| flows::import(library, window, cx));
-                    }),
-                )
                 .child(
                     start_card(
                         "start-agent",
@@ -269,6 +260,21 @@ impl Library {
                     .on_click(move |_, window, cx| {
                         blank.update(cx, |library, cx| flows::new_resume(library, window, cx));
                     }),
+                )
+                .child(
+                    start_card(
+                        "start-json-copy",
+                        IconName::Braces,
+                        tr("Open a JSON copy"),
+                        tr("A resume saved from this app"),
+                        cx,
+                    )
+                    .on_click(move |_, window, cx| {
+                        json_copy.update(cx, |library, cx| {
+                            flows::open_json_copy(library, window, cx);
+                        });
+                    })
+                    .test_support(),
                 ),
         )
     }
@@ -356,15 +362,53 @@ impl Library {
             })
     }
 
-    fn import_button(id: &'static str, cx: &mut Context<Self>) -> Button {
+    /// What is done with the ticked cards, in place of "New resume" while several are chosen.
+    /// The first button ticks every card, and unticks them once all are ticked, which ends the
+    /// choosing.
+    fn ticking_buttons(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (all, trash) = (cx.entity(), cx.entity());
+        let all_ticked = self.all_ticked();
+        let label = if all_ticked {
+            tr("Deselect all")
+        } else {
+            tr("Select all")
+        };
+        rg_ui::buttons()
+            .child(
+                Button::new("tick-all")
+                    .outline()
+                    .label(label)
+                    .on_click(move |_, _, cx| {
+                        all.update(cx, |library, cx| {
+                            if all_ticked {
+                                library.untick_all(cx);
+                            } else {
+                                library.tick_all(cx);
+                            }
+                        });
+                    }),
+            )
+            .child(
+                Button::new("trash-ticked")
+                    .danger()
+                    .icon(IconName::Trash)
+                    .label(tr("Move to Trash"))
+                    .disabled(crate::backups::holding_library(cx).is_some())
+                    .on_click(move |_, window, cx| {
+                        trash.update(cx, |library, cx| flows::trash_ticked(library, window, cx));
+                    }),
+            )
+    }
+
+    fn json_copy_button(cx: &mut Context<Self>) -> Button {
         let entity = cx.entity();
-        Button::new(id)
+        Button::new("empty-json-copy")
             .outline()
-            .icon(IconName::FileDown)
-            .label(tr("Import"))
+            .icon(IconName::Braces)
+            .label(tr("Open a JSON copy"))
             .disabled(crate::backups::holding_library(cx).is_some())
             .on_click(move |_, window, cx| {
-                entity.update(cx, |library, cx| flows::import(library, window, cx));
+                entity.update(cx, |library, cx| flows::open_json_copy(library, window, cx));
             })
     }
 }

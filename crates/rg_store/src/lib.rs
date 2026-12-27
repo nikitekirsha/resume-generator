@@ -5,13 +5,12 @@
 //! ```text
 //! <root>/
 //!   <slug>.json                one file per resume, named after the resume ("data-engineer.json")
-//!   assets/<resume id>/        the photo and the kept original ("photo.jpg", "original.pdf")
+//!   assets/<resume id>/        the photo ("photo-0123abcd.jpg")
 //!   history/<resume id>/       snapshots: <UTC yyyymmddThhmmssZ>-<reason>.json.gz and a
 //!                              <same name>.meta.json sidecar with reason, detail and time
 //!   trash/<resume id>/         a deleted resume: its json, its assets, meta.json
 //!   index.json                 resume id -> file name; rebuilt by scanning the root
 //!   library.json               archived and last opened per resume (written by the session layer)
-//!   imports/<draft id>/        imports waiting for review (written by the session layer)
 //!   exports/                   PDFs and JSON copies (written by the session layer; not backed up)
 //! ```
 //!
@@ -60,7 +59,7 @@ pub use revision::Revision;
 pub use scan::{LibraryEntry, ResumeSummary};
 pub use slug::slugify;
 pub use stats::StoreStats;
-pub use store::{IMPORTS_DIR, LIBRARY_STATE_FILE, Loaded, Store};
+pub use store::{LIBRARY_STATE_FILE, Loaded, Store};
 pub use trash::TrashedResume;
 
 /// Days a history snapshot is kept; pass to [`Store::prune_history`].

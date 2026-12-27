@@ -1,7 +1,7 @@
 //! Restoring from a backup ZIP: resumes the library lacks are added, the others are replaced
 //! after their current state has been kept.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -15,10 +15,10 @@ use crate::history::SnapshotReason;
 use crate::index::INDEX_FILE;
 use crate::revision::Revision;
 use crate::scan::{ScanState, parse_resume};
-use crate::store::{ASSETS_DIR, HISTORY_DIR, IMPORTS_DIR, LIBRARY_STATE_FILE, Store};
+use crate::store::{ASSETS_DIR, HISTORY_DIR, LIBRARY_STATE_FILE, Store};
 
-/// The most a file of a backup may unpack to. Resumes, photos, kept originals and history are
-/// far smaller; a larger entry is a damaged or hostile archive, not a backup.
+/// The most a file of a backup may unpack to. Resumes, photos and history are far
+/// smaller; a larger entry is a damaged or hostile archive, not a backup.
 const MAX_ENTRY_BYTES: u64 = 128 * 1024 * 1024;
 
 /// A resume a restore touched.
@@ -49,8 +49,6 @@ enum Entry {
     Asset(NodeId, String),
     /// `history/<resume id>/<file>`.
     History(NodeId, String),
-    /// `imports/<draft id>/<file>`.
-    Import(String, String),
     /// Anything else (the index, the library state, unknown files).
     Ignored,
 }
@@ -76,7 +74,6 @@ fn classify(path: &Path) -> Entry {
         [dir, owner, file] if plain(file) => match (dir.as_str(), NodeId::parse(owner)) {
             (ASSETS_DIR, Ok(id)) => Entry::Asset(id, file.clone()),
             (HISTORY_DIR, Ok(id)) => Entry::History(id, file.clone()),
-            (IMPORTS_DIR, _) if plain(owner) => Entry::Import(owner.clone(), file.clone()),
             _ => Entry::Ignored,
         },
         _ => Entry::Ignored,
@@ -96,8 +93,7 @@ impl Store {
     /// the backup's file differs, and only after its current state went to the history as
     /// [`SnapshotReason::BeforeRestore`] (the bytes of a damaged file are kept next to the
     /// history). A resume that is in the trash comes out of it first and is then replaced the
-    /// same way. Pending imports the folder lacks come back too. Resume files that cannot be read
-    /// are listed, not fatal.
+    /// same way. Resume files that cannot be read are listed, not fatal.
     pub fn restore_from_backup(&self, zip_path: &Path) -> Result<BackupRestore> {
         self.restore_within(zip_path, MAX_ENTRY_BYTES)
     }
@@ -141,13 +137,6 @@ impl Store {
             }
         }
 
-        let drafts_before: BTreeSet<String> = fs::read_dir(self.root().join(IMPORTS_DIR))
-            .map_or_default(|entries| {
-                entries
-                    .flatten()
-                    .map(|e| e.file_name().to_string_lossy().into_owned())
-                    .collect()
-            });
         let mut report = BackupRestore::default();
         let mut touched: BTreeMap<NodeId, bool> = BTreeMap::new();
         for (index, entry) in &entries {
@@ -196,10 +185,6 @@ impl Store {
                 }
                 Entry::History(id, name) if touched.get(id) == Some(&true) => {
                     let dir = self.root().join(HISTORY_DIR).join(id.as_str());
-                    write_into(&dir, name, &read(*index)?)?;
-                }
-                Entry::Import(draft, name) if !drafts_before.contains(draft) => {
-                    let dir = self.root().join(IMPORTS_DIR).join(draft);
                     write_into(&dir, name, &read(*index)?)?;
                 }
                 _ => {}

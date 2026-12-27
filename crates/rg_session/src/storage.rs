@@ -41,8 +41,8 @@ struct WriteState {
 pub(crate) struct Writing<'a>(&'a Writes);
 
 thread_local! {
-    /// Writes under way on this thread: a write that is part of another one (an import that
-    /// creates a resume) is let through, so storage work never finds it done by half.
+    /// Writes under way on this thread: a write that is part of another one (opening a JSON
+    /// copy, which creates a resume) is let through, so storage work never finds it done by half.
     static WRITING_HERE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
@@ -152,9 +152,8 @@ pub fn backup_due(settings: &Settings, now: Timestamp) -> bool {
 
 impl Workspace {
     /// Writes `Resume Generator backup <date time>.zip`, the time as it reads in `zone`, into
-    /// `folder`: every resume, asset, history snapshot and pending import, not the trash or the
-    /// exports. Then only the newest backups the
-    /// settings keep stay in the folder; only files named like backups are ever deleted.
+    /// `folder`: every resume, asset and history snapshot, not the trash or the exports. Then
+    /// only the newest backups the settings keep stay in the folder; only files named like backups are ever deleted.
     pub fn back_up_now(&self, folder: &Path, zone: &TimeZone) -> Result<BackupReport> {
         let path = self.store.backup_to(folder, zone)?;
         let keep = self.settings().storage.keep_last as usize;

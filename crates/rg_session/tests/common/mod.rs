@@ -33,7 +33,7 @@ pub fn env() -> Env {
 }
 
 impl Env {
-    /// Imports the sample resume and opens it.
+    /// Adds the sample resume to the library and opens it.
     pub fn open_sample(&self) -> Session {
         let id = self.workspace.create_from_draft(alex_morgan()).unwrap();
         self.workspace.open_session(&id).unwrap()

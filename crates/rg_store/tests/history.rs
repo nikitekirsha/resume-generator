@@ -415,7 +415,7 @@ fn pruning_deletes_photo_files_that_neither_the_resume_nor_a_snapshot_names() {
         "photo-0000000a.jpg",
         "photo-0000000b.jpg",
         "photo-0000000c.jpg",
-        "original.pdf",
+        "notes.txt",
     ] {
         env.store.put_asset(&id, name, b"jpeg").unwrap();
     }
@@ -432,7 +432,7 @@ fn pruning_deletes_photo_files_that_neither_the_resume_nor_a_snapshot_names() {
     assert!(kept("photo-0000000a.jpg"), "a snapshot names it");
     assert!(!kept("photo-0000000b.jpg"));
     assert!(kept("photo-0000000c.jpg"), "the resume shows it");
-    assert!(kept("original.pdf"), "a kept original is not a photo");
+    assert!(kept("notes.txt"), "it is not a photo");
 
     // When the snapshot that named photo a is pruned, photo a goes too.
     env.clock.advance_seconds(91 * 86_400);

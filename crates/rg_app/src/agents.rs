@@ -23,7 +23,7 @@ use crate::data::AppData;
 /// What agents did that the screens react to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentNews {
-    /// A resume or an import was created or changed: the library reads its list again.
+    /// A resume was created or changed: the library reads its list again.
     LibraryChanged,
     /// A proposal for `resume` arrived, changed or ended: its review reads it again.
     ProposalChanged {
@@ -46,13 +46,6 @@ pub enum AgentNews {
     ResumeCreated {
         /// The resume.
         resume: NodeId,
-        /// The agent.
-        agent: String,
-    },
-    /// An agent left a text to review as the pending import `id`.
-    ImportCreated {
-        /// The pending import.
-        id: NodeId,
         /// The agent.
         agent: String,
     },
@@ -219,10 +212,6 @@ impl Agents {
             AgentEvent::ResumeCreated { resume, agent } => {
                 cx.emit(AgentNews::LibraryChanged);
                 AgentNews::ResumeCreated { resume, agent }
-            }
-            AgentEvent::ImportCreated { id, agent } => {
-                cx.emit(AgentNews::LibraryChanged);
-                AgentNews::ImportCreated { id, agent }
             }
         };
         cx.emit(news);

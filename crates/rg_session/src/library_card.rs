@@ -5,20 +5,16 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use rg_i18n::{tr, trf, trn};
-use rg_model::{NodeId, SourceKind};
+use rg_model::NodeId;
 
 use crate::dates::short_month_name;
-use crate::pending::PendingItem;
 use crate::workspace::LibraryItem;
 
-/// Something the card of a resume, an import or a damaged file offers, in the order its menu
-/// lists them.
+/// Something the card of a resume or a damaged file offers, in the order its menu lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardAction {
     /// Opens the resume in the editor.
     Open,
-    /// Opens the review of a pending import.
-    Review,
     /// Asks for a new name.
     Rename,
     /// Copies the resume as "<title> copy".
@@ -35,8 +31,6 @@ pub enum CardAction {
     Archive,
     /// Brings an archived resume back to "All resumes".
     Unarchive,
-    /// Throws a pending import away, after asking.
-    DiscardImport,
     /// Moves the resume to the trash, after asking.
     MoveToTrash,
 }
@@ -45,10 +39,7 @@ impl CardAction {
     /// Whether the action changes where the resume is rather than working on it: the menu puts
     /// these after a separator.
     pub fn is_housekeeping(self) -> bool {
-        matches!(
-            self,
-            Self::Archive | Self::Unarchive | Self::DiscardImport | Self::MoveToTrash
-        )
+        matches!(self, Self::Archive | Self::Unarchive | Self::MoveToTrash)
     }
 }
 
@@ -58,27 +49,24 @@ impl LibraryItem {
     pub fn key(&self) -> String {
         match self {
             Self::Resume(resume) => resume.id.to_string(),
-            Self::Pending(pending) => pending.id().to_string(),
             Self::Damaged { file, id } => id
                 .as_ref()
                 .map_or_else(|| file.clone(), ToString::to_string),
         }
     }
 
-    /// The id of the resume or the pending import, when it is known.
+    /// The id of the resume, when it is known.
     pub fn id(&self) -> Option<&NodeId> {
         match self {
             Self::Resume(resume) => Some(&resume.id),
-            Self::Pending(pending) => Some(pending.id()),
             Self::Damaged { id, .. } => id.as_ref(),
         }
     }
 
-    /// The title of the card: the resume's name, the import's file name, or the damaged file's.
+    /// The title of the card: the resume's name, or the damaged file's.
     pub fn name(&self) -> String {
         match self {
             Self::Resume(resume) => resume.name.clone(),
-            Self::Pending(pending) => pending.name(),
             Self::Damaged { file, .. } => file.clone(),
         }
     }
@@ -88,36 +76,29 @@ impl LibraryItem {
         matches!(self, Self::Resume(resume) if resume.proposal_waiting)
     }
 
-    /// The file inside the data folder; `None` for a pending import.
-    pub fn file(&self) -> Option<&str> {
+    /// The file inside the data folder.
+    pub fn file(&self) -> &str {
         match self {
-            Self::Resume(resume) => Some(&resume.file),
-            Self::Pending(_) => None,
-            Self::Damaged { file, .. } => Some(file),
+            Self::Resume(resume) => &resume.file,
+            Self::Damaged { file, .. } => file,
         }
     }
 
-    /// Whether the card is an import that waits for its review.
-    pub fn needs_review(&self) -> bool {
-        matches!(self, Self::Pending(PendingItem::Ready(_)))
-    }
-
-    /// What Return and a double click do: open a resume, review an import. `None` for what
-    /// cannot be opened.
+    /// What Return and a double click do: open a resume. `None` for a file that cannot be
+    /// opened.
     pub fn primary_action(&self) -> Option<CardAction> {
         match self {
             Self::Resume(_) => Some(CardAction::Open),
-            Self::Pending(PendingItem::Ready(_)) => Some(CardAction::Review),
-            _ => None,
+            Self::Damaged { .. } => None,
         }
     }
 
     /// The menu of the card, in order. A damaged file can be shown and, with a known id,
-    /// trashed; a damaged import can only be discarded.
+    /// restored or trashed.
     pub fn actions(&self) -> Vec<CardAction> {
         use CardAction::{
-            Archive, DiscardImport, DownloadJson, Duplicate, ExportPdf, MoveToTrash, Open, Rename,
-            RestoreSavedState, Review, ShowFile, Unarchive,
+            Archive, DownloadJson, Duplicate, ExportPdf, MoveToTrash, Open, Rename,
+            RestoreSavedState, ShowFile, Unarchive,
         };
         match self {
             Self::Resume(resume) => vec![
@@ -130,15 +111,13 @@ impl LibraryItem {
                 if resume.archived { Unarchive } else { Archive },
                 MoveToTrash,
             ],
-            Self::Pending(PendingItem::Ready(_)) => vec![Review, DiscardImport],
-            Self::Pending(PendingItem::Damaged { .. }) => vec![DiscardImport],
             Self::Damaged { id: Some(_), .. } => vec![RestoreSavedState, ShowFile, MoveToTrash],
             Self::Damaged { id: None, .. } => vec![ShowFile],
         }
     }
 
-    /// The line under the title: "3 versions · Edited today", "Imported from PDF · needs
-    /// review", "Can't be opened". `now` and `zone` say what today is.
+    /// The line under the title: "3 versions · Edited today", "Can't be opened".
+    /// `now` and `zone` say what today is.
     pub fn meta(&self, now: Timestamp, zone: &TimeZone) -> String {
         match self {
             Self::Resume(resume) => {
@@ -150,13 +129,7 @@ impl LibraryItem {
                 );
                 format!("{versions} · {}", edited_when(resume.modified, now, zone))
             }
-            Self::Pending(PendingItem::Ready(listing)) => trf(
-                "Imported from {source} · needs review",
-                &[("source", &source_name(listing.source))],
-            ),
-            Self::Pending(PendingItem::Damaged { .. }) | Self::Damaged { .. } => {
-                tr("Can't be opened").into_owned()
-            }
+            Self::Damaged { .. } => tr("Can't be opened").into_owned(),
         }
     }
 
@@ -173,16 +146,6 @@ impl LibraryItem {
             ),
             _ => None,
         }
-    }
-}
-
-/// What a resume was read from, as the library says it: "PDF", "text".
-pub fn source_name(source: SourceKind) -> String {
-    match source {
-        SourceKind::Pdf => "PDF".to_owned(),
-        SourceKind::Docx => "DOCX".to_owned(),
-        SourceKind::Text => tr("text").into_owned(),
-        SourceKind::Json => tr("a JSON backup").into_owned(),
     }
 }
 
@@ -221,7 +184,6 @@ pub(crate) fn day_and_month(day: Date, today: Date) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pending::PendingListing;
     use crate::workspace::{ResumeListing, VersionListing};
 
     fn at(text: &str) -> Timestamp {
@@ -249,20 +211,8 @@ mod tests {
             ],
             archived,
             last_opened: None,
-            source: None,
             proposal_waiting: false,
         })
-    }
-
-    fn import() -> LibraryItem {
-        LibraryItem::Pending(PendingItem::Ready(PendingListing {
-            id: NodeId::parse("draftaaaaa").unwrap(),
-            name: "cv.pdf".to_owned(),
-            source: SourceKind::Pdf,
-            created: at("2026-11-20T10:00:00Z"),
-            sections: 5,
-            to_check: 2,
-        }))
     }
 
     #[test]
@@ -283,16 +233,6 @@ mod tests {
         );
         assert!(resume(true).actions().contains(&Unarchive));
         assert_eq!(resume(false).primary_action(), Some(Open));
-    }
-
-    #[test]
-    fn an_import_is_reviewed_or_discarded() {
-        assert_eq!(
-            import().actions(),
-            [CardAction::Review, CardAction::DiscardImport]
-        );
-        assert!(import().needs_review());
-        assert_eq!(import().primary_action(), Some(CardAction::Review));
     }
 
     #[test]
@@ -337,10 +277,6 @@ mod tests {
             resume(false).meta(at("2027-01-09T08:00:00Z"), &utc),
             "2 versions · 20 Nov 2026"
         );
-        assert_eq!(
-            import().meta(at("2026-11-20T18:00:00Z"), &utc),
-            "Imported from PDF · needs review"
-        );
     }
 
     #[test]
@@ -363,6 +299,5 @@ mod tests {
             resume(false).version_names().as_deref(),
             Some("Senior, Startup")
         );
-        assert_eq!(import().version_names(), None);
     }
 }

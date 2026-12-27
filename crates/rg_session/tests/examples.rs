@@ -11,7 +11,7 @@ fn names(items: &[LibraryItem]) -> Vec<String> {
         .iter()
         .filter_map(|item| match item {
             LibraryItem::Resume(resume) => Some(resume.name.clone()),
-            _ => None,
+            LibraryItem::Damaged { .. } => None,
         })
         .collect();
     names.sort();

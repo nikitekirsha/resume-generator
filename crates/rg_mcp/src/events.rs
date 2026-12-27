@@ -90,13 +90,6 @@ pub enum AgentEvent {
         /// The agent.
         agent: String,
     },
-    /// An agent left a text as a pending import for the person to review.
-    ImportCreated {
-        /// The pending import.
-        id: NodeId,
-        /// The agent.
-        agent: String,
-    },
 }
 
 /// Receives the server's events; called on the thread that caused them, so it must not block.

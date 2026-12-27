@@ -1,8 +1,8 @@
-//! Settings: a window of its own with the panes General, Agents, Import & export, Storage and
+//! Settings: a window of its own with the panes General, Agents, Export, Storage and
 //! Keyboard. Every choice is kept as it is made.
 
 mod agents_page;
-mod files;
+mod export;
 mod general;
 mod keyboard;
 mod storage;
@@ -45,8 +45,8 @@ pub enum Pane {
     General,
     /// The agent server and what agents may do.
     Agents,
-    /// The export defaults and the import.
-    ImportExport,
+    /// The export defaults.
+    Export,
     /// The data folder, backups and the version history.
     Storage,
     /// The shortcuts.
@@ -57,7 +57,7 @@ impl Pane {
     const ALL: [Self; 5] = [
         Self::General,
         Self::Agents,
-        Self::ImportExport,
+        Self::Export,
         Self::Storage,
         Self::Keyboard,
     ];
@@ -198,7 +198,7 @@ impl Render for SettingsWindow {
         let pages = [
             general::page(&self.region, cx),
             agents_page::page(&self.client, cx),
-            files::page(cx),
+            export::page(cx),
             storage::page(&this, self.stats.as_ref(), cx),
             keyboard::page(&self.keyboard, cx),
         ];

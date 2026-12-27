@@ -1,7 +1,7 @@
 //! Application settings: one typed, versioned file that is not part of the store.
 //!
-//! The file holds the defaults for new resumes, editing aids, export defaults, import and
-//! storage choices, the agent server, shortcut overrides and the onboarding flag. Reading never
+//! The file holds the defaults for new resumes, editing aids, export defaults, storage choices,
+//! the agent server, shortcut overrides and the onboarding flag. Reading never
 //! fails because of what is in the file: a missing field takes its default, an unknown field is
 //! ignored, a value of the wrong type or an unknown choice falls back to the default of that one
 //! field. A file that is not a JSON object loads as the defaults and is renamed aside as
@@ -111,14 +111,6 @@ impl Default for ExportSettings {
     }
 }
 
-/// What importing does besides reading ("Import").
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct ImportSettings {
-    /// Keep the original file next to the resume.
-    pub keep_original: bool,
-}
-
 /// How often an automatic backup is made.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -223,8 +215,6 @@ pub struct Settings {
     pub editing: EditingSettings,
     /// How a PDF is written and named.
     pub export: ExportSettings,
-    /// What importing does.
-    pub import: ImportSettings,
     /// Data folder and backups.
     pub storage: StorageSettings,
     /// The agent server.
@@ -249,7 +239,6 @@ impl Default for Settings {
             general: GeneralSettings::default(),
             editing: EditingSettings::default(),
             export: ExportSettings::default(),
-            import: ImportSettings::default(),
             storage: StorageSettings::default(),
             agents: AgentSettings::default(),
             updates: UpdateSettings::default(),
@@ -599,7 +588,6 @@ mod tests {
         assert_eq!(settings.export.file_name_template, "{name} - {version}.pdf");
         assert!(settings.export.embed_structured_data && settings.export.clickable_links);
         assert_eq!(settings.export.pdf_folder, None);
-        assert!(!settings.import.keep_original);
         assert_eq!(settings.storage.data_folder, None);
         assert!(!settings.storage.back_up_automatically);
         assert_eq!(settings.storage.frequency, BackupFrequency::Daily);
@@ -634,7 +622,6 @@ mod tests {
         settings.editing.show_bullet_hints = false;
         settings.export.file_name_template = "{name}-{language}.pdf".to_owned();
         settings.export.pdf_folder = Some("/tmp/pdf".to_owned());
-        settings.import.keep_original = true;
         settings.storage.back_up_automatically = true;
         settings.storage.frequency = BackupFrequency::Weekly;
         settings.storage.keep_last = 100;

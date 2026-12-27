@@ -16,8 +16,8 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router
 
 use crate::activity::Activity;
 use crate::args::{
-    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposalArgs, ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
+    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ProposalArgs,
+    ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
 };
 use crate::events::{AgentEvent, EventSink};
 use crate::tools::{ToolResult, Tools};
@@ -235,19 +235,6 @@ impl AgentHandler {
     ) -> Result<CallToolResult, ErrorData> {
         self.run("create_resume", move |tools, agent| {
             tools.create_resume(agent, &args)
-        })
-        .await
-    }
-
-    #[tool(
-        description = "Reads a text (a pasted CV or notes) as an import and leaves it as a pending import in the app's library, which the person reviews. It never creates a resume directly. Returns what was read (sections, entries, dates) and the doubts the person will be asked about, so a bad read can be fixed in the text and sent again."
-    )]
-    async fn import_text(
-        &self,
-        Parameters(args): Parameters<ImportTextArgs>,
-    ) -> Result<CallToolResult, ErrorData> {
-        self.run("import_text", move |tools, agent| {
-            tools.import_text(agent, args)
         })
         .await
     }

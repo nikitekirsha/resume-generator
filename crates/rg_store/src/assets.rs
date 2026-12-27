@@ -1,4 +1,4 @@
-//! Files that belong to a resume: its photo and the kept original of an import.
+//! Files that belong to a resume: its photo.
 
 use std::collections::BTreeSet;
 use std::fs;

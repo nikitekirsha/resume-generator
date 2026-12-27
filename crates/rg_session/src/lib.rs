@@ -4,7 +4,7 @@
 //! clock of its own, so everything here is testable with plain Rust and a test clock.
 //!
 //! - [`Workspace`] is the data folder: the library of resumes with screening scores, creating,
-//!   duplicating, renaming, the trash, storage numbers, the example resumes of a new library, and
+//!   opening a JSON copy, duplicating, renaming, the trash, storage numbers, the example resumes of a new library, and
 //!   opening a [`Session`].
 //! - [`Session`] is one open resume. It owns the document, the undo [`History`](rg_model::History),
 //!   the open version and language, the autosave state and the derived views. Edits arrive as
@@ -41,9 +41,9 @@ mod findings;
 mod form;
 mod history_list;
 mod ids;
-mod import_review;
 mod intent;
 mod job_actions;
+mod json_copy;
 mod kept_states;
 mod languages;
 mod library_card;
@@ -54,7 +54,6 @@ mod library_view;
 mod names;
 mod navigation;
 mod own_text;
-mod pending;
 mod photo;
 mod pickers;
 mod pipeline;
@@ -88,9 +87,7 @@ pub use blocks::{BlockKind, DropPlace, PageBlock, PageBlocks};
 pub use bullets::pastes_as_bullets;
 pub use change::Change;
 pub use contacts::{ContactInput, ContactKind, country_of_language};
-pub use dates::{
-    DateProblem, dates_text, month_name, read_date, read_dates, short_month_name, year_choices,
-};
+pub use dates::{DateProblem, month_name, read_date, short_month_name, year_choices};
 pub use design::{
     Customization, DesignChange, DesignRow, DesignSetting, SettingChange, ThemeChoice,
     built_in_themes, contacts_name, entries_name, font_families, header_name, heading_name,
@@ -103,23 +100,20 @@ pub use export::{ExportOptions, ExportedFile};
 pub use findings::FindingStep;
 pub use form::{FillForm, FormField, FormFields, form_fields};
 pub use history_list::{HistoryDay, HistoryState, history_days, snapshot_title};
-pub use import_review::recognition_summary;
 pub use intent::{
     BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
     TextTarget, VersionStart,
 };
+pub use json_copy::JsonCopyError;
 pub use kept_states::AUTOSAVED_EVERY_MS;
 pub use languages::{LanguageStatus, UntranslatedText};
-pub use library_card::{CardAction, edited_when, source_name};
+pub use library_card::{CardAction, edited_when};
 pub use library_exports::EXPORTS_FOLDER;
 pub use library_trash::TrashListing;
 pub use library_view::{LibraryCounts, LibraryFilter, LibraryView, RECENT_DAYS};
 pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
 pub use navigation::drop_before;
 pub use own_text::OwnTextMark;
-pub use pending::{
-    IMPORT_EXTENSIONS, PendingImport, PendingItem, PendingListing, review_summary, untitled_import,
-};
 pub use photo::{ChosenPhoto, PHOTO_EXTENSIONS, PhotoView};
 pub use pickers::{FieldPicker, SectionInfo, SectionLook, Tag, TagKind, TagLine, TagSuggestion};
 pub use pipeline::base_theme;
@@ -131,10 +125,6 @@ pub use proposals::{
 };
 pub use rg_check::{
     CheckReport, Finding, KeywordHit, KeywordMatch, MissingContact, Rule, Target, language_name,
-};
-pub use rg_import::{
-    Doubt, DoubtId, DoubtKind, DoubtTarget, ImportDraft, ImportError, ImportProgress, ImportSource,
-    ImportStep, Resolution, ReviewItem, ReviewSection, ReviewStatus, SkillGrouping,
 };
 pub use rg_store::{
     BackupRestore, Clock, MoveOutcome, RestoredResume, SnapshotId, SnapshotInfo, SnapshotReason,
@@ -153,9 +143,9 @@ pub use section_form::SectionForm;
 pub use session::Session;
 pub use settings::{
     AgentMode, AgentSettings, BackupFrequency, DEFAULT_KEEP_BACKUPS, DEFAULT_THEME_ID,
-    EditingSettings, ExportSettings, GeneralSettings, ImportSettings, KEEP_BACKUP_CHOICES,
-    KeyboardSettings, LoadedSettings, NamedRegion, SETTINGS_VERSION, Settings, StorageSettings,
-    UpdateSettings, paper_size_for_region, phone_region_choices, region_of_locale,
+    EditingSettings, ExportSettings, GeneralSettings, KEEP_BACKUP_CHOICES, KeyboardSettings,
+    LoadedSettings, NamedRegion, SETTINGS_VERSION, Settings, StorageSettings, UpdateSettings,
+    paper_size_for_region, phone_region_choices, region_of_locale,
 };
 pub use settings_text::{
     byte_size, checked_when, last_backup_when, restore_summary, storage_summary,

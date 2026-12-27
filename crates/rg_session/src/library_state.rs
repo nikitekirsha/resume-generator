@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use jiff::Timestamp;
-use rg_model::{NodeId, SourceKind};
+use rg_model::NodeId;
 use rg_store::LIBRARY_STATE_FILE;
 use serde::{Deserialize, Serialize};
 
@@ -29,9 +29,6 @@ pub(crate) struct ResumeState {
     /// When the resume was last opened.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_opened: Option<Timestamp>,
-    /// What the resume was imported from; known even when the original file was not kept.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub imported_from: Option<SourceKind>,
 }
 
 impl ResumeState {

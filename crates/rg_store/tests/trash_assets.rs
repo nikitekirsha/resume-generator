@@ -73,7 +73,7 @@ fn restoring_from_the_trash_puts_the_file_and_the_assets_back() {
     let env = env();
     let loaded = env.with_fixture();
     let id = loaded.resume.id.clone();
-    env.store.put_asset(&id, "original.pdf", b"%PDF").unwrap();
+    env.store.put_asset(&id, "photo.jpg", b"jpeg").unwrap();
     env.store.trash(&id).unwrap();
 
     assert_eq!(
@@ -82,8 +82,8 @@ fn restoring_from_the_trash_puts_the_file_and_the_assets_back() {
     );
     assert_eq!(env.store.load(&id).unwrap().revision, loaded.revision);
     assert_eq!(
-        fs::read(env.store.asset_path(&id, "original.pdf").unwrap()).unwrap(),
-        b"%PDF"
+        fs::read(env.store.asset_path(&id, "photo.jpg").unwrap()).unwrap(),
+        b"jpeg"
     );
     assert_eq!(env.store.trashed().unwrap(), []);
     assert!(!env.root().join("trash").join(id.as_str()).exists());

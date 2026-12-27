@@ -65,6 +65,6 @@ impl Thumbnails {
 fn key(item: &LibraryItem) -> Option<String> {
     match item {
         LibraryItem::Resume(resume) => Some(format!("{}@{}", resume.id, resume.modified)),
-        _ => None,
+        LibraryItem::Damaged { .. } => None,
     }
 }

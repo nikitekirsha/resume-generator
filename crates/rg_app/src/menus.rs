@@ -76,7 +76,7 @@ fn app_menu() -> Vec<Entry> {
 }
 
 fn file_menu() -> Vec<Entry> {
-    let mut entries = vec![C("new-resume"), C("import")];
+    let mut entries = vec![C("new-resume"), C("open-json-copy")];
     if !cfg!(target_os = "macos") {
         entries.extend([Line, C("settings")]);
     }

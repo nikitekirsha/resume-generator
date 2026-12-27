@@ -35,6 +35,8 @@ pub enum Topic {
     File,
     /// Text went to the clipboard.
     Copied,
+    /// Several resumes went to the Trash together.
+    Trash,
     /// A backup was written or read back, or the library moved.
     Storage,
     /// The version history kept or restored a state.
@@ -45,8 +47,6 @@ pub enum Topic {
     Theme,
     /// What an agent did to one resume, or the review of its proposal.
     Resume(NodeId),
-    /// An agent left an import for review.
-    Import(String),
 }
 
 impl Topic {
@@ -55,12 +55,12 @@ impl Topic {
             Self::Failure => "failure".into(),
             Self::File => "file".into(),
             Self::Copied => "copied".into(),
+            Self::Trash => "trash".into(),
             Self::Storage => "storage".into(),
             Self::History => "history".into(),
             Self::Job => "job".into(),
             Self::Theme => "theme".into(),
             Self::Resume(id) => format!("resume:{id}").into(),
-            Self::Import(id) => format!("import:{id}").into(),
         }
     }
 }

@@ -11,9 +11,9 @@ use gpui_kit::test::{
     ClickOptions, TestEventExt as _, TestInput, TestQueryExt as _, TestWindowExt as _,
 };
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, ClipboardItem, ElementInputHandler, Entity, Modifiers,
-    MouseButton, MouseDownEvent, PlatformInput, TestAppContext, WindowHandle, base::Root, point,
-    px, size,
+    AnyWindowHandle, AppContext as _, ClipboardItem, ElementInputHandler, Entity, Focusable as _,
+    Modifiers, MouseButton, MouseDownEvent, PlatformInput, TestAppContext, WindowHandle,
+    base::Root, point, px, size,
 };
 use rg_app::agents::Agents;
 use rg_app::data::AppData;
@@ -214,7 +214,7 @@ impl App {
                 .map(LibraryItem::key)
                 .expect("an example resume like that")
         });
-        self.act(|window, cx| window.double_click(format!("card-{key}"), cx));
+        self.act(|window, cx| window.click(format!("card-{key}"), cx));
         self.editor().expect("the editor is open")
     }
 
@@ -536,12 +536,12 @@ fn the_defaults_step_saves_the_paper_and_the_agents_choice(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn double_clicking_a_card_opens_its_first_version_and_back_returns(cx: &mut TestAppContext) {
+fn clicking_a_card_opens_its_first_version_and_back_returns(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();
     let name = app.names()[0].clone();
 
-    app.act(|window, cx| window.double_click(format!("card-{first}"), cx));
+    app.act(|window, cx| window.click(format!("card-{first}"), cx));
 
     let (resume, version) = app.editor_location().expect("the editor is open");
     assert_eq!(resume, name);
@@ -561,8 +561,7 @@ fn arrows_move_the_selection_and_return_opens_it(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let keys = app.keys();
     let names = app.names();
-    app.act(|window, cx| window.click(format!("card-{}", keys[0]), cx));
-    assert_eq!(app.selected().as_deref(), Some(keys[0].as_str()));
+    app.select_card(&keys[0]);
 
     app.act(|window, cx| window.press("right", cx));
     assert_eq!(app.selected().as_deref(), Some(keys[1].as_str()));
@@ -587,7 +586,7 @@ fn arrows_move_the_selection_and_return_opens_it(cx: &mut TestAppContext) {
 fn renaming_a_card_changes_its_name(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();
-    app.act(|window, cx| window.click(format!("card-{first}"), cx));
+    app.select_card(&first);
     let library = app.library();
     app.act(|window, cx| {
         library.update(cx, |library, cx| {
@@ -610,7 +609,7 @@ fn renaming_a_card_changes_its_name(cx: &mut TestAppContext) {
 fn moving_a_card_to_the_trash_asks_first(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();
-    app.act(|window, cx| window.click(format!("card-{first}"), cx));
+    app.select_card(&first);
 
     app.act(|window, cx| window.press(&command("backspace"), cx));
     assert_eq!(app.keys().len(), 3, "nothing moves before the confirmation");
@@ -631,9 +630,36 @@ fn moving_a_card_to_the_trash_asks_first(cx: &mut TestAppContext) {
 impl App {
     /// Moves the card `key` to the Trash, confirming the question.
     fn trash_card(&mut self, key: &str) {
-        self.act(|window, cx| window.click(format!("card-{key}"), cx));
+        self.select_card(key);
         self.act(|window, cx| window.press(&command("backspace"), cx));
         self.act(|window, cx| window.press("enter", cx));
+    }
+
+    /// Selects the card `key` as the arrow keys do, with the keyboard in the library.
+    fn select_card(&mut self, key: &str) {
+        let library = self.library();
+        self.act(|window, cx| {
+            library.update(cx, |library, cx| library.select(key, cx));
+            library.focus_handle(cx).focus(window, cx);
+        });
+    }
+
+    /// The keys of the ticked cards, in order.
+    fn ticked(&mut self) -> Vec<String> {
+        let library = self.library();
+        self.cx
+            .update(|cx| library.read(cx).ticked().iter().cloned().collect())
+    }
+
+    /// Starts choosing several cards from the menu of the card `key`.
+    fn tick_from_menu(&mut self, key: &str) {
+        self.act(|window, cx| window.right_click(format!("card-{key}"), cx));
+        self.act(|window, cx| {
+            let select = window.within("popup-menu").find_by_label("Select");
+            let at = select.bounds().center();
+            window.pointer_down(at, MouseButton::Left, cx);
+            window.pointer_up(at, MouseButton::Left, cx);
+        });
     }
 
     /// Shows one of the sidebar's lists.
@@ -656,6 +682,82 @@ impl App {
                 .collect()
         })
     }
+}
+
+#[gpui_kit::test]
+fn select_in_a_cards_menu_ticks_it_and_clicks_tick_more_until_none_is_ticked(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    let keys = app.keys();
+    assert_eq!(app.ticked(), Vec::<String>::new());
+
+    app.tick_from_menu(&keys[0]);
+    assert_eq!(app.ticked(), vec![keys[0].clone()]);
+
+    app.act(|window, cx| window.click(format!("card-{}", keys[1]), cx));
+    assert!(
+        app.shows_library(),
+        "a click ticks the card, it does not open"
+    );
+    let mut both = vec![keys[0].clone(), keys[1].clone()];
+    both.sort();
+    assert_eq!(app.ticked(), both);
+
+    app.act(|window, cx| window.click(format!("tick-{}", keys[0]), cx));
+    assert_eq!(
+        app.ticked(),
+        vec![keys[1].clone()],
+        "a click on the checkbox of a ticked card unticks it"
+    );
+
+    app.act(|window, cx| window.click(format!("card-{}", keys[1]), cx));
+    assert_eq!(app.ticked(), Vec::<String>::new());
+    app.act(|window, cx| window.click(format!("card-{}", keys[1]), cx));
+    assert!(
+        app.editor_location().is_some(),
+        "with no card ticked a click opens again"
+    );
+}
+
+#[gpui_kit::test]
+fn select_all_ticks_every_card_and_then_unticks_them_and_esc_unticks_too(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    let keys = app.keys();
+    app.tick_from_menu(&keys[0]);
+
+    app.act(|window, cx| window.click("tick-all", cx));
+    assert_eq!(app.ticked().len(), 3);
+    app.act(|window, cx| window.click("tick-all", cx));
+    assert_eq!(
+        app.ticked(),
+        Vec::<String>::new(),
+        "the same button unticks all"
+    );
+
+    app.tick_from_menu(&keys[0]);
+    app.act(|window, cx| window.press("escape", cx));
+    assert_eq!(app.ticked(), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn the_ticked_resumes_go_to_the_trash_together_and_one_undo_brings_them_back(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    let keys = app.keys();
+    app.tick_from_menu(&keys[0]);
+    app.act(|window, cx| window.click(format!("card-{}", keys[2]), cx));
+
+    app.act(|window, cx| window.click("trash-ticked", cx));
+    assert_eq!(app.keys().len(), 3, "nothing moves before the confirmation");
+    app.act(|window, cx| window.press("enter", cx));
+
+    assert_eq!(app.keys(), vec![keys[1].clone()]);
+    assert_eq!(app.ticked(), Vec::<String>::new());
+
+    app.act(|window, cx| window.click("toast-action", cx));
+    assert_eq!(app.keys(), keys, "Undo puts both back");
 }
 
 #[gpui_kit::test]
@@ -838,7 +940,7 @@ fn a_damaged_resume_comes_back_from_a_saved_state(cx: &mut TestAppContext) {
             .into_iter()
             .find(|item| item.key() == first)
             .unwrap();
-        workspace.root().join(item.file().unwrap())
+        workspace.root().join(item.file())
     });
     std::fs::write(&file, "{ not a resume").unwrap();
     let library = app.library();
@@ -860,7 +962,7 @@ fn a_damaged_resume_comes_back_from_a_saved_state(cx: &mut TestAppContext) {
         .contains(&CardAction::RestoreSavedState);
     assert!(damaged, "the damaged card offers a saved state");
 
-    app.act(|window, cx| window.double_click(format!("card-{first}"), cx));
+    app.act(|window, cx| window.click(format!("card-{first}"), cx));
     app.act(|window, cx| window.click("toast-action", cx));
     app.act(|window, cx| window.click(("restore-saved-state", 0usize), cx));
     let restored = matches!(card(&mut app), LibraryItem::Resume(_));
@@ -2130,21 +2232,6 @@ fn deleting_the_only_version_explains_why_it_stays(cx: &mut TestAppContext) {
     assert_eq!(versions(&mut app), 1, "the only version stays");
 }
 
-/// A resume as a text file might hold it, with an end date that reads two ways.
-const RESUME_TEXT: &str = "Alex Morgan
-Senior Data Engineer
-alex.morgan@example.com
-
-EXPERIENCE
-Senior Data Engineer, Northwind Logistics    Mar 2021 \u{2013} Present
-- Designed the shipment-tracking warehouse
-
-Data Engineer, Clinic Labs    Jun 2018 \u{2013} 02/21
-- Built a streaming ingest
-
-EDUCATION
-BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
-
 /// Writes `text` into a file called `name` in a folder of its own.
 fn text_file(name: &str, text: &str) -> (TempDir, std::path::PathBuf) {
     let folder = tempfile::tempdir().unwrap();
@@ -2173,23 +2260,6 @@ impl App {
 
     fn pending_changes(&mut self) -> Option<usize> {
         self.read(|editor, _| editor.proposal().map(rg_app::editor::ProposalView::pending))
-    }
-
-    /// Reads `path` as if it was dropped on the window.
-    fn import_file(&mut self, path: &std::path::Path) {
-        let library = self.library();
-        let paths = vec![path.to_path_buf()];
-        self.act(|window, cx| rg_app::import::read_dropped(library, &paths, window, cx));
-    }
-
-    fn pending_imports(&mut self) -> usize {
-        self.cx.update(|cx| {
-            cx.global::<AppData>()
-                .workspace()
-                .pending_imports()
-                .unwrap()
-                .len()
-        })
     }
 }
 
@@ -2614,92 +2684,77 @@ fn in_view_only_mode_an_agent_cannot_propose_changes(cx: &mut TestAppContext) {
     assert_eq!(app.bullets(), bullets);
 }
 
-#[gpui_kit::test]
-fn a_text_file_is_reviewed_and_creates_a_resume_that_opens(cx: &mut TestAppContext) {
-    let mut app = App::with_examples(cx.clone());
-    let (_folder, path) = text_file("Alex Morgan.txt", RESUME_TEXT);
+/// The id of the resume in [`json_copy`].
+const COPIED: &str = "cccccccccc";
 
+/// A JSON copy of the first example resume under an id of its own, so the library lacks it.
+fn json_copy(app: &mut App) -> (TempDir, std::path::PathBuf) {
+    let id: NodeId = app.keys()[0].parse().unwrap();
+    let copy = app
+        .cx
+        .update(|cx| cx.global::<AppData>().workspace().export_json(&id).unwrap());
+    let mut value: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(copy).unwrap()).unwrap();
+    value["id"] = serde_json::json!(COPIED);
+    text_file("copy.json", &value.to_string())
+}
+
+impl App {
+    /// Answers the system's file dialog with `path`.
+    fn choose_file(&mut self, path: std::path::PathBuf) {
+        assert!(self.cx.did_prompt_for_paths(), "the file dialog opens");
+        self.cx.simulate_path_prompt_response(|_| Some(vec![path]));
+        self.settle();
+    }
+}
+
+#[gpui_kit::test]
+fn new_resume_chosen_as_a_command_opens_a_blank_resume(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.act(|window, cx| window.dispatch_action(Box::new(rg_app::commands::NewResume), cx));
+    assert!(app.editor().is_some());
+}
+
+#[gpui_kit::test]
+fn a_json_copy_opened_from_its_card_is_added_and_selected(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
     let before = app.keys().len();
-    app.import_file(&path);
-    assert!(app.shows("review-create"), "the review opens");
-    assert_eq!(app.pending_imports(), 1);
-    app.act(|window, cx| window.click("review-create", cx));
+    let (_folder, path) = json_copy(&mut app);
 
-    assert!(app.editor().is_some(), "the new resume opens");
-    assert_eq!(app.pending_imports(), 0);
+    app.act(|window, cx| window.click("start-json-copy", cx));
+    app.choose_file(path);
+
     assert_eq!(app.keys().len(), before + 1);
+    assert_eq!(app.selected().as_deref(), Some(COPIED));
+    assert_eq!(toasts(&mut app), 0);
 }
 
 #[gpui_kit::test]
-fn a_date_that_cannot_be_read_blocks_creating_until_it_is_fixed(cx: &mut TestAppContext) {
+fn a_json_copy_opened_from_the_editor_shows_in_the_library(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
-    let (_folder, path) = text_file("Alex Morgan.txt", RESUME_TEXT);
-    app.import_file(&path);
-    let end = {
-        let mut found = None;
-        app.act(|window, _| {
-            found = (0..20)
-                .map(|n| format!("doubt-end-{n}"))
-                .find(|id| window.try_find(id.clone()).is_some());
-        });
-        found.expect("the date doubt has an end field")
-    };
+    let (_folder, path) = json_copy(&mut app);
+    app.open_product_designer();
 
-    app.act(|window, cx| window.click(end.clone(), cx));
-    app.act(|window, cx| window.press(&command("a"), cx));
-    app.act(|window, cx| window.input("soon", cx));
-    app.act(|window, cx| window.click("review-create", cx));
-    assert!(app.editor().is_none(), "nothing is created");
-    assert!(app.shows("review-create"), "the review stays open");
+    app.act(|window, cx| {
+        window.dispatch_action(Box::new(rg_app::commands::OpenJsonCopy), cx);
+    });
+    app.choose_file(path);
 
-    app.act(|window, cx| window.press(&command("a"), cx));
-    app.act(|window, cx| window.input("Feb 2021", cx));
-    app.act(|window, cx| window.click("review-create", cx));
-    assert!(app.editor().is_some(), "the resume is created and opens");
+    assert!(app.editor().is_none(), "the library shows");
+    assert_eq!(app.selected().as_deref(), Some(COPIED));
 }
 
 #[gpui_kit::test]
-fn pasted_text_is_read_and_reviewed_like_a_file(cx: &mut TestAppContext) {
+fn a_file_that_is_not_a_json_copy_adds_nothing_and_a_toast_says_why(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
-    let library = app.library();
-    app.act(|window, cx| {
-        rg_app::import::open(library, rg_app::import::ImportTab::Paste, window, cx);
-    });
+    let before = app.keys();
+    let (_folder, path) = text_file("notes.txt", "not a resume");
 
-    app.act(|window, cx| window.input(RESUME_TEXT, cx));
-    app.act(|window, cx| window.click("import-read-text", cx));
+    app.act(|window, cx| window.click("start-json-copy", cx));
+    app.choose_file(path);
 
-    assert!(app.shows("review-create"), "the review opens");
-    assert_eq!(app.pending_imports(), 1);
-    app.act(|window, cx| window.click("review-cancel", cx));
-    assert_eq!(
-        app.pending_imports(),
-        0,
-        "a fresh read is discarded on Cancel"
-    );
-}
-
-#[gpui_kit::test]
-fn dropping_a_file_on_the_library_starts_an_import(cx: &mut TestAppContext) {
-    let mut app = App::with_examples(cx.clone());
-    let (_folder, path) = text_file("resume.txt", RESUME_TEXT);
-    let position = point(px(700.), px(450.));
-    let paths = gpui_kit::ExternalPaths(vec![path].into());
-
-    app.act(|window, cx| {
-        window.dispatch_event(
-            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Entered { position, paths }),
-            cx,
-        );
-    });
-    app.act(|window, cx| {
-        window.dispatch_event(
-            gpui_kit::PlatformInput::FileDrop(gpui_kit::FileDropEvent::Submit { position }),
-            cx,
-        );
-    });
-
-    assert!(app.shows("review-create"), "the review of the file opens");
+    assert_eq!(app.keys(), before);
+    assert_eq!(toasts(&mut app), 1);
 }
 
 #[gpui_kit::test]
@@ -3653,7 +3708,7 @@ fn command_k_works_after_a_picker_closes(cx: &mut TestAppContext) {
 fn command_k_works_in_the_library_after_a_rename(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     let first = app.keys()[0].clone();
-    app.act(|window, cx| window.click(format!("card-{first}"), cx));
+    app.select_card(&first);
     let library = app.library();
     app.act(|window, cx| {
         library.update(cx, |library, cx| {
@@ -3945,7 +4000,6 @@ fn a_picture_dropped_on_the_page_becomes_the_photo(cx: &mut TestAppContext) {
     });
 
     assert!(app.page_shows_photo());
-    assert!(!app.shows("review-create"), "no import starts");
 }
 
 impl App {

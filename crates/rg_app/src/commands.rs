@@ -117,8 +117,8 @@ actions!(
         OpenKeyboardSettings,
         /// Asks for a name and language, then creates a blank resume and opens it.
         NewResume,
-        /// Opens the import of a file or pasted text.
-        Import,
+        /// Adds the resume of a JSON copy, chosen in the system's file dialog, to the library.
+        OpenJsonCopy,
         /// Shows the application's name, version and where its data stays.
         About,
         /// Opens the page where a problem with the application is reported.
@@ -315,7 +315,7 @@ const QUIT_KEYS: &[&str] = if cfg!(target_os = "macos") {
     &[]
 };
 
-/// The commands of every screen: the settings, a new resume, the import, help and quitting.
+/// The commands of every screen: the settings, a new resume, opening a JSON copy, help and quitting.
 fn app_commands() -> Vec<Command> {
     vec![
         Command::new(
@@ -334,7 +334,14 @@ fn app_commands() -> Vec<Command> {
             NewResume,
         )
         .everywhere(),
-        Command::new("import", tr("Import"), IconName::FileDown, &[], Import).everywhere(),
+        Command::new(
+            "open-json-copy",
+            tr("Open a JSON copy"),
+            IconName::Braces,
+            &[],
+            OpenJsonCopy,
+        )
+        .everywhere(),
         Command::new(
             "interface-tour",
             tr("Take the interface tour"),

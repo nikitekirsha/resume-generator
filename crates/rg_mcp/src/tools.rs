@@ -8,16 +8,15 @@ use jiff::Timestamp;
 use rg_i18n::{tr, trf, trn};
 use rg_model::{LangTag, NodeId};
 use rg_session::{
-    AgentMode, ChangeStatus, CreatedNode, Decision, ImportSource, LibraryItem, ProposalRequest,
-    ProposalStatus, ProposedChange, SessionError, Submission, Workspace, design_options,
-    design_state, review_summary,
+    AgentMode, ChangeStatus, CreatedNode, Decision, LibraryItem, ProposalRequest, ProposalStatus,
+    ProposedChange, SessionError, Submission, Workspace, design_options, design_state,
 };
 use serde_json::{Value, json};
 
 use crate::activity::Activity;
 use crate::args::{
-    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ImportTextArgs,
-    ProposalArgs, ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
+    CheckScreeningArgs, CreateResumeArgs, ExportPdfArgs, GetResumeArgs, ProposalArgs,
+    ProposeChangesArgs, RenderPageArgs, SearchVocabularyArgs,
 };
 use crate::describe::{describe, describe_section, field_name};
 use crate::events::{ActivityEntry, AgentEvent, EventSink};
@@ -93,8 +92,6 @@ fn person_reason(error: &SessionError) -> Option<String> {
         | SessionError::InvalidResume(_)
         | SessionError::InvalidChange { .. }
         | SessionError::StaleChange(_)
-        | SessionError::UnknownImport(_)
-        | SessionError::Resolve(_)
         | SessionError::Dates(_)
         | SessionError::NoProposal => None,
         other => Some(other.message()),
@@ -789,49 +786,6 @@ impl Tools {
                 "message": "The resume is in the library with the name and nothing else. Fill it with propose_changes (add_section, add_entry, add_bullet, set_field); call get_resume for the ids of its parts.",
             }),
             summary: format!("create_resume {name}"),
-        })
-    }
-
-    /// `import_text`: leaves a pending import for the person to review.
-    pub fn import_text(&self, agent: &str, args: ImportTextArgs) -> ToolResult {
-        if self.workspace.settings().agents.mode == AgentMode::ReadOnly {
-            return Err(SessionError::AgentsReadOnly.into());
-        }
-        let pending = self.workspace.read_import(
-            ImportSource::Text(args.text),
-            Some(&trf(
-                "Text from {agent}",
-                &[("agent", &rg_session::agent_name(agent))],
-            )),
-            &mut |_| {},
-        )?;
-        let summary = review_summary(pending.draft.stats.sections, pending.draft.rows_to_check());
-        (self.events)(AgentEvent::ImportCreated {
-            id: pending.id.clone(),
-            agent: agent.to_owned(),
-        });
-        let draft = &pending.draft.resume;
-        let parsed = draft
-            .versions
-            .first()
-            .map(|version| describe(draft, version, &draft.languages.primary));
-        let doubts: Vec<Value> = pending
-            .draft
-            .review
-            .iter()
-            .flat_map(|item| &item.doubts)
-            .map(|doubt| json!({ "message": doubt.message, "detail": doubt.detail }))
-            .collect();
-        Ok(ToolOutput {
-            image: None,
-            value: json!({
-                "import_id": pending.id,
-                "review": summary,
-                "parsed": parsed,
-                "doubts": doubts,
-                "message": "The text waits as a pending import in the app's library for the person to review. No resume was created. `parsed` is what the import read, `doubts` what the person is asked to check.",
-            }),
-            summary: format!("import_text ({summary})"),
         })
     }
 }

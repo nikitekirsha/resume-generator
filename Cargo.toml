@@ -21,7 +21,6 @@ krilla = { version = "0.8", default-features = false }
 lopdf = "0.47"
 parley = { version = "0.13", default-features = false, features = ["std", "complex-scripts"] }
 phonenumber = "0.3"
-quick-xml = "0.41"
 rand = "0.10"
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros"] }
 schemars = "1.0"

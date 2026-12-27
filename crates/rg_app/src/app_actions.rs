@@ -1,5 +1,5 @@
-//! The commands of every window: the settings, a new resume and the import, help, the windows
-//! and quitting. They run wherever they are chosen: from the keys, the menu bar or the palette.
+//! The commands of every window: the settings, a new resume, opening a JSON copy, help, the
+//! windows and quitting. They run wherever they are chosen: from the keys, the menu bar or the palette.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, Sizable as _, TitleBar, WindowExt as _, v_flex};
@@ -10,7 +10,7 @@ use gpui_kit::{
 use rg_i18n::{tr, trf};
 
 use crate::commands::{
-    About, CloseWindow, Hide, HideOthers, Import, Minimize, NewResume, OpenDocumentation,
+    About, CloseWindow, Hide, HideOthers, Minimize, NewResume, OpenDocumentation, OpenJsonCopy,
     OpenKeyboardSettings, OpenSettings, Quit, ReportProblem, ShowAll, Zoom,
 };
 use crate::library;
@@ -61,8 +61,11 @@ impl MainWindow {
             return;
         };
         let (handle, shell) = (main.window, main.shell.clone());
-        let _ = handle.update(cx, |_, window, cx| {
-            let _ = shell.update(cx, |shell, cx| act(shell, window, cx));
+        // Deferred: a command runs while the window it was chosen in, often this one, is updated.
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |_, window, cx| {
+                let _ = shell.update(cx, |shell, cx| act(shell, window, cx));
+            });
         });
     }
 }
@@ -74,8 +77,8 @@ pub fn handle(cx: &mut App) {
     cx.on_action(|_: &NewResume, cx| {
         in_library(cx, library::new_resume);
     });
-    cx.on_action(|_: &Import, cx| {
-        in_library(cx, library::import);
+    cx.on_action(|_: &OpenJsonCopy, cx| {
+        in_library(cx, library::open_json_copy);
     });
     cx.on_action(|_: &About, cx| {
         MainWindow::with_shell(cx, |_, window, cx| {

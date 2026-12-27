@@ -30,8 +30,8 @@ pub(crate) type Migration = fn(Value) -> Result<Value, MigrateError>;
 pub(crate) const MIGRATIONS: &[Migration] = &[];
 
 /// Brings a stored document of any supported version to the current [`Resume`]. A picture
-/// embedded in `header.photo.data` (a JSON copy) is dropped; an importer takes it out first with
-/// [`rg_model::take_photo_data`].
+/// embedded in `header.photo.data` (a JSON copy) is dropped; take it out first with
+/// [`rg_model::take_photo_data`] to keep it.
 pub fn migrate(value: Value) -> Result<Resume, MigrateError> {
     migrate_with(value, SCHEMA_VERSION, MIGRATIONS)
 }

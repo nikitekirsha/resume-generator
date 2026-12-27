@@ -63,6 +63,18 @@ mod screens {
         }
     }
 
+    /// Selects the card `key`, as the arrow keys do, with the keyboard in the library.
+    fn select_card(
+        shell: &Entity<Shell>,
+        key: &str,
+        window: &mut gpui_kit::Window,
+        cx: &mut gpui_kit::App,
+    ) {
+        let library = shell.read(cx).library().clone();
+        library.update(cx, |library, cx| library.select(key, cx));
+        library.focus_handle(cx).focus(window, cx);
+    }
+
     struct Pictures {
         cx: HeadlessAppContext,
         window: AnyWindowHandle,
@@ -88,6 +100,16 @@ mod screens {
             self.cx
                 .update_window(self.window, |_, window, cx| window.press(keys, cx))
                 .unwrap();
+        }
+
+        /// The library while several cards are chosen, with the card `key` ticked.
+        fn library_selecting(&mut self, key: &str) {
+            let library = self.cx.update(|cx| self.shell.read(cx).library().clone());
+            self.cx
+                .update(|cx| library.update(cx, |library, cx| library.tick(key, cx)));
+            self.take("library-selecting");
+            self.cx
+                .update(|cx| library.update(cx, rg_app::library::Library::untick_all));
         }
 
         fn click(&mut self, id: &'static str) {
@@ -260,11 +282,12 @@ mod screens {
             .cx
             .update_window(window, |_, window, cx| window.press("escape", cx))
             .unwrap();
+        pictures.library_selecting(&first);
 
         pictures
             .cx
             .update_window(window, |_, window, cx| {
-                window.click(format!("card-{first}"), cx);
+                select_card(&shell, &first, window, cx);
                 window.press(trash_keys(), cx);
             })
             .unwrap();
@@ -288,7 +311,6 @@ mod screens {
             .cx
             .update_window(window, |_, window, cx| {
                 window.click(format!("card-{first}"), cx);
-                window.press("enter", cx);
             })
             .unwrap();
         pictures.take("editor-tour");
@@ -310,7 +332,6 @@ mod screens {
         conflict_screens(&mut pictures);
         agent_screens(&mut pictures);
         fill_form_screen(&mut pictures);
-        import_screens(&mut pictures);
         german_screen(&mut pictures);
     }
 
@@ -321,7 +342,7 @@ mod screens {
         let panes = [
             (Pane::General, "settings-general"),
             (Pane::Agents, "settings-agents"),
-            (Pane::ImportExport, "settings-import-export"),
+            (Pane::Export, "settings-export"),
             (Pane::Storage, "settings-storage"),
             (Pane::Keyboard, "settings-keyboard"),
         ];
@@ -498,7 +519,7 @@ mod screens {
         pictures
             .cx
             .update_window(pictures.window, |_, window, cx| {
-                window.double_click(format!("card-{resume}"), cx);
+                window.click(format!("card-{resume}"), cx);
             })
             .unwrap();
         pictures.settle();
@@ -584,97 +605,6 @@ mod screens {
         println!("{}", path.display());
     }
 
-    /// The import dialog's tabs, a file it cannot read, and the review with a date to fix.
-    fn import_screens(pictures: &mut Pictures) {
-        pictures.press(&format!("{}-shift-l", modifier()));
-        pictures.settle();
-        let library = pictures
-            .cx
-            .update(|cx| pictures.shell.read(cx).library().clone());
-        let import = |pictures: &mut Pictures, tab: rg_app::import::ImportTab| {
-            let library = library.clone();
-            pictures
-                .cx
-                .update_window(pictures.window, |_, window, cx| {
-                    rg_app::import::open(library, tab, window, cx);
-                })
-                .unwrap();
-        };
-        import(pictures, rg_app::import::ImportTab::File);
-        pictures.take("import-file");
-        pictures.press("escape");
-        import(pictures, rg_app::import::ImportTab::Paste);
-        pictures.settle();
-        pictures
-            .cx
-            .update_window(pictures.window, |_, window, cx| {
-                window.input(RESUME_TEXT, cx);
-            })
-            .unwrap();
-        pictures.take("import-paste");
-        pictures.press("escape");
-
-        let folder = tempfile::tempdir().unwrap();
-        let empty = folder.path().join("scan-2019.txt");
-        std::fs::write(&empty, "  ").unwrap();
-        let file = folder.path().join("Alex Morgan.txt");
-        std::fs::write(&file, RESUME_TEXT).unwrap();
-        let drop = |pictures: &mut Pictures, path: &Path| {
-            let (library, paths) = (library.clone(), vec![path.to_path_buf()]);
-            pictures
-                .cx
-                .update_window(pictures.window, |_, window, cx| {
-                    rg_app::import::read_dropped(library, &paths, window, cx);
-                })
-                .unwrap();
-        };
-        drop(pictures, &empty);
-        pictures.take("import-failed");
-        pictures.press("escape");
-        drop(pictures, &file);
-        pictures.settle();
-        let end = (0..20)
-            .map(|n| format!("doubt-end-{n}"))
-            .find(|id| pictures.shows(id))
-            .expect("the review asks about a date");
-        pictures
-            .cx
-            .update_window(pictures.window, |_, window, cx| {
-                window.click(end.clone(), cx);
-                window.press(&format!("{}-a", modifier()), cx);
-                window.input("soon", cx);
-            })
-            .unwrap();
-        pictures.take("import-review");
-        pictures.press("escape");
-
-        // A PDF too large to read whole: the review says the text stops early.
-        let id = pictures.cx.update(|cx| {
-            let workspace = cx.global::<AppData>().workspace().clone();
-            let pending = workspace
-                .read_pasted_import(RESUME_TEXT, &mut |_| {})
-                .unwrap();
-            let file = workspace
-                .root()
-                .join(rg_store::IMPORTS_DIR)
-                .join(pending.id.as_str())
-                .join("draft.json");
-            let mut draft: serde_json::Value =
-                serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-            draft["draft"]["stats"]["cut_short"] = serde_json::Value::Bool(true);
-            std::fs::write(&file, draft.to_string()).unwrap();
-            pending.id
-        });
-        pictures
-            .cx
-            .update_window(pictures.window, |_, window, cx| {
-                rg_app::import::open_review(&id, true, library.clone(), window, cx);
-            })
-            .unwrap();
-        pictures.take("import-review-cut-short");
-        pictures.press("escape");
-    }
-
     fn modifier() -> &'static str {
         if cfg!(target_os = "macos") {
             "cmd"
@@ -682,21 +612,6 @@ mod screens {
             "ctrl"
         }
     }
-
-    /// A resume as a text file might hold it, with an end date that reads two ways.
-    const RESUME_TEXT: &str = "Alex Morgan
-Senior Data Engineer
-alex.morgan@example.com
-
-EXPERIENCE
-Senior Data Engineer, Northwind Logistics    Mar 2021 \u{2013} Present
-- Designed the shipment-tracking warehouse
-
-Data Engineer, Clinic Labs    Jun 2018 \u{2013} 02/21
-- Built a streaming ingest
-
-EDUCATION
-BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
 
     /// The open editor's editor.
     fn editor(pictures: &mut Pictures) -> Entity<Editor> {
@@ -1263,7 +1178,7 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures
             .cx
             .update_window(pictures.window, |_, window, cx| {
-                window.click(format!("card-{last}"), cx);
+                select_card(&pictures.shell, &last, window, cx);
                 window.press(trash_keys(), cx);
                 window.press("enter", cx);
             })
@@ -1291,7 +1206,7 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
                 .into_iter()
                 .find(|item| item.key() == last)
                 .unwrap();
-            workspace.root().join(item.file().unwrap())
+            workspace.root().join(item.file())
         });
         let intact = std::fs::read(&file).unwrap();
         std::fs::write(&file, "{ not a resume").unwrap();
@@ -1304,7 +1219,7 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
         pictures
             .cx
             .update_window(pictures.window, |_, window, cx| {
-                window.double_click(format!("card-{last}"), cx);
+                window.click(format!("card-{last}"), cx);
             })
             .unwrap();
         pictures.take("library-damaged-toast");
@@ -1468,6 +1383,8 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
 
     /// The interface in German on the German example, with its check.
     fn german_screen(pictures: &mut Pictures) {
+        pictures.press(&format!("{}-shift-l", modifier()));
+        pictures.settle();
         interface_language(pictures, "de");
         let shell = pictures.shell.clone();
         let german = pictures.cx.update(|cx| {
@@ -1483,7 +1400,6 @@ BSc Computer Science, TU Berlin    2012 \u{2013} 2016";
             .cx
             .update_window(pictures.window, |_, window, cx| {
                 window.click(format!("card-{german}"), cx);
-                window.press("enter", cx);
             })
             .unwrap();
         pictures.settle();

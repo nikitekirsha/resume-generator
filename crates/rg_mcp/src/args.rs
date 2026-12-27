@@ -133,13 +133,6 @@ pub struct ExportPdfArgs {
     pub language: Option<String>,
 }
 
-/// Input of `import_text`.
-#[derive(Debug, Clone, Deserialize, JsonSchema)]
-pub struct ImportTextArgs {
-    /// The text of a resume (a pasted CV, notes): headings, entries and bullets as plain text.
-    pub text: String,
-}
-
 /// Input of `create_resume`.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct CreateResumeArgs {

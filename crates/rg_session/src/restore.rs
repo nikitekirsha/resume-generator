@@ -7,7 +7,7 @@ use rg_model::{
 /// The ops that turn the content of `current` into the content of `target`: remove every
 /// version, contact and section, align the languages, set the header, the photo and the name,
 /// then insert the target's contacts, sections and versions. Creation and modification times
-/// and the kept original are not content and stay as they are.
+/// are not content and stay as they are.
 ///
 /// Both documents must be valid; the ops then apply in order and every inverse is the model's
 /// own, so undo restores `current` exactly.
@@ -161,7 +161,6 @@ mod tests {
         let mut copy = resume.clone();
         copy.created = alex_morgan().created;
         copy.modified = alex_morgan().modified;
-        copy.source = None;
         copy
     }
 

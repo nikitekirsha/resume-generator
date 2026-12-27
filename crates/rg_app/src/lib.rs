@@ -9,7 +9,6 @@ pub mod data;
 pub mod dialogs;
 pub mod editor;
 pub mod fill_form;
-pub mod import;
 pub mod keymap;
 pub mod library;
 pub mod menus;
