@@ -8,7 +8,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex};
 use gpui_kit::{
-    Context, InteractiveElement as _, IntoElement, ParentElement as _,
+    Context, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, px,
 };
 use rg_i18n::{tr, trf};
@@ -44,73 +44,94 @@ pub(super) fn render(
             .gap_2()
             .items_center()
             .child(
-                Button::new("toggle-outline")
-                    .ghost()
-                    .small()
-                    .icon(IconName::PanelLeft)
-                    .tooltip_with_action(outline_tip, &ToggleOutline, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, window, cx| {
-                        editor.toggle_outline(&ToggleOutline, window, cx);
-                    })),
-            )
-            .child(location(resume, version, cx))
-            .child({
-                let chip = language_chip(editor, cx).into_any_element();
-                tour::mark(editor, TourTarget::Language, chip, cx)
-            })
-            .child(div().flex_1())
-            .child(tour::mark(
-                editor,
-                TourTarget::Search,
-                rg_ui::buttons()
+                controls()
+                    .min_w_0()
                     .child(
-                        Button::new("search")
-                            .outline()
+                        Button::new("toggle-outline")
+                            .ghost()
                             .small()
-                            .label(tr("Search or run a command"))
+                            .icon(IconName::PanelLeft)
+                            .tooltip_with_action(outline_tip, &ToggleOutline, Some(CONTEXT))
                             .on_click(cx.listener(|editor, _, window, cx| {
-                                editor.open_palette(&OpenPalette, window, cx);
+                                editor.toggle_outline(&ToggleOutline, window, cx);
                             })),
                     )
-                    .children(Kbd::binding_for_action(&OpenPalette, Some(CONTEXT), window)),
-                cx,
-            ))
+                    .child(location(resume, version, cx))
+                    .child({
+                        let chip = language_chip(editor, cx).into_any_element();
+                        tour::mark(editor, TourTarget::Language, chip, cx)
+                    }),
+            )
             .child(div().flex_1())
-            .child(undo_button(editor, cx))
-            .child(redo_button(editor, cx))
             .child(
-                Button::new("toggle-inspector")
-                    .ghost()
-                    .small()
-                    .icon(IconName::PanelRight)
-                    .tooltip_with_action(inspector_tip, &ToggleInspector, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, window, cx| {
-                        editor.toggle_inspector(&ToggleInspector, window, cx);
-                    })),
+                controls().child(tour::mark(
+                    editor,
+                    TourTarget::Search,
+                    rg_ui::buttons()
+                        .child(
+                            Button::new("search")
+                                .outline()
+                                .small()
+                                .label(tr("Search or run a command"))
+                                .on_click(cx.listener(|editor, _, window, cx| {
+                                    editor.open_palette(&OpenPalette, window, cx);
+                                })),
+                        )
+                        .children(Kbd::binding_for_action(&OpenPalette, Some(CONTEXT), window)),
+                    cx,
+                )),
             )
+            .child(div().flex_1())
             .child(
-                Button::new("settings")
-                    .ghost()
-                    .small()
-                    .icon(IconName::Settings)
-                    .tooltip_with_action(tr("Settings"), &OpenSettings, Some(CONTEXT))
-                    .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenSettings), cx)),
-            )
-            .child(resume_menu(cx))
-            .child(tour::mark(
-                editor,
-                TourTarget::Export,
-                Button::new("export")
-                    .primary()
-                    .small()
-                    .label(tr("Export PDF"))
-                    .tooltip_with_action(tr("Export PDF"), &ExportPdf, Some(CONTEXT))
-                    .on_click(cx.listener(|editor, _, window, cx| {
-                        flows::export_pdf(editor, window, cx);
-                    })),
-                cx,
-            )),
+                controls()
+                    .child(undo_button(editor, cx))
+                    .child(redo_button(editor, cx))
+                    .child(
+                        Button::new("toggle-inspector")
+                            .ghost()
+                            .small()
+                            .icon(IconName::PanelRight)
+                            .tooltip_with_action(inspector_tip, &ToggleInspector, Some(CONTEXT))
+                            .on_click(cx.listener(|editor, _, window, cx| {
+                                editor.toggle_inspector(&ToggleInspector, window, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("settings")
+                            .ghost()
+                            .small()
+                            .icon(IconName::Settings)
+                            .tooltip_with_action(tr("Settings"), &OpenSettings, Some(CONTEXT))
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(OpenSettings), cx);
+                            }),
+                    )
+                    .child(resume_menu(cx))
+                    .child(tour::mark(
+                        editor,
+                        TourTarget::Export,
+                        Button::new("export")
+                            .primary()
+                            .small()
+                            .label(tr("Export PDF"))
+                            .tooltip_with_action(tr("Export PDF"), &ExportPdf, Some(CONTEXT))
+                            .on_click(cx.listener(|editor, _, window, cx| {
+                                flows::export_pdf(editor, window, cx);
+                            })),
+                        cx,
+                    )),
+            ),
     )
+}
+
+/// A group of the bar's controls, which keeps a press on them from the bar. On Windows the
+/// bar is the window's caption: a press that reaches it starts a window move, and the system
+/// takes the release, so the control is never clicked.
+fn controls() -> Div {
+    h_flex()
+        .gap_2()
+        .items_center()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
 }
 
 /// Where the resume is: the way back to the library, which takes the resume's name too, and

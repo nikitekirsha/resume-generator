@@ -11,8 +11,9 @@ use gpui_kit::test::{
     ClickOptions, TestEventExt as _, TestInput, TestQueryExt as _, TestWindowExt as _,
 };
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, ClipboardItem, ElementInputHandler, Entity, TestAppContext,
-    WindowHandle, base::Root, point, px, size,
+    AnyWindowHandle, AppContext as _, ClipboardItem, ElementInputHandler, Entity, Modifiers,
+    MouseButton, MouseDownEvent, PlatformInput, TestAppContext, WindowHandle, base::Root, point,
+    px, size,
 };
 use rg_app::agents::Agents;
 use rg_app::data::AppData;
@@ -1114,6 +1115,48 @@ fn export_writes_the_pdf_into_the_pdf_folder_and_says_so(cx: &mut TestAppContext
         })
         .unwrap();
     assert!(toast, "the toast offers to show the file");
+}
+
+#[gpui_kit::test]
+fn a_press_on_a_control_of_the_title_bar_stays_with_the_control(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|_| true);
+    let reaches_the_bar = |app: &mut App, position| {
+        app.cx
+            .update_window(app.window.into(), |_, window, cx| {
+                let press = PlatformInput::MouseDown(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position,
+                    modifiers: Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                });
+                window.dispatch_event(press, cx).propagate
+            })
+            .unwrap()
+    };
+    let place = |app: &mut App, id: &'static str| {
+        app.cx
+            .update_window(app.window.into(), |_, window, _| window.find(id).bounds())
+            .unwrap()
+    };
+
+    for id in [
+        "toggle-outline",
+        "back",
+        "search",
+        "toggle-inspector",
+        "settings",
+        "export",
+    ] {
+        let center = place(&mut app, id).center();
+        assert!(!reaches_the_bar(&mut app, center), "{id}");
+    }
+
+    // The gap between the search and the buttons on the right still moves the window.
+    let (search, undo) = (place(&mut app, "search"), place(&mut app, "undo"));
+    let gap = point((search.right() + undo.left()) / 2., search.center().y);
+    assert!(reaches_the_bar(&mut app, gap));
 }
 
 #[gpui_kit::test]
