@@ -71,8 +71,8 @@ elsewhere ⌘ is Ctrl.
   without it. The check counts a shown photo as a hint, since many screening systems ignore it.
 - A photo whose file is gone or damaged is left out everywhere, as if the resume had none; the
   Photo group says so and offers to choose the picture again.
-- The page in the editor, the review of an import and the preview of a saved state in the version
-  history show the photo each of them has.
+- The page in the editor and the preview of a saved state in the version history show the photo
+  each of them has.
 
 ### Editing on the page
 - Content is edited in place on the sheet; there are no content forms. The outline on the left
@@ -106,14 +106,13 @@ elsewhere ⌘ is Ctrl.
   region in Settings; typing + and a calling code chooses it). Every list of countries and
   languages narrows to what is typed in it, by name or calling code, the best match first.
 
-### Import
-- Sources: PDF, DOCX, pasted or dropped plain text, a JSON backup. The library offers three ways
-  to start: import a file (or paste text), ask an agent, a blank resume.
-- A review step lists what was found, marks uncertain items (dates, grouped skills, unmatched
-  lines) and asks for confirmation before a resume is created.
-- PDF parsing is best effort: words with positions → lines and columns → headings, dates and
-  contacts → schema. A PDF without text (every page a picture) fails with a message that
-  says so and offers pasting text.
+### Starting a resume
+- The library offers three ways to start: ask an agent, a blank resume, open a JSON copy.
+- The app does not read resumes written elsewhere (PDF, Word, plain text): turning such a file
+  into a resume is an agent's work, which creates the resume and proposes its content.
+- Opening a JSON copy creates the resume at once, with the design, the versions, the languages
+  and the photo it was saved with. A file that is not a resume of this app, one written by a newer
+  version, or a resume that is already in the library is refused with a message that says so.
 
 ### Versions and screening
 - A new version starts from everything, from another version or from a blank page, with an
@@ -152,7 +151,7 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   resume as a waiting proposal would leave it),
   `export_pdf` (writes into the PDF folder, else the data folder's `exports`, under a new name
   when the name is taken, and returns the path; it keeps no history state and works in read-only
-  mode, since it changes nothing), `import_text` (returns what it read and its doubts).
+  mode, since it changes nothing).
 - `set_design` does for a version what the Design tab does: theme, accent, paper (`a4`,
   `letter`), density (`regular`, `compact`), font, fit to one page and whether the photo shows,
   and the adjustments of "Customize theme" (the header's place, the arrangement of the
@@ -257,6 +256,13 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or �
 
 ### Library
 - The sidebar lists All resumes, Recent, Archived and Trash, with counts.
+- A click on a card opens the resume. The arrow keys move a selection over the cards, and Return
+  opens the selected one; the card's menu (right click) lists what can be done with it.
+- "Select" in a card's menu ticks the card. While a card is ticked, several are chosen at once:
+  every card shows a checkbox, a click ticks or unticks it, and it has no menu and does not open.
+  In place of "New resume" one button selects all, and deselects all once every card is ticked,
+  and another moves the ticked resumes to the Trash together (asked once, one toast with an Undo
+  for all of them). Unticking the last card, or Esc, ends it.
 - Move to Trash asks first; a toast after it has Undo. The Trash lists each deleted resume with
   when it was deleted and when it goes, and offers Put back and Delete now (which asks first).
   A resume stays in the Trash 30 days and is then removed with its history when the app starts.
@@ -280,7 +286,7 @@ page alone, centered and fitted to the window when the zoom fits, until Esc or �
   changed elsewhere, or whether to close it when it could not be saved); Cancel there drops the
   restore or move, and Settings says so. The resume opens again after, also when the work
   failed.
-- While a restore or a move runs the library takes no change: New resume, Import, the card
+- While a restore or a move runs the library takes no change: New resume, Open a JSON copy, the card
   actions other than Show file, Put back and Delete now are unavailable, a resume does not open,
   and an agent's change is refused with the reason. Quitting meanwhile asks first (Quit when done
   / Cancel).

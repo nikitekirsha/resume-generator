@@ -6,7 +6,7 @@ One Rust workspace builds one binary, `resume-generator`: the desktop applicatio
 `mcp` the stdio bridge agents start.
 
 - **Domain crates** own resumes: the document model and its operations, undo, persistence,
-  history, page layout, PDF and text export, import, the screening check, the agent server and
+  history, page layout, PDF and text export, the screening check, the agent server and
   updates. They know nothing about windows and are tested on their own.
 - **Interface crates** own presentation and input on GPUI with GPUI Kit (`gpui-kit`): windows,
   screens, keyboard, the input method, and painting the page the core lays out.
@@ -34,7 +34,6 @@ writes it to PDF, both with the same font files, glyph ids and positions.
 │ rg_raster  page to image for library thumbnails                        │
 │ rg_export  Scene → PDF (krilla); plain text; ZIP; JSON                 │
 │ rg_check   screening score, hints, keyword match                       │
-│ rg_import  PDF / DOCX / text / JSON → draft + doubts                   │
 │ rg_mcp     MCP tools, local server, the `mcp` stdio bridge             │
 │ rg_update  release feed, package choice, checksums                     │
 │ rg_i18n    interface texts in the chosen language                      │
@@ -163,25 +162,12 @@ block header, mirrored right to left, and above the text of a centered one; the 
 width, and the header grows to hold the photo and its padding. The figure is the header's last
 structure node, after its text.
 
-## Import
-
-`rg_import` turns a PDF with a text layer, a DOCX, pasted text or a JSON backup into a draft
-resume with one version and a list of doubts (ambiguous or swapped dates, entries without dates,
-a long skills list with a proposed grouping, lines that fit nowhere). PDFs
-are read by an own content stream interpreter over `lopdf`: characters with positions become
-rows, words and columns. One document's reading has a budget of glyphs, operations and unpacked
-content (64 MB, which also bounds the object streams `lopdf` unpacks while loading); a stream is
-unpacked only as far as the budget left, and a document that uses it up is read no further and
-its review says the text was cut. DOCX is read with `zip` and `quick-xml`. One text parser handles
-headings in English, German and Russian, contacts (phones via `phonenumber`), entries, skills and
-languages. The review screen settles the doubts through the core.
-
 ## Editing
 
 - The core holds one `Session` per open resume: document, undo history, open version and
   language. The interface never changes a document; it sends intents that become ops
-  (`rg_model::Op`), applied, validated and inverted by the core. The same ops serve the editor,
-  import and agent proposals.
+  (`rg_model::Op`), applied, validated and inverted by the core. The same ops serve the editor
+  and agent proposals.
 - Undo groups: a typing burst in one field, one structural action, one accepted proposal.
 - Text is edited on the page itself. The core maps points to text positions and back
   (`rg_scene::hit`), lays out an empty field being edited with room for the caret, and lays out
@@ -202,7 +188,7 @@ languages. The review screen settles the doubts through the core.
 ## Persistence
 
 - One JSON file per resume in the data folder, plus `assets/`, `history/`, `trash/`,
-  `imports/`, `index.json` and `library.json`. Settings live in a hidden `.settings.json` in the
+  `index.json` and `library.json`. Settings live in a hidden `.settings.json` in the
   application support folder ("Resume Generator"), which is also the default data folder;
   automatic backups go to "Resume Generator Backups" beside it. Debug builds use `.devdata/` in
   the checkout instead and never touch those folders (`rg_store::AppFolders`).
@@ -258,13 +244,13 @@ below it.
   the library or one `Editor`, an entity around the resume's `Session`. Screens read views from
   the session and send intents.
 - **Library** (`library/`): the sidebar's lists, search, the cards with thumbnails painted on a
-  background thread, the card menu and the ways to start. **Import** (`import/`): a file chosen or
-  dropped, or pasted text, then the review dialog.
+  background thread, the card menu and the ways to start: an agent, a blank resume or a JSON
+  copy opened from a file.
 - **Editor** (`editor/`): title bar, outline, the desk with the pages, inspector (Design, Content,
   Check, Agent), status bar, page editing, block controls and pickers, versions, languages,
   history, proposals, the tour.
-- **Settings** (`settings/`) is a window of its own with the panes General, Agents, Import &
-  export, Storage and Keyboard. **Fill a form** (`fill_form.rs`) is a floating window per resume
+- **Settings** (`settings/`) is a window of its own with the panes General, Agents, Export,
+  Storage and Keyboard. **Fill a form** (`fill_form.rs`) is a floating window per resume
   in the same process.
 - **Commands.** `commands.rs` is the one list of commands: each has an id, a label, an icon,
   default keys and the context its keys work in. Key bindings, the command palette, the menu bar,

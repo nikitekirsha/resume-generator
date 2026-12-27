@@ -1,7 +1,7 @@
 # Core model
 
 The document model of `rg_model`. It is the schema of the resume file, the input of layout and the
-target of every op (editor, import, agents).
+target of every op (editor, agents).
 
 ## Identifiers
 
@@ -45,8 +45,6 @@ Resume
       languages    languages: items[] { id, language, level }
       items        list of items: items[] { id, text }
   versions[]
-  source           optional kept original of an import: file name in the asset folder + kind
-                   (pdf, docx, text, json)
   created, modified
 ```
 
@@ -142,22 +140,22 @@ screening check.
 
 ## Input parsing
 
-Agents and import send dates as text; the editor only picks them. `parse_date` accepts "mar 21", "Mar 2021", "march 2021", "3/21", "3/2021", "03.2021", "2021-03",
+Agents send dates as text; the editor only picks them. `parse_date` accepts "mar 21", "Mar 2021", "march 2021", "3/21", "3/2021", "03.2021", "2021-03",
 "2021", and "now", "present" or "today" for an ongoing end. A two-digit year up to five years after
 the current one is in the 2000s, otherwise in the 1900s.
 
 ## File format
 
 One JSON file per resume, UTF-8, pretty-printed with a stable key order, ending with a newline.
-Images and kept originals are separate files in `assets/<resume id>/`. `schema_version` starts at
+Images are separate files in `assets/<resume id>/`. `schema_version` starts at
 1; each format change adds a migration from the previous version, tested on fixture files.
 
 A JSON copy (the export for moving or backup) is the same document with the photo's picture
 inside it: `header.photo.data`, the stored JPEG in base64, after `media_type`. Stored files never
-have it; a file read as a resume that has it loses the bytes and keeps the reference. Importing a
+have it; a file read as a resume that has it loses the bytes and keeps the reference. Opening a
 JSON copy takes the picture out before the document is read, runs it through the same
 normalization as a chosen picture, stores it under its own content name and points the header at
-it; a copy whose photo has no usable picture is imported without the photo.
+it; a copy whose photo has no usable picture is opened without the photo.
 
 The sample resume (`fixtures/alex-morgan.json`) is generated from `rg_model::fixtures`
 (`RG_UPDATE_FIXTURES=1 cargo test -p rg_model fixture_file` writes it again) and is shared by the

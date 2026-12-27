@@ -86,7 +86,7 @@ Then ask for what you need: "tailor my resume to this job post", "translate it t
 </table>
 
 - Works with Claude Code, Claude Desktop, Codex, Cursor, OpenCode and any other MCP client.
-- An agent can read and search your resumes, run the screening check, look at a rendered page, export a PDF, import text and propose changes: texts, versions, languages, what each version or language shows, and the design.
+- An agent can read and search your resumes, run the screening check, look at a rendered page, export a PDF and propose changes: texts, versions, languages, what each version or language shows, and the design.
 - The server is off until you turn it on, listens on `127.0.0.1` only and can run read-only.
 
 ## Features
@@ -113,9 +113,9 @@ The screenshots show the app with the example resumes it ships with. The people 
       Screening systems read your PDF as plain text. This dialog shows exactly that text, so you catch a jumbled line before a recruiter does.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/import.png" alt="The import review of a pasted CV: on the left the name, headline, contacts, summary, two jobs, education and skills that were found; on the right a preview of the resume it will create" width="100%">
-      <h3>Bring what you already have</h3>
-      Import a PDF, a Word file or plain text. The app reads it on your computer, shows what it found and asks about anything it is unsure of.
+      <img src="docs/screenshots/outline.png" alt="The outline with Experience expanded: one of its three jobs is hidden in this version and greyed out, and a Talks and mentoring section shows as a bulleted list on the page" width="100%">
+      <h3>Edit on the page</h3>
+      There are no forms. Click any text on the resume and type. Hide a section or a single job in one version from the outline.
     </td>
   </tr>
   <tr>
@@ -132,15 +132,11 @@ The screenshots show the app with the example resumes it ships with. The people 
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: import a file, ask an agent, or a blank resume; the sidebar lists all, recent, archived and trashed resumes" width="100%">
+      <img src="docs/screenshots/library.png" alt="The library with three example resumes and three ways to start: ask an agent, a blank resume, or open a JSON copy; the sidebar lists all, recent, archived and trashed resumes" width="100%">
       <h3>Everything in one library</h3>
       All your resumes in one place with search. Changes save as you type and the history keeps earlier states for 90 days.
     </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/outline.png" alt="The outline with Experience expanded: one of its three jobs is hidden in this version and greyed out, and a Talks and mentoring section shows as a bulleted list on the page" width="100%">
-      <h3>Edit on the page</h3>
-      There are no forms. Click any text on the resume and type. Hide a section or a single job in one version from the outline.
-    </td>
+    <td width="50%" valign="top"></td>
   </tr>
 </table>
 

@@ -29,7 +29,6 @@ or the person's own data folder: tests make their folders in a temporary directo
 - `rg_photo`: pictures made in the test: orientation, the centered square, the size cap,
   transparency on white, and refusal of HEIC, other formats, damaged files and pictures beyond
   the limits.
-- `rg_import`: fixture files with their expected drafts and doubts.
 - `rg_store`: atomic writes, migrations, history retention, conflicts, backups and the
   application's folders, in temporary folders.
 - `rg_session`: intents, undo, autosave, views, proposals, the library and exports.
