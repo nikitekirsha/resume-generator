@@ -81,9 +81,10 @@ pub fn is_emoji(ch: char) -> bool {
 }
 
 /// Whether `ch` is drawn with a glyph: not a space, a control character or an invisible
-/// formatting character (joiners, direction marks, variation selectors, the soft hyphen).
+/// formatting character (joiners, direction marks, variation selectors, the soft hyphen). The
+/// Ogham space mark is white space that fonts draw as a stroke, so it needs one.
 pub fn needs_glyph(ch: char) -> bool {
-    !(ch.is_whitespace()
+    !(ch.is_whitespace() && ch != '\u{1680}'
         || ch.is_control()
         || matches!(
             u32::from(ch),
@@ -133,5 +134,6 @@ mod tests {
         }
         assert!(needs_glyph('a'));
         assert!(needs_glyph('日'));
+        assert!(needs_glyph('\u{1680}'));
     }
 }

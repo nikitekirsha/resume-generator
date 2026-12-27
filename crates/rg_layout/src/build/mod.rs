@@ -388,7 +388,7 @@ impl<'a> Builder<'a> {
     pub fn seg(&self, face: Face, text: String, origin: Origin) -> Seg {
         let style = self.style(face);
         Seg {
-            text,
+            text: shown(text),
             font: style.font,
             size: style.size,
             color: style.color,
@@ -1029,6 +1029,22 @@ pub(crate) fn apply_case(text: &str, case: TextCase) -> String {
     }
 }
 
+/// `text` as a page shows it: a tab, or another control character that is white space and no
+/// line break, is a space, and any other control character and the byte order mark are left
+/// out. Fonts have no glyphs for them, so shaped as written they would be the missing-glyph
+/// box, and the PDF may not hold that box nor text that reads U+0000 or U+FEFF.
+pub(crate) fn shown(text: String) -> String {
+    let is_gap = |ch: char| ch.is_control() && ch.is_whitespace() && !matches!(ch, '\n' | '\r');
+    let is_left_out = |ch: char| ch.is_control() && !ch.is_whitespace() || ch == '\u{FEFF}';
+    if !text.chars().any(|ch| is_gap(ch) || is_left_out(ch)) {
+        return text;
+    }
+    text.chars()
+        .filter(|ch| !is_left_out(*ch))
+        .map(|ch| if is_gap(ch) { ' ' } else { ch })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use rg_fonts::{Family, find};
@@ -1078,6 +1094,45 @@ mod tests {
 
     fn seg_of(shown: &str, source: &str) -> Seg {
         seg(shown, source, false)
+    }
+
+    #[test]
+    fn a_tab_shows_as_a_space_and_other_control_characters_are_left_out() {
+        assert_eq!(shown("Sales\tSep 2024".into()), "Sales Sep 2024");
+        assert_eq!(shown("a\u{b}b\u{c}c\u{85}d".into()), "a b c d");
+        assert_eq!(shown("\u{FEFF}Alex\0 Morgan\u{7f}".into()), "Alex Morgan");
+        // Line breaks and the spaces fonts have stay as written.
+        assert_eq!(
+            shown("one\r\ntwo\u{a0}three".into()),
+            "one\r\ntwo\u{a0}three"
+        );
+    }
+
+    #[test]
+    fn no_bundled_font_draws_the_missing_glyph_box_for_a_character_that_needs_no_glyph() {
+        // Each between letters, so that a variation selector or a joiner has something to act on.
+        let invisible: String = (0..=u32::from(char::MAX))
+            .filter_map(char::from_u32)
+            .filter(|ch| !rg_fonts::needs_glyph(*ch))
+            .flat_map(|ch| [ch, 'a'])
+            .collect();
+        let mut shaper = Shaper::new();
+        for font in rg_fonts::fonts() {
+            let seg = Seg {
+                font: font.id,
+                ..seg(&shown(invisible.clone()), "", true)
+            };
+            let boxes: Vec<&str> = shaper
+                .shape(std::slice::from_ref(&seg), None)
+                .lines
+                .iter()
+                .flat_map(|line| &line.runs)
+                .flat_map(|run| &run.glyphs)
+                .filter(|glyph| glyph.id == 0)
+                .map(|glyph| &seg.text[glyph.cluster.clone()])
+                .collect();
+            assert!(boxes.is_empty(), "{:?} {boxes:?}", font.id);
+        }
     }
 
     #[test]

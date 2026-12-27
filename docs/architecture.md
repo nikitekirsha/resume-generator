@@ -127,8 +127,11 @@ these ids hold for the running process only. Emoji never print: colour glyphs do
 tagged PDF reliably. A character nothing prints keeps the requested font's missing-glyph box; the
 layout lists it with the texts that hold it, the check turns that into an error that blocks the
 PDF, and the PDF writer refuses such a glyph with an `ExportError::Unprintable` naming the
-characters. Chinese, Japanese, Thai and the other scripts without spaces break lines with
-dictionaries compiled into the binary (parley's `complex-scripts`).
+characters. Control characters never reach a font, which would draw that box for them: the
+layout shows a tab, or another one that is white space and no line break, as a space and leaves
+the rest and the byte order mark out of the text it shapes, so the page and the PDF read without
+them while the stored text is unchanged. Chinese, Japanese, Thai and the other scripts without
+spaces break lines with dictionaries compiled into the binary (parley's `complex-scripts`).
 
 The resume's language sets the base direction: in a language written right to left every
 paragraph is shaped right to left and set flush right, and the builder mirrors the bullet marker,

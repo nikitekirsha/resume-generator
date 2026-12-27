@@ -117,6 +117,23 @@ fn an_emoji_is_a_check_error_that_opens_its_field_and_blocks_the_pdf() {
 }
 
 #[test]
+fn a_tab_or_a_control_character_in_a_text_prints_as_a_gap_or_nothing_and_the_pdf_is_written() {
+    let env = env();
+    let mut session = env.open_sample();
+    session
+        .apply(Intent::SetText {
+            field: FieldRef::new(NodeId::header(), FieldKind::Name),
+            value: "\u{FEFF}Alex\tMorgan\0".into(),
+            target: TextTarget::Shared,
+        })
+        .unwrap();
+    assert!(session.check().ready, "{:?}", session.check().errors);
+    let file = session.export_pdf(&ExportOptions::default()).unwrap();
+    assert_eq!(pdf_pages(&file.bytes), session.page().report.pages);
+    assert!(session.plain_text().starts_with("Alex Morgan\n"));
+}
+
+#[test]
 fn the_template_fills_in_language_and_date_and_is_made_safe() {
     let env = env();
     let mut session = env.open_sample();
