@@ -159,6 +159,8 @@ actions!(
         MoveBlockUp,
         /// Moves the bullet or the entry being edited one place down.
         MoveBlockDown,
+        /// Makes the selected text bold, or no longer bold.
+        ToggleBold,
         /// Makes the text the open version's own, or gives it back to the shared text.
         ToggleOwnText,
     ]
@@ -684,9 +686,18 @@ fn section_commands() -> Vec<Command> {
         .collect()
 }
 
-/// Moving the bullet or the entry being edited, which the block's toolbar offers too.
+/// Moving the bullet or the entry being edited and making its text bold, which the toolbars
+/// over the page offer too.
 fn page_commands() -> Vec<Command> {
     vec![
+        Command::new(
+            "bold",
+            tr("Bold"),
+            IconName::Bold,
+            &["secondary-b"],
+            ToggleBold,
+        )
+        .on_page(),
         Command::new(
             "move-up",
             tr("Move up"),

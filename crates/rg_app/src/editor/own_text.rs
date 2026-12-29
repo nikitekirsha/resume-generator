@@ -95,7 +95,10 @@ impl Editor {
         pixels: f32,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let editing = self.editing.as_ref().filter(|editing| editing.is_own())?;
+        let editing = self
+            .editing
+            .as_ref()
+            .filter(|editing| editing.is_own() && !self.text_toolbar_shows())?;
         let (_, outline) = marks?.outline.iter().find(|(on, _)| *on == page)?;
         let field = editing.field().clone();
         let tip = self.own_text_tip();

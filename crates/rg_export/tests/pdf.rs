@@ -485,3 +485,36 @@ fn a_strongly_kerned_pair_is_two_text_objects_so_no_reader_takes_the_kern_for_a_
     assert_eq!(runs.len(), 2);
     assert!((runs[1].xs[0] - second_x).abs() < 0.01);
 }
+
+#[test]
+fn a_link_inside_a_sentence_is_exported_and_tagged_between_its_words() {
+    let resume = rg_model::fixtures::alex_morgan();
+    let lang = rg_model::LangTag::parse("en").unwrap();
+    let mut resolved = rg_model::resolve(&resume, &resume.versions[0].id, &lang);
+    for section in &mut resolved.sections {
+        if let rg_model::resolve::ResolvedBody::Prose(prose) = &mut section.body {
+            prose.text = "Built the case study alone".into();
+            prose.text.set_link(&(10..20), Some("example.com/case"));
+            prose.text.set_bold(&(15..20), true);
+        }
+    }
+    let layout = rg_layout::Layouter::new().layout(
+        &resolved,
+        rg_theme::builtin_by_id("standard").unwrap(),
+        rg_model::PageSize::A4,
+        &rg_layout::LayoutOptions::for_resume(&resolved),
+    );
+    let bytes = pdf(
+        &layout.document,
+        &rg_scene::Images::new(),
+        &PdfOptions::default(),
+    )
+    .expect("PDF/UA accepts the link");
+    let doc = load(&bytes);
+    let uris = link_uris(&doc);
+    let case = b"https://example.com/case".to_vec();
+    assert_eq!(uris.iter().filter(|uri| **uri == case).count(), 1);
+    let text = doc.extract_text(&[1]).unwrap();
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("Built the case study alone"), "{text}");
+}

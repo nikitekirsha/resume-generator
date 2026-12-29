@@ -56,20 +56,20 @@ fn hint_of_field(document: &Document, node: &NodeId, kind: FieldKind) -> Option<
 /// kind of section stripped of its texts and dates.
 fn emptied() -> ResolvedResume {
     let mut resolved = resolved(&sample_resume(), "en");
-    resolved.header.name.text.clear();
-    resolved.header.headline.text.clear();
+    resolved.header.name.text = "".into();
+    resolved.header.headline.text = "".into();
     resolved.contacts.clear();
     for section in &mut resolved.sections {
         if let ResolvedBody::Entries(entries) = &mut section.body
             && let Some(entry) = entries.first_mut()
         {
-            entry.title.text.clear();
-            entry.organization.text.clear();
-            entry.place.text.clear();
-            entry.description.text.clear();
+            entry.title.text = "".into();
+            entry.organization.text = "".into();
+            entry.place.text = "".into();
+            entry.description.text = "".into();
             entry.dates = DateRange::default();
             for bullet in &mut entry.bullets {
-                bullet.text.text.clear();
+                bullet.text.text = "".into();
             }
         }
     }
@@ -247,7 +247,7 @@ fn a_version_that_hides_the_contact_block_shows_no_hint_for_it() {
 fn an_empty_field_keeps_its_place_so_typing_into_it_does_not_move_the_page() {
     let mut resolved = emptied();
     let hinted = lay_out(&resolved, true);
-    resolved.header.name.text = "Alex Morgan".to_owned();
+    resolved.header.name.text = "Alex Morgan".into();
     let typed = lay_out(&resolved, true);
     let end_of = |document: &Document| {
         document.pages[0]

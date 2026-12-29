@@ -61,13 +61,21 @@ pub(crate) enum Align {
     Center,
 }
 
+/// The link that covers a segment.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Link {
+    pub url: String,
+    /// Words that link somewhere are underlined; an address shows what it is by itself.
+    pub underlined: bool,
+}
+
 /// A paragraph under construction: segments with the structure node each belongs to and the
 /// link, if any, that covers it.
 #[derive(Debug, Default)]
 pub(crate) struct Rich {
     pub segs: Vec<Seg>,
     pub nodes: Vec<NodeIdx>,
-    pub links: Vec<Option<String>>,
+    pub links: Vec<Option<Link>>,
     /// Decoration glyphs the font lacks, drawn as dots: (segment, byte offset of the stand-in).
     pub dots: Vec<(usize, usize)>,
 }
@@ -82,7 +90,10 @@ impl Rich {
 
     pub fn push_linked(&mut self, seg: Seg, node: NodeIdx, url: String) {
         let index = self.push(seg, node);
-        self.links[index] = Some(url);
+        self.links[index] = Some(Link {
+            url,
+            underlined: false,
+        });
     }
 
     pub fn is_empty(&self) -> bool {
@@ -379,10 +390,47 @@ impl<'a> Builder<'a> {
                 target: SourceTarget::Field {
                     field: text.field.clone(),
                 },
-                text: text.text.clone(),
+                text: text.text.to_string(),
+                start: 0,
                 generated: false,
             },
         )
+    }
+
+    /// Adds a text that may have bold parts and links to `rich`, one segment per part.
+    pub fn push_styled(
+        &self,
+        rich: &mut Rich,
+        face: Face,
+        text: &rg_model::resolve::ResolvedText,
+        node: NodeIdx,
+    ) {
+        if !text.text.is_styled() {
+            rich.push(self.field_seg(face, text, TextCase::AsWritten), node);
+            return;
+        }
+        // Every text that takes styles is set in the body font.
+        let body = &self.theme.tokens.fonts.body;
+        let bold = match_face(body.family, BOLD, body.italic);
+        for (range, part, style) in text.text.pieces() {
+            let origin = Origin::Source {
+                target: SourceTarget::Field {
+                    field: text.field.clone(),
+                },
+                text: part.to_owned(),
+                start: range.start,
+                generated: false,
+            };
+            let mut seg = self.seg(face, part.to_owned(), origin);
+            if style.bold {
+                seg.font = bold;
+            }
+            let index = rich.push(seg, node);
+            rich.links[index] = style.link.as_deref().map(|address| Link {
+                url: header::web_address(address),
+                underlined: true,
+            });
+        }
     }
 
     pub fn seg(&self, face: Face, text: String, origin: Origin) -> Seg {
@@ -505,7 +553,8 @@ impl<'a> Builder<'a> {
                     }
                 }
             }
-            for run in &line.runs {
+            let mut areas: Vec<LinkArea> = Vec::new();
+            for (run_index, run) in line.runs.iter().enumerate() {
                 let seg = &rich.segs[run.seg];
                 let origin_x = x + dx + run.x;
                 let glyphs: Vec<Glyph> = run
@@ -537,12 +586,9 @@ impl<'a> Builder<'a> {
                     source: text_source(seg, &run.text),
                 });
                 drafts.push(self.flow.draft(item, Layer::Front, rich.nodes[run.seg]));
-                if let Some(url) = &rich.links[run.seg] {
-                    let link = Item::Link(LinkItem {
-                        rect: Rect::new(origin_x, 0.0, run_width, line.height),
-                        url: url.clone(),
-                    });
-                    drafts.push(self.flow.draft(link, Layer::Front, rich.nodes[run.seg]));
+                if rich.links[run.seg].is_some() {
+                    let rect = Rect::new(origin_x, 0.0, run_width, line.height);
+                    cover_with_link(&mut areas, rich, run_index, run.seg, rect);
                 }
                 for &(dot_seg, offset) in &rich.dots {
                     if dot_seg != run.seg || !run.text.contains(&offset) {
@@ -554,6 +600,14 @@ impl<'a> Builder<'a> {
                     let dot = vector_dot(seg, x + dx + glyph.x, glyph.advance, ascent);
                     drafts.push(self.flow.draft(dot, Layer::Back, rich.nodes[run.seg]));
                 }
+            }
+            for area in areas {
+                drafts.extend(self.link_drafts(
+                    rich,
+                    &area,
+                    x + dx + ink_right(rich, line),
+                    ascent,
+                ));
             }
             if let Some(text) = line.text.as_ref().filter(|_| line.runs.is_empty()) {
                 let origin = Point::new(x + dx, ascent);
@@ -573,6 +627,46 @@ impl<'a> Builder<'a> {
             });
         }
         out
+    }
+
+    /// The link over `area` and its underline, which ends with the letters of the line, at
+    /// `ink_right`. The underline is in no node of the structure: it is drawn as an artifact
+    /// and does not come between the words around it.
+    fn link_drafts(
+        &mut self,
+        rich: &Rich,
+        area: &LinkArea,
+        ink_right: f32,
+        baseline: f32,
+    ) -> Vec<DraftId> {
+        let Some(link) = &rich.links[area.seg] else {
+            return Vec::new();
+        };
+        let item = Item::Link(LinkItem {
+            rect: area.rect,
+            url: link.url.clone(),
+        });
+        let mut drafts = vec![self.flow.draft(item, Layer::Front, rich.nodes[area.seg])];
+        let right = area.rect.right().min(ink_right);
+        if link.underlined && right > area.rect.x {
+            let seg = &rich.segs[area.seg];
+            let font = metrics(seg.font);
+            let scale = seg.size / f32::from(font.units_per_em).max(1.0);
+            let underline = Item::Rect(RectItem {
+                rect: Rect::new(
+                    area.rect.x,
+                    baseline - font.underline_position * scale,
+                    right - area.rect.x,
+                    font.underline_thickness * scale,
+                ),
+                radius: 0.0,
+                fill: Some(seg.color),
+                stroke: None,
+            });
+            let artifact = self.flow.node(Role::Artifact, None);
+            drafts.push(self.flow.draft(underline, Layer::Back, artifact));
+        }
+        drafts
     }
 
     /// Remembers the characters of `shaped` that no font prints, with the text they are in.
@@ -849,6 +943,15 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// The part of a line one link covers.
+struct LinkArea {
+    /// The first segment it covers, which holds the link.
+    seg: usize,
+    /// The last run it covers.
+    end_run: usize,
+    rect: Rect,
+}
+
 /// Where the letters of a line end, from the paragraph's left edge: spaces at either end are
 /// left out. A line with no letters ends at its width.
 fn ink_right(rich: &Rich, line: &crate::shaper::ShapedLine) -> f32 {
@@ -865,6 +968,31 @@ fn ink_right(rich: &Rich, line: &crate::shaper::ShapedLine) -> f32 {
         .reduce(f32::max)
         .unwrap_or(line.width)
 }
+
+/// Covers run `run_index` of a line, at `rect`, with the link of its segment `seg`. A run right
+/// after one of the same link joins its area: a bold word inside a link is part of the link.
+fn cover_with_link(
+    areas: &mut Vec<LinkArea>,
+    rich: &Rich,
+    run_index: usize,
+    seg: usize,
+    rect: Rect,
+) {
+    match areas.last_mut() {
+        Some(last) if last.end_run + 1 == run_index && rich.links[last.seg] == rich.links[seg] => {
+            last.rect.width = rect.right() - last.rect.x;
+            last.end_run = run_index;
+        }
+        _ => areas.push(LinkArea {
+            seg,
+            end_run: run_index,
+            rect,
+        }),
+    }
+}
+
+/// The weight of bold parts of a text.
+const BOLD: u16 = 700;
 
 /// How far a line may exceed its width before the fields on it count as overflowing, in points.
 const OVERFLOW_TOLERANCE: f32 = 0.5;
@@ -970,12 +1098,13 @@ fn vector_dot(seg: &Seg, glyph_x: f32, advance: f32, baseline: f32) -> Item {
 /// proportionally and snap it to character boundaries of the source; hit positions inside such a
 /// run are approximate. Generated text has no stored source, its range is in the shown text.
 fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
-    let (target, text, generated) = match &seg.origin {
+    let (target, text, start, generated) = match &seg.origin {
         Origin::Source {
             target,
             text,
+            start,
             generated,
-        } => (target, text, generated),
+        } => (target, text, *start, generated),
         Origin::Placeholder { target } => {
             return Some(TextSource {
                 target: target.clone(),
@@ -987,7 +1116,7 @@ fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
         Origin::Plain => return None,
     };
     let range = if *generated || text.len() == seg.text.len() || seg.text.is_empty() {
-        to_u32(range.start)..to_u32(range.end)
+        to_u32(start + range.start)..to_u32(start + range.end)
     } else {
         let scale = |offset: usize| {
             let scaled = (offset * text.len() + seg.text.len() / 2) / seg.text.len();
@@ -995,7 +1124,7 @@ fn text_source(seg: &Seg, range: &Range<usize>) -> Option<TextSource> {
             while !text.is_char_boundary(at) {
                 at -= 1;
             }
-            to_u32(at)
+            to_u32(start + at)
         };
         scale(range.start)..scale(range.end)
     };
@@ -1075,6 +1204,7 @@ mod tests {
                     value: ValueKind::Dates,
                 },
                 text: source.to_owned(),
+                start: 0,
                 generated,
             },
         }

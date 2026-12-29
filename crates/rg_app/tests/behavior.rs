@@ -22,7 +22,7 @@ use rg_app::library::Library;
 use rg_app::shell::{Screen, Shell};
 use rg_model::{
     BodyKind, Contact, DateRange, Entry, FieldKind, FieldRef, NodeId, NodeKind, SectionBody,
-    SectionKind,
+    SectionKind, StyledText,
 };
 use rg_scene::ValueKind;
 use rg_session::{
@@ -272,7 +272,7 @@ impl App {
                 let text = editing.text();
                 (
                     editing.field().clone(),
-                    text.text().to_owned(),
+                    text.text().to_string(),
                     text.selection(),
                 )
             })
@@ -1448,6 +1448,137 @@ fn pasting_three_lines_into_a_bullet_makes_three_bullets(cx: &mut TestAppContext
         bullet_field(&app.bullets()[2].0),
         "the caret ends in the last one"
     );
+}
+
+impl App {
+    /// The text of the bullet `id` with its bold words and links.
+    fn styled_bullet(&mut self, id: &NodeId) -> StyledText {
+        let field = bullet_field(id);
+        self.read(|editor, _| editor.session().editable_field(&field).unwrap().text)
+    }
+
+    /// Selects the first word of the first bullet with a double click; the bullet, its text
+    /// and the word's length.
+    fn select_first_word(&mut self) -> (NodeId, String, usize) {
+        let (first, text) = self.bullets()[0].clone();
+        self.click_text(&bullet_field(&first), 1, 2);
+        let length = text.find(' ').unwrap();
+        (first, text, length)
+    }
+}
+
+#[gpui_kit::test]
+fn the_toolbar_over_selected_text_makes_it_bold_and_undo_takes_it_back(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (first, text, word) = app.select_first_word();
+    assert!(app.shows("text-toolbar"));
+    assert!(!app.shows("block-toolbar"), "one toolbar at a time");
+
+    app.act(|window, cx| window.click("text-bold", cx));
+
+    let styled = app.styled_bullet(&first);
+    assert_eq!(styled.as_str(), text);
+    assert!(styled.is_bold(&(0..word)) && !styled.is_bold(&(0..word + 2)));
+    assert_eq!(app.editing().unwrap().2, 0..word, "the word stays selected");
+    assert!(app.shows("text-toolbar"));
+
+    app.act(|window, cx| window.press("secondary-b", cx));
+    assert!(
+        !app.styled_bullet(&first).is_styled(),
+        "the key takes it off"
+    );
+    app.act(|window, cx| window.press("secondary-z", cx));
+    assert!(app.styled_bullet(&first).is_bold(&(0..word)));
+}
+
+#[gpui_kit::test]
+fn the_text_toolbar_shows_only_for_a_selection_in_a_text_that_takes_styles(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (first, _) = app.bullets()[0].clone();
+    app.click_text(&bullet_field(&first), 1, 1);
+    assert!(!app.shows("text-toolbar"), "a caret is no selection");
+
+    app.click_text(&name_field(), 1, 2);
+    assert!(!app.editing().unwrap().2.is_empty());
+    assert!(!app.shows("text-toolbar"), "the theme sets the name");
+    app.act(|window, cx| window.press("secondary-b", cx));
+    assert!(app.read(|editor, _| {
+        let name = editor.session().editable_field(&name_field()).unwrap();
+        !name.text.is_styled()
+    }));
+}
+
+#[gpui_kit::test]
+fn a_link_is_set_changed_and_removed_in_its_popover_and_the_text_stays_selected(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (first, _, word) = app.select_first_word();
+    let links = |app: &mut App| -> Vec<String> {
+        app.styled_bullet(&first)
+            .links()
+            .map(str::to_owned)
+            .collect()
+    };
+
+    app.act(|window, cx| window.click("text-link", cx));
+    app.act(|window, cx| window.input("not a link", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert!(
+        app.read(|editor, _| editor.picker().is_some()),
+        "it says why"
+    );
+    assert_eq!(links(&mut app), Vec::<String>::new());
+
+    app.act(|window, cx| window.press("secondary-a", cx));
+    app.act(|window, cx| window.input("example.com/work", cx));
+    app.act(|window, cx| window.press("enter", cx));
+    assert_eq!(links(&mut app), ["example.com/work"]);
+    assert!(app.read(|editor, _| editor.picker().is_none()));
+    let (field, _, selection) = app.editing().expect("the text is edited on");
+    assert_eq!((field, selection), (bullet_field(&first), 0..word));
+
+    app.act(|window, cx| window.click("text-link", cx));
+    app.act(|window, cx| window.press("secondary-a", cx));
+    app.act(|window, cx| window.input("example.com/other", cx));
+    app.act(|window, cx| window.click("text-link-done", cx));
+    assert_eq!(links(&mut app), ["example.com/other"]);
+
+    app.act(|window, cx| window.click("text-link", cx));
+    app.act(|window, cx| window.click("text-link-remove", cx));
+    assert_eq!(links(&mut app), Vec::<String>::new());
+    assert_eq!(app.editing().unwrap().2, 0..word);
+}
+
+#[gpui_kit::test]
+fn copied_text_keeps_its_styles_on_the_page_and_is_plain_elsewhere(cx: &mut TestAppContext) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_product_designer();
+    let (first, text, word) = app.select_first_word();
+    app.act(|window, cx| window.press("secondary-b", cx));
+    app.act(|window, cx| window.press("secondary-c", cx));
+    let copied = app
+        .cx
+        .update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some(&text[..word]));
+
+    let (second, other) = app.bullets()[1].clone();
+    app.click_text(&bullet_field(&second), other.len(), 1);
+    app.act(|window, cx| window.press("secondary-v", cx));
+    let pasted = app.styled_bullet(&second);
+    assert_eq!(pasted.as_str(), format!("{other}{}", &text[..word]));
+    assert!(pasted.is_bold(&(other.len()..pasted.len())));
+
+    app.click_text(&name_field(), 0, 1);
+    app.act(|window, cx| window.press("secondary-v", cx));
+    let name = app.read(|editor, _| editor.session().editable_field(&name_field()).unwrap().text);
+    assert!(name.starts_with(&text[..word]) && !name.is_styled());
+    assert_eq!(app.bullets()[0], (first, text));
 }
 
 #[gpui_kit::test]

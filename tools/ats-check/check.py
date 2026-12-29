@@ -89,6 +89,7 @@ CHECKS = [
     "order",
     "dates by title",
     "clean chars",
+    "texts whole",
 ]
 
 
@@ -167,6 +168,9 @@ def run_checks(lines, expected):
             or (ord(ch) < 32 and ch not in "\n\t")
         }
     )
+    words = " ".join(flat.split())
+    broken = [text for text in expected.get("texts", []) if text not in words]
+    results["texts whole"] = None if not broken else f"not read as written: {broken}"
     results["clean chars"] = None if not bad else f"bad code points: {bad}"
     return results
 

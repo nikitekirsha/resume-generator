@@ -18,6 +18,11 @@ keywords_label.
 ## Localized text
 
 `Text` maps language tags (`en`, `de`, `pt-BR`) to strings; an empty string counts as missing.
+Each string may have styled parts, bold or a link: it is stored as a plain string, or as a list of
+its parts when some are styled, for example `["Cut costs by ", { "text": "40%", "bold": true }]`
+(`StyledText`). Only prose, description, bullet and item fields take styles (`FieldKind::is_styled`);
+styles in any other field are an error.
+
 Names of companies, tools and places are texts like any other: a language without them is
 untranslated.
 

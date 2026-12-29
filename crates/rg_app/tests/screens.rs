@@ -952,6 +952,7 @@ mod screens {
         });
         click_text(pictures, &bullet.0, 1, 2);
         pictures.take("editing-selection");
+        text_link_screens(pictures);
 
         click_text(pictures, &bullet.0, bullet.1, 1);
         pictures.press("enter");
@@ -980,6 +981,34 @@ mod screens {
             })
             .unwrap();
         pictures.press("escape");
+    }
+
+    /// The selected word made bold, the popover of its link, what it says to a broken address,
+    /// and the word once it links.
+    fn text_link_screens(pictures: &mut Pictures) {
+        pictures.press("secondary-b");
+        pictures.take("editing-bold");
+        pictures.click("text-link");
+        pictures.take("editing-link");
+        for (address, picture) in [
+            ("not a link", "editing-link-broken"),
+            ("example.com/work", "editing-link-set"),
+        ] {
+            pictures.press("secondary-a");
+            pictures
+                .cx
+                .update_window(pictures.window, |_, window, cx| {
+                    window.input(address, cx);
+                })
+                .unwrap();
+            pictures.press("enter");
+            pictures.take(picture);
+        }
+        pictures.click("text-link");
+        pictures.take("editing-link-change");
+        pictures.click("text-link-done");
+        pictures.press("secondary-z");
+        pictures.press("secondary-z");
     }
 
     /// The open editor with the outline narrowed to icons, the palette, the Customize panel, the

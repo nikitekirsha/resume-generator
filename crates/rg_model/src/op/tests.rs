@@ -46,7 +46,7 @@ fn set_text(node: &NodeId, field: FieldKind, language: &str, value: Option<&str>
         field: FieldRef::new(node.clone(), field),
         lang: lang(language),
         scope: TextScope::Shared,
-        value: value.map(str::to_owned),
+        value: value.map(Into::into),
     }
 }
 
@@ -55,7 +55,7 @@ fn set_override(version: &NodeId, node: &NodeId, field: FieldKind, value: Option
         field: FieldRef::new(node.clone(), field),
         lang: lang("en"),
         scope: TextScope::Version(version.clone()),
-        value: value.map(str::to_owned),
+        value: value.map(Into::into),
     }
 }
 
@@ -87,6 +87,29 @@ fn set_text_replaces_adds_and_removes_a_language_of_shared_text() {
     ));
     assert!(matches!(&section(&changed, SectionKind::Summary).body,
         SectionBody::Prose(t) if t.get(&lang("de")).is_some()));
+}
+
+#[test]
+fn set_text_takes_styles_where_the_field_has_them_and_nowhere_else() {
+    let clinic = job(&fixture(), "Clinic Labs").clone();
+    let mut bold = StyledText::from("Rewrote it.");
+    bold.set_bold(&(0..7), true);
+    let styled = |node: &NodeId, kind| Op::SetText {
+        field: FieldRef::new(node.clone(), kind),
+        lang: lang("en"),
+        scope: TextScope::Shared,
+        value: Some(bold.clone()),
+    };
+    let changed = assert_inverts(styled(&clinic.bullets[0].id, FieldKind::Bullet));
+    assert_eq!(
+        job(&changed, "Clinic Labs").bullets[0]
+            .text
+            .get_raw(&lang("en")),
+        Some(&bold)
+    );
+    assert_rejected(styled(&clinic.id, FieldKind::Title), |e| {
+        matches!(e, OpError::PlainField(_))
+    });
 }
 
 #[test]

@@ -26,7 +26,7 @@ fn set_text(session: &mut Session, field: &FieldRef, value: &str) -> rg_session:
     session
         .apply(Intent::SetText {
             field: field.clone(),
-            value: value.to_owned(),
+            value: value.into(),
             target: TextTarget::Shared,
         })
         .unwrap()
@@ -130,7 +130,7 @@ fn an_own_text_applies_to_the_open_version_only_and_empty_returns_to_the_shared_
         session
             .apply(Intent::SetText {
                 field: field.clone(),
-                value: value.to_owned(),
+                value: value.into(),
                 target: TextTarget::OwnToVersion,
             })
             .unwrap()
@@ -143,7 +143,7 @@ fn an_own_text_applies_to_the_open_version_only_and_empty_returns_to_the_shared_
             .into_iter()
             .map(|t| t.text.clone())
             .collect();
-        entry_texts.contains(&"Own words".to_owned())
+        entry_texts.contains(&"Own words".into())
     };
     assert!(text_in(&session, &senior));
     assert!(!text_in(&session, &startup));
@@ -554,7 +554,7 @@ fn content_that_does_not_fit_the_place_is_refused_and_leaves_no_step() {
         NewContent::Entry { section: skills },
         NewContent::Item {
             section: summary,
-            text: String::new(),
+            text: "".into(),
         },
     ] {
         assert!(

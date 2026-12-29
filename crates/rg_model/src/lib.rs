@@ -21,6 +21,7 @@ pub mod phone_regions;
 pub mod resolve;
 pub mod resume;
 pub mod section;
+pub mod styled_text;
 pub mod text;
 pub mod validate;
 pub mod version;
@@ -55,6 +56,7 @@ pub use section::{
     BodyKind, Bullet, Entry, Item, ItemsDisplay, Keyword, LanguageItem, Section, SectionBody,
     SectionKind, SectionSettings, Skill, SkillGroup,
 };
+pub use styled_text::{StyledText, TextStyle};
 pub use text::{Text, count_words};
 pub use validate::{Issue, validate};
 pub use version::{

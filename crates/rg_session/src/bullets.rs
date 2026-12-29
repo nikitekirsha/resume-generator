@@ -1,7 +1,9 @@
 //! Intents on bullets: the keys of the page editor (Return, paste, move) as undo steps.
 
 use rg_i18n::tr;
-use rg_model::{FieldKind, FieldRef, NodeId, NodeKind, Op, ParentRef, Resume, SectionBody};
+use rg_model::{
+    FieldKind, FieldRef, NodeId, NodeKind, Op, ParentRef, Resume, SectionBody, StyledText,
+};
 
 use crate::edit::{Context, Edit, Prepared, insert, set_text};
 use crate::error::{Result, SessionError};
@@ -55,7 +57,7 @@ pub(crate) fn insert_next_to(
     cx: &mut Context<'_>,
     anchor: &NodeId,
     placement: BulletPlacement,
-    text: String,
+    text: StyledText,
 ) -> Result<Prepared> {
     let (entry, index) = locate(cx, anchor)?;
     let index = match placement {
@@ -75,8 +77,8 @@ pub(crate) fn insert_next_to(
 pub(crate) fn split(
     cx: &mut Context<'_>,
     bullet: &NodeId,
-    before: String,
-    after: String,
+    before: StyledText,
+    after: StyledText,
     target: TextTarget,
 ) -> Result<Prepared> {
     let (entry, index) = locate(cx, bullet)?;
@@ -88,24 +90,19 @@ pub(crate) fn split(
 pub(crate) fn paste(
     cx: &mut Context<'_>,
     bullet: &NodeId,
-    before: &str,
+    before: StyledText,
     pasted: &str,
-    after: &str,
+    after: &StyledText,
     target: TextTarget,
 ) -> Result<Prepared> {
     let (entry, index) = locate(cx, bullet)?;
-    let mut lines = split_lines(pasted);
-    let first = if lines.is_empty() {
-        String::new()
-    } else {
-        lines.remove(0)
-    };
-    let mut texts = lines;
-    let mut first = format!("{before}{first}");
-    match texts.last_mut() {
-        Some(last) => last.push_str(after),
-        None => first.push_str(after),
+    let mut lines = split_lines(pasted).into_iter().map(StyledText::from);
+    let mut first = before;
+    if let Some(line) = lines.next() {
+        first.append(&line);
     }
+    let mut texts: Vec<StyledText> = lines.collect();
+    texts.last_mut().unwrap_or(&mut first).append(after);
     let mut built = text_ops(cx, bullet, first, target);
     let label = if texts.is_empty() {
         tr("Paste")
@@ -139,7 +136,7 @@ impl Built {
     }
 }
 
-fn text_ops(cx: &Context<'_>, bullet: &NodeId, value: String, target: TextTarget) -> Built {
+fn text_ops(cx: &Context<'_>, bullet: &NodeId, value: StyledText, target: TextTarget) -> Built {
     let field = FieldRef::new(bullet.clone(), FieldKind::Bullet);
     Built {
         ops: set_text(cx, field, value, target)
@@ -153,7 +150,7 @@ fn insert_ops(
     cx: &mut Context<'_>,
     entry: NodeId,
     index: usize,
-    texts: Vec<String>,
+    texts: Vec<StyledText>,
 ) -> Result<Built> {
     let prepared = insert(cx, NewContent::Bullets { entry, texts }, Some(index))?;
     Ok(prepared.edit.map_or_else(Built::default, |edit| Built {

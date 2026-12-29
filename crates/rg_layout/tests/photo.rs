@@ -173,8 +173,8 @@ fn in_a_right_to_left_language_the_photo_moves_to_the_start_of_the_line() {
     let resume = sample_resume();
     let mut resolved = with_photo(resolved(&resume, "en"));
     resolved.lang = rg_model::LangTag::parse("he").unwrap();
-    "דנה כהן".clone_into(&mut resolved.header.name.text);
-    "מהנדסת תוכנה".clone_into(&mut resolved.header.headline.text);
+    resolved.header.name.text = "דנה כהן".into();
+    resolved.header.headline.text = "מהנדסת תוכנה".into();
     let theme = builtin_by_id("standard").unwrap();
     let laid = lay_out(&resolved, theme, &showing_photo());
     let page = &laid.document.pages[0];
@@ -199,7 +199,7 @@ fn in_a_right_to_left_language_the_photo_moves_to_the_start_of_the_line() {
 fn a_short_header_grows_to_hold_the_photo() {
     let resume = sample_resume();
     let mut resolved = with_photo(resolved(&resume, "en"));
-    resolved.header.headline.text.clear();
+    resolved.header.headline.text = "".into();
     resolved.contacts.clear();
     let theme = builtin_by_id("standard").unwrap();
     let without = lay_out(&resolved, theme, &options("en"));

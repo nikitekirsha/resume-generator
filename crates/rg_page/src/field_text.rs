@@ -3,6 +3,7 @@
 
 use std::ops::Range;
 
+use rg_model::{StyledText, TextStyle};
 use rg_scene::hit::{TextPosition, hit_test, line_edge, line_move, offset_near};
 use rg_scene::{Document, Point, SourceTarget};
 
@@ -110,17 +111,19 @@ impl FieldOnPage<'_> {
 /// the caret is; `marked` is the text an input method is composing. Offsets are bytes.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FieldText {
-    text: String,
+    text: StyledText,
     anchor: usize,
     head: usize,
     marked: Option<Range<usize>>,
     /// The x the caret keeps while it moves up and down through lines of different lengths.
     goal: Option<f32>,
+    /// Whether what is typed next is bold, when bold was switched at the caret.
+    typing_bold: Option<bool>,
 }
 
 impl FieldText {
     /// `text` with the selection `selection`, which is kept within the text.
-    pub fn new(text: impl Into<String>, selection: Range<usize>) -> Self {
+    pub fn new(text: impl Into<StyledText>, selection: Range<usize>) -> Self {
         let mut field = Self {
             text: text.into(),
             ..Self::default()
@@ -130,7 +133,7 @@ impl FieldText {
     }
 
     /// The text.
-    pub fn text(&self) -> &str {
+    pub fn text(&self) -> &StyledText {
         &self.text
     }
 
@@ -159,9 +162,63 @@ impl FieldText {
         self.marked.clone()
     }
 
-    /// The selected text.
-    pub fn selected(&self) -> &str {
-        &self.text[self.selection()]
+    /// The selected text with its styles.
+    pub fn selected(&self) -> StyledText {
+        self.text.slice(self.selection()).unwrap_or_default()
+    }
+
+    /// Whether the selected text is bold, or what is typed at the caret would be.
+    pub fn is_bold(&self) -> bool {
+        let selection = self.selection();
+        if selection.is_empty() {
+            self.typing_style(&selection).bold
+        } else {
+            self.text.is_bold(&selection)
+        }
+    }
+
+    /// Makes the selected text bold, or no longer bold; with nothing selected, what is typed
+    /// next. Returns whether the text changed.
+    pub fn toggle_bold(&mut self) -> bool {
+        let selection = self.selection();
+        let bold = !self.is_bold();
+        if selection.is_empty() {
+            self.typing_bold = Some(bold);
+            return false;
+        }
+        self.text.set_bold(&selection, bold);
+        true
+    }
+
+    /// The address of the first link the selection touches.
+    pub fn link(&self) -> Option<&str> {
+        self.text
+            .link_in(&self.selection())
+            .map(|(_, address)| address)
+    }
+
+    /// Links the selected text to `address`, or takes its links away. A selection inside a link
+    /// means the whole link.
+    pub fn set_link(&mut self, address: Option<&str>) {
+        let selection = self.selection();
+        let range = self
+            .text
+            .link_in(&selection)
+            .map(|(link, _)| link)
+            .filter(|link| {
+                address.is_none() || link.start <= selection.start && selection.end <= link.end
+            })
+            .map_or(selection.clone(), |link| {
+                link.start.min(selection.start)..link.end.max(selection.end)
+            });
+        self.text.set_link(&range, address);
+    }
+
+    /// The style of text typed over `range`.
+    fn typing_style(&self, range: &Range<usize>) -> TextStyle {
+        let mut style = self.text.typing_style(range);
+        style.bold = self.typing_bold.unwrap_or(style.bold);
+        style
     }
 
     /// Selects from `anchor` to `head`, both kept within the text and on character boundaries;
@@ -171,6 +228,7 @@ impl FieldText {
         self.head = self.boundary(head);
         self.marked = None;
         self.goal = None;
+        self.typing_bold = None;
     }
 
     /// Puts the caret at `at` with nothing selected.
@@ -180,16 +238,24 @@ impl FieldText {
 
     /// Takes `text` as the field's text after it changed elsewhere (an undo); the caret stays
     /// where it was as far as the new text allows.
-    pub fn reset(&mut self, text: String) {
+    pub fn reset(&mut self, text: StyledText) {
         let at = self.head;
         self.text = text;
         self.collapse(at);
     }
 
-    /// Replaces `range` with `with` and puts the caret after it.
+    /// Replaces `range` with `with`, in the style typing there has, and puts the caret after it.
     pub fn replace(&mut self, range: Range<usize>, with: &str) {
         let range = self.boundary(range.start)..self.boundary(range.end);
-        self.text.replace_range(range.clone(), with);
+        let mut typed = StyledText::default();
+        typed.push(with, self.typing_style(&range));
+        self.replace_styled(range, &typed);
+    }
+
+    /// Replaces `range` with `with`, styles and all, and puts the caret after it.
+    pub fn replace_styled(&mut self, range: Range<usize>, with: &StyledText) {
+        let range = self.boundary(range.start)..self.boundary(range.end);
+        self.text.replace(range.clone(), with);
         self.collapse(range.start + with.len());
     }
 
@@ -396,7 +462,7 @@ mod tests {
     fn typing_replaces_the_selection_and_leaves_the_caret_after_it() {
         let mut field = FieldText::new("Led a team", 4..5);
         field.insert(None, "the");
-        assert_eq!(field.text(), "Led the team");
+        assert_eq!(field.text().as_str(), "Led the team");
         assert_eq!(field.selection(), 7..7);
     }
 
@@ -406,9 +472,9 @@ mod tests {
         field.compose(None, "とう", None);
         assert_eq!(field.marked(), Some(6..12));
         field.compose(None, "東", None);
-        assert_eq!(field.text(), "Tokyo 東");
+        assert_eq!(field.text().as_str(), "Tokyo 東");
         field.insert(None, "東京");
-        assert_eq!(field.text(), "Tokyo 東京");
+        assert_eq!(field.text().as_str(), "Tokyo 東京");
         assert_eq!(field.marked(), None);
         assert_eq!(field.to_utf16(field.head()), 8);
     }
@@ -439,9 +505,9 @@ mod tests {
     fn deleting_takes_the_selection_or_the_character_before() {
         let mut field = FieldText::new("Led a team", 10..10);
         assert!(field.delete(Deletion::WordBackward, None));
-        assert_eq!(field.text(), "Led a ");
+        assert_eq!(field.text().as_str(), "Led a ");
         assert!(field.delete(Deletion::Backward, None));
-        assert_eq!(field.text(), "Led a");
+        assert_eq!(field.text().as_str(), "Led a");
         field.collapse(0);
         assert!(
             !field.delete(Deletion::Backward, None),
@@ -449,11 +515,55 @@ mod tests {
         );
     }
 
+    fn bold(text: &str, range: Range<usize>) -> StyledText {
+        let mut styled = StyledText::from(text);
+        styled.set_bold(&range, true);
+        styled
+    }
+
+    #[test]
+    fn bold_is_switched_on_and_off_for_the_selection_which_stays_selected() {
+        let mut field = FieldText::new("Cut costs", 4..9);
+        assert!(field.toggle_bold());
+        assert_eq!(field.text(), &bold("Cut costs", 4..9));
+        assert!(field.is_bold());
+        assert_eq!(field.selection(), 4..9);
+        assert!(field.toggle_bold());
+        assert_eq!(field.text(), &StyledText::from("Cut costs"));
+    }
+
+    #[test]
+    fn bold_switched_at_the_caret_goes_to_what_is_typed_next() {
+        let mut field = FieldText::new("Cut ", 4..4);
+        assert!(!field.toggle_bold(), "the text itself stays");
+        field.insert(None, "c");
+        field.insert(None, "osts");
+        assert_eq!(field.text(), &bold("Cut costs", 4..9));
+        field.toggle_bold();
+        field.insert(None, " now");
+        assert_eq!(field.text(), &bold("Cut costs now", 4..9));
+        field.toggle_bold();
+        field.collapse(1);
+        assert!(!field.is_bold(), "moving the caret forgets the switch");
+    }
+
+    #[test]
+    fn a_link_is_set_on_the_selection_and_changed_and_removed_as_a_whole() {
+        let mut field = FieldText::new("See my site now", 4..11);
+        field.set_link(Some("alex.dev"));
+        field.select(7, 8);
+        assert_eq!(field.link(), Some("alex.dev"));
+        field.set_link(Some("alex.io"));
+        assert_eq!(field.text().link_in(&(4..5)), Some((4..11, "alex.io")));
+        field.set_link(None);
+        assert_eq!(field.text(), &StyledText::from("See my site now"));
+    }
+
     #[test]
     fn clicks_select_a_caret_a_word_or_everything() {
         let mut field = FieldText::new("Built a pipeline", 0..0);
         field.click(10, 2);
-        assert_eq!(field.selected(), "pipeline");
+        assert_eq!(field.selected().as_str(), "pipeline");
         field.click(3, 3);
         assert_eq!(field.selection(), 0..16);
         field.click(3, 1);

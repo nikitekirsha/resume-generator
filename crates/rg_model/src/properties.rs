@@ -10,6 +10,7 @@ use crate::node::{NodeData, NodeKind, ParentRef};
 use crate::op::{NodeValue, Op, TextScope, apply};
 use crate::resume::Resume;
 use crate::section::{Bullet, ItemsDisplay};
+use crate::styled_text::StyledText;
 use crate::testing::{fixture, lang};
 use crate::text::Text;
 use crate::validate::validate;
@@ -24,6 +25,20 @@ fn choose<T>(items: &[T], n: u32) -> Option<&T> {
     } else {
         items.get(n as usize % items.len())
     }
+}
+
+/// A text for `field`, partly bold and linked where the field takes styles.
+fn random_text(field: FieldKind, n: u32) -> StyledText {
+    let mut text = StyledText::from(format!("text {n}"));
+    if field.is_styled() {
+        let end = text.len();
+        text.set_bold(&(0..n as usize % end), true);
+        text.set_link(
+            &(n as usize % 4..end),
+            n.is_multiple_of(2).then_some("alex.dev"),
+        );
+    }
+    text
 }
 
 /// Builds a valid op from the current document, or `None` when the choice has no operand.
@@ -43,7 +58,7 @@ fn op_from(resume: &Resume, ids: &mut SeededIds, (kind, a, b, c): Pick) -> Optio
         0 | 1 => {
             let (field, _) = choose(&texts, a)?;
             let language = choose(&languages, b)?.clone();
-            let value = (c % 4 != 0).then(|| format!("text {c}"));
+            let value = (c % 4 != 0).then(|| random_text(field.field, c));
             Op::SetText {
                 field: field.clone(),
                 lang: language,
@@ -56,7 +71,7 @@ fn op_from(resume: &Resume, ids: &mut SeededIds, (kind, a, b, c): Pick) -> Optio
             let version = choose(&versions, a)?.clone();
             let (field, _) = choose(&texts, b)?;
             let language = choose(&languages, c)?.clone();
-            let value = (c % 3 != 0).then(|| format!("own {a}"));
+            let value = (c % 3 != 0).then(|| random_text(field.field, c));
             Op::SetText {
                 field: field.clone(),
                 lang: language,

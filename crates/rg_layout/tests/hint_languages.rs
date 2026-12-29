@@ -13,7 +13,7 @@ use rg_theme::builtin_by_id;
 fn name_hint(language: &str) -> Option<String> {
     rg_i18n::set_language(language);
     let mut resume = resolved(&sample_resume(), "en");
-    resume.header.name.text.clear();
+    resume.header.name.text = "".into();
     let name = resume.header.name.field.clone();
     let options = LayoutOptions {
         placeholders: true,

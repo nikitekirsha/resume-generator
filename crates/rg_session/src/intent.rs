@@ -3,7 +3,7 @@
 
 use rg_model::{
     Accent, DateInput, Density, FieldRef, FontChoice, ItemsDisplay, LangTag, LinkKind, NodeId, Op,
-    PageSize, ParentRef, SectionKind, ThemeRef,
+    PageSize, ParentRef, SectionKind, StyledText, ThemeRef,
 };
 use rg_theme::{SectionOverrides, ThemeCustomization};
 
@@ -103,7 +103,7 @@ pub enum NewContent {
         /// The entry.
         entry: NodeId,
         /// The texts, in order.
-        texts: Vec<String>,
+        texts: Vec<StyledText>,
     },
     /// A keyword of an entry.
     Keyword {
@@ -140,7 +140,7 @@ pub enum NewContent {
         /// The section.
         section: NodeId,
         /// The text.
-        text: String,
+        text: StyledText,
     },
     /// A contact.
     Contact(NewContact),
@@ -179,13 +179,14 @@ pub struct DesignPatch {
 /// An action of the editor, the outline or the inspector.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Intent {
-    /// Sets a text in the open language. Typing in one field is one undo step. An empty value
+    /// Sets a text in the open language. Typing in one field is one undo step, and each change
+    /// of its bold words and links is one. An empty value
     /// removes the text (for an own text: the version goes back to the shared one).
     SetText {
         /// The field.
         field: FieldRef,
         /// The new text.
-        value: String,
+        value: StyledText,
         /// Shared or the version's own.
         target: TextTarget,
     },
@@ -198,16 +199,16 @@ pub enum Intent {
         /// Above or below the anchor.
         placement: BulletPlacement,
         /// The new bullet's text.
-        text: String,
+        text: StyledText,
     },
     /// Return inside a bullet: the bullet keeps `before` and a new bullet below it gets `after`.
     SplitBullet {
         /// The bullet.
         bullet: NodeId,
         /// The text that stays in the bullet.
-        before: String,
+        before: StyledText,
         /// The text that moves to the new bullet.
-        after: String,
+        after: StyledText,
         /// Shared or the version's own text for the bullet that stays.
         target: TextTarget,
     },
@@ -219,11 +220,11 @@ pub enum Intent {
         /// The bullet.
         bullet: NodeId,
         /// The text before the caret.
-        before: String,
+        before: StyledText,
         /// The text pasted.
         pasted: String,
         /// The text after the caret.
-        after: String,
+        after: StyledText,
         /// Shared or the version's own text for the bullet that stays.
         target: TextTarget,
     },

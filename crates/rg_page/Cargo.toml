@@ -10,6 +10,7 @@ publish.workspace = true
 gpui-kit.workspace = true
 image.workspace = true
 rg_fonts = { path = "../rg_fonts" }
+rg_model = { path = "../rg_model" }
 rg_scene = { path = "../rg_scene" }
 thiserror.workspace = true
 unicode-segmentation.workspace = true

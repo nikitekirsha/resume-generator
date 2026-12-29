@@ -3,7 +3,7 @@
 use pretty_assertions::assert_eq;
 use rg_model::{
     DateEnd, FieldKind, FieldRef, LinkKind, NodeId, NodeValue, Op, ParentRef, Photo, PhotoType,
-    SectionKind, TextScope, VersionPatch,
+    SectionKind, StyledText, TextScope, VersionPatch,
 };
 
 use crate::finding::{MissingContact, Rule, Target};
@@ -268,6 +268,31 @@ fn contact_links_and_entry_links_must_be_web_addresses() {
             .any(|f| f.targets == [Target::Node(northwind.clone())])
     );
     assert_eq!(links[0].title, "Fix a link");
+}
+
+#[test]
+fn a_broken_link_inside_a_text_is_an_error_on_its_field_and_a_good_one_is_not() {
+    let (mut resume, version) = senior();
+    let bullet = entry(&resume, "Northwind Logistics").bullets[0].id.clone();
+    let field = FieldRef::new(bullet, FieldKind::Bullet);
+    let linked = |address: &str| {
+        let mut text = StyledText::from("Built the platform");
+        text.set_link(&(10..18), Some(address));
+        Op::SetText {
+            field: field.clone(),
+            lang: en(),
+            scope: TextScope::Shared,
+            value: Some(text),
+        }
+    };
+    edit(&mut resume, linked("example.com/platform"));
+    let report = check_at_today(&resume, &version, &en());
+    assert!(error(&report, Rule::InvalidLink).is_none());
+
+    edit(&mut resume, linked("not a link"));
+    let report = check_at_today(&resume, &version, &en());
+    let finding = error(&report, Rule::InvalidLink).expect("the address is broken");
+    assert_eq!(finding.targets, [Target::Field(field)]);
 }
 
 #[test]

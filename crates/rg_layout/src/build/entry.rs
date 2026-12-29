@@ -120,6 +120,7 @@ impl Builder<'_> {
                             value: ValueKind::Dates,
                         },
                         text: dates_text,
+                        start: 0,
                         generated: true,
                     },
                 ),
@@ -215,6 +216,7 @@ impl Builder<'_> {
                         value: ValueKind::Link,
                     },
                     text: link.clone(),
+                    start: 0,
                     generated: false,
                 },
             );
@@ -246,10 +248,7 @@ impl Builder<'_> {
         if self.shows(&entry.description) {
             let p = self.flow.node(Role::P, Some(node));
             let mut rich = Rich::default();
-            rich.push(
-                self.field_seg(Face::Description, &entry.description, TextCase::AsWritten),
-                p,
-            );
+            self.push_styled(&mut rich, Face::Description, &entry.description, p);
             self.paragraph(
                 &rich,
                 columns.x,
@@ -269,10 +268,7 @@ impl Builder<'_> {
                 let item = self.flow.node(Role::ListItem, Some(list));
                 let body = self.flow.node(Role::ListBody, Some(item));
                 let mut rich = Rich::default();
-                rich.push(
-                    self.field_seg(Face::Bullet, &bullet.text, TextCase::AsWritten),
-                    body,
-                );
+                self.push_styled(&mut rich, Face::Bullet, &bullet.text, body);
                 let gap = if bullet_index == 0 {
                     self.part_gap(EntryPart::Bullets)
                 } else {

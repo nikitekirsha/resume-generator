@@ -57,6 +57,9 @@ domain, never the reverse. `rg_ui` and `rg_page` know nothing about resumes beyo
    ellipses, links, images) and a structure tree (sections, headings, paragraphs, lists,
    figures) in reading order. Every change lays out the whole resume again, in well under a
    millisecond in release.
+   A text with bold words or links is shaped as one segment per part, each run knowing where in
+   the field it starts. A link has one area per line, and its underline is an artifact outside the
+   structure, so nothing comes between the words in the plain text or in a screen reader.
    An image item names its picture by a key; the bytes travel beside the document in an
    `rg_scene::Images` map (the photo's JPEG under its file name), which the session reads once
    per photo file and hands to the painter, the PDF writer and the rasterizer. The session lays
@@ -168,7 +171,8 @@ structure node, after its text.
   language. The interface never changes a document; it sends intents that become ops
   (`rg_model::Op`), applied, validated and inverted by the core. The same ops serve the editor
   and agent proposals.
-- Undo groups: a typing burst in one field, one structural action, one accepted proposal.
+- Undo groups: a typing burst in one field, one change of its bold words or links, one
+  structural action, one accepted proposal.
 - Text is edited on the page itself. The core maps points to text positions and back
   (`rg_scene::hit`), lays out an empty field being edited with room for the caret, and lays out
   hints for empty fields ("Your name", "Company") on the editor's page only; exports never
@@ -177,6 +181,8 @@ structure node, after its text.
   and its candidate window work as in any text field. `rg_page::FieldText` keeps the field's
   text, selection and composition; each change goes to the session as one intent, the page is
   laid out again before the next frame, and the caret and selection are read from that layout.
+- Copied text carries its styles as clipboard metadata beside the plain text, which only the page
+  reads.
 - Keys: `rg_page::keys` moves the caret and selects; the editor's keymap handles what means
   something for the document: Return adds or splits a bullet, Backspace on an empty bullet
   removes it, ⌥↑/⌥↓ move, Tab visits the fields in reading order, Shift+Return is a line break

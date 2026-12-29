@@ -138,7 +138,7 @@ fn a_text_with_line_breaks_takes_every_line_it_shows_blank_ones_included() {
         session
             .apply(Intent::SetText {
                 field: field.clone(),
-                value: text.to_owned(),
+                value: text.into(),
                 target: TextTarget::Shared,
             })
             .unwrap();
@@ -364,7 +364,7 @@ mod placeholders {
         session
             .apply(Intent::SetText {
                 field: title.clone(),
-                value: String::new(),
+                value: "".into(),
                 target: rg_session::TextTarget::Shared,
             })
             .unwrap();
@@ -381,7 +381,7 @@ fn tab_visits_every_text_field_in_reading_order_including_empty_ones() {
     session
         .apply(Intent::SetText {
             field: rg_model::FieldRef::new(entry.id.clone(), rg_model::FieldKind::Place),
-            value: String::new(),
+            value: "".into(),
             target: rg_session::TextTarget::Shared,
         })
         .unwrap();
@@ -490,7 +490,7 @@ fn the_fields_the_open_version_rewrote_are_listed_as_own() {
     session
         .apply(Intent::SetText {
             field: field.clone(),
-            value: String::new(),
+            value: "".into(),
             target: rg_session::TextTarget::OwnToVersion,
         })
         .unwrap();
@@ -542,7 +542,7 @@ fn the_editors_page_hints_at_empty_fields_but_the_exports_and_the_status_do_not(
     session
         .apply(Intent::SetText {
             field: name,
-            value: String::new(),
+            value: "".into(),
             target: rg_session::TextTarget::Shared,
         })
         .unwrap();

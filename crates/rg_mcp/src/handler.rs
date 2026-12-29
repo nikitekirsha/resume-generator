@@ -45,7 +45,9 @@ review of each change went and withdraw_proposal takes a proposal back. A versio
 own texts back to the shared one, a field, a node or a whole version at a time, and with \
 only_identical: true just the ones that repeat the shared text. Ids a waiting proposal \
 creates exist once the person accepts; until then check_screening with proposal_id scores the \
-resume as the proposal would leave it. To write a new resume, create_resume makes a blank one \
+resume as the proposal would leave it. Summaries, descriptions, bullets and list items \
+may hold **bold** words and [words](address) links, written and read with these marks; keep the ones \
+a text has when you rewrite it, and add bold sparingly. To write a new resume, create_resume makes a blank one \
 with the person's name, which propose_changes then fills. Use check_screening to see what an \
 applicant tracking system would flag (each finding names the nodes it is about) and export_pdf \
 to write a PDF.";
@@ -119,7 +121,7 @@ impl AgentHandler {
     }
 
     #[tool(
-        description = "Reads a resume as it can be addressed: header, contacts, sections, entries, bullets and skills with their node ids and field names, and the versions with what each includes, its design (theme, accent, paper, density, font, fit to one page, the photo, and the theme's adjustments: header, contacts, links, headings, entries, the parts of an entry, sizes, gaps and margins, and what kinds of sections do differently) and how many pages it prints on, in the chosen version and language. Each text is {field, text}; its node is the id of the object that holds it, `own_text: true` marks a version's own text (with `same_as_shared: true` when it reads as the shared text does, so the version would lose nothing by following it), and each version lists how many own texts it has; `translated: false` marks a text shown in the main language because it has no translation. `job_post` is the read version's job post. `included` says whether the version shows a node; `hidden_in_languages` lists the languages that leave it out whatever the version. `section_id` reads one section alone; `plain_text: true` adds the version's plain text, which repeats every text."
+        description = "Reads a resume as it can be addressed: header, contacts, sections, entries, bullets and skills with their node ids and field names, and the versions with what each includes, its design (theme, accent, paper, density, font, fit to one page, the photo, and the theme's adjustments: header, contacts, links, headings, entries, the parts of an entry, sizes, gaps and margins, and what kinds of sections do differently) and how many pages it prints on, in the chosen version and language. Each text is {field, text}, with **bold** and [words](address) where it has them; its node is the id of the object that holds it, `own_text: true` marks a version's own text (with `same_as_shared: true` when it reads as the shared text does, so the version would lose nothing by following it), and each version lists how many own texts it has; `translated: false` marks a text shown in the main language because it has no translation. `job_post` is the read version's job post. `included` says whether the version shows a node; `hidden_in_languages` lists the languages that leave it out whatever the version. `section_id` reads one section alone; `plain_text: true` adds the version's plain text, which repeats every text."
     )]
     async fn get_resume(
         &self,

@@ -2,13 +2,14 @@
 //! change can address it. A text is `{ "field", "text" }`, and its node is the id of the object
 //! that holds it; `"own_text": true` marks a version's own text (`"same_as_shared": true` when
 //! it reads as the shared text does) and `"translated": false` a text shown in the main
-//! language for want of a translation. Other flags are left out.
+//! language for want of a translation. Bold words and links are written as marks,
+//! `**bold**` and `[words](address)`. Other flags are left out.
 
 use rg_model::{
-    Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, Text,
-    Version,
+    Contact, Entry, FieldKind, FieldRef, LangTag, NodeId, Resume, Section, SectionBody, StyledText,
+    Text, Version,
 };
-use rg_session::design_state;
+use rg_session::{design_state, text_with_marks};
 use serde_json::{Value, json};
 
 /// The name agents address a field by: the model's name, except the text of a contact, which
@@ -149,19 +150,21 @@ impl Reader<'_> {
         let field = FieldRef::new(node.clone(), kind);
         let own = self.version.overrides.get(&field);
         let primary = &self.resume.languages.primary;
-        let pick = |lang: &LangTag| -> Option<(String, bool)> {
-            own.and_then(|t| t.get(lang))
-                .map(|t| (t.to_owned(), true))
-                .or_else(|| shared.get(lang).map(|t| (t.to_owned(), false)))
+        let pick = |lang: &LangTag| -> Option<(&StyledText, bool)> {
+            own.and_then(|t| t.get_filled(lang))
+                .map(|t| (t, true))
+                .or_else(|| shared.get_filled(lang).map(|t| (t, false)))
         };
         let found = pick(self.lang);
         let translated = found.is_some() || self.lang == primary;
-        let (text, own_text) = found.or_else(|| pick(primary)).unwrap_or_default();
+        let found = found.or_else(|| pick(primary));
+        let own_text = found.is_some_and(|(_, own)| own);
+        let text = found.map_or_default(|(text, _)| text_with_marks(text, kind));
         let mut value = json!({ "field": field_name(kind), "text": text });
         if own_text {
             value["own_text"] = json!(true);
             // An own text that repeats the shared one keeps the version from following it.
-            if shared.get(self.lang) == Some(text.as_str()) {
+            if shared.get_filled(self.lang) == found.map(|(text, _)| text) {
                 value["same_as_shared"] = json!(true);
             }
         }

@@ -66,7 +66,7 @@ fn scan(resume: &ResolvedResume, today: PartialDate) -> DateIssues {
         let out_of_order = out_of_order(entries);
         if !out_of_order.is_empty() {
             issues.unordered_sections.push(match &section.title {
-                Some(title) if !title.text.is_empty() => title.text.clone(),
+                Some(title) if !title.text.is_empty() => title.text.to_string(),
                 _ => default_section_name(section.kind).into_owned(),
             });
             issues.unordered.extend(out_of_order);
@@ -179,9 +179,9 @@ fn node(entry: &ResolvedEntry) -> Target {
 
 fn label(entry: &ResolvedEntry) -> String {
     if entry.organization.text.is_empty() {
-        entry.title.text.clone()
+        entry.title.text.to_string()
     } else {
-        entry.organization.text.clone()
+        entry.organization.text.to_string()
     }
 }
 

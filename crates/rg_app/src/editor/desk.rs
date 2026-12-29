@@ -377,6 +377,7 @@ impl Editor {
             .on_action(cx.listener(Self::move_block_up))
             .on_action(cx.listener(Self::move_block_down))
             .on_action(cx.listener(Self::toggle_own_text))
+            .on_action(cx.listener(Self::toggle_bold))
             .size_full()
             .overflow_scroll()
             .track_scroll(&self.desk.scroll)
@@ -481,6 +482,13 @@ impl Editor {
                             .children(self.own_text_marks_on(index, pixels, cx))
                             .children(self.own_text_chip_on(index, marks, pixels, cx))
                             .children(self.block_controls_on(index, pixels, cx))
+                            .children(self.text_toolbar_on(
+                                index,
+                                marks,
+                                pixels,
+                                width.as_f32(),
+                                cx,
+                            ))
                             .children(self.picker_on(index, pixels, cx))
                     })
                     .children(self.proposal_marks_on(index, pixels, width.as_f32(), cx))
@@ -587,7 +595,7 @@ impl Editor {
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
                         editor.update(cx, |editor, cx| {
-                            editor.released();
+                            editor.released(cx);
                             editor.release_block(window, cx);
                         });
                     }

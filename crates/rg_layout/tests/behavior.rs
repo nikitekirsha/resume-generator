@@ -78,7 +78,7 @@ fn long_resume_with_text(text_repeat: usize) -> ResolvedResume {
     for _ in 0..4 {
         let mut block: ResolvedSection = summary.clone();
         if let ResolvedBody::Prose(text) = &mut block.body {
-            text.text = text.text.repeat(text_repeat);
+            text.text = text.text.repeat(text_repeat).into();
         }
         block.kind = SectionKind::TextBlock;
         block.title = None;
@@ -388,7 +388,7 @@ fn the_center_of_every_glyph_maps_back_to_the_start_of_its_cluster() {
 fn cyrillic_text_in_the_classic_theme_is_set_in_pt_serif_and_latin_text_stays_in_gelasio() {
     let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
-    resolved.header.headline.text = "Старший инженер данных".to_owned();
+    resolved.header.headline.text = "Старший инженер данных".into();
     let theme = builtin_by_id("classic").unwrap();
     let laid = Layouter::new().layout(&resolved, theme, PageSize::A4, &options("en"));
     assert_eq!(validate(&laid.document), Ok(()));
@@ -674,7 +674,7 @@ fn the_line_of_a_timeline_runs_from_the_first_dot_through_the_gaps_between_entri
 fn a_word_wider_than_its_column_breaks_at_the_column_edge() {
     let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
-    resolved.header.headline.text = "Supercalifragilisticexpialidocious".repeat(4);
+    resolved.header.headline.text = "Supercalifragilisticexpialidocious".repeat(4).into();
     let laid = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
     assert_eq!(laid.report.overflowing_fields, vec![]);
     let page = &laid.document.pages[0];
@@ -711,7 +711,7 @@ fn a_contact_wider_than_its_line_is_reported_as_an_overflowing_field() {
         .iter_mut()
         .find_map(|contact| match &mut contact.value {
             ResolvedContactValue::Location { text } => {
-                text.text = "Llanfairpwllgwyngyll".repeat(8);
+                text.text = "Llanfairpwllgwyngyll".repeat(8).into();
                 Some(text.field.clone())
             }
             _ => None,
@@ -843,7 +843,7 @@ fn blank_first_bullet(resolved: &mut ResolvedResume) -> rg_model::FieldRef {
         if let ResolvedBody::Entries(entries) = &mut section.body
             && let Some(bullet) = entries.iter_mut().find_map(|e| e.bullets.first_mut())
         {
-            bullet.text.text.clear();
+            bullet.text.text = "".into();
             return bullet.text.field.clone();
         }
     }
@@ -908,10 +908,10 @@ fn the_field_being_edited_does_not_change_the_layout_of_fields_that_have_text() 
 #[test]
 fn the_text_column_is_the_themes_also_on_a_page_with_one_short_line() {
     let mut resolved = long_resume();
-    resolved.header.headline.text.clear();
+    resolved.header.headline.text = "".into();
     resolved.contacts.clear();
     resolved.sections.clear();
-    resolved.header.name.text = "Al".to_owned();
+    resolved.header.name.text = "Al".into();
     let layout = Layouter::new().layout(&resolved, standard(), PageSize::A4, &options("en"));
     let page_x = standard().tokens.spacing.page_x;
     let width = layout.document.pages[0].size.width;
@@ -951,8 +951,8 @@ fn a_resume_in_hebrew_starts_at_the_right_with_bullets_and_dates_mirrored() {
     let resume = sample_resume();
     let mut resolved = resolved(&resume, "en");
     resolved.lang = rg_model::LangTag::parse("he").unwrap();
-    "דנה כהן".clone_into(&mut resolved.header.name.text);
-    "מהנדסת תוכנה".clone_into(&mut resolved.header.headline.text);
+    resolved.header.name.text = "דנה כהן".into();
+    resolved.header.headline.text = "מהנדסת תוכנה".into();
     let experience = resolved
         .sections
         .iter_mut()
@@ -962,8 +962,8 @@ fn a_resume_in_hebrew_starts_at_the_right_with_bullets_and_dates_mirrored() {
         panic!("experience holds entries");
     };
     let entry = &mut entries[0];
-    "מהנדסת נתונים בכירה".clone_into(&mut entry.title.text);
-    "בניתי מערכת תשלומים".clone_into(&mut entry.bullets[0].text.text);
+    entry.title.text = "מהנדסת נתונים בכירה".into();
+    entry.bullets[0].text.text = "בניתי מערכת תשלומים".into();
     let (entry_id, title, bullet) = (
         entry.id.clone(),
         entry.title.field.clone(),
@@ -1181,7 +1181,7 @@ fn the_keywords_line_stands_apart_from_the_bullets_in_the_secondary_color() {
         panic!("experience holds entries");
     };
     let mut keyword = entries[0].bullets[0].clone();
-    keyword.text.text = "Kafka".to_owned();
+    keyword.text.text = "Kafka".into();
     entries[0].keywords = vec![keyword];
     let mut layouter = Layouter::new();
     let keyword_run = |theme: &Theme, layouter: &mut Layouter| {
@@ -1302,4 +1302,124 @@ fn a_part_of_an_entry_is_drawn_in_its_color_with_its_gap_above() {
         moved > at + 5.0,
         "the bullets start lower: {at} then {moved}"
     );
+}
+
+/// The sample with its summary replaced by `text`, laid out in `theme`.
+fn with_summary(text: rg_model::StyledText, theme: &Theme) -> Document {
+    let resume = sample_resume();
+    let mut resolved = resolved(&resume, "en");
+    let summary = resolved
+        .sections
+        .iter_mut()
+        .find(|s| s.kind == SectionKind::Summary)
+        .unwrap();
+    let ResolvedBody::Prose(prose) = &mut summary.body else {
+        panic!("the summary is a text");
+    };
+    prose.text = text;
+    let laid = Layouter::new().layout(&resolved, theme, PageSize::A4, &options("en"));
+    assert_eq!(validate(&laid.document), Ok(()));
+    laid.document
+}
+
+/// The runs of the summary with where in the field each one starts.
+fn summary_runs(document: &Document) -> Vec<(&TextRun, usize)> {
+    text_runs(document)
+        .into_iter()
+        .filter_map(|(_, run)| {
+            let source = run.source.as_ref()?;
+            let prose = matches!(&source.target, SourceTarget::Field { field }
+                if field.field == rg_model::FieldKind::Prose);
+            prose.then_some((run, source.range.start as usize))
+        })
+        .collect()
+}
+
+#[test]
+fn bold_words_are_runs_of_the_bold_face_that_know_their_place_in_the_text() {
+    let words = "Cut the warehouse cost by 40% in a year";
+    let mut text = rg_model::StyledText::from(words);
+    text.set_bold(&(26..29), true);
+    for theme in themes() {
+        let document = with_summary(text.clone(), theme);
+        let runs = summary_runs(&document);
+        let texts: Vec<&str> = runs.iter().map(|(run, _)| run.text.as_str()).collect();
+        assert_eq!(texts.concat(), words, "{}", theme.id);
+        for (run, start) in &runs {
+            assert_eq!(&words[*start..*start + run.text.len()], run.text);
+        }
+        let bold = runs.iter().find(|(run, _)| run.text == "40%").unwrap().0;
+        assert_ne!(bold.font, runs[0].0.font, "{}", theme.id);
+        let middle = Point::new(bold.origin.x + bold.width() / 2., bold.origin.y - 2.);
+        let hit = hit_test(&document, 0, middle).unwrap();
+        assert!((26..=29).contains(&hit.offset), "{}", hit.offset);
+    }
+}
+
+#[test]
+fn a_link_in_a_text_has_one_area_per_line_and_an_underline_outside_the_structure() {
+    let words = "See the case study about the warehouse move";
+    let mut text = rg_model::StyledText::from(words);
+    text.set_link(&(8..18), Some("example.com/case"));
+    // A bold word inside the link does not split it.
+    text.set_bold(&(13..18), true);
+    let document = with_summary(text, standard());
+    let links: Vec<_> = document.pages[0]
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Link(link) if link.url == "https://example.com/case" => Some(link.rect),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(links.len(), 1, "{links:?}");
+    let runs = summary_runs(&document);
+    let run = |part: &str| {
+        runs.iter()
+            .find(|(run, _)| run.text.contains(part))
+            .unwrap()
+            .0
+    };
+    assert!((links[0].x - run("case").origin.x).abs() < 0.1);
+    let end = run("study").origin.x + run("study").width();
+    assert!((links[0].right() - end).abs() < 0.1);
+
+    let baseline = run("case").origin.y;
+    let underline = |item: &Item| {
+        matches!(item, Item::Rect(rect) if (rect.rect.x - links[0].x).abs() < 0.1
+            && rect.rect.y > baseline && rect.rect.y < baseline + 4.)
+    };
+    assert_eq!(
+        document.pages[0]
+            .items
+            .iter()
+            .filter(|i| underline(i))
+            .count(),
+        1
+    );
+    document.structure.walk_items(&mut |node, item| {
+        if underline(&document.pages[item.page as usize].items[item.item as usize]) {
+            assert_eq!(node.role, Role::Artifact);
+        }
+    });
+}
+
+#[test]
+fn a_link_that_wraps_has_an_area_on_every_line_it_covers() {
+    let words = "warehouse ".repeat(30);
+    let words = words.trim_end();
+    let mut text = rg_model::StyledText::from(words);
+    text.set_link(&(0..words.len()), Some("example.com"));
+    let document = with_summary(text, standard());
+    let lines: BTreeSet<i32> = summary_runs(&document)
+        .iter()
+        .map(|(run, _)| run.origin.y.round() as i32)
+        .collect();
+    let areas = document.pages[0]
+        .items
+        .iter()
+        .filter(|item| matches!(item, Item::Link(link) if link.url == "https://example.com"))
+        .count();
+    assert!(lines.len() > 1);
+    assert_eq!(areas, lines.len());
 }

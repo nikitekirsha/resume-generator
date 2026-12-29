@@ -1,5 +1,5 @@
 //! The pickers of the page: a popover hanging under the text or the block it edits, for the
-//! dates of an entry, a line of tags, a contact, the settings of a section, the sections to add
+//! dates of an entry, a line of tags, a contact, a link in a text, the settings of a section, the sections to add
 //! and the photo. One is open at a time; opening one ends editing text.
 
 mod add_section;
@@ -10,6 +10,7 @@ mod language;
 mod photo;
 mod section_settings;
 mod tags;
+mod text_link;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::popover::Popover;
@@ -32,6 +33,7 @@ pub use language::LanguagePicker;
 pub use photo::PhotoMenu;
 pub use section_settings::SectionSettings;
 pub use tags::TagsPicker;
+pub use text_link::{LinkedText, TextLinkPicker};
 
 /// The width of the dates picker.
 const DATES_WIDTH: f32 = 260.;
@@ -39,7 +41,7 @@ const DATES_WIDTH: f32 = 260.;
 const TAGS_WIDTH: f32 = 300.;
 /// The width of the language picker.
 const LANGUAGE_WIDTH: f32 = 260.;
-/// The width of the contact picker.
+/// The width of the contact picker and of a link in a text.
 const CONTACT_WIDTH: f32 = 280.;
 /// The width of the contacts' look.
 const CONTACTS_LOOK_WIDTH: f32 = 300.;
@@ -83,6 +85,13 @@ pub enum PickerKind {
         /// What a new contact starts as; an empty email address without it.
         draft: Option<ContactInput>,
     },
+    /// The address text in a field links to.
+    TextLink {
+        /// The text.
+        text: LinkedText,
+        /// The address it links to so far.
+        address: Option<String>,
+    },
     /// The settings of a section.
     SectionSettings {
         /// The section.
@@ -107,6 +116,7 @@ impl PickerKind {
             Self::Tags { owner, .. } => Some(owner),
             Self::Language { item, .. } => Some(item),
             Self::Contact { contact, .. } => contact.as_ref(),
+            Self::TextLink { text, .. } => Some(&text.field.node),
             Self::SectionSettings { section } => Some(section),
             Self::AddSection { after } => after.as_ref(),
             Self::Photo | Self::ContactsLook => None,
@@ -121,6 +131,7 @@ enum PickerView {
     Tags(Entity<TagsPicker>),
     Language(Entity<LanguagePicker>),
     Contact(Entity<ContactPicker>),
+    TextLink(Entity<TextLinkPicker>),
     SectionSettings(Entity<SectionSettings>),
     AddSection(Entity<AddSectionMenu>),
     Photo(Entity<PhotoMenu>),
@@ -134,6 +145,7 @@ impl PickerView {
             Self::Tags(view) => view.clone().into_any_element(),
             Self::Language(view) => view.clone().into_any_element(),
             Self::Contact(view) => view.clone().into_any_element(),
+            Self::TextLink(view) => view.clone().into_any_element(),
             Self::SectionSettings(view) => view.clone().into_any_element(),
             Self::AddSection(view) => view.clone().into_any_element(),
             Self::Photo(view) => view.clone().into_any_element(),
@@ -147,6 +159,7 @@ impl PickerView {
             Self::Tags(view) => view.focus_handle(cx),
             Self::Language(view) => view.focus_handle(cx),
             Self::Contact(view) => view.focus_handle(cx),
+            Self::TextLink(view) => view.focus_handle(cx),
             Self::SectionSettings(view) => view.focus_handle(cx),
             Self::AddSection(view) => view.focus_handle(cx),
             Self::Photo(view) => view.focus_handle(cx),
@@ -159,7 +172,7 @@ impl PickerView {
             Self::Dates(_) => DATES_WIDTH,
             Self::Tags(_) => TAGS_WIDTH,
             Self::Language(_) => LANGUAGE_WIDTH,
-            Self::Contact(_) => CONTACT_WIDTH,
+            Self::Contact(_) | Self::TextLink(_) => CONTACT_WIDTH,
             Self::SectionSettings(_) => SETTINGS_WIDTH,
             Self::AddSection(_) => ADD_SECTION_WIDTH,
             Self::Photo(_) => PHOTO_WIDTH,
@@ -180,7 +193,11 @@ impl PickerView {
     fn tints(&self) -> bool {
         matches!(
             self,
-            Self::Dates(_) | Self::Tags(_) | Self::Language(_) | Self::Contact(_)
+            Self::Dates(_)
+                | Self::Tags(_)
+                | Self::Language(_)
+                | Self::Contact(_)
+                | Self::TextLink(_)
         )
     }
 }
@@ -227,7 +244,7 @@ impl Editor {
                 let shown = |kind| {
                     self.session()
                         .editable_field(&FieldRef::new(item.clone(), kind))
-                        .map_or_else(String::new, |field| field.text)
+                        .map_or_else(String::new, |field| field.text.to_string())
                 };
                 let texts = (shown(FieldKind::Language), shown(FieldKind::Level));
                 PickerView::Language(cx.new(|cx| {
@@ -245,6 +262,11 @@ impl Editor {
                     .or_else(|| draft.clone());
                 PickerView::Contact(cx.new(|cx| {
                     ContactPicker::new(editor, contact.clone(), opened, region, window, cx)
+                }))
+            }
+            PickerKind::TextLink { text, address } => {
+                PickerView::TextLink(cx.new(|cx| {
+                    TextLinkPicker::new(editor, text.clone(), address.clone(), window, cx)
                 }))
             }
             PickerKind::SectionSettings { section } => {
@@ -280,15 +302,23 @@ impl Editor {
         cx.notify();
     }
 
-    /// Closes the open picker; a contact typed in it is kept when it is one.
+    /// Closes the open picker; a contact or an address typed in it is kept when it is one.
     pub(super) fn close_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = self.take_picker(window, cx) else {
             return;
         };
-        if let PickerView::Contact(view) = &open.view
-            && let Some((contact, input)) = view.read(cx).kept(cx)
-        {
-            self.save_contact(contact.as_ref(), &input, window, cx);
+        match &open.view {
+            PickerView::Contact(view) => {
+                if let Some((contact, input)) = view.read(cx).kept(cx) {
+                    self.save_contact(contact.as_ref(), &input, window, cx);
+                }
+            }
+            PickerView::TextLink(view) => {
+                if let Some((text, address)) = view.read(cx).kept(cx) {
+                    self.link_text(&text, Some(&address), window, cx);
+                }
+            }
+            _ => {}
         }
     }
 

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use rg_i18n::tr;
 use rg_model::{
     FieldKind, FieldRef, Item, ItemsDisplay, LangTag, NodeData, NodeId, NodeValue, Op, ParentRef,
-    Resume, Section, SectionBody, SectionKind, Text, TextScope,
+    Resume, Section, SectionBody, SectionKind, StyledText, Text, TextScope, TextStyle,
 };
 
 use crate::edit::{Context, Edit, Prepared};
@@ -172,19 +172,23 @@ fn own_text_ops(version: &NodeId, field: &FieldRef, text: &Text) -> Vec<Op> {
             field: field.clone(),
             lang: lang.clone(),
             scope: TextScope::Version(version.clone()),
-            value: Some(value.to_owned()),
+            value: Some(value.clone()),
         })
         .collect()
 }
 
 /// The lines of a text that hold something, without a bullet sign typed before them.
-fn lines_of(text: &str) -> Vec<String> {
-    text.lines()
-        .map(|line| {
-            let line = line.trim();
-            line.strip_prefix(['•', '-', '*', '–'])
-                .map_or(line, str::trim_start)
-                .to_owned()
+fn lines_of(text: &StyledText) -> Vec<StyledText> {
+    let mut start = 0;
+    text.split_inclusive('\n')
+        .filter_map(|line| {
+            let range = start..start + line.len();
+            start = range.end;
+            let line = text.slice(range)?.trimmed();
+            let sign = line
+                .strip_prefix(['•', '-', '*', '–'])
+                .map_or(0, |rest| line.len() - rest.len());
+            Some(line.slice(sign..line.len())?.trimmed())
         })
         .filter(|line| !line.is_empty())
         .collect()
@@ -262,17 +266,23 @@ fn lines_to_items(
 /// and the own text of each version that rewrites an item.
 fn items_to_lines(resume: &Resume, new: &NodeId, items: &[Item]) -> (Text, OwnTexts) {
     let joined = |texts: Vec<&Text>| -> Text {
-        let mut lines: BTreeMap<LangTag, Vec<&str>> = BTreeMap::new();
+        let mut joined: BTreeMap<LangTag, StyledText> = BTreeMap::new();
         for text in texts {
             for (lang, value) in text.iter() {
-                if !value.trim().is_empty() {
-                    lines.entry(lang.clone()).or_default().push(value.trim());
+                let line = value.trimmed();
+                if line.is_empty() {
+                    continue;
                 }
+                let lines = joined.entry(lang.clone()).or_default();
+                if !lines.is_empty() {
+                    lines.push("\n", TextStyle::PLAIN);
+                }
+                lines.append(&line);
             }
         }
         let mut text = Text::new();
-        for (lang, lines) in lines {
-            text.set(lang, lines.join("\n"));
+        for (lang, lines) in joined {
+            text.set(lang, lines);
         }
         text
     };
@@ -310,7 +320,7 @@ mod tests {
     #[test]
     fn the_lines_of_a_text_lose_their_bullet_signs_and_blank_lines() {
         assert_eq!(
-            lines_of("• Chess\n\n- Hiking \n  Rowing"),
+            lines_of(&"• Chess\n\n- Hiking \n  Rowing".into()),
             ["Chess", "Hiking", "Rowing"]
         );
     }

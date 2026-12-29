@@ -10,6 +10,7 @@ use crate::id::NodeId;
 use crate::lang::{LangTag, Languages};
 use crate::resume::{Contact, LinkKind, Photo, Resume};
 use crate::section::{ItemsDisplay, SectionBody, SectionKind};
+use crate::styled_text::StyledText;
 use crate::text::Text;
 use crate::version::{Version, VersionDesign};
 
@@ -18,8 +19,8 @@ use crate::version::{Version, VersionDesign};
 pub struct ResolvedText {
     /// The field the text is edited as.
     pub field: FieldRef,
-    /// The string; empty when the field has no text at all.
-    pub text: String,
+    /// The text; empty when the field has none at all.
+    pub text: StyledText,
     /// Whether the string is the version's own text.
     pub is_override: bool,
     /// Whether the string is the primary language's because the requested language has none.
@@ -240,21 +241,21 @@ impl Context<'_> {
     fn text(&self, node: &NodeId, field: FieldKind, shared: &Text) -> ResolvedText {
         let field = FieldRef::new(node.clone(), field);
         let own = self.version.overrides.get(&field);
-        let pick = |lang: &LangTag| -> Option<(&str, bool)> {
-            own.and_then(|t| t.get(lang))
-                .map(|s| (s, true))
-                .or_else(|| shared.get(lang).map(|s| (s, false)))
+        let pick = |lang: &LangTag| -> Option<(StyledText, bool)> {
+            own.and_then(|t| t.get_filled(lang))
+                .map(|s| (s.clone(), true))
+                .or_else(|| shared.get_filled(lang).map(|s| (s.clone(), false)))
         };
         let (text, is_override, is_fallback) = match pick(self.lang) {
             Some((s, o)) => (s, o, false),
             None => match pick(self.primary) {
                 Some((s, o)) => (s, o, true),
-                None => ("", false, false),
+                None => (StyledText::default(), false, false),
             },
         };
         ResolvedText {
             field,
-            text: text.to_owned(),
+            text,
             is_override,
             is_fallback,
         }
@@ -744,7 +745,7 @@ mod tests {
     fn skills_links_and_texts_without_letters_are_not_asked_to_be_translated() {
         let text = |field: FieldKind, value: &str| ResolvedText {
             field: FieldRef::new(new_id(), field),
-            text: value.to_owned(),
+            text: value.into(),
             is_override: false,
             is_fallback: true,
         };

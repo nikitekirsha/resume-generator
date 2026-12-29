@@ -282,11 +282,11 @@ impl Layouter {
         let name = &resume.header.name.text;
         let headline = &resume.header.headline.text;
         let title = if headline.is_empty() {
-            name.clone()
+            name.to_string()
         } else {
             format!("{name} \u{2013} {headline}")
         };
-        let document = assemble(flow, &frame, resume.lang.as_str(), title, name.clone());
+        let document = assemble(flow, &frame, resume.lang.as_str(), title, name.to_string());
         (document, facts)
     }
 }

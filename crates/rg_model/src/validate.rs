@@ -11,6 +11,7 @@ use crate::id::NodeId;
 use crate::lang::LangTag;
 use crate::resume::{Resume, SCHEMA_VERSION, is_plain_file_name};
 use crate::section::SectionBody;
+use crate::text::Text;
 use crate::version::{Accent, Version};
 
 /// A broken invariant.
@@ -80,6 +81,9 @@ pub enum Issue {
         /// The language.
         lang: LangTag,
     },
+    /// A text that takes no styles has bold parts or links.
+    #[error("{0} takes no bold text and no links")]
+    StyledPlainField(FieldRef),
     /// A month is not 1..=12.
     #[error("entry {0} has a month outside 1..=12")]
     InvalidMonth(NodeId),
@@ -197,6 +201,7 @@ fn check_texts(resume: &Resume, issues: &mut Vec<Issue>) {
         if optional && text.is_empty() {
             issues.push(Issue::EmptyOptionalText(field.clone()));
         }
+        check_styles(&field, text, issues);
         for (lang, _) in text
             .iter()
             .filter(|(lang, _)| !resume.languages.contains(lang))
@@ -206,6 +211,12 @@ fn check_texts(resume: &Resume, issues: &mut Vec<Issue>) {
                 lang: lang.clone(),
             });
         }
+    }
+}
+
+fn check_styles(field: &FieldRef, text: &Text, issues: &mut Vec<Issue>) {
+    if !field.field.is_styled() && text.iter().any(|(_, text)| text.is_styled()) {
+        issues.push(Issue::StyledPlainField(field.clone()));
     }
 }
 
@@ -239,6 +250,7 @@ pub(crate) fn check_version(resume: &Resume, version: &Version, issues: &mut Vec
                 field: field.clone(),
             });
         }
+        check_styles(field, text, issues);
         for (lang, _) in text
             .iter()
             .filter(|(lang, _)| !resume.languages.contains(lang))
@@ -266,8 +278,8 @@ mod tests {
     use super::*;
     use crate::resume::Contact;
     use crate::section::{SectionBody, SectionKind};
+    use crate::styled_text::StyledText;
     use crate::testing::{entries, fixture, job, lang, new_id, section, version_id};
-    use crate::text::Text;
     use crate::version::Accent;
 
     fn issues_after(change: impl FnOnce(&mut Resume)) -> Vec<Issue> {
@@ -395,6 +407,25 @@ mod tests {
             field: FieldRef::new(NodeId::header(), FieldKind::Name),
             lang: lang("fr"),
         }));
+    }
+
+    #[test]
+    fn styles_in_a_field_that_takes_none_are_reported() {
+        let mut bold = StyledText::from("Ada");
+        bold.set_bold(&(0..3), true);
+        assert_eq!(
+            issues_after(|r| r.header.name.set(lang("en"), bold.clone())),
+            [Issue::StyledPlainField(FieldRef::new(
+                NodeId::header(),
+                FieldKind::Name
+            ))]
+        );
+        let mut version = fixture();
+        let headline = FieldRef::new(NodeId::header(), FieldKind::Headline);
+        version.versions[0]
+            .overrides
+            .insert(headline.clone(), Text::of(&lang("en"), bold));
+        assert_eq!(validate(&version), [Issue::StyledPlainField(headline)]);
     }
 
     #[test]

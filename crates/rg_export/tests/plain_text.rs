@@ -296,3 +296,33 @@ fn dates_read_in_the_plain_text_in_every_date_style_and_language() {
         );
     }
 }
+
+#[test]
+fn bold_words_and_links_inside_a_text_leave_no_trace_in_the_plain_text() {
+    let resume = rg_model::fixtures::alex_morgan();
+    let lang = rg_model::LangTag::parse("en").unwrap();
+    let mut resolved = rg_model::resolve(&resume, &resume.versions[0].id, &lang);
+    let text = |resolved: &rg_model::ResolvedResume| {
+        let theme = rg_theme::builtin_by_id("standard").unwrap();
+        let options = rg_layout::LayoutOptions::for_resume(resolved);
+        let layout =
+            rg_layout::Layouter::new().layout(resolved, theme, rg_model::PageSize::A4, &options);
+        plain_text(&layout.document)
+    };
+    let plain = text(&resolved);
+    for section in &mut resolved.sections {
+        match &mut section.body {
+            rg_model::resolve::ResolvedBody::Prose(prose) => {
+                prose.text.set_bold(&(0..4), true);
+                prose.text.set_link(&(5..13), Some("example.com"));
+            }
+            rg_model::resolve::ResolvedBody::Entries(entries) => {
+                for bullet in entries.iter_mut().flat_map(|entry| &mut entry.bullets) {
+                    bullet.text.text.set_bold(&(2..9), true);
+                }
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(text(&resolved), plain);
+}

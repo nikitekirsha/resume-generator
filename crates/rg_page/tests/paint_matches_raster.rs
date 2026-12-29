@@ -92,8 +92,8 @@ mod comparison {
         let resume = alex_morgan();
         let tag = LangTag::parse(lang).unwrap();
         let mut resolved = resolve(&resume, &resume.versions[0].id, &tag);
-        name.clone_into(&mut resolved.header.name.text);
-        headline.clone_into(&mut resolved.header.headline.text);
+        resolved.header.name.text = name.into();
+        resolved.header.headline.text = headline.into();
         let theme = rg_theme::builtin_by_id("standard").unwrap();
         let layout = Layouter::new().layout(
             &resolved,

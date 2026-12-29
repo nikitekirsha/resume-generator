@@ -212,7 +212,7 @@ fn check_empty_sections(resume: &ResolvedResume, out: &mut Findings) {
                     .filter(|t| !t.text.is_empty())
                     .map_or_else(
                         || default_section_name(one.kind).into_owned(),
-                        |t| t.text.clone(),
+                        |t| t.text.to_string(),
                     ),
             )],
         ),

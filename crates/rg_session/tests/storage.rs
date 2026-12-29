@@ -243,7 +243,7 @@ fn a_thumbnail_is_the_first_page_as_a_png_of_the_asked_width_and_changes_after_a
     session
         .apply(rg_session::Intent::SetText {
             field: rg_model::FieldRef::new(rg_model::NodeId::header(), rg_model::FieldKind::Name),
-            value: "Alexandra Morgan".to_owned(),
+            value: "Alexandra Morgan".into(),
             target: rg_session::TextTarget::Shared,
         })
         .unwrap();

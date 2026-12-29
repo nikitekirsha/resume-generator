@@ -16,6 +16,7 @@ use crate::lang::LangTag;
 use crate::node::{NodeData, ParentRef};
 use crate::resume::{LinkKind, Photo};
 use crate::section::ItemsDisplay;
+use crate::styled_text::StyledText;
 use crate::version::{Version, VersionPatch};
 
 /// Whose text a `SetText` changes.
@@ -76,8 +77,8 @@ pub enum Op {
         lang: LangTag,
         /// Shared text or a version's own.
         scope: TextScope,
-        /// The new string.
-        value: Option<String>,
+        /// The new text. Only a field that [may have styles](FieldKind::is_styled) takes them.
+        value: Option<StyledText>,
     },
     /// Sets a non-text value.
     SetValue {

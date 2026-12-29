@@ -16,7 +16,7 @@ fn edit_bullet(session: &mut rg_session::Session, text: &str) {
     session
         .apply(Intent::SetText {
             field: FieldRef::new(bullet, FieldKind::Bullet),
-            value: text.to_owned(),
+            value: text.into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -140,8 +140,10 @@ fn a_resume_that_runs_to_three_pages_gets_the_page_count_hint_from_the_layout() 
             .all(|h| h.rule != Rule::TooManyPages)
     );
     let entry = job(session.resume(), "Northwind Logistics").id.clone();
-    let texts: Vec<String> = (0..160)
-        .map(|n| format!("Delivered result number {n} with measurable impact for the business"))
+    let texts = (0..160)
+        .map(|n| {
+            format!("Delivered result number {n} with measurable impact for the business").into()
+        })
         .collect();
     session
         .apply(Intent::Insert {
@@ -304,7 +306,7 @@ fn the_outline_is_cached_per_revision_and_scores_follow_the_edits() {
     session
         .apply(Intent::SetText {
             field: FieldRef::new(rg_model::NodeId::header(), FieldKind::Name),
-            value: String::new(),
+            value: "".into(),
             target: TextTarget::Shared,
         })
         .unwrap();

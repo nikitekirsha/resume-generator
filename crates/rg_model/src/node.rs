@@ -10,6 +10,7 @@ use crate::resume::{Contact, Resume};
 use crate::section::{
     Bullet, Entry, Item, Keyword, LanguageItem, Section, SectionBody, Skill, SkillGroup,
 };
+use crate::styled_text::StyledText;
 use crate::text::Text;
 
 /// What a node id refers to.
@@ -237,18 +238,18 @@ pub(crate) enum SlotMut<'a> {
 }
 
 impl SlotMut<'_> {
-    /// The string stored for `lang`, even an empty one.
-    pub(crate) fn get_raw(&self, lang: &LangTag) -> Option<String> {
+    /// The text stored for `lang`, even an empty one.
+    pub(crate) fn get_raw(&self, lang: &LangTag) -> Option<StyledText> {
         match self {
             Self::Required(text) => text.get_raw(lang),
             Self::Optional(text) => text.as_ref().and_then(|t| t.get_raw(lang)),
         }
-        .map(str::to_owned)
+        .cloned()
     }
 
-    /// Sets or removes the string for `lang`. An optional text that loses its last language
+    /// Sets or removes the text for `lang`. An optional text that loses its last language
     /// becomes unset again.
-    pub(crate) fn set(&mut self, lang: &LangTag, value: Option<String>) {
+    pub(crate) fn set(&mut self, lang: &LangTag, value: Option<StyledText>) {
         match (self, value) {
             (Self::Required(text), Some(v)) => text.set(lang.clone(), v),
             (Self::Required(text), None) => {

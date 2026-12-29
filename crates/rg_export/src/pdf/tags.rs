@@ -99,14 +99,15 @@ impl<'a> Direct<'a> {
         }
     }
 
-    /// The link that covers the text run, if any.
+    /// The link that covers the text run, if any. The middle of the run decides: the runs and
+    /// lines around a link touch its edges.
     fn covering(&self, run: ItemRef) -> Option<usize> {
         let Some(Item::Text(text)) = item(self.document, run) else {
             return None;
         };
         self.links
             .iter()
-            .position(|(_, rect)| overlaps(&text.bounds(), rect))
+            .position(|(_, rect)| rect.contains(middle(&text.bounds())))
     }
 
     /// The leaves for one item: its own, or the `Link` group it belongs to the first time that
@@ -162,8 +163,8 @@ fn item(document: &Document, item_ref: ItemRef) -> Option<&Item> {
         .get(item_ref.item as usize)
 }
 
-fn overlaps(a: &rg_scene::Rect, b: &rg_scene::Rect) -> bool {
-    a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom()
+fn middle(rect: &rg_scene::Rect) -> rg_scene::Point {
+    rg_scene::Point::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
 }
 
 fn kind(document: &Document, node: &StructNode) -> Option<TagKind> {

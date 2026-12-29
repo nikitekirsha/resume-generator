@@ -4,7 +4,7 @@
 use rg_model::resolve::{ResolvedBody, resolve};
 use rg_model::{
     BodyKind, Contact, DateRange, FieldKind, FieldRef, ItemsDisplay, NodeId, NodeKind, ParentRef,
-    SectionBody, SectionKind,
+    SectionBody, SectionKind, StyledText,
 };
 
 use rg_theme::{EntryPart, EntryParts, EntryStyle};
@@ -152,7 +152,7 @@ impl TagLine {
             },
             TagKind::Items => NewContent::Item {
                 section: self.owner.clone(),
-                text,
+                text: text.into(),
             },
         }
     }
@@ -229,7 +229,7 @@ impl Session {
             },
             BodyKind::Items => NewContent::Item {
                 section,
-                text: String::new(),
+                text: StyledText::default(),
             },
             BodyKind::Prose => {
                 return Err(SessionError::NotApplicable(
@@ -253,7 +253,7 @@ impl Session {
         self.apply(Intent::Insert {
             content: NewContent::Bullets {
                 entry,
-                texts: vec![String::new()],
+                texts: vec![StyledText::default()],
             },
             index: Some(place.index + 1),
         })
@@ -351,14 +351,14 @@ impl Session {
         let resolved = resolve(&self.resume, &self.version, &self.lang);
         for section in &resolved.sections {
             let label = |text: &rg_model::resolve::ResolvedText| {
-                Some(text.text.clone()).filter(|text| !text.is_empty())
+                Some(text.text.to_string()).filter(|text| !text.is_empty())
             };
             let tags = |items: &[rg_model::resolve::ResolvedItem]| {
                 items
                     .iter()
                     .map(|item| Tag {
                         id: item.id.clone(),
-                        text: item.text.text.clone(),
+                        text: item.text.text.to_string(),
                     })
                     .collect::<Vec<_>>()
             };
@@ -398,7 +398,7 @@ impl Session {
                             .iter()
                             .map(|item| Tag {
                                 id: item.id.clone(),
-                                text: item.text.text.clone(),
+                                text: item.text.text.to_string(),
                             })
                             .collect(),
                     });
@@ -443,7 +443,7 @@ impl Session {
             .texts()
             .into_iter()
             .find(|text| text.field == field)
-            .map_or_default(|text| text.text.clone());
+            .map_or_default(|text| text.text.to_string());
         let theme = self.open_theme();
         let own = theme.for_section(found.kind.name());
         Some(SectionInfo {

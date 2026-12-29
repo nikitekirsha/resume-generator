@@ -5,7 +5,9 @@ use std::ops::Range;
 
 use rg_check::Target;
 use rg_model::resolve::{ResolvedBody, ResolvedResume, ResolvedText};
-use rg_model::{FieldKind, FieldRef, ItemsDisplay, NodeId, NodeKind, SectionBody, resolve};
+use rg_model::{
+    FieldKind, FieldRef, ItemsDisplay, NodeId, NodeKind, SectionBody, StyledText, resolve,
+};
 use rg_scene::SourceTarget;
 use rg_scene::hit::runs_of;
 
@@ -32,7 +34,7 @@ pub struct EditableField {
     pub field: FieldRef,
     /// The text the page shows for it in the open version and language: the version's own text,
     /// else the shared one, else the main language's.
-    pub text: String,
+    pub text: StyledText,
     /// The text is the open version's own. Edits go to the own text; otherwise to the shared
     /// one.
     pub own: bool,
@@ -88,7 +90,7 @@ impl Session {
             Some(text) if !text.text.is_empty() || field.field != FieldKind::SectionTitle => {
                 (text.text.clone(), text.is_override, text.is_fallback, false)
             }
-            _ => (self.generated_text(field)?, false, false, true),
+            _ => (self.generated_text(field)?.into(), false, false, true),
         };
         let (previous_bullet, next_bullet) = bullet_neighbours(&resolved, field);
         let block = matches!(field.field.node_kind(), NodeKind::Bullet | NodeKind::Entry)
@@ -114,12 +116,14 @@ impl Session {
     pub fn return_in_bullet(
         &mut self,
         bullet: &NodeId,
-        text: &str,
+        text: &StyledText,
         selection: Range<usize>,
         target: TextTarget,
     ) -> Result<NodeId> {
-        let (Some(before), Some(after)) = (text.get(..selection.start), text.get(selection.end..))
-        else {
+        let (Some(before), Some(after)) = (
+            text.slice(0..selection.start),
+            text.slice(selection.end..text.len()),
+        ) else {
             return Err(SessionError::NotApplicable(format!(
                 "{selection:?} is not a selection of the bullet's text"
             )));
@@ -129,19 +133,19 @@ impl Session {
             Intent::InsertBullet {
                 anchor: bullet.clone(),
                 placement: BulletPlacement::Before,
-                text: String::new(),
+                text: StyledText::default(),
             }
         } else if collapsed && after.is_empty() {
             Intent::InsertBullet {
                 anchor: bullet.clone(),
                 placement: BulletPlacement::After,
-                text: String::new(),
+                text: StyledText::default(),
             }
         } else {
             Intent::SplitBullet {
                 bullet: bullet.clone(),
-                before: before.to_owned(),
-                after: after.to_owned(),
+                before,
+                after,
                 target,
             }
         };

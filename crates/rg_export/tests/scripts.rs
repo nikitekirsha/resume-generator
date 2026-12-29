@@ -17,8 +17,8 @@ fn resume_in(lang: &str, name: &str, headline: &str, bullet: &str) -> ResolvedRe
         &resume.versions[0].id,
         &LangTag::parse(lang).expect("valid tag"),
     );
-    name.clone_into(&mut resolved.header.name.text);
-    headline.clone_into(&mut resolved.header.headline.text);
+    resolved.header.name.text = name.into();
+    resolved.header.headline.text = headline.into();
     let first_entries = resolved
         .sections
         .iter_mut()
@@ -27,7 +27,7 @@ fn resume_in(lang: &str, name: &str, headline: &str, bullet: &str) -> ResolvedRe
             _ => None,
         })
         .expect("the sample has entries");
-    bullet.clone_into(&mut first_entries.bullets[0].text.text);
+    first_entries.bullets[0].text.text = bullet.into();
     resolved
 }
 

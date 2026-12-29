@@ -64,7 +64,7 @@ impl Session {
             .into_iter()
             .map(|text| UntranslatedText {
                 field: text.field.clone(),
-                text: text.text.clone(),
+                text: text.text.to_string(),
             })
             .collect()
     }

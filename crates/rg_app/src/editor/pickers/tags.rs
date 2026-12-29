@@ -134,7 +134,7 @@ impl TagsPicker {
                 editor.apply(
                     Intent::SetText {
                         field,
-                        value,
+                        value: value.into(),
                         target,
                     },
                     window,

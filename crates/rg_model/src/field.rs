@@ -85,6 +85,15 @@ impl FieldKind {
             .filter(move |field| field.node_kind() == kind)
     }
 
+    /// Whether the text may have bold parts and links: the fields that hold sentences. The look
+    /// of the others is the theme's.
+    pub fn is_styled(self) -> bool {
+        matches!(
+            self,
+            Self::Prose | Self::Description | Self::Bullet | Self::Item
+        )
+    }
+
     /// The kind of node that has this field.
     pub fn node_kind(self) -> NodeKind {
         match self {

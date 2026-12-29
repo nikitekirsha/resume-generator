@@ -4,7 +4,7 @@ mod common;
 
 use common::{content, env, job, lang};
 use pretty_assertions::assert_eq;
-use rg_model::{FieldKind, FieldRef, NodeId};
+use rg_model::{FieldKind, FieldRef, NodeId, StyledText};
 use rg_scene::hit::{TextPosition, caret, hit_test};
 use rg_scene::{Point, SourceTarget};
 use rg_session::{BulletEnd, BulletPlacement, Intent, Session, TextTarget};
@@ -33,7 +33,7 @@ fn return_at_the_end_adds_a_blank_bullet_below_and_reports_it() {
         .apply(Intent::InsertBullet {
             anchor: first,
             placement: BulletPlacement::After,
-            text: String::new(),
+            text: "".into(),
         })
         .unwrap();
     assert_eq!(session.undo_label(), Some("Add bullet"));
@@ -58,7 +58,7 @@ fn return_at_the_start_of_a_bullet_with_text_adds_a_blank_one_above() {
         .apply(Intent::InsertBullet {
             anchor: first.clone(),
             placement: BulletPlacement::Before,
-            text: String::new(),
+            text: "".into(),
         })
         .unwrap();
     let after = bullet_texts(&session, "Clinic Labs");
@@ -76,8 +76,8 @@ fn return_in_the_middle_splits_the_bullet_in_one_undo_step() {
     session
         .apply(Intent::SplitBullet {
             bullet: first,
-            before: "Built a streaming".to_owned(),
-            after: "ingest".to_owned(),
+            before: "Built a streaming".into(),
+            after: "ingest".into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -97,9 +97,9 @@ fn pasting_lines_splits_the_text_around_the_caret_over_several_bullets() {
     let change = session
         .apply(Intent::PasteIntoBullet {
             bullet: first,
-            before: "Start ".to_owned(),
+            before: "Start ".into(),
             pasted: "one\r\n\u{2022} two\n\nthree".to_owned(),
-            after: " end".to_owned(),
+            after: " end".into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -121,9 +121,9 @@ fn pasting_one_line_only_changes_the_text_of_the_bullet() {
     let change = session
         .apply(Intent::PasteIntoBullet {
             bullet: first,
-            before: "A ".to_owned(),
+            before: "A ".into(),
             pasted: "  b ".to_owned(),
-            after: " c".to_owned(),
+            after: " c".into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -142,7 +142,7 @@ fn an_intent_for_a_bullet_refuses_a_node_that_is_not_one() {
     let refused = session.apply(Intent::InsertBullet {
         anchor: entry,
         placement: BulletPlacement::After,
-        text: String::new(),
+        text: "".into(),
     });
     assert!(refused.is_err());
     assert!(!session.can_undo());
@@ -187,7 +187,10 @@ fn the_editable_field_knows_its_text_its_owner_and_the_bullets_around_it() {
     let second = bullet(&session, "Clinic Labs", 1);
     let field = FieldRef::new(first.clone(), FieldKind::Bullet);
     let editable = session.editable_field(&field).unwrap();
-    assert_eq!(editable.text, bullet_texts(&session, "Clinic Labs")[0]);
+    assert_eq!(
+        editable.text.as_str(),
+        bullet_texts(&session, "Clinic Labs")[0]
+    );
     assert!(!editable.own && !editable.multiline);
     assert_eq!(
         (editable.previous_bullet, editable.next_bullet),
@@ -197,7 +200,7 @@ fn the_editable_field_knows_its_text_its_owner_and_the_bullets_around_it() {
     session
         .apply(Intent::SetText {
             field: field.clone(),
-            value: "Only in Senior".to_owned(),
+            value: "Only in Senior".into(),
             target: TextTarget::OwnToVersion,
         })
         .unwrap();
@@ -215,7 +218,7 @@ fn a_section_without_a_title_is_edited_from_the_default_title_it_shows() {
     session
         .apply(Intent::SetText {
             field: field.clone(),
-            value: String::new(),
+            value: "".into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -233,7 +236,7 @@ fn the_field_being_edited_keeps_its_place_on_the_page_while_it_is_empty() {
     session
         .apply(Intent::SetText {
             field: field.clone(),
-            value: String::new(),
+            value: "".into(),
             target: TextTarget::Shared,
         })
         .unwrap();
@@ -284,7 +287,7 @@ fn return_in_a_bullet_goes_on_in_the_bullet_it_leads_to() {
     let env = env();
     let mut session = env.open_sample();
     let first = bullet(&session, "Clinic Labs", 0);
-    let text = bullet_texts(&session, "Clinic Labs")[0].clone();
+    let text = StyledText::from(bullet_texts(&session, "Clinic Labs")[0].as_str());
 
     let next = session
         .return_in_bullet(&first, &text, text.len()..text.len(), TextTarget::Shared)
@@ -325,7 +328,7 @@ fn backspace_in_an_empty_bullet_goes_to_the_bullet_above_else_below() {
         .apply(Intent::InsertBullet {
             anchor: first.clone(),
             placement: BulletPlacement::After,
-            text: String::new(),
+            text: "".into(),
         })
         .unwrap();
     let below = bullet(&session, "Clinic Labs", 1);
@@ -389,4 +392,44 @@ fn tab_visits_the_fields_in_reading_order_and_stops_at_the_ends() {
     assert_eq!(session.neighbour_field(&name, false), None);
     let last = order.last().unwrap();
     assert_eq!(session.neighbour_field(last, true), None);
+}
+
+#[test]
+fn bold_words_and_links_stay_where_they_are_when_a_bullet_is_split_and_pasted_into() {
+    let env = env();
+    let mut session = env.open_sample();
+    let first = bullet(&session, "Clinic Labs", 0);
+    let styled = |session: &Session, index: usize| {
+        job(session.resume(), "Clinic Labs").bullets[index]
+            .text
+            .get_raw(&lang("en"))
+            .cloned()
+            .unwrap_or_default()
+    };
+    let mut text = StyledText::from("Cut cost by 40% in a year");
+    text.set_bold(&(12..15), true);
+    text.set_link(&(21..25), Some("example.com"));
+
+    session
+        .return_in_bullet(&first, &text, 15..16, TextTarget::Shared)
+        .unwrap();
+    assert_eq!(styled(&session, 0), text.slice(0..15).unwrap());
+    assert_eq!(styled(&session, 1), text.slice(16..25).unwrap());
+
+    session
+        .apply(Intent::PasteIntoBullet {
+            bullet: first,
+            before: text.slice(0..16).unwrap(),
+            pasted: "fast\nand".to_owned(),
+            after: text.slice(15..25).unwrap(),
+            target: TextTarget::Shared,
+        })
+        .unwrap();
+    assert_eq!(styled(&session, 0).as_str(), "Cut cost by 40% fast");
+    assert!(styled(&session, 0).is_bold(&(12..15)));
+    assert_eq!(styled(&session, 1).as_str(), "and in a year");
+    assert_eq!(
+        styled(&session, 1).links().collect::<Vec<_>>(),
+        ["example.com"]
+    );
 }

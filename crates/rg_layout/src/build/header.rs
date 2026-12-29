@@ -92,7 +92,7 @@ impl Builder<'_> {
                 rect,
                 radius: t.header.photo_radius,
                 image: file.file.clone(),
-                alt: resume.header.name.text.clone(),
+                alt: resume.header.name.text.to_string(),
             });
             piece
                 .drafts
@@ -414,6 +414,7 @@ impl Builder<'_> {
                     Origin::Source {
                         target: value(ValueKind::Email),
                         text: address.clone(),
+                        start: 0,
                         generated: false,
                     },
                 );
@@ -431,6 +432,7 @@ impl Builder<'_> {
                     Origin::Source {
                         target: value(ValueKind::Phone),
                         text: shown,
+                        start: 0,
                         generated: true,
                     },
                 );
@@ -449,6 +451,7 @@ impl Builder<'_> {
                     Origin::Source {
                         target: value(ValueKind::Link),
                         text: shown,
+                        start: 0,
                         generated: short,
                     },
                 );

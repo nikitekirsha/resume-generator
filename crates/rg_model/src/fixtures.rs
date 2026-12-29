@@ -31,7 +31,7 @@ fn de() -> LangTag {
 /// English and German.
 fn t(english: &str, german: &str) -> Text {
     let mut text = Text::of(&en(), english);
-    text.set(de(), german.to_owned());
+    text.set(de(), german.into());
     text
 }
 

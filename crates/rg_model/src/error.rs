@@ -43,6 +43,9 @@ pub enum OpError {
     /// The node has no such text field.
     #[error("{0} is not a text field of that node")]
     FieldMismatch(FieldRef),
+    /// The text has bold parts or links and the field takes none.
+    #[error("{0} takes no bold text and no links")]
+    PlainField(FieldRef),
     /// The value does not fit the node it is set on.
     #[error("that value cannot be set on a {0}")]
     ValueMismatch(&'static str),

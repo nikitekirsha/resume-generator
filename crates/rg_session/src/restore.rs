@@ -1,7 +1,8 @@
 //! Restoring an earlier state as ordinary ops, so a restore is one undo step.
 
 use rg_model::{
-    FieldKind, FieldRef, LangTag, NodeData, NodeId, NodeValue, Op, ParentRef, Resume, TextScope,
+    FieldKind, FieldRef, LangTag, NodeData, NodeId, NodeValue, Op, ParentRef, Resume, StyledText,
+    TextScope,
 };
 
 /// The ops that turn the content of `current` into the content of `target`: remove every
@@ -37,10 +38,10 @@ pub(crate) fn replace_content(current: &Resume, target: &Resume) -> Vec<Op> {
             _ => &current.header.headline,
         };
         for lang in target.languages.all() {
-            let wanted = shared.get_raw(lang).map(str::to_owned);
+            let wanted = shared.get_raw(lang).cloned();
             // Only the target's main language keeps its header text through the alignment.
             let present = (lang == &target.languages.primary)
-                .then(|| existing.get_raw(lang).map(str::to_owned))
+                .then(|| existing.get_raw(lang).cloned())
                 .flatten();
             if wanted != present {
                 ops.push(set_header_text(field, lang, wanted));
@@ -139,7 +140,7 @@ fn align_languages(current: &Resume, target: &Resume, ops: &mut Vec<Op>) {
     }
 }
 
-fn set_header_text(field: FieldKind, lang: &LangTag, value: Option<String>) -> Op {
+fn set_header_text(field: FieldKind, lang: &LangTag, value: Option<StyledText>) -> Op {
     Op::SetText {
         field: FieldRef::new(NodeId::header(), field),
         lang: lang.clone(),

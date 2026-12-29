@@ -68,13 +68,13 @@ fn matches(resume: &Resume, words: &[String]) -> bool {
         return true;
     }
     let mut haystack = vec![resume.name.as_str()];
-    haystack.extend(resume.header.headline.iter().map(|(_, text)| text));
+    haystack.extend(resume.header.headline.iter().map(|(_, text)| text.as_str()));
     haystack.extend(resume.versions.iter().map(|v| v.name.as_str()));
     for section in &resume.sections {
         if let SectionBody::Entries(entries) = &section.body {
             for entry in entries {
-                haystack.extend(entry.title.iter().map(|(_, text)| text));
-                haystack.extend(entry.organization.iter().map(|(_, text)| text));
+                haystack.extend(entry.title.iter().map(|(_, text)| text.as_str()));
+                haystack.extend(entry.organization.iter().map(|(_, text)| text.as_str()));
             }
         }
     }

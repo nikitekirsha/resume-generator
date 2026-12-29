@@ -127,7 +127,7 @@ pub fn set_english(resume: &mut Resume, node: &NodeId, kind: FieldKind, value: &
             field: FieldRef::new(node.clone(), kind),
             lang: en(),
             scope: TextScope::Shared,
-            value: Some(value.to_owned()),
+            value: Some(value.into()),
         },
     );
 }

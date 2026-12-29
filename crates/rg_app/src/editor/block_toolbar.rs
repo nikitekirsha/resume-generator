@@ -59,7 +59,7 @@ impl Editor {
         pixels: f32,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
-        if self.picker.is_some() {
+        if self.picker.is_some() || self.text_toolbar_shows() {
             return Vec::new();
         }
         let controls = &self.page_controls;

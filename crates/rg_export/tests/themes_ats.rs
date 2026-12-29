@@ -12,7 +12,8 @@ use std::process::Command;
 use rg_export::{PdfOptions, pdf};
 use rg_layout::{LayoutOptions, Layouter};
 use rg_model::fixtures::alex_morgan;
-use rg_model::{LangTag, PageSize, Photo, PhotoType, resolve};
+use rg_model::resolve::ResolvedBody;
+use rg_model::{LangTag, PageSize, Photo, PhotoType, ResolvedResume, resolve};
 use rg_scene::{Document, Images, Item, ItemRef, Role, SourceTarget, StructNode, ValueKind};
 use rg_theme::{ContactsLayout, LinkDisplay, Theme, ThemeCustomization, builtin};
 
@@ -50,7 +51,8 @@ fn own_text(document: &Document, node: &StructNode) -> String {
 }
 
 /// The expectations `tools/ats-check/check.py` reads, taken from the document structure.
-fn expectations(document: &Document) -> serde_json::Value {
+/// `texts` are the ones with bold words and links, which must read as if they had none.
+fn expectations(document: &Document, texts: &[String]) -> serde_json::Value {
     let mut name = String::new();
     let mut contacts = Vec::new();
     let mut headings = Vec::new();
@@ -114,7 +116,37 @@ fn expectations(document: &Document) -> serde_json::Value {
         "headings": headings,
         "entries": entries,
         "order": order,
+        "texts": texts,
     })
+}
+
+/// Makes words in the middle of the summary and of the first bullet bold and links others, and
+/// returns the two texts.
+fn style_texts(resolved: &mut ResolvedResume) -> Vec<String> {
+    let mut styled = Vec::new();
+    for section in &mut resolved.sections {
+        let text = match &mut section.body {
+            ResolvedBody::Prose(prose) => &mut prose.text,
+            ResolvedBody::Entries(entries) if styled.len() == 1 => {
+                &mut entries[0].bullets[0].text.text
+            }
+            _ => continue,
+        };
+        let words: Vec<_> = text
+            .split_whitespace()
+            .map(|word| {
+                let start = word.as_ptr() as usize - text.as_ptr() as usize;
+                start..start + word.trim_end_matches([',', '.', ':']).len()
+            })
+            .collect();
+        text.set_bold(&words[2], true);
+        text.set_link(&(words[4].start..words[6].end), Some("example.com/work"));
+        text.set_bold(&words[6], true);
+        text.set_bold(&words[words.len() - 1], true);
+        styled.push(text.to_string());
+    }
+    assert_eq!(styled.len(), 2);
+    styled
 }
 
 #[test]
@@ -131,7 +163,13 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
     // which the extractors must read past.
     let mut images = Images::new();
     images.insert_jpeg(PHOTO, photo_jpeg());
-    for (language, photo) in [("en", false), ("de", false), ("en", true)] {
+    // One more has bold words and links inside its texts.
+    for (language, photo, styled) in [
+        ("en", false, false),
+        ("de", false, false),
+        ("en", true, false),
+        ("en", false, true),
+    ] {
         let mut resume = resume.clone();
         if photo {
             resume.header.photo = Some(Photo {
@@ -140,15 +178,20 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
             });
             resume.versions[0].design.photo_visible = true;
         }
-        let resolved = resolve(
+        let mut resolved = resolve(
             &resume,
             &resume.versions[0].id,
             &LangTag::parse(language).expect("valid tag"),
         );
+        let texts = if styled {
+            style_texts(&mut resolved)
+        } else {
+            Vec::new()
+        };
         let options = LayoutOptions::for_resume(&resolved);
         // The English one without a photo also with the contacts one on each line and in two
         // columns, their links short: the extractors must still read each contact whole.
-        let arranged = language == "en" && !photo;
+        let arranged = language == "en" && !photo && !styled;
         let looks: Vec<(String, Theme)> = builtin()
             .iter()
             .flat_map(|theme| {
@@ -173,11 +216,15 @@ fn every_builtin_theme_reads_correctly_in_every_extractor() {
             let layout = layouter.layout(&resolved, theme, PageSize::A4, &options);
             let bytes =
                 pdf(&layout.document, &images, &PdfOptions::default()).expect("the layout exports");
-            let suffix = if photo { "-photo" } else { "" };
+            let suffix = match (photo, styled) {
+                (true, _) => "-photo",
+                (_, true) => "-styled",
+                _ => "",
+            };
             let name = format!("{id}-{language}{suffix}");
             let path = out.join(format!("{name}.pdf"));
             std::fs::write(&path, bytes).expect("write PDF");
-            let expected = expectations(&layout.document);
+            let expected = expectations(&layout.document, &texts);
             std::fs::write(
                 path.with_extension("json"),
                 serde_json::to_string_pretty(&expected).expect("JSON"),

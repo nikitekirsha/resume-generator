@@ -30,12 +30,15 @@ pub(crate) enum LineHeight {
 /// Where the shown text of a segment comes from.
 #[derive(Debug, Clone)]
 pub(crate) enum Origin {
-    /// Text the user can edit: `source` is the whole source text, the segment shows all of it.
+    /// Text the user can edit.
     Source {
         /// The field or value.
         target: SourceTarget,
-        /// The source text as stored (before case transforms, formatting).
+        /// The part of the source text the segment shows, as stored (before case transforms,
+        /// formatting).
         text: String,
+        /// Where that part begins in the source text, in bytes.
+        start: usize,
         /// The shown text is generated, not stored.
         generated: bool,
     },

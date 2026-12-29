@@ -10,6 +10,7 @@ use crate::node::{Location, NodeData, ParentRef};
 use crate::op::{NodeValue, Op, TextScope};
 use crate::resume::{Contact, Resume, is_plain_file_name};
 use crate::section::SectionBody;
+use crate::styled_text::StyledText;
 use crate::validate::check_version;
 use crate::version::{Version, VersionPatch};
 
@@ -103,8 +104,11 @@ fn set_text(
     field: FieldRef,
     lang: LangTag,
     scope: TextScope,
-    value: Option<String>,
+    value: Option<StyledText>,
 ) -> Result<Op, OpError> {
+    if !field.field.is_styled() && value.as_ref().is_some_and(StyledText::is_styled) {
+        return Err(OpError::PlainField(field));
+    }
     check_language(resume, &lang)?;
     let location = resume.locate_field(&field)?;
     let previous = match &scope {
@@ -122,7 +126,7 @@ fn set_text(
             let previous = overrides
                 .get(&field)
                 .and_then(|t| t.get_raw(&lang))
-                .map(str::to_owned);
+                .cloned();
             let text = overrides.entry(field.clone()).or_default();
             match value {
                 Some(v) => text.set(lang.clone(), v),
@@ -340,7 +344,7 @@ fn detach_from_versions(resume: &mut Resume, ids: &[NodeId]) -> Vec<Op> {
                         field: field.clone(),
                         lang: lang.clone(),
                         scope: TextScope::Version(version.id.clone()),
-                        value: Some(s.to_owned()),
+                        value: Some(s.clone()),
                     });
                 }
             }

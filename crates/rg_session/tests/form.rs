@@ -92,7 +92,7 @@ fn the_city_follows_the_language() {
     let mut resume = alex_morgan();
     for contact in &mut resume.contacts {
         if let Contact::Location { text, .. } = contact {
-            text.set(lang("de"), "München, Deutschland".to_owned());
+            text.set(lang("de"), "München, Deutschland".into());
         }
     }
     let fields = fields_of(&resume, "Senior", "de");
@@ -329,7 +329,7 @@ fn the_form_notices_when_the_editor_saves_a_change() {
     session
         .apply(rg_session::Intent::SetText {
             field: rg_model::FieldRef::new(rg_model::NodeId::header(), rg_model::FieldKind::Name),
-            value: "Alexandra Morgan".to_owned(),
+            value: "Alexandra Morgan".into(),
             target: rg_session::TextTarget::Shared,
         })
         .unwrap();

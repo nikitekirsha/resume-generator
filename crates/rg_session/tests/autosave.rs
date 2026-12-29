@@ -12,7 +12,7 @@ fn edit(session: &mut Session, text: &str) {
     session
         .apply(Intent::SetText {
             field: FieldRef::new(bullet, FieldKind::Bullet),
-            value: text.to_owned(),
+            value: text.into(),
             target: TextTarget::Shared,
         })
         .unwrap();

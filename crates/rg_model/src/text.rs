@@ -5,11 +5,12 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::lang::LangTag;
+use crate::styled_text::StyledText;
 
 /// A string per language. A missing or empty entry means "not translated".
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct Text(BTreeMap<LangTag, String>);
+pub struct Text(BTreeMap<LangTag, StyledText>);
 
 impl Text {
     /// A text without any language.
@@ -18,20 +19,25 @@ impl Text {
     }
 
     /// A text with one language.
-    pub fn of(lang: &LangTag, value: &str) -> Self {
+    pub fn of(lang: &LangTag, value: impl Into<StyledText>) -> Self {
         let mut text = Self::new();
-        text.set(lang.clone(), value.to_owned());
+        text.set(lang.clone(), value.into());
         text
     }
 
     /// The string in `lang`; empty strings count as missing.
     pub fn get(&self, lang: &LangTag) -> Option<&str> {
-        self.get_raw(lang).filter(|s| !s.is_empty())
+        self.get_filled(lang).map(StyledText::as_str)
     }
 
-    /// The string in `lang` exactly as stored, including an empty one.
-    pub fn get_raw(&self, lang: &LangTag) -> Option<&str> {
-        self.0.get(lang).map(String::as_str)
+    /// The text in `lang` with its styles; empty ones count as missing.
+    pub fn get_filled(&self, lang: &LangTag) -> Option<&StyledText> {
+        self.get_raw(lang).filter(|text| !text.is_empty())
+    }
+
+    /// The text in `lang` exactly as stored, including an empty one.
+    pub fn get_raw(&self, lang: &LangTag) -> Option<&StyledText> {
+        self.0.get(lang)
     }
 
     /// The string in `lang`, or the one in `primary` when `lang` has none.
@@ -46,13 +52,13 @@ impl Text {
         }
     }
 
-    /// Stores the string for `lang`, replacing any previous one.
-    pub fn set(&mut self, lang: LangTag, value: String) {
+    /// Stores the text for `lang`, replacing any previous one.
+    pub fn set(&mut self, lang: LangTag, value: StyledText) {
         self.0.insert(lang, value);
     }
 
-    /// Drops the string for `lang` and returns it.
-    pub fn remove(&mut self, lang: &LangTag) -> Option<String> {
+    /// Drops the text for `lang` and returns it.
+    pub fn remove(&mut self, lang: &LangTag) -> Option<StyledText> {
         self.0.remove(lang)
     }
 
@@ -61,9 +67,9 @@ impl Text {
         self.0.is_empty()
     }
 
-    /// The stored languages and strings in tag order.
-    pub fn iter(&self) -> impl Iterator<Item = (&LangTag, &str)> {
-        self.0.iter().map(|(lang, s)| (lang, s.as_str()))
+    /// The stored languages and texts in tag order.
+    pub fn iter(&self) -> impl Iterator<Item = (&LangTag, &StyledText)> {
+        self.0.iter()
     }
 }
 
@@ -78,12 +84,12 @@ mod tests {
     #[test]
     fn missing_and_empty_strings_are_not_translated() {
         let mut text = Text::of(&lang("en"), "Hello");
-        text.set(lang("de"), String::new());
+        text.set(lang("de"), StyledText::default());
         assert!(text.get(&lang("en")).is_some());
         assert!(text.get(&lang("de")).is_none());
         assert!(text.get(&lang("fr")).is_none());
         assert_eq!(text.get(&lang("de")), None);
-        assert_eq!(text.get_raw(&lang("de")), Some(""));
+        assert_eq!(text.get_raw(&lang("de")), Some(&StyledText::default()));
     }
 
     #[test]
@@ -114,7 +120,7 @@ mod tests {
     fn remove_drops_one_language() {
         let mut text = Text::of(&lang("en"), "Hello");
         text.set(lang("de"), "Hallo".into());
-        assert_eq!(text.remove(&lang("de")), Some("Hallo".to_owned()));
+        assert_eq!(text.remove(&lang("de")), Some("Hallo".into()));
         assert_eq!(text.remove(&lang("de")), None);
         assert!(!text.is_empty());
     }

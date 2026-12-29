@@ -28,7 +28,7 @@ fn remove_name(session: &mut Session) {
     session
         .apply(Intent::SetText {
             field: FieldRef::new(NodeId::header(), FieldKind::Name),
-            value: String::new(),
+            value: "".into(),
             target: TextTarget::Shared,
         })
         .unwrap();

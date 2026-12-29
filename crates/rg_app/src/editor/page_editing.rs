@@ -9,21 +9,22 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui_kit::{
-    Bounds, ClipboardItem, Context, EntityInputHandler, Pixels, Point, Task, UTF16Selection,
-    Window, point, px,
+    Bounds, ClipboardEntry, ClipboardItem, Context, EntityInputHandler, Pixels, Point, Task,
+    UTF16Selection, Window, point, px,
 };
-use rg_model::{FieldKind, FieldRef, NodeId};
+use rg_model::{FieldKind, FieldRef, NodeId, StyledText};
 use rg_page::keys::{Copy, Cut, Delete, MoveCaret, Paste, SelectAll};
 use rg_page::{Deletion, FieldOnPage, FieldText, TextMarks};
 use rg_scene::SourceTarget;
 use rg_scene::hit::{TextPosition, hit_test_on_line, image_at};
 use rg_session::{BulletEnd, EditableField, Intent, TextTarget, pastes_as_bullets};
 
+use super::pickers::LinkedText;
 use super::zoom::PIXELS_PER_POINT;
 use super::{Editor, PickerKind, lock};
 use crate::commands::{
     LineBreak, MoveBlockDown, MoveBlockUp, NextField, PreviousField, Return, StopEditing,
-    ToggleOwnText,
+    ToggleBold, ToggleOwnText,
 };
 use crate::notices::show_failure;
 
@@ -64,6 +65,11 @@ impl Editing {
     /// The bullet or the entry the field belongs to, if it belongs to one.
     pub fn block(&self) -> Option<&NodeId> {
         self.field.block.as_ref()
+    }
+
+    /// Whether the pointer is still making the selection.
+    pub fn is_dragging(&self) -> bool {
+        self.dragging
     }
 
     fn target(&self) -> SourceTarget {
@@ -258,7 +264,7 @@ impl Editor {
                 let Some(editing) = &mut self.editing else {
                     return;
                 };
-                if shown.text != editing.text.text() {
+                if &shown.text != editing.text.text() {
                     editing.text.reset(shown.text.clone());
                 }
                 editing.field = shown;
@@ -280,7 +286,7 @@ impl Editor {
         };
         let intent = Intent::SetText {
             field: editing.field.field.clone(),
-            value: editing.text.text().to_owned(),
+            value: editing.text.text().clone(),
             target: editing.field.target(),
         };
         let found = self.session().apply(intent);
@@ -473,9 +479,10 @@ impl Editor {
     }
 
     /// The main button went up: a drag ends.
-    pub(super) fn released(&mut self) {
-        if let Some(editing) = &mut self.editing {
+    pub(super) fn released(&mut self, cx: &mut Context<Self>) {
+        if let Some(editing) = self.editing.as_mut().filter(|editing| editing.dragging) {
             editing.dragging = false;
+            cx.notify();
         }
     }
 
@@ -574,9 +581,7 @@ impl Editor {
         if let Some(editing) = &self.editing
             && !editing.text.is_collapsed()
         {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                editing.text.selected().to_owned(),
-            ));
+            cx.write_to_clipboard(copied(&editing.text));
         }
     }
 
@@ -587,17 +592,19 @@ impl Editor {
         if editing.text.is_collapsed() {
             return;
         }
-        cx.write_to_clipboard(ClipboardItem::new_string(
-            editing.text.selected().to_owned(),
-        ));
+        cx.write_to_clipboard(copied(&editing.text));
         editing.text.replace_selection("");
         self.text_changed(window, cx);
     }
 
     /// Pastes the clipboard's text: several lines into a bullet make several bullets; a field
-    /// without line breaks gets spaces for them.
+    /// without line breaks gets spaces for them. Text copied on the page keeps its styles where
+    /// the field takes them.
     pub(super) fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pasted) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+        let Some(item) = cx.read_from_clipboard() else {
+            return;
+        };
+        let Some(pasted) = item.text() else {
             return;
         };
         let Some(editing) = &mut self.editing else {
@@ -613,12 +620,14 @@ impl Editor {
         {
             let text = editing.text.text();
             let selection = editing.text.selection();
-            let after = text[selection.end..].to_owned();
+            let part = |range| text.slice(range).unwrap_or_default();
+            let after = part(selection.end..text.len());
+            let end = after.len();
             let intent = Intent::PasteIntoBullet {
                 bullet: bullet.clone(),
-                before: text[..selection.start].to_owned(),
+                before: part(0..selection.start),
                 pasted,
-                after: after.clone(),
+                after,
                 target: editing.field.target(),
             };
             let bullet = bullet.clone();
@@ -626,18 +635,29 @@ impl Editor {
                 let last = change.created.last().cloned().unwrap_or(bullet);
                 Some((
                     FieldRef::new(last, FieldKind::Bullet),
-                    Caret::BeforeEnd(after.len()),
+                    Caret::BeforeEnd(end),
                 ))
             });
             self.structural(done, window, cx);
             return;
         }
-        let pasted = if editing.field.multiline {
-            pasted
-        } else {
-            without_line_breaks(&pasted)
+        let styled = match item.entries() {
+            [ClipboardEntry::String(copied)] if editing.field().field.is_styled() => {
+                copied.metadata_json::<StyledText>()
+            }
+            _ => None,
         };
-        editing.text.replace_selection(&pasted);
+        let styled = styled
+            .filter(|styled| styled.as_str() == pasted)
+            .filter(|_| editing.field.multiline || !pasted.contains(['\r', '\n']));
+        if let Some(styled) = styled {
+            editing
+                .text
+                .replace_styled(editing.text.selection(), &styled);
+        } else {
+            let pasted = typed(&pasted, editing.field.multiline);
+            editing.text.replace_selection(&pasted);
+        }
         self.text_changed(window, cx);
     }
 
@@ -651,7 +671,7 @@ impl Editor {
             self.stop_editing(window, cx);
             return;
         };
-        let text = editing.text.text().to_owned();
+        let text = editing.text.text().clone();
         let selection = editing.text.selection();
         let target = editing.field.target();
         let done = self
@@ -754,6 +774,61 @@ impl Editor {
         self.caret_moved(window, cx);
     }
 
+    /// Makes the selected text bold, or no longer bold; with nothing selected, what is typed
+    /// next. A field whose look is the theme's stays as it is.
+    pub(super) fn toggle_bold(
+        &mut self,
+        _: &ToggleBold,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(editing) = self
+            .editing
+            .as_mut()
+            .filter(|editing| editing.field.field.field.is_styled())
+        else {
+            return;
+        };
+        if editing.text.toggle_bold() {
+            self.text_changed(window, cx);
+        }
+        // A press on the toolbar's button took the keyboard.
+        self.text_focus.focus(window, cx);
+    }
+
+    /// Links `text` to `address`, or takes its link away.
+    pub(super) fn link_text(
+        &mut self,
+        text: &LinkedText,
+        address: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(shown) = self.session().editable_field(&text.field) else {
+            return;
+        };
+        let target = shown.target();
+        let mut linked = FieldText::new(shown.text, text.selection.clone());
+        linked.set_link(address);
+        let intent = Intent::SetText {
+            field: text.field.clone(),
+            value: linked.text().clone(),
+            target,
+        };
+        self.apply(intent, window, cx);
+    }
+
+    /// Goes on editing `field` with `selection` selected.
+    pub(super) fn edit_selection(
+        &mut self,
+        field: &FieldRef,
+        selection: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_editing(field, Caret::Select(selection), window, cx);
+    }
+
     /// Makes the field's text the open version's own, or gives it back to the shared text.
     pub(super) fn toggle_own_text(
         &mut self,
@@ -774,7 +849,7 @@ impl Editor {
         }
         let intent = Intent::SetText {
             field,
-            value: editing.text.text().to_owned(),
+            value: editing.text.text().clone(),
             target: TextTarget::OwnToVersion,
         };
         let done = self.session().apply(intent);
@@ -905,6 +980,17 @@ impl EntityInputHandler for Editor {
 
     fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
         self.editing.is_some()
+    }
+}
+
+/// The selected text for the clipboard; other apps get it plain, the page with its styles.
+fn copied(text: &FieldText) -> ClipboardItem {
+    let selected = text.selected();
+    let plain = selected.to_string();
+    if selected.is_styled() {
+        ClipboardItem::new_string_with_json_metadata(plain, selected)
+    } else {
+        ClipboardItem::new_string(plain)
     }
 }
 

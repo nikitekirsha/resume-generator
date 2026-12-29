@@ -146,7 +146,7 @@ mod tests {
             field,
             lang: lang("en"),
             scope: TextScope::Shared,
-            value: Some(text.to_owned()),
+            value: Some(text.into()),
         };
         (vec![op], key)
     }

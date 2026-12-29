@@ -9,9 +9,9 @@ use std::ops::RangeInclusive;
 
 use rg_model::{
     Contact, DateEnd, DateError, DateInput, FieldKind, FieldRef, ItemsDisplay, LangTag, LinkKind,
-    NodeId, NodeKind, Op, PartialDate, Resume, SectionBody, SectionKind, TextScope, ThemeRef,
-    VersionDesign, format_phone_international, is_email_address, is_web_address, parse_phone_input,
-    resolve,
+    NodeId, NodeKind, Op, PartialDate, Resume, SectionBody, SectionKind, StyledText, TextScope,
+    ThemeRef, VersionDesign, format_phone_international, is_email_address, is_web_address,
+    parse_phone_input, resolve,
 };
 use rg_theme::{
     ENTRY_GAP_RANGE, EntryParts, HEADING_SIZE_RANGE, LINE_HEIGHT_RANGE, NAME_SIZE_RANGE,
@@ -34,6 +34,7 @@ use crate::ids::SharedIds;
 use crate::intent::{
     ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
 };
+use crate::marked_text::{text_from_marks, text_with_marks};
 use crate::section_form::SectionForm;
 use crate::tree::is_within;
 
@@ -74,7 +75,7 @@ pub struct EntryFields {
     /// The place.
     #[serde(default)]
     pub place: Option<String>,
-    /// A short description.
+    /// A short description; takes `**bold**` and `[words](address)`.
     #[serde(default)]
     pub description: Option<String>,
     /// The start date: "mar 2021", "2021-03" or "2021".
@@ -206,7 +207,9 @@ pub enum ChangeAction {
         /// Dates have their own change, `set_dates`; the other contacts change with
         /// `set_contact`.
         field: String,
-        /// The new text.
+        /// The new text. `prose`, `description`, `bullet` and `item` take `**bold**` and
+        /// `[words](address)` for a link, as `get_resume` shows them; the look of the other
+        /// fields is the theme's.
         text: String,
         /// True to write the version's own text and leave the shared text (and the other
         /// versions) as they are; false changes the text of every version.
@@ -228,7 +231,7 @@ pub enum ChangeAction {
         /// What the entry starts with.
         #[serde(default)]
         fields: EntryFields,
-        /// The bullets of the entry, in order.
+        /// The bullets of the entry, in order; they take `**bold**` and `[words](address)`.
         #[serde(default)]
         bullets: Vec<String>,
     },
@@ -239,7 +242,7 @@ pub enum ChangeAction {
         /// Where the bullet goes, counted from 0; the end when absent.
         #[serde(default)]
         position: Option<usize>,
-        /// The text.
+        /// The text; takes `**bold**` and `[words](address)`.
         text: String,
     },
     /// Deletes a node (an entry, a bullet, a section, a skill, a contact) from every version.
@@ -361,7 +364,8 @@ pub enum ChangeAction {
     AddItem {
         /// The skill group, section or entry the item goes into.
         parent: String,
-        /// The text: the skill, the group's label, the language, the item or the keyword.
+        /// The text: the skill, the group's label, the language, the item or the keyword. An
+        /// item of a list section takes `**bold**` and `[words](address)`.
         text: String,
         /// For a spoken language, the level: "Native", "C1".
         #[serde(default)]
@@ -719,7 +723,7 @@ impl Planner {
             .texts()
             .into_iter()
             .find(|text| &text.field == field)
-            .map(|text| text.text.clone())
+            .map(|text| text_with_marks(&text.text, field.field))
     }
 
     fn describe(&self, id: &NodeId) -> Option<String> {
@@ -883,11 +887,12 @@ impl Planner {
                     } else {
                         TextTarget::Shared
                     };
+                    let value = text_from_marks(&text, field.field);
                     self.run(
                         &version,
                         Intent::SetText {
                             field,
-                            value: text.clone(),
+                            value,
                             target,
                         },
                     )
@@ -932,7 +937,7 @@ impl Planner {
                     if let Some(text) = text.as_ref().filter(|t| !t.trim().is_empty()) {
                         let edit = self.run_here(Intent::SetText {
                             field: FieldRef::new(entry.clone(), kind),
-                            value: text.clone(),
+                            value: text_from_marks(text, kind),
                             target: TextTarget::Shared,
                         })?;
                         planned.ops.extend(edit.ops);
@@ -963,9 +968,10 @@ impl Planner {
                     })?;
                     planned.ops.extend(edit.ops);
                 }
-                let bullets: Vec<String> = bullets
-                    .into_iter()
+                let bullets: Vec<StyledText> = bullets
+                    .iter()
                     .filter(|b| !b.trim().is_empty())
+                    .map(|b| text_from_marks(b, FieldKind::Bullet))
                     .collect();
                 if !bullets.is_empty() {
                     let edit = self.run_here(Intent::Insert {
@@ -994,7 +1000,7 @@ impl Planner {
                 let edit = self.run_here(Intent::Insert {
                     content: NewContent::Bullets {
                         entry,
-                        texts: vec![text.clone()],
+                        texts: vec![text_from_marks(&text, FieldKind::Bullet)],
                     },
                     index: position,
                 })?;
@@ -1133,7 +1139,7 @@ impl Planner {
                 if let Some(text) = own_title.filter(|t| !t.trim().is_empty()) {
                     let edit = self.run_here(Intent::SetText {
                         field: FieldRef::new(section.clone(), FieldKind::SectionTitle),
-                        value: text.clone(),
+                        value: text.as_str().into(),
                         target: TextTarget::Shared,
                     })?;
                     planned.ops.extend(edit.ops);
@@ -1267,13 +1273,14 @@ impl Planner {
                     )));
                 }
                 if let [(only, lang, own)] = dropped.as_slice() {
-                    planned.before = Some(own.clone());
+                    planned.before = Some(text_with_marks(own, only.field));
                     planned.after = self
                         .scratch
                         .texts()
                         .into_iter()
                         .find(|(shared, _)| shared == only)
-                        .and_then(|(_, text)| text.get_raw(lang).map(str::to_owned));
+                        .and_then(|(_, text)| text.get_raw(lang))
+                        .map(|text| text_with_marks(text, only.field));
                     planned.target = Some(only.node.clone());
                 }
                 let ops: Vec<Op> = dropped
@@ -1473,7 +1480,7 @@ impl Planner {
         field: Option<&FieldRef>,
         only_identical: bool,
         all_languages: bool,
-    ) -> Vec<(FieldRef, LangTag, String)> {
+    ) -> Vec<(FieldRef, LangTag, StyledText)> {
         let Some(stored) = self.scratch.version(version) else {
             return Vec::new();
         };
@@ -1501,7 +1508,7 @@ impl Planner {
                 if only_identical && shared_text(own, lang) != Some(value) {
                     continue;
                 }
-                found.push((own.clone(), lang.clone(), value.to_owned()));
+                found.push((own.clone(), lang.clone(), value.clone()));
             }
         }
         found
@@ -1536,7 +1543,7 @@ impl Planner {
         let intent = match new_contact(wanted, value, region)? {
             NewContact::Location(text) => Intent::SetText {
                 field: FieldRef::new(id.clone(), FieldKind::Location),
-                value: text,
+                value: text.into(),
                 target: TextTarget::Shared,
             },
             NewContact::Email(address) => Intent::SetContact {
@@ -1862,7 +1869,7 @@ fn item_content(
                 }),
                 SectionBody::Items(_) => Ok(NewContent::Item {
                     section: parent,
-                    text,
+                    text: text_from_marks(&text, FieldKind::Item),
                 }),
                 SectionBody::Prose(_) | SectionBody::Entries(_) => {
                     Err(SessionError::NotApplicable(

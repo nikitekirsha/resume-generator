@@ -8,8 +8,8 @@ use rg_model::{BodyKind, CoalesceKey, ItemsDisplay, NodeKind};
 use rg_model::{
     Bullet, Contact, DateEnd, DateInput, DateRange, Entry, FieldRef, IdSource, Item, Keyword,
     LangTag, LanguageItem, NodeData, NodeId, NodeValue, Op, ParentRef, Resume, Section,
-    SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, Text, TextScope, VersionPatch,
-    ops::insert_in_version,
+    SectionBody, SectionKind, SectionSettings, Skill, SkillGroup, StyledText, Text, TextScope,
+    VersionPatch, ops::insert_in_version,
 };
 use rg_store::SnapshotReason;
 
@@ -117,7 +117,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             pasted,
             after,
             target,
-        } => bullets::paste(cx, &bullet, &before, &pasted, &after, target),
+        } => bullets::paste(cx, &bullet, before, &pasted, &after, target),
         Intent::SetDate { entry, field, date } => set_date(cx, &entry, field, date),
         Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
         Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
@@ -220,7 +220,8 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
     }
 }
 
-fn text_of(lang: &LangTag, value: &str) -> Text {
+fn text_of(lang: &LangTag, value: impl Into<StyledText>) -> Text {
+    let value = value.into();
     if value.is_empty() {
         Text::new()
     } else {
@@ -234,26 +235,26 @@ fn stored_text(
     field: &FieldRef,
     lang: &LangTag,
     scope: &TextScope,
-) -> Option<String> {
+) -> Option<StyledText> {
     match scope {
         TextScope::Shared => resume
             .texts()
             .into_iter()
             .find(|(f, _)| f == field)
-            .and_then(|(_, text)| text.get_raw(lang).map(str::to_owned)),
+            .and_then(|(_, text)| text.get_raw(lang).cloned()),
         TextScope::Version(id) => resume
             .version(id)?
             .overrides
             .get(field)?
             .get_raw(lang)
-            .map(str::to_owned),
+            .cloned(),
     }
 }
 
 pub(crate) fn set_text(
     cx: &Context<'_>,
     field: FieldRef,
-    value: String,
+    value: StyledText,
     target: TextTarget,
 ) -> Prepared {
     let scope = match target {
@@ -261,9 +262,21 @@ pub(crate) fn set_text(
         TextTarget::OwnToVersion => TextScope::Version(cx.version.clone()),
     };
     let value = (!value.is_empty()).then_some(value);
-    if stored_text(cx.resume, &field, cx.lang, &scope) == value {
+    let stored = stored_text(cx.resume, &field, cx.lang, &scope);
+    if stored == value {
         return Prepared::unchanged();
     }
+    // The same words styled anew are a step of their own, not a part of the typing before it.
+    let restyled = match (&stored, &value) {
+        (Some(stored), Some(value)) if stored.as_str() == value.as_str() => {
+            Some(if stored.links().eq(value.links()) {
+                tr("Bold")
+            } else {
+                tr("Link")
+            })
+        }
+        _ => None,
+    };
     let key = CoalesceKey::for_text(&field, cx.lang, &scope);
     let op = Op::SetText {
         field,
@@ -271,7 +284,10 @@ pub(crate) fn set_text(
         scope,
         value,
     };
-    Prepared::of(Edit::new(tr("Typing"), vec![op]).coalescing(key))
+    Prepared::of(match restyled {
+        Some(label) => Edit::new(label, vec![op]),
+        None => Edit::new(tr("Typing"), vec![op]).coalescing(key),
+    })
 }
 
 /// The entry `id` of `resume`.
@@ -502,7 +518,7 @@ fn contact_node(cx: &mut Context<'_>, contact: NewContact) -> NodeData {
     NodeData::Contact(match contact {
         NewContact::Location(text) => Contact::Location {
             id,
-            text: text_of(cx.lang, &text),
+            text: text_of(cx.lang, text),
         },
         NewContact::Email(address) => Contact::Email { id, address },
         NewContact::Phone { number, region } => Contact::Phone { id, number, region },
@@ -555,7 +571,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
                 .map(|text| {
                     NodeData::Bullet(Bullet {
                         id: cx.ids.next_id(),
-                        text: text_of(&lang, text),
+                        text: text_of(&lang, text.clone()),
                     })
                 })
                 .collect(),
@@ -565,7 +581,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
             parent: ParentRef::EntryKeywords { entry },
             nodes: vec![NodeData::Keyword(Keyword {
                 id: cx.ids.next_id(),
-                text: text_of(&lang, &text),
+                text: text_of(&lang, text),
             })],
         },
         NewContent::SkillGroup { section, label } => Insertion {
@@ -573,7 +589,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
             parent: body(section),
             nodes: vec![NodeData::SkillGroup(SkillGroup {
                 id: cx.ids.next_id(),
-                label: text_of(&lang, &label),
+                label: text_of(&lang, label),
                 skills: Vec::new(),
             })],
         },
@@ -582,7 +598,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
             parent: ParentRef::GroupSkills { group },
             nodes: vec![NodeData::Skill(Skill {
                 id: cx.ids.next_id(),
-                name: text_of(&lang, &name),
+                name: text_of(&lang, name),
             })],
         },
         NewContent::LanguageItem {
@@ -594,8 +610,8 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
             parent: body(section),
             nodes: vec![NodeData::LanguageItem(LanguageItem {
                 id: cx.ids.next_id(),
-                language: text_of(&lang, &language),
-                level: text_of(&lang, &level),
+                language: text_of(&lang, language),
+                level: text_of(&lang, level),
             })],
         },
         NewContent::Item { section, text } => Insertion {
@@ -603,7 +619,7 @@ fn insertion(cx: &mut Context<'_>, content: NewContent) -> Result<Insertion> {
             parent: body(section),
             nodes: vec![NodeData::Item(Item {
                 id: cx.ids.next_id(),
-                text: text_of(&lang, &text),
+                text: text_of(&lang, text),
             })],
         },
         NewContent::Contact(contact) => Insertion {

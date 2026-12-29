@@ -79,6 +79,13 @@ pub(crate) fn check_contacts(resume: &ResolvedResume, out: &mut Findings) {
         }
     }
 
+    for text in resume.texts() {
+        for url in text.text.links().filter(|u| !is_valid_url(u)) {
+            out.errors
+                .push(invalid_link(url, Target::Field(text.field.clone())));
+        }
+    }
+
     contact_hints(has_email, has_profile, phones_without_code, out);
     if let Some(pass) = contacts_found(emails, phones, links) {
         out.passes.push(pass);

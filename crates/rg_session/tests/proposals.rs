@@ -1960,6 +1960,42 @@ fn a_text_change_reads_as_the_text_now_and_the_text_proposed_on_its_block() {
     assert_eq!(page.marks[0].place, Placement::Blocks);
 }
 
+#[test]
+fn an_agent_writes_bold_words_and_links_with_marks_and_the_review_shows_them() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let marked = "Cut cost by **40%**, see [the case](example.com/case)";
+    env.workspace
+        .submit_proposal(request(&sample, vec![set_bullet(&sample, marked)]))
+        .unwrap();
+    assert_eq!(text_of(&env, &sample), "Cut cost by 40%, see the case");
+    let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+    let text = job(&resume, "Northwind Logistics").bullets[0]
+        .text
+        .get_raw(&lang("en"))
+        .unwrap();
+    assert!(text.is_bold(&(12..15)));
+    assert_eq!(text.links().collect::<Vec<_>>(), ["example.com/case"]);
+
+    set_mode(&env, AgentMode::AskFirst);
+    env.workspace
+        .submit_proposal(request(&sample, vec![set_bullet(&sample, "Cut **cost**")]))
+        .unwrap();
+    let page = env
+        .workspace
+        .proposal_page(&sample.resume, &sample.senior, None)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        page.review.changes[0].details,
+        [
+            format!("Now: {marked}"),
+            "Proposed: Cut **cost**".to_owned()
+        ]
+    );
+}
+
 /// A proposal that adds an entry to the experience (`ref` "job") and then a bullet to it.
 fn entry_and_its_bullet(sample: &Sample) -> Vec<ProposedChange> {
     vec![

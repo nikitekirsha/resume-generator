@@ -38,7 +38,7 @@ impl Builder<'_> {
                 }
                 let p = self.flow.node(Role::P, Some(node));
                 let mut rich = Rich::default();
-                rich.push(self.field_seg(Face::Body, text, TextCase::AsWritten), p);
+                self.push_styled(&mut rich, Face::Body, text, p);
                 let gap = self.theme.tokens.spacing.heading_gap;
                 self.paragraph(
                     &rich,
@@ -82,6 +82,7 @@ impl Builder<'_> {
                             ),
                         },
                         text: shown,
+                        start: 0,
                         generated: true,
                     },
                 )
@@ -376,10 +377,7 @@ impl Builder<'_> {
                 let list_item = self.flow.node(Role::ListItem, Some(list));
                 let body = self.flow.node(Role::ListBody, Some(list_item));
                 let mut rich = Rich::default();
-                rich.push(
-                    self.field_seg(Face::Bullet, &item.text, TextCase::AsWritten),
-                    body,
-                );
+                self.push_styled(&mut rich, Face::Bullet, &item.text, body);
                 let gap = if index == 0 {
                     spacing.heading_gap
                 } else {
@@ -416,10 +414,7 @@ impl Builder<'_> {
             // The paragraph shows its items itself; the group keeps each in its place between
             // the separators.
             let group = self.flow.group(paragraph);
-            rich.push(
-                self.field_seg(Face::Body, &item.text, TextCase::AsWritten),
-                group,
-            );
+            self.push_styled(&mut rich, Face::Body, &item.text, group);
         }
         self.paragraph(
             &rich,

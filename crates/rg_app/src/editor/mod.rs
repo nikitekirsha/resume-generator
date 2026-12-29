@@ -23,6 +23,7 @@ mod photo;
 mod pickers;
 mod proposal;
 mod status_bar;
+mod text_toolbar;
 mod title_bar;
 mod tour;
 mod untranslated_banner;

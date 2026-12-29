@@ -99,6 +99,12 @@ elsewhere ⌘ is Ctrl.
   theme. Both change the version's theme, as the Customize panel does.
 - Bullets are blocks: a bullet grows with its text; Return creates the next one; Backspace on an
   empty one removes it; ⌥↑/⌥↓ moves it; pasting several lines creates several bullets.
+- Words selected in a summary, a text block, a description, a bullet or a list item get a toolbar:
+  bold (⌘B) and a link, whose address opens in a popover that sets, changes or removes it. ⌘B
+  with nothing selected makes what is typed next bold. The names, titles, dates and skills look
+  as the theme has them. Links in a text are underlined on the page and in the PDF; the plain
+  text, the screening check and the job keywords read the words alone. Text copied on the page
+  keeps its bold and links when pasted into another such text.
 - Small values use pickers: a skill group (its name and skills), tools and items in a row are
   tag inputs with suggestions; a language and its level have their own popover; dates are a year
   and a month to pick, with "now" for the end; phone numbers are formatted while typing, read in
@@ -160,6 +166,8 @@ employer forms ask for them. Clicking a value copies it; "Copy all as text" copi
   height, the section gap and the margins), which make the same customized theme the panel
   makes. With `section` it sets what only sections of that kind do. A value it cannot read is refused with the
   values allowed. The review lists each setting it changes, before and after.
+- Agents read and write bold words and links of a text as `**bold**` and `[words](address)`, in
+  the fields that take them; the review shows the change with the same marks.
 - Contacts are changed as the contact popover changes them: `add_contact` and `set_contact` take
   an email, a phone, a link or a text (the city, "open to relocation") in the change's language,
   `set_contact` can turn a contact into another type at its place, and `remove` deletes one.
