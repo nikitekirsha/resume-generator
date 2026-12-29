@@ -331,6 +331,17 @@ impl Resume {
         None
     }
 
+    /// The entries of every section, in document order.
+    pub fn entries(&self) -> impl Iterator<Item = &Entry> {
+        self.sections
+            .iter()
+            .filter_map(|section| match &section.body {
+                SectionBody::Entries(entries) => Some(entries),
+                _ => None,
+            })
+            .flatten()
+    }
+
     pub(crate) fn entries_mut(&mut self, s: usize) -> Option<&mut Vec<Entry>> {
         match &mut self.sections.get_mut(s)?.body {
             SectionBody::Entries(entries) => Some(entries),

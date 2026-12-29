@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rg_model::{Contact, NodeId, NodeKind, Resume, SectionBody};
+use rg_model::{Contact, NodeId, NodeKind, Resume};
 
 /// How many things differ: texts, nodes present in one copy only, dates and links of entries,
 /// contact values, section settings, versions, the photo and the title. Order is not counted.
@@ -155,18 +155,16 @@ fn non_text_contacts(resume: &Resume) -> BTreeMap<rg_model::NodeId, &Contact> {
         .collect()
 }
 
-type EntryFacts = (rg_model::DateRange, Option<String>);
+type EntryFacts = (
+    rg_model::DateRange,
+    Option<String>,
+    BTreeMap<rg_model::LangTag, String>,
+);
 
 fn entry_facts(resume: &Resume) -> BTreeMap<rg_model::NodeId, EntryFacts> {
     resume
-        .sections
-        .iter()
-        .filter_map(|s| match &s.body {
-            SectionBody::Entries(entries) => Some(entries),
-            _ => None,
-        })
-        .flatten()
-        .map(|e| (e.id.clone(), (e.dates, e.link.clone())))
+        .entries()
+        .map(|e| (e.id.clone(), (e.dates, e.link.clone(), e.own_links.clone())))
         .collect()
 }
 

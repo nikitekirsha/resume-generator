@@ -65,6 +65,7 @@ fn is_fatal(issue: &Issue) -> bool {
         | Issue::EmptyOverride { .. }
         | Issue::EmptyOptionalText(_)
         | Issue::TextInUnlistedLanguage { .. }
+        | Issue::LinkInUnlistedLanguage { .. }
         | Issue::StyledPlainField(_)
         | Issue::InvalidMonth(_)
         | Issue::DatesOutOfOrder(_)

@@ -802,6 +802,51 @@ fn created_nodes_come_back_with_their_ids_and_a_ref_names_them_within_the_propos
 }
 
 #[test]
+fn a_resume_read_in_a_language_shows_its_own_link_beside_the_shared_one() {
+    let mut env = env();
+    env.start();
+    let mut agent = env.agent("Test Agent");
+    let entry = {
+        let resume = env.workspace.resume_copy(&env.resume).unwrap();
+        resume.entries().next().unwrap().id.clone()
+    };
+    let link = |language: &str, text: &str| {
+        json!({ "kind": "set_field", "title": "Link the work", "reason": "It has a site.",
+                "language": language, "node": entry, "field": "link", "text": text })
+    };
+    let (failed, result) = agent.call(
+        "propose_changes",
+        json!({ "resume_id": env.resume,
+                "changes": [link("en", "example.com"), link("de", "example.de")] }),
+    );
+    assert!(!failed, "{result}");
+    env.workspace.accept_all(&env.resume).unwrap();
+    let mut read = |language: &str| {
+        let (failed, result) = agent.call(
+            "get_resume",
+            json!({ "resume_id": env.resume, "language": language }),
+        );
+        assert!(!failed, "{result}");
+        result["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|section| section["content"]["entries"].as_array())
+            .flatten()
+            .find(|found| found["id"] == json!(entry))
+            .cloned()
+            .unwrap()
+    };
+    let english = read("en");
+    assert_eq!(english["link"], json!("example.com"));
+    assert_eq!(english["own_link"], Value::Null);
+    let german = read("de");
+    assert_eq!(german["link"], json!("example.de"));
+    assert_eq!(german["own_link"], json!(true));
+    assert_eq!(german["shared_link"], json!("example.com"));
+}
+
+#[test]
 fn an_agent_reads_where_its_proposal_stands_and_can_withdraw_it() {
     let mut env = env();
     env.start();

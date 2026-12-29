@@ -18,6 +18,15 @@ pub enum TextTarget {
     OwnToVersion,
 }
 
+/// Which link of an entry a [`Intent::SetEntryLink`] edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkScope {
+    /// The link every language shares, which the open language shows from then on.
+    Shared,
+    /// The own link of the open language; without one it shows the shared link.
+    OwnToLanguage,
+}
+
 /// Where a new bullet goes relative to an existing one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BulletPlacement {
@@ -245,6 +254,8 @@ pub enum Intent {
         entry: NodeId,
         /// The link, or none.
         link: Option<String>,
+        /// The shared link or the open language's own.
+        scope: LinkScope,
     },
     /// Sets the value of an email, phone or link contact. Typing coalesces.
     SetContact {

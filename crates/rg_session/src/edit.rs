@@ -1,6 +1,7 @@
 //! Turning intents into ops: the rules of the editor, with no state of their own.
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use rg_check::{fit_to_job, match_job};
 use rg_i18n::{tr, trf, trn};
@@ -17,7 +18,7 @@ use crate::bullets;
 use crate::dates::DateProblem;
 use crate::error::{Result, SessionError};
 use crate::intent::{
-    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget,
+    ContactValue, DateField, DesignPatch, Intent, LinkScope, NewContact, NewContent, TextTarget,
 };
 use crate::job_actions;
 use crate::tree::{Place, includable_ancestors, includable_kind, list_len, noun, place_of};
@@ -119,7 +120,7 @@ pub(crate) fn prepare(cx: &mut Context<'_>, intent: Intent) -> Result<Prepared> 
             target,
         } => bullets::paste(cx, &bullet, before, &pasted, &after, target),
         Intent::SetDate { entry, field, date } => set_date(cx, &entry, field, date),
-        Intent::SetEntryLink { entry, link } => set_entry_link(cx, &entry, link),
+        Intent::SetEntryLink { entry, link, scope } => set_entry_link(cx, &entry, link, scope),
         Intent::SetContact { contact, value } => set_contact(cx, &contact, value),
         Intent::ReplaceContact { contact, with } => replace_contact(cx, &contact, with),
         Intent::SetSectionForm { section, form } => {
@@ -356,21 +357,41 @@ fn with_date(range: DateRange, field: DateField, date: Option<DateInput>) -> Res
     Ok(range)
 }
 
-fn set_entry_link(cx: &Context<'_>, entry: &NodeId, link: Option<String>) -> Result<Prepared> {
+fn set_entry_link(
+    cx: &Context<'_>,
+    entry: &NodeId,
+    link: Option<String>,
+    scope: LinkScope,
+) -> Result<Prepared> {
     let link = link.filter(|l| !l.is_empty());
-    if entry_of(cx.resume, entry)?.link == link {
+    let stored = entry_of(cx.resume, entry)?;
+    let own = match scope {
+        LinkScope::Shared => None,
+        LinkScope::OwnToLanguage => link.clone(),
+    };
+    let mut values = Vec::new();
+    if stored.own_links.get(cx.lang) != own.as_ref() {
+        values.push(NodeValue::OwnEntryLink {
+            lang: cx.lang.clone(),
+            link: own,
+        });
+    }
+    if scope == LinkScope::Shared && stored.link != link {
+        values.push(NodeValue::EntryLink(link));
+    }
+    if values.is_empty() {
         return Ok(Prepared::unchanged());
     }
-    Ok(Prepared::of(
-        Edit::new(
-            tr("Change link"),
-            vec![Op::SetValue {
+    Ok(Prepared::of(Edit::new(
+        tr("Change link"),
+        values
+            .into_iter()
+            .map(|value| Op::SetValue {
                 node: entry.clone(),
-                value: NodeValue::EntryLink(link),
-            }],
-        )
-        .coalescing(CoalesceKey::new(format!("link:{entry}"))),
-    ))
+                value,
+            })
+            .collect(),
+    )))
 }
 
 fn set_contact(cx: &Context<'_>, contact: &NodeId, value: ContactValue) -> Result<Prepared> {
@@ -503,6 +524,7 @@ fn empty_entry(cx: &mut Context<'_>) -> Entry {
         bullets: Vec::new(),
         keywords: Vec::new(),
         link: None,
+        own_links: BTreeMap::new(),
     }
 }
 

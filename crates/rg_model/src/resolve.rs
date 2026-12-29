@@ -129,7 +129,7 @@ pub struct ResolvedEntry {
     pub bullets: Vec<ResolvedItem>,
     /// Keywords.
     pub keywords: Vec<ResolvedItem>,
-    /// Link.
+    /// The link of the language.
     pub link: Option<String>,
 }
 
@@ -402,7 +402,7 @@ fn resolve_body(cx: &Context<'_>, section: &NodeId, body: &SectionBody) -> Resol
                         .iter()
                         .map(|k| cx.item(&k.id, FieldKind::Keyword, &k.text))
                         .collect(),
-                    link: e.link.clone(),
+                    link: e.link_in(cx.lang).map(str::to_owned),
                 })
                 .collect(),
         ),

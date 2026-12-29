@@ -1,4 +1,4 @@
-//! The values of the page that open a picker (the dates of an entry, a contact), and the photo,
+//! The values of the page that open a picker (the dates and the link of an entry, a contact), and the photo,
 //! show a hand and say, when the pointer rests on them, what a click does.
 
 use gpui_kit::component::tooltip::Tooltip;
@@ -36,7 +36,8 @@ impl Editor {
                     _ if self.session().contact(node).is_some() => {
                         tr("Click to edit. Phone numbers are formatted as you type")
                     }
-                    _ => return None,
+                    ValueKind::Link => tr("Click to change the link"),
+                    ValueKind::Email | ValueKind::Phone => return None,
                 };
                 Some((run.bounds(), SharedString::from(hint.into_owned())))
             })

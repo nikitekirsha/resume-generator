@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pretty_assertions::assert_eq;
 
@@ -209,9 +209,19 @@ fn set_value_changes_dates_link_contacts_photo_settings_name_and_exported_langua
     });
     assert_eq!(job(&changed, "Clinic Labs").dates, range);
     assert_inverts(Op::SetValue {
-        node: clinic,
+        node: clinic.clone(),
         value: NodeValue::EntryLink(Some("example.com".into())),
     });
+    let changed = assert_inverts(Op::SetValue {
+        node: clinic.clone(),
+        value: NodeValue::OwnEntryLink {
+            lang: lang("de"),
+            link: Some("example.de".into()),
+        },
+    });
+    let clinic = job(&changed, "Clinic Labs");
+    assert_eq!(clinic.link_in(&lang("de")), Some("example.de"));
+    assert_eq!(clinic.link_in(&lang("en")), clinic.link.as_deref());
     let ids: Vec<NodeId> = resume.contacts.iter().map(|c| c.id().clone()).collect();
     assert_inverts(Op::SetValue {
         node: ids[1].clone(),
@@ -360,6 +370,7 @@ fn new_entry() -> Entry {
         bullets: Vec::new(),
         keywords: Vec::new(),
         link: None,
+        own_links: BTreeMap::new(),
     }
 }
 
@@ -884,6 +895,31 @@ fn what_a_language_hides_goes_with_the_node_and_with_the_language_and_comes_back
     assert_eq!(validate(&resume), vec![]);
     apply(&mut resume, inverse).unwrap();
     assert_eq!(resume, before);
+}
+
+#[test]
+fn an_own_link_needs_a_language_of_the_resume_and_leaves_with_it() {
+    let mut resume = fixture();
+    let entry = job(&resume, "Clinic Labs").id.clone();
+    let own = |tag: &str, link: Option<&str>| Op::SetValue {
+        node: entry.clone(),
+        value: NodeValue::OwnEntryLink {
+            lang: lang(tag),
+            link: link.map(str::to_owned),
+        },
+    };
+    assert_rejected(own("fr", Some("example.fr")), |e| {
+        matches!(e, OpError::UnknownLanguage(_))
+    });
+    apply(&mut resume, own("de", Some("example.de"))).unwrap();
+    let before = resume.clone();
+    let inverse = apply(&mut resume, Op::RemoveLanguage { lang: lang("de") }).unwrap();
+    assert!(job(&resume, "Clinic Labs").own_links.is_empty());
+    assert_eq!(validate(&resume), vec![]);
+    apply(&mut resume, inverse).unwrap();
+    assert_eq!(resume, before);
+    apply(&mut resume, own("de", None)).unwrap();
+    assert_eq!(resume, fixture());
 }
 
 #[test]

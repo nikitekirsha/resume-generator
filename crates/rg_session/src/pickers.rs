@@ -10,6 +10,7 @@ use rg_model::{
 use rg_theme::{EntryPart, EntryParts, EntryStyle};
 
 use crate::change::Change;
+use crate::edit::entry_of;
 use crate::error::{Result, SessionError};
 use crate::intent::{Intent, NewContent};
 use crate::section_form::SectionForm;
@@ -32,6 +33,15 @@ impl TagSuggestion {
             Self::Term(text) | Self::New(text) => text,
         }
     }
+}
+
+/// The links of an entry in one language.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EntryLink {
+    /// The link every language shares.
+    pub shared: Option<String>,
+    /// The language's own link, shown in place of the shared one.
+    pub own: Option<String>,
 }
 
 /// What a line of tags edits.
@@ -128,7 +138,9 @@ fn parts_present(body: &SectionBody) -> Vec<EntryPart> {
         .filter(|part| {
             entries.iter().any(|entry| match part {
                 EntryPart::Title => true,
-                EntryPart::Place => !entry.place.is_empty() || entry.link.is_some(),
+                EntryPart::Place => {
+                    !entry.place.is_empty() || entry.link.is_some() || !entry.own_links.is_empty()
+                }
                 EntryPart::Description => !entry.description.is_empty(),
                 EntryPart::Bullets => !entry.bullets.is_empty(),
                 EntryPart::Keywords => !entry.keywords.is_empty(),
@@ -320,18 +332,16 @@ impl Session {
 
     /// The dates of `entry`.
     pub fn entry_dates(&self, entry: &NodeId) -> Result<DateRange> {
-        let found = self
-            .resume
-            .sections
-            .iter()
-            .filter_map(|section| match &section.body {
-                SectionBody::Entries(entries) => Some(entries),
-                _ => None,
-            })
-            .flatten()
-            .find(|candidate| &candidate.id == entry)
-            .ok_or_else(|| SessionError::NotApplicable(format!("{entry} is not an entry")))?;
-        Ok(found.dates)
+        Ok(entry_of(&self.resume, entry)?.dates)
+    }
+
+    /// The links of `entry` as the open language has them.
+    pub fn entry_link(&self, entry: &NodeId) -> Result<EntryLink> {
+        let found = entry_of(&self.resume, entry)?;
+        Ok(EntryLink {
+            shared: found.link.clone(),
+            own: found.own_links.get(self.language()).cloned(),
+        })
     }
 
     /// Where a node added right below `node` goes in the list `node` is in: its position plus

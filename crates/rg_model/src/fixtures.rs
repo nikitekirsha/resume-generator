@@ -101,6 +101,7 @@ fn entry(
         bullets,
         keywords: Vec::new(),
         link: None,
+        own_links: BTreeMap::new(),
     }
 }
 

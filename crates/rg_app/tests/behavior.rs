@@ -1556,6 +1556,54 @@ fn a_link_is_set_changed_and_removed_in_its_popover_and_the_text_stays_selected(
 }
 
 #[gpui_kit::test]
+fn an_entry_gets_a_link_from_its_toolbar_and_a_language_its_own_until_it_takes_the_shared_one_back(
+    cx: &mut TestAppContext,
+) {
+    let mut app = App::with_examples(cx.clone());
+    app.open_example(|resume| resume.name.contains("German and English"));
+    let entry = app.entry().id;
+    let links = |app: &mut App| {
+        app.read(|editor, _| {
+            let link = editor.session().entry_link(&entry).unwrap();
+            (link.shared, link.own)
+        })
+    };
+    let link = |text: &str| Some(text.to_owned());
+
+    app.hover_block(&entry);
+    app.act(|window, cx| window.click("block-link", cx));
+    app.type_and_return("not a link");
+    assert!(
+        app.read(|editor, _| editor.picker().is_some()),
+        "it says why"
+    );
+    app.type_and_return("example.com");
+    assert_eq!(links(&mut app), (link("example.com"), None));
+    assert!(app.read(|editor, _| editor.picker().is_none()));
+
+    app.click_value(&entry, ValueKind::Link);
+    app.act(|window, cx| window.click(("entry-link-own", 1usize), cx));
+    app.type_and_return("example.de");
+    assert_eq!(links(&mut app), (link("example.com"), link("example.de")));
+
+    app.act(|window, cx| window.click("language", cx));
+    app.act(|window, cx| window.within("popup-menu").click(1usize, cx));
+    assert_eq!(links(&mut app), (link("example.com"), None));
+    app.act(|window, cx| window.click("language", cx));
+    app.act(|window, cx| window.within("popup-menu").click(0usize, cx));
+
+    app.click_value(&entry, ValueKind::Link);
+    assert!(!app.shows("entry-link-remove"), "the switch takes it back");
+    app.act(|window, cx| window.click(("entry-link-own", 1usize), cx));
+    app.act(|window, cx| window.click("entry-link-done", cx));
+    assert_eq!(links(&mut app), (link("example.com"), None));
+
+    app.click_value(&entry, ValueKind::Link);
+    app.act(|window, cx| window.click("entry-link-remove", cx));
+    assert_eq!(links(&mut app), (None, None));
+}
+
+#[gpui_kit::test]
 fn copied_text_keeps_its_styles_on_the_page_and_is_plain_elsewhere(cx: &mut TestAppContext) {
     let mut app = App::with_examples(cx.clone());
     app.open_product_designer();

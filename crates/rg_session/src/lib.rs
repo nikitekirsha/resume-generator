@@ -102,8 +102,8 @@ pub use findings::FindingStep;
 pub use form::{FillForm, FormField, FormFields, form_fields};
 pub use history_list::{HistoryDay, HistoryState, history_days, snapshot_title};
 pub use intent::{
-    BulletPlacement, ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent,
-    TextTarget, VersionStart,
+    BulletPlacement, ContactValue, DateField, DesignPatch, Intent, LinkScope, NewContact,
+    NewContent, TextTarget, VersionStart,
 };
 pub use json_copy::JsonCopyError;
 pub use kept_states::AUTOSAVED_EVERY_MS;
@@ -117,7 +117,9 @@ pub use names::{DEFAULT_FILE_NAME_TEMPLATE, sanitize as sanitize_file_name};
 pub use navigation::drop_before;
 pub use own_text::OwnTextMark;
 pub use photo::{ChosenPhoto, PHOTO_EXTENSIONS, PhotoView};
-pub use pickers::{FieldPicker, SectionInfo, SectionLook, Tag, TagKind, TagLine, TagSuggestion};
+pub use pickers::{
+    EntryLink, FieldPicker, SectionInfo, SectionLook, Tag, TagKind, TagLine, TagSuggestion,
+};
 pub use pipeline::base_theme;
 pub use proposal::{ChangeAction, ChangeKind, EntryFields, PlannedChange, ProposedChange};
 pub use proposals::{

@@ -35,8 +35,15 @@ pub enum TextScope {
 pub enum NodeValue {
     /// Entry: start and end.
     Dates(DateRange),
-    /// Entry: the link.
+    /// Entry: the link every language shares.
     EntryLink(Option<String>),
+    /// Entry: the own link of one language; `None` gives it the shared link again.
+    OwnEntryLink {
+        /// The language.
+        lang: LangTag,
+        /// The link.
+        link: Option<String>,
+    },
     /// Email contact: the address.
     EmailAddress(String),
     /// Phone contact: the number and region.

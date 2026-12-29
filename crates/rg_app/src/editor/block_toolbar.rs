@@ -16,8 +16,8 @@ use gpui_kit::{
     TestSupportExt as _, canvas, div, px,
 };
 use rg_i18n::{tr, trf};
-use rg_model::BodyKind;
-use rg_scene::Rect;
+use rg_model::{BodyKind, FieldKind, FieldRef};
+use rg_scene::{Rect, SourceTarget, ValueKind};
 use rg_session::{BlockKind, PageBlock};
 
 use super::Editor;
@@ -59,7 +59,8 @@ impl Editor {
         pixels: f32,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
-        if self.picker.is_some() || self.text_toolbar_shows() {
+        // Over the desk being dragged they would catch the pointer and keep it from letting go.
+        if self.picker.is_some() || self.text_toolbar_shows() || self.pans() {
             return Vec::new();
         }
         let controls = &self.page_controls;
@@ -242,6 +243,7 @@ impl Editor {
                     ))
                     .on_click(act(Editor::open_section_settings)),
             )
+            .children(entry.then(|| Self::link_button(target, cx)))
             .child(
                 button("block-duplicate", IconName::Copy)
                     .tooltip_with_action(
@@ -291,6 +293,44 @@ impl Editor {
             .h_0()
             .child(bar)
             .into_any_element()
+    }
+
+    /// The toolbar's button that opens the link of the entry `target`.
+    fn link_button(target: &PageBlock, cx: &Context<Self>) -> Button {
+        let block = target.clone();
+        rg_ui::floating_button(Button::new("block-link").icon(IconName::Link), cx)
+            .tooltip(tr("Link of this entry"))
+            .on_click(cx.listener(move |editor, _, window, cx| {
+                editor.open_entry_link(&block, window, cx);
+            }))
+    }
+
+    /// Opens the link of the entry `block`, hanging under the link, or under the line it would
+    /// be on.
+    fn open_entry_link(
+        &mut self,
+        block: &PageBlock,
+        window: &mut gpui_kit::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let kind = PickerKind::EntryLink {
+            entry: block.node.clone(),
+        };
+        let node = &block.node;
+        let link = SourceTarget::Value {
+            node: node.clone(),
+            value: ValueKind::Link,
+        };
+        let texts = [FieldKind::Place, FieldKind::Title, FieldKind::Organization].map(|field| {
+            SourceTarget::Field {
+                field: FieldRef::new(node.clone(), field),
+            }
+        });
+        let anchor = std::iter::once(link)
+            .chain(texts)
+            .find_map(|target| self.anchor_of(&target, block.page))
+            .unwrap_or(block.rect);
+        self.open_picker(kind, block.page, anchor, window, cx);
     }
 
     /// Opens the settings of the section of `block`, hanging from the section's top.

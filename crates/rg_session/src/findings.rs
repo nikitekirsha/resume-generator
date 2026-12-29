@@ -16,6 +16,8 @@ pub enum FindingStep {
     EditContact(NodeId),
     /// Open the dates of this entry.
     EditDates(NodeId),
+    /// Open the link of this entry.
+    EditEntryLink(NodeId),
     /// Add an empty entry, group, language or item to this section and edit it.
     AddTo(NodeId),
     /// Open the popover of a new contact, filled in as this draft.
@@ -65,6 +67,12 @@ impl Session {
         }
         if is_about_dates(finding.rule) && self.entry_dates(node).is_ok() {
             return Some(FindingStep::EditDates(node.clone()));
+        }
+        if finding.rule == Rule::InvalidLink
+            && matches!(target, Target::Node(_))
+            && self.entry_link(node).is_ok()
+        {
+            return Some(FindingStep::EditEntryLink(node.clone()));
         }
         if finding.rule == Rule::EmptySection
             && self

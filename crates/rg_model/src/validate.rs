@@ -81,6 +81,14 @@ pub enum Issue {
         /// The language.
         lang: LangTag,
     },
+    /// An entry has an own link in a language the resume does not list.
+    #[error("entry {entry} has a link in {lang}, which is not a language of the resume")]
+    LinkInUnlistedLanguage {
+        /// The entry.
+        entry: NodeId,
+        /// The language.
+        lang: LangTag,
+    },
     /// A text that takes no styles has bold parts or links.
     #[error("{0} takes no bold text and no links")]
     StyledPlainField(FieldRef),
@@ -120,6 +128,7 @@ pub fn validate(resume: &Resume) -> Vec<Issue> {
     check_photo_name(resume, &mut issues);
     check_sections(resume, &mut issues);
     check_texts(resume, &mut issues);
+    check_own_links(resume, &mut issues);
     for version in &resume.versions {
         check_version(resume, version, &mut issues);
     }
@@ -187,6 +196,19 @@ fn check_sections(resume: &Resume, issues: &mut Vec<Issue>) {
                         issues.push(Issue::DatesOutOfOrder(entry.id.clone()));
                     }
                 }
+            }
+        }
+    }
+}
+
+fn check_own_links(resume: &Resume, issues: &mut Vec<Issue>) {
+    for entry in resume.entries() {
+        for lang in entry.own_links.keys() {
+            if !resume.languages.contains(lang) {
+                issues.push(Issue::LinkInUnlistedLanguage {
+                    entry: entry.id.clone(),
+                    lang: lang.clone(),
+                });
             }
         }
     }

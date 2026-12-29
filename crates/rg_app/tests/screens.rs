@@ -871,6 +871,37 @@ mod screens {
         pictures.press("secondary-z");
     }
 
+    /// The link of an entry from its toolbar, then its own link for the open language.
+    fn entry_link_screens(pictures: &mut Pictures) {
+        let editor = editor(pictures);
+        let entry = pictures.cx.update(|cx| {
+            let session = editor.read(cx).session();
+            let first = session.resume().entries().next().expect("an entry");
+            first.id.clone()
+        });
+        hover_block(pictures, &entry);
+        pictures.click("block-link");
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.input("example.com/work", cx);
+            })
+            .unwrap();
+        pictures.take("page-entry-link");
+        pictures.press("enter");
+        click_value(pictures, &entry, ValueKind::Link);
+        pictures
+            .cx
+            .update_window(pictures.window, |_, window, cx| {
+                window.click(("entry-link-own", 1usize), cx);
+            })
+            .unwrap();
+        pictures.take("page-entry-link-own");
+        pictures.press("escape");
+        pictures.press("secondary-z");
+        pictures.press("secondary-z");
+    }
+
     /// A bullet rewritten for the open version while it is edited: its chip and its dot.
     fn own_text_screen(pictures: &mut Pictures, bullet: NodeId) {
         let bullet = FieldRef::new(bullet, FieldKind::Bullet);
@@ -1434,6 +1465,7 @@ mod screens {
         pictures.settle();
         pictures.click("screening");
         pictures.take("editor-german");
+        entry_link_screens(pictures);
         // The longest inspector tab labels of all interface languages.
         interface_language(pictures, "ja");
         pictures.take("editor-japanese");

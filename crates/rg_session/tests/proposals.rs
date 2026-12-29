@@ -1441,6 +1441,56 @@ fn a_proposal_reads_as_waiting_then_decided_and_its_agent_can_withdraw_it() {
 }
 
 #[test]
+fn a_link_written_in_another_language_is_its_own_and_an_empty_one_goes_back_to_the_shared() {
+    let env = env();
+    let sample = sample(&env);
+    set_mode(&env, AgentMode::ApplyAutomatically);
+    let entry = job(
+        &env.workspace.resume_copy(&sample.resume).unwrap(),
+        "Clinic Labs",
+    )
+    .id
+    .clone();
+    let relink = |language: Option<&str>, text: &str| {
+        let mut change = change(
+            "Link the work",
+            ChangeAction::SetField {
+                node: entry.to_string(),
+                field: "link".to_owned(),
+                text: text.to_owned(),
+                own_to_version: false,
+                version: None,
+            },
+        );
+        change.language = language.map(str::to_owned);
+        env.workspace
+            .submit_proposal(request(&sample, vec![change]))
+            .unwrap();
+        let resume = env.workspace.resume_copy(&sample.resume).unwrap();
+        let entry = job(&resume, "Clinic Labs");
+        let link = |tag| entry.link_in(&lang(tag)).map(str::to_owned);
+        (link("en"), link("de"))
+    };
+    let some = |link: &str| Some(link.to_owned());
+    assert_eq!(
+        relink(None, "example.com"),
+        (some("example.com"), some("example.com"))
+    );
+    assert_eq!(
+        relink(Some("de"), "example.de"),
+        (some("example.com"), some("example.de"))
+    );
+    assert_eq!(
+        relink(None, "example.org"),
+        (some("example.org"), some("example.de"))
+    );
+    assert_eq!(
+        relink(Some("de"), ""),
+        (some("example.org"), some("example.org"))
+    );
+}
+
+#[test]
 fn an_entry_link_is_set_when_adding_the_entry_and_changed_like_a_field() {
     let env = env();
     let sample = sample(&env);

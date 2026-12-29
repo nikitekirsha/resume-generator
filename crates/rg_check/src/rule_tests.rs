@@ -313,6 +313,25 @@ fn a_link_the_version_hides_is_not_checked() {
 }
 
 #[test]
+fn an_own_link_of_a_language_is_checked_in_that_language_only() {
+    let (mut resume, version) = senior();
+    let node = entry(&resume, "Northwind Logistics").id.clone();
+    let de: rg_model::LangTag = "de".parse().unwrap();
+    edit(
+        &mut resume,
+        Op::SetValue {
+            node,
+            value: NodeValue::OwnEntryLink {
+                lang: de.clone(),
+                link: Some("nope".into()),
+            },
+        },
+    );
+    assert!(error(&check_at_today(&resume, &version, &de), Rule::InvalidLink).is_some());
+    assert!(error(&check_at_today(&resume, &version, &en()), Rule::InvalidLink).is_none());
+}
+
+#[test]
 fn errors_do_not_depend_on_hints_and_each_one_is_listed() {
     let (mut resume, version) = senior();
     clear_text(&mut resume, &NodeId::header(), FieldKind::Name);

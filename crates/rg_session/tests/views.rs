@@ -561,6 +561,10 @@ fn a_finding_about_something_missing_adds_it_and_one_about_something_there_opens
         step(Rule::MissingDates, Target::Node(entry.clone())),
         Some(FindingStep::EditDates(entry.clone()))
     );
+    assert_eq!(
+        step(Rule::InvalidLink, Target::Node(entry.clone())),
+        Some(FindingStep::EditEntryLink(entry.clone()))
+    );
     assert!(
         matches!(step(Rule::NotNewestFirst, Target::Node(entry.clone())), Some(FindingStep::Edit(field)) if field.node == entry),
         "the order is fixed by moving the entry, which opens"

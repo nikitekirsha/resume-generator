@@ -169,6 +169,21 @@ fn set_value(resume: &mut Resume, node: &NodeId, value: NodeValue) -> Result<Op,
                 .ok_or_else(mismatch)?;
             NodeValue::EntryLink(std::mem::replace(&mut entry.link, link))
         }
+        (Location::Entry(s, e), NodeValue::OwnEntryLink { lang, link }) => {
+            check_language(resume, &lang)?;
+            let entry = resume
+                .entries_mut(s)
+                .and_then(|v| v.get_mut(e))
+                .ok_or_else(mismatch)?;
+            let previous = match link {
+                Some(link) => entry.own_links.insert(lang.clone(), link),
+                None => entry.own_links.remove(&lang),
+            };
+            NodeValue::OwnEntryLink {
+                lang,
+                link: previous,
+            }
+        }
         (Location::Contact(i), value) => match (&mut resume.contacts[i], value) {
             (Contact::Email { address, .. }, NodeValue::EmailAddress(new)) => {
                 NodeValue::EmailAddress(std::mem::replace(address, new))
@@ -534,6 +549,17 @@ fn remove_language(resume: &mut Resume, lang: LangTag) -> Result<Op, OpError> {
                     TextScope::Version(version.id.clone()),
                 ));
             }
+        }
+    }
+    for entry in resume.entries() {
+        if entry.own_links.contains_key(&lang) {
+            removals.push(Op::SetValue {
+                node: entry.id.clone(),
+                value: NodeValue::OwnEntryLink {
+                    lang: lang.clone(),
+                    link: None,
+                },
+            });
         }
     }
     let old_exported = resume.languages.exported.clone();

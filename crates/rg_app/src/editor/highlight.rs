@@ -1,5 +1,5 @@
 //! What the button of a check finding does: the caret in the text it is about, the popover of
-//! its contact or dates, or what it says is missing added; a dashed outline around the place
+//! its contact, dates or link, or what it says is missing added; a dashed outline around the place
 //! for a moment.
 
 use std::time::Duration;
@@ -43,6 +43,12 @@ impl Editor {
                     entry: entry.clone(),
                 };
                 self.open_picker_on(kind, &entry, Some(ValueKind::Dates), window, cx);
+            }
+            FindingStep::EditEntryLink(entry) => {
+                let kind = PickerKind::EntryLink {
+                    entry: entry.clone(),
+                };
+                self.open_picker_on(kind, &entry, Some(ValueKind::Link), window, cx);
             }
             FindingStep::AddTo(section) => self.add_to(&section, None, window, cx),
             FindingStep::AddContact(draft) => {

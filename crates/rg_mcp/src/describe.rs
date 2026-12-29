@@ -249,7 +249,7 @@ impl Reader<'_> {
 
     fn entry(&self, entry: &Entry, section_included: bool) -> Value {
         let included = self.included(&entry.id, section_included);
-        json!({
+        let mut value = json!({
             "id": entry.id,
             "included": included,
             "title": self.text(&entry.id, FieldKind::Title, &entry.title),
@@ -257,7 +257,7 @@ impl Reader<'_> {
             "place": self.text(&entry.id, FieldKind::Place, &entry.place),
             "description": self.text(&entry.id, FieldKind::Description, &entry.description),
             "dates": entry.dates,
-            "link": entry.link,
+            "link": entry.link_in(self.lang),
             "bullets": entry.bullets.iter().map(|bullet| json!({
                 "id": bullet.id,
                 "included": self.included(&bullet.id, included),
@@ -267,6 +267,11 @@ impl Reader<'_> {
                 "id": keyword.id,
                 "text": self.text(&keyword.id, FieldKind::Keyword, &keyword.text),
             })).collect::<Vec<_>>(),
-        })
+        });
+        if entry.own_links.contains_key(self.lang) {
+            value["own_link"] = json!(true);
+            value["shared_link"] = json!(entry.link);
+        }
+        value
     }
 }

@@ -1,9 +1,12 @@
 //! Sections and the content they hold.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::date::DateRange;
 use crate::id::NodeId;
+use crate::lang::LangTag;
 use crate::text::Text;
 
 /// What a section is for. Decides the default title and which body it holds.
@@ -187,9 +190,22 @@ pub struct Entry {
     /// Tags.
     #[serde(default)]
     pub keywords: Vec<Keyword>,
-    /// A link to the work.
+    /// A link to the work, shared by every language.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<String>,
+    /// The own links of single languages, shown there in place of the shared one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_links: BTreeMap<LangTag, String>,
+}
+
+impl Entry {
+    /// The link shown in `lang`: its own, else the shared one.
+    pub fn link_in(&self, lang: &LangTag) -> Option<&str> {
+        self.own_links
+            .get(lang)
+            .or(self.link.as_ref())
+            .map(String::as_str)
+    }
 }
 
 /// One line of an entry.

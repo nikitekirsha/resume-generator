@@ -9,8 +9,8 @@ use rg_model::{
     NodeId, PageSize, PartialDate, SectionBody, SectionKind, ThemeRef, resolve,
 };
 use rg_session::{
-    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, SectionForm, Session,
-    SessionError, TextTarget, VersionStart,
+    ContactValue, DateField, DesignPatch, Intent, LinkScope, NewContact, NewContent, SectionForm,
+    Session, SessionError, TextTarget, VersionStart,
 };
 
 fn bullet_field(session: &Session, organization: &str, index: usize) -> FieldRef {
@@ -327,6 +327,7 @@ fn an_entry_link_and_the_items_display_are_one_step_each() {
         Intent::SetEntryLink {
             entry,
             link: Some("example.com/clinic".into()),
+            scope: LinkScope::Shared,
         },
         "Change link",
     );
@@ -339,6 +340,48 @@ fn an_entry_link_and_the_items_display_are_one_step_each() {
         },
         "Change item display",
     );
+}
+
+#[test]
+fn a_language_gets_its_own_link_of_an_entry_and_goes_back_to_the_shared_one() {
+    let env = env();
+    let mut session = env.open_sample();
+    let entry = job(session.resume(), "Clinic Labs").id.clone();
+    let set = |link: Option<&str>, scope| Intent::SetEntryLink {
+        entry: entry.clone(),
+        link: link.map(str::to_owned),
+        scope,
+    };
+    let shown = |session: &Session, tag: &str| {
+        job(session.resume(), "Clinic Labs")
+            .link_in(&lang(tag))
+            .map(str::to_owned)
+    };
+    session
+        .apply(set(Some("example.com"), LinkScope::Shared))
+        .unwrap();
+    session.select_language(&lang("de")).unwrap();
+    session
+        .apply(set(Some("example.de"), LinkScope::OwnToLanguage))
+        .unwrap();
+    assert_eq!(shown(&session, "de").as_deref(), Some("example.de"));
+    assert_eq!(shown(&session, "en").as_deref(), Some("example.com"));
+    let link = session.entry_link(&entry).unwrap();
+    assert_eq!(link.own.as_deref(), Some("example.de"));
+    assert_eq!(link.shared.as_deref(), Some("example.com"));
+
+    session.apply(set(None, LinkScope::OwnToLanguage)).unwrap();
+    assert_eq!(shown(&session, "de").as_deref(), Some("example.com"));
+    session.undo().unwrap();
+    assert_eq!(shown(&session, "de").as_deref(), Some("example.de"));
+
+    applies_as_one_step(
+        &mut session,
+        set(Some("example.org"), LinkScope::Shared),
+        "Change link",
+    );
+    assert_eq!(shown(&session, "de").as_deref(), Some("example.org"));
+    assert_eq!(shown(&session, "en").as_deref(), Some("example.org"));
 }
 
 #[test]

@@ -328,6 +328,11 @@ impl Editor {
         }
     }
 
+    /// Whether the desk is being dragged, or would be by a press: Space is held.
+    pub(super) fn pans(&self) -> bool {
+        self.desk.pan.space_held || self.desk.pan.from.is_some()
+    }
+
     /// Watches the width the desk is laid out at: when the window or the panels beside it change
     /// it, the desk takes the new width and the pages are laid out for it in the next frame.
     fn follow_desk_width(

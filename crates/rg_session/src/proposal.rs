@@ -32,7 +32,8 @@ use crate::edit::{Context, Edit, entry_of, prepare};
 use crate::error::{Result, SessionError};
 use crate::ids::SharedIds;
 use crate::intent::{
-    ContactValue, DateField, DesignPatch, Intent, NewContact, NewContent, TextTarget, VersionStart,
+    ContactValue, DateField, DesignPatch, Intent, LinkScope, NewContact, NewContent, TextTarget,
+    VersionStart,
 };
 use crate::marked_text::{text_from_marks, text_with_marks};
 use crate::section_form::SectionForm;
@@ -201,8 +202,9 @@ pub enum ChangeAction {
         node: String,
         /// The field of the node. `header`: `name`, `headline`. A section: `section_title`,
         /// and `prose` for a summary or a text block. An entry: `title`, `organization`,
-        /// `place`, `description`, `link` (an address, or empty to remove it). A bullet:
-        /// `bullet`. A keyword: `keyword`. A skill group: `group_label`. A skill: `skill`. A
+        /// `place`, `description`, `link` (an address, or empty to remove it: written in the
+        /// main language it is the link every language shares, in another language that
+        /// language's own, and empty goes back to the shared one). A bullet: `bullet`. A keyword: `keyword`. A skill group: `group_label`. A skill: `skill`. A
         /// spoken language: `language`, `level`. A list item: `item`. A text contact: `text`.
         /// Dates have their own change, `set_dates`; the other contacts change with
         /// `set_contact`.
@@ -875,9 +877,11 @@ impl Planner {
                 let edit = if field == "link" {
                     planned.before = self.link_of(&id)?;
                     let link = entry_link(&text)?;
+                    let scope = self.link_scope(&id)?;
                     self.run_here(Intent::SetEntryLink {
                         entry: id.clone(),
                         link,
+                        scope,
                     })
                 } else {
                     let field = self.field_named(&id, field)?;
@@ -905,8 +909,12 @@ impl Planner {
                     }
                     other => other,
                 })?;
+                planned.after = if field == "link" {
+                    Some(self.link_of(&id)?.unwrap_or_default())
+                } else {
+                    Some(text)
+                };
                 planned.target = Some(id);
-                planned.after = Some(text);
                 planned.ops = edit.ops;
             }
             ChangeAction::AddEntry {
@@ -965,6 +973,7 @@ impl Planner {
                     let edit = self.run_here(Intent::SetEntryLink {
                         entry: entry.clone(),
                         link: Some(link),
+                        scope: LinkScope::Shared,
                     })?;
                     planned.ops.extend(edit.ops);
                 }
@@ -1647,17 +1656,23 @@ impl Planner {
         Ok(ops)
     }
 
-    /// The link of an entry, which must be one.
+    /// The link of an entry, which must be one, in the language of the change.
     fn link_of(&self, entry: &NodeId) -> Result<Option<String>> {
-        self.scratch
-            .sections
-            .iter()
-            .find_map(|section| match &section.body {
-                SectionBody::Entries(entries) => entries.iter().find(|e| &e.id == entry),
-                _ => None,
-            })
-            .map(|e| e.link.clone())
-            .ok_or_else(|| SessionError::NotApplicable(format!("{entry} is not an entry")))
+        let entry = entry_of(&self.scratch, entry)?;
+        Ok(entry.link_in(&self.lang).map(str::to_owned))
+    }
+
+    /// Which link of an entry a change sets: the shared one in the main language, unless it has
+    /// its own, and the own link of any other language.
+    fn link_scope(&self, entry: &NodeId) -> Result<LinkScope> {
+        let has_own = entry_of(&self.scratch, entry)?
+            .own_links
+            .contains_key(&self.lang);
+        Ok(if has_own || self.lang != self.scratch.languages.primary {
+            LinkScope::OwnToLanguage
+        } else {
+            LinkScope::Shared
+        })
     }
 
     /// The dates of `entry` as the page of the proposal's version prints them, in the

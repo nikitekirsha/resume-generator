@@ -45,6 +45,7 @@ Resume
       entries      experience, education, projects, certifications, publications,
                    volunteering, awards
                    entry: title, organization, place, description: Text; dates; link;
+                          own_links (optional): per language, the link shown in place of `link`;
                           bullets[] { id, text }, keywords[] { id, text }
       skill_groups skills: groups[] { id, label, skills[] { id, name } }
       languages    languages: items[] { id, language, level }
@@ -93,7 +94,8 @@ Version
 `resolve(resume, version, lang)` returns the included content in order. Each text is looked up as:
 the version's own text in `lang`, the shared text in `lang`, then the same two in the primary
 language; only the last case is marked as a fallback (untranslated). Overrides do not carry across
-languages. `untranslated_fields` lists the fields that fell back.
+languages. `untranslated_fields` lists the fields that fell back. An entry's link is the language's
+own, else the shared one.
 
 ## Ops
 
@@ -103,7 +105,7 @@ an error and leaves the document unchanged.
 | Op | Effect |
 |---|---|
 | `SetText { field, lang, scope, value }` | shared text or a version's own text; `None` removes it |
-| `SetValue { node, value }` | dates, entry link, contact values, photo, items display, resume name, exported languages |
+| `SetValue { node, value }` | dates, entry link (shared, or a language's own), contact values, photo, items display, resume name, exported languages |
 | `Insert { parent, index, node }` | add a section, entry, bullet, keyword, group, skill, language item, item or contact |
 | `Remove { node }` | delete a node with its children and its references in versions |
 | `Move { node, parent, index }` | reorder |
@@ -111,7 +113,7 @@ an error and leaves the document unchanged.
 | `SetShownInLanguage { lang, node, shown }` | leave out of a language in every version, or show there again |
 | `SetVersion { version, patch }` | name and design settings, job |
 | `CreateVersion`, `RemoveVersion` | version lifecycle |
-| `AddLanguage { index }`, `RemoveLanguage`, `SetPrimaryLanguage` | languages; removing a language drops its strings |
+| `AddLanguage { index }`, `RemoveLanguage`, `SetPrimaryLanguage` | languages; removing a language drops its strings and own links |
 | `Sequence { ops }` | several ops applied all or nothing; inverses of compound changes use it |
 
 Ops do not change `modified`; the store stamps it when writing.

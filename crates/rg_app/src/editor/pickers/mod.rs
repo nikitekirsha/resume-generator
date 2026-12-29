@@ -1,11 +1,12 @@
 //! The pickers of the page: a popover hanging under the text or the block it edits, for the
-//! dates of an entry, a line of tags, a contact, a link in a text, the settings of a section, the sections to add
+//! dates and the link of an entry, a line of tags, a contact, a link in a text, the settings of a section, the sections to add
 //! and the photo. One is open at a time; opening one ends editing text.
 
 mod add_section;
 mod contact;
 mod contacts_look;
 mod dates;
+mod entry_link;
 mod language;
 mod photo;
 mod section_settings;
@@ -22,13 +23,14 @@ use gpui_kit::{
 use rg_model::{FieldKind, FieldRef, NodeId};
 use rg_scene::hit::lines;
 use rg_scene::{Rect, SourceTarget, ValueKind};
-use rg_session::{ContactInput, FieldPicker};
+use rg_session::{ContactInput, FieldPicker, language_name};
 
 use super::Editor;
 pub use add_section::AddSectionMenu;
 pub use contact::ContactPicker;
 pub use contacts_look::ContactsLook;
 pub use dates::DatesPicker;
+pub use entry_link::EntryLinkPicker;
 pub use language::LanguagePicker;
 pub use photo::PhotoMenu;
 pub use section_settings::SectionSettings;
@@ -41,7 +43,7 @@ const DATES_WIDTH: f32 = 260.;
 const TAGS_WIDTH: f32 = 300.;
 /// The width of the language picker.
 const LANGUAGE_WIDTH: f32 = 260.;
-/// The width of the contact picker and of a link in a text.
+/// The width of the contact picker, of the link of an entry and of a link in a text.
 const CONTACT_WIDTH: f32 = 280.;
 /// The width of the contacts' look.
 const CONTACTS_LOOK_WIDTH: f32 = 300.;
@@ -61,6 +63,11 @@ const TINT_OPACITY: f32 = 0.14;
 pub enum PickerKind {
     /// The dates of an entry.
     Dates {
+        /// The entry.
+        entry: NodeId,
+    },
+    /// The link of an entry.
+    EntryLink {
         /// The entry.
         entry: NodeId,
     },
@@ -112,7 +119,7 @@ impl PickerKind {
     /// The node the picker edits; `None` for a new contact and the sections to add at the end.
     fn node(&self) -> Option<&NodeId> {
         match self {
-            Self::Dates { entry } => Some(entry),
+            Self::Dates { entry } | Self::EntryLink { entry } => Some(entry),
             Self::Tags { owner, .. } => Some(owner),
             Self::Language { item, .. } => Some(item),
             Self::Contact { contact, .. } => contact.as_ref(),
@@ -128,6 +135,7 @@ impl PickerKind {
 #[derive(Clone)]
 enum PickerView {
     Dates(Entity<DatesPicker>),
+    EntryLink(Entity<EntryLinkPicker>),
     Tags(Entity<TagsPicker>),
     Language(Entity<LanguagePicker>),
     Contact(Entity<ContactPicker>),
@@ -142,6 +150,7 @@ impl PickerView {
     fn element(&self) -> AnyElement {
         match self {
             Self::Dates(view) => view.clone().into_any_element(),
+            Self::EntryLink(view) => view.clone().into_any_element(),
             Self::Tags(view) => view.clone().into_any_element(),
             Self::Language(view) => view.clone().into_any_element(),
             Self::Contact(view) => view.clone().into_any_element(),
@@ -156,6 +165,7 @@ impl PickerView {
     fn focus(&self, cx: &gpui_kit::App) -> FocusHandle {
         match self {
             Self::Dates(view) => view.focus_handle(cx),
+            Self::EntryLink(view) => view.focus_handle(cx),
             Self::Tags(view) => view.focus_handle(cx),
             Self::Language(view) => view.focus_handle(cx),
             Self::Contact(view) => view.focus_handle(cx),
@@ -172,7 +182,7 @@ impl PickerView {
             Self::Dates(_) => DATES_WIDTH,
             Self::Tags(_) => TAGS_WIDTH,
             Self::Language(_) => LANGUAGE_WIDTH,
-            Self::Contact(_) | Self::TextLink(_) => CONTACT_WIDTH,
+            Self::Contact(_) | Self::EntryLink(_) | Self::TextLink(_) => CONTACT_WIDTH,
             Self::SectionSettings(_) => SETTINGS_WIDTH,
             Self::AddSection(_) => ADD_SECTION_WIDTH,
             Self::Photo(_) => PHOTO_WIDTH,
@@ -234,6 +244,15 @@ impl Editor {
             PickerKind::Dates { entry } => PickerView::Dates(
                 cx.new(|cx| DatesPicker::new(editor, entry.clone(), &self.session(), window, cx)),
             ),
+            PickerKind::EntryLink { entry } => {
+                let Ok(opened) = self.session().entry_link(entry) else {
+                    return;
+                };
+                let language = self.session().language_to_hide_in().map(language_name);
+                PickerView::EntryLink(cx.new(|cx| {
+                    EntryLinkPicker::new(editor, entry.clone(), opened, language, window, cx)
+                }))
+            }
             PickerKind::Tags { owner, naming } => {
                 let Some(line) = self.session().tag_line(owner) else {
                     return;
@@ -311,6 +330,11 @@ impl Editor {
             PickerView::Contact(view) => {
                 if let Some((contact, input)) = view.read(cx).kept(cx) {
                     self.save_contact(contact.as_ref(), &input, window, cx);
+                }
+            }
+            PickerView::EntryLink(view) => {
+                if let Some(change) = view.read(cx).kept(cx) {
+                    self.apply(change, window, cx);
                 }
             }
             PickerView::TextLink(view) => {
@@ -479,7 +503,6 @@ impl Editor {
     }
 
     /// A press on the value `value` of `node` (points on page `page`): its picker opens.
-    /// Entry links are edited elsewhere.
     pub(super) fn open_value_picker(
         &mut self,
         page: usize,
@@ -502,7 +525,8 @@ impl Editor {
                     draft: None,
                 }
             }
-            _ => return,
+            ValueKind::Link => PickerKind::EntryLink { entry: node },
+            ValueKind::Email | ValueKind::Phone => return,
         };
         if let Some(anchor) = self.anchor_of(&target, page) {
             self.open_picker(kind, page, anchor, window, cx);
@@ -586,7 +610,7 @@ impl Editor {
     }
 
     /// Where `target` shows on page `page`: the bounds of its lines there.
-    fn anchor_of(&mut self, target: &SourceTarget, page: usize) -> Option<Rect> {
+    pub(super) fn anchor_of(&mut self, target: &SourceTarget, page: usize) -> Option<Rect> {
         lines(&self.session().page().document, target)
             .into_iter()
             .filter(|(on, _)| *on == page)
