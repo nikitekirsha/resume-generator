@@ -19,6 +19,8 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 jiff = { version = "1.0", features = ["serde"] }
 krilla = { version = "0.8", default-features = false }
 lopdf = "0.47"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder"] }
 parley = { version = "0.13", default-features = false, features = ["std", "complex-scripts"] }
 phonenumber = "0.3"
 rand = "0.10"

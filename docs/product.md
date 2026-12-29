@@ -249,7 +249,8 @@ saved continuously and has history). Every command's shortcut can be changed in 
 Keyboard. Export PDF saves at once with the export settings and a toast offers to show the file.
 Toasts hide on their own, those with a button later than the others, and wait while the pointer is
 on them; a toast about the same thing as the one shown takes its place. Holding Space over the
-page turns the pointer into a hand that drags the page.
+page turns the pointer into a hand that drags the page. On macOS the Window menu has the system's
+own Fill, Center and Move & Resize items with their keys, in every interface language.
 The editor's ⋯ menu holds the resume's own actions: version history, Fill a form, new resume,
 rename, duplicate and move to Trash. A quick preview (⇧⌘\ or the eye in the status bar) shows the
 page alone, centered and fitted to the window when the zoom fits, until Esc or ⇧⌘\ again.

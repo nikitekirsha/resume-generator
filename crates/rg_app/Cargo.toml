@@ -32,6 +32,11 @@ ureq.workspace = true
 # The TLS of the update checks runs on ring, which builds without cmake or an assembler.
 rustls.workspace = true
 
+# Names the Window menu to macOS, which GPUI does for an English one only.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
+
 # Embeds the icon and version information in the Windows executable, which Explorer, the
 # taskbar, the shortcuts and GPUI's window read from its resources.
 [target.'cfg(windows)'.build-dependencies]

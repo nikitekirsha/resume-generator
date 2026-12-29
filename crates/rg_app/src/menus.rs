@@ -24,6 +24,7 @@ use Entry::{Command as C, Separator as Line};
 /// Sets the application's menus from the commands in the interface language.
 pub fn set_menus(cx: &mut App) {
     let all = commands::commands();
+    let window = tr("Window").into_owned();
     let mut help = vec![
         C("interface-tour"),
         C("keyboard-shortcuts"),
@@ -41,10 +42,7 @@ pub fn set_menus(cx: &mut App) {
         (tr("File").into_owned(), file_menu()),
         (tr("Edit").into_owned(), edit_menu()),
         (tr("View").into_owned(), view_menu()),
-        (
-            tr("Window").into_owned(),
-            vec![C("minimize"), C("zoom-window")],
-        ),
+        (window.clone(), vec![C("minimize"), C("zoom-window")]),
         (tr("Help").into_owned(), help),
     ]);
     cx.set_menus(
@@ -57,6 +55,30 @@ pub fn set_menus(cx: &mut App) {
             })
             .collect::<Vec<_>>(),
     );
+    #[cfg(target_os = "macos")]
+    register_window_menu(&window);
+}
+
+/// Tells macOS which menu, by its title, is the Window menu: the system adds its own items there
+/// (Fill, Center, Move & Resize) with the keys that arrange windows. GPUI does so itself only
+/// for a menu named "Window" in English.
+#[cfg(target_os = "macos")]
+fn register_window_menu(title: &str) {
+    use objc2_app_kit::NSApplication;
+
+    let Some(main_thread) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(main_thread);
+    let Some(bar) = app.mainMenu() else {
+        return;
+    };
+    let window = (0..bar.numberOfItems())
+        .filter_map(|index| bar.itemAtIndex(index)?.submenu())
+        .find(|menu| menu.title().to_string() == title);
+    if let Some(window) = window {
+        app.setWindowsMenu(Some(&window));
+    }
 }
 
 fn app_menu() -> Vec<Entry> {
